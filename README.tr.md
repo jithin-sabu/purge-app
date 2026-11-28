@@ -93,12 +93,12 @@ Her özellik, ayar ve klavye kısayolu [Purge in detail](docs/features.md) sayfa
 
 Purge dosya siler, bu yüzden güvenlik her şeyden önce gelir.
 
-- **Varsayılan olarak Çöp Sepeti.** Dosya ve klasörler Çöp Sepeti'ne taşınır ve Purge Çöp Sepeti'ni asla boşaltmaz. Birkaç şey kalıcı olarak kaldırılır ve Purge bunları seçtiğiniz yerde belirtir: iOS simülatörleri ve çalışma zamanları, Xcode Metal Toolchain, yerel Time Machine anlık görüntüleri, Apple Intelligence modelleri ve paket yöneticisiyle kaldırmayı seçtiğiniz araçlar ya da uygulamalar. [Tam liste](docs/features.md#what-goes-to-the-trash-and-what-is-removed-for-good) (İngilizce).
-- **Yalnızca izin listesi.** Purge yalnızca güvenlik izin listesindeki konumları temizler ve tanımadığı hiçbir şeye dokunmaz. [Güvenlik sayfası](https://purgemac.com/safety/) bu konumların hepsini listeler.
-- **Kontrol edebileceğiniz etiketler.** Her öğe "Güvenle Temizlenebilir" ya da "Önce Kontrol Et" olarak işaretlenir ve sade bir açıklama taşır. Tek tıkla ve zamanlanmış temizlikler yalnızca "Güvenle Temizlenebilir" öğeleri alır.
-- **Root yardımcısı varsayılan olarak kapalı.** Bir yöneticinin yüklediği uygulamalar için root olarak çalışan küçük yardımcı, siz açana kadar kapalı kalır. Kaynak kodu `PurgeHelper/` klasöründedir.
-- **Gizlilik.** Purge tamamen Mac'inizde çalışır ve yapay zekâ kullanmaz. Tek ağ isteği, kapatabileceğiniz günlük güncelleme denetimidir.
-- **Açık kaynak ve imzalı.** Tüm silme mantığı bu depodadır. Uygulama Apple tarafından onaylanmıştır ve Purge, geliştiricinin anahtarıyla imzalanmamış hiçbir güncellemeyi kabul etmez.
+- **Varsayılan olarak Çöp Sepeti**: Dosya ve klasörler Çöp Sepeti'ne taşınır ve Purge Çöp Sepeti'ni asla boşaltmaz. Birkaç şey kalıcı olarak kaldırılır ve Purge bunları seçtiğiniz yerde belirtir: iOS simülatörleri ve çalışma zamanları, Xcode Metal Toolchain, yerel Time Machine anlık görüntüleri, Apple Intelligence modelleri ve paket yöneticisiyle kaldırmayı seçtiğiniz araçlar ya da uygulamalar. [Tam liste](docs/features.md#what-goes-to-the-trash-and-what-is-removed-for-good) (İngilizce).
+- **Yalnızca izin listesi**: Purge yalnızca güvenlik izin listesindeki konumları temizler ve tanımadığı hiçbir şeye dokunmaz. [Güvenlik sayfası](https://purgemac.com/safety/) bu konumların hepsini listeler.
+- **Kontrol edebileceğiniz etiketler**: Her öğe "Güvenle Temizlenebilir" ya da "Önce Kontrol Et" olarak işaretlenir ve sade bir açıklama taşır. Tek tıkla ve zamanlanmış temizlikler yalnızca "Güvenle Temizlenebilir" öğeleri alır.
+- **Root yardımcısı varsayılan olarak kapalı**: Bir yöneticinin yüklediği uygulamalar için root olarak çalışan küçük yardımcı, siz açana kadar kapalı kalır. Kaynak kodu `PurgeHelper/` klasöründedir.
+- **Gizlilik**: Purge tamamen Mac'inizde çalışır ve yapay zekâ kullanmaz. Tek ağ isteği, kapatabileceğiniz günlük güncelleme denetimidir.
+- **Açık kaynak ve imzalı**: Tüm silme mantığı bu depodadır. Uygulama Apple tarafından onaylanmıştır ve Purge, geliştiricinin anahtarıyla imzalanmamış hiçbir güncellemeyi kabul etmez.
 
 Purge'ün silmemesi gereken bir yolu silebileceğini mi fark ettiniz? [SECURITY.md](SECURITY.md) üzerinden gizlice bildirin.
 

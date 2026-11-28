@@ -173,11 +173,11 @@ Docker Desktop's folder goes to the Trash. Purge doesn't run `docker system prun
 
 Purge deletes files, so safety comes first.
 
-- **Trash by default.** Everything else goes to the Trash, as described above.
-- **Allowlist only.** Purge cleans only places on its safety allowlist and never touches what it doesn't recognise. The [safety page](https://purgemac.com/safety/) lists every one.
-- **Checked again at delete time.** Right before anything moves, Purge checks each path against its safety rules again, and runs git and lockfile checks on project folders.
-- **Root helper off by default.** A small helper that runs as root, for apps an administrator installed, stays off until you turn it on. Its source is in `PurgeHelper/`.
-- **Open source and signed.** All the deletion logic is in this repo. The app is notarized by Apple, and Purge refuses any update that isn't signed by the developer's key.
+- **Trash by default**: Everything else goes to the Trash, as described above.
+- **Allowlist only**: Purge cleans only places on its safety allowlist and never touches what it doesn't recognise. The [safety page](https://purgemac.com/safety/) lists every one.
+- **Checked again at delete time**: Right before anything moves, Purge checks each path against its safety rules again, and runs git and lockfile checks on project folders.
+- **Root helper off by default**: A small helper that runs as root, for apps an administrator installed, stays off until you turn it on. Its source is in `PurgeHelper/`.
+- **Open source and signed**: All the deletion logic is in this repo. The app is notarized by Apple, and Purge refuses any update that isn't signed by the developer's key.
 
 Found a path Purge could delete when it shouldn't? Report it privately through [SECURITY.md](SECURITY.md).
 
