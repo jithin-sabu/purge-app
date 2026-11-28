@@ -65,7 +65,7 @@ brew install --cask purge
 <details>
 <summary>İndirmenizi doğrulayın (isteğe bağlı)</summary>
 
-Her sürümde bir `.dmg.sha256` dosyası bulunur. Bu dosyayı `.dmg` ile aynı klasöre indirin ve denetimi o klasörde çalıştırın. Bu örnekte klasör İndirilenler:
+v1.4.0 ve sonraki her sürümde bir `.dmg.sha256` dosyası bulunur. Bu dosyayı `.dmg` ile aynı klasöre indirin ve denetimi o klasörde çalıştırın. Bu örnekte klasör İndirilenler:
 
 ```bash
 cd ~/Downloads
@@ -188,7 +188,7 @@ Purge'ün silmemesi gereken bir yolu silebileceğini mi fark ettiniz? [SECURITY.
 
 - Purge tamamen Mac'inizde çalışır. Taradığınız veya temizlediğiniz hiçbir şey karşıya yüklenmez.
 - Purge yapay zekâ kullanmaz.
-- Purge yalnızca güncellemeler için internete bağlanır. Günde bir kez denetim yapar ve bir güncellemeyi yüklediğinizde onu indirir. Denetim Purge sürümünü gönderir, sizin veya Mac'iniz hakkında hiçbir şey göndermez. Denetimi **Ayarlar → Güncellemeler ve Geçmiş** bölümünden kapatabilirsiniz.
+- Purge yalnızca güncellemeler için internete bağlanır. Günde bir kez denetim yapar ve bir güncellemeyi siz yüklediğinizde ya da otomatik yüklemeyi açtıysanız arka planda indirir. Denetim Purge sürümünü gönderir, sizin veya Mac'iniz hakkında hiçbir şey göndermez. Denetimi **Ayarlar → Güncellemeler ve Geçmiş** bölümünden kapatabilirsiniz.
 
 [Gizlilik hakkında daha fazlası](docs/features.md#privacy) (İngilizce).
 

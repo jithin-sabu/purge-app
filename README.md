@@ -65,7 +65,7 @@ brew install --cask purge
 <details>
 <summary>Check your download (optional)</summary>
 
-Each release has a `.dmg.sha256` file. Download it into the same folder as the `.dmg`, then run the check in that folder. This example uses Downloads:
+Every release since v1.4.0 has a `.dmg.sha256` file. Download it into the same folder as the `.dmg`, then run the check in that folder. This example uses Downloads:
 
 ```bash
 cd ~/Downloads
@@ -188,7 +188,7 @@ Found a path Purge could delete when it shouldn't? Report it privately through [
 
 - Purge runs entirely on your Mac. Nothing you scan or clean is uploaded.
 - Purge doesn't use AI.
-- Purge goes online only for updates. It checks once a day, and downloads an update when you install one. The check sends the Purge version and nothing about you or your Mac, and you can turn it off in **Settings → Updates and History**.
+- Purge goes online only for updates. It checks once a day, and downloads an update when you install one, or in the background if you turned on automatic installs. The check sends the Purge version and nothing about you or your Mac, and you can turn it off in **Settings → Updates and History**.
 
 [More about privacy](docs/features.md#privacy).
 
