@@ -42,7 +42,9 @@
 
 ---
 
-Mac'iniz zamanla hiç görmediğiniz ve istemediğiniz önbellek ve gereksiz dosyalarla sessizce dolar. Purge bunları bulur, hangilerinin güvenli olduğunu işaretler ve tek tıkla temizler. Dosyalar Çöp Sepeti'ne taşınır, yani geri alabilirsiniz.
+Mac'iniz hiç istemediğiniz dosyalarla dolar: uygulama önbellekleri, günlükler, eski yükleyiciler, derleme klasörleri, simülatörler, unutulmuş indirmeler ve uzun zaman önce sildiğiniz uygulamaların artıkları. Purge bunları bulur ve her birinin ne olduğunu, kaldırılmasının güvenli olup olmadığını sade bir dille anlatır. Sonra güvenli olanları tek tıkla temizler.
+
+Her şey Çöp Sepeti'ne gider ve Purge Çöp Sepeti'ni asla boşaltmaz. Fikrinizi değiştirirseniz geri koyabilirsiniz.
 
 ## Kurulum
 
@@ -74,50 +76,156 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 
 </details>
 
-**Tam Disk Erişimi isteğe bağlıdır.** Bu izin olmadan Purge, Uygulama Önbellekleri ve Geliştirici Araçları'nı tarar. İzinle birlikte App Store uygulamalarının önbelleklerini, büyük dosyaları, yüklü uygulamaları ve silinmiş uygulamaların kalıntılarını da bulur. Purge bunu ilk çalıştırmanın sonunda sorar; izni istediğiniz zaman Sistem Ayarları'ndan kapatabilirsiniz.
+**Tam Disk Erişimi isteğe bağlıdır.** Bu izin olmadan Purge, Uygulama Önbellekleri ve Geliştirici Araçları'nı tarar. İzin verildiğinde App Store uygulamalarının önbelleklerini, büyük dosyaları, yüklü uygulamaları ve silinmiş uygulamaların artıklarını da bulur. Purge bunu ilk çalıştırmanın sonunda sorar. İzni sonradan vermek için **Daha derine bak** düğmesine, ardından **Purge'e izin ver** düğmesine tıklayın ve Sistem Ayarları'nda Purge'ün anahtarını açın. İzni istediğiniz zaman yeniden kapatabilirsiniz.
 
 ## Özellikler
 
-- **Genel Bakış**: disk alanınızın nereye gittiğini görün ve tüm "Güvenle Temizlenebilir" öğeleri tek seferde Çöp Sepeti'ne taşıyın
-- **Uygulama Önbellekleri**: uygulama önbellekleri, günlükler, çökme raporları ve artakalan macOS yükleyicileri
-- **Geliştirici Araçları**: Xcode, Homebrew, npm, Docker ve diğerlerinin önbellekleri, simülatörler ve artık üzerinde çalışmadığınız projelerdeki `node_modules` gibi derleme klasörleri
-- **Büyük Dosyalar**: büyük dosyalar, kopyalar, sanal makineler ve yerel yapay zekâ modelleri; silmeden önce Göz At (Quick Look) ile önizleme
-- **Uygulama Kaldırıcı**: bir uygulamayı önbellekleri, ayarları ve diğer kalıntılarıyla birlikte kaldırır
-- **Zamanlanmış temizlik**: "Güvenle Temizlenebilir" öğeleri haftalık, aylık ya da kendi belirlediğiniz aralıkla temizler
-- **Menü çubuğu, Kestirmeler ve Finder**: isteğe bağlı menü çubuğu simgesi, Kestirmeler eylemleri ve Finder'ın sağ tık menüsünde "Purge ile Kaldır"
-- **Beş dil**: İngilizce, Basitleştirilmiş Çince, Rusça, Türkçe ve Arapça
+### Genel Bakış
 
-Her özellik, ayar ve klavye kısayolu [Purge in detail](docs/features.md) sayfasında (İngilizce) anlatılır.
+- Tüm disk için tek bir çubuk. Kullanılan, boş ve toplam alan doğrudan birimden okunur, bu yüzden Sistem Ayarları'ndaki değerlerle aynıdır.
+- Her kategori için boyutunu ve diskteki payını gösteren bir satır: Uygulama Önbellekleri, Geliştirici Araçları, Büyük Dosyalar, yüklü uygulamalar ve silinmiş uygulamaların artıkları. Bir kategorinin sekmesini açmak için satırına tıklayın.
+- **Diğer her şey**, diskin geri kalanının salt okunur bir haritasını açar: kendi dosyalarınız, başka bir uygulamadan boşaltacağınız alan (Fotoğraflar, Mail, Çöp Sepeti) ve macOS'in yönettikleri.
+- **Güvenli Öğeleri Temizle**, tek bir onaydan sonra tüm "Güvenle Temizlenebilir" öğeleri Çöp Sepeti'ne taşır.
+- **Sistem Verileri'nde gizli**, Time Machine yerel anlık görüntülerini ve macOS 27'de, macOS'un kaldırmanız için hiçbir anahtar sunmadığı Apple Intelligence modellerini gösterir.
+
+### Uygulama Önbellekleri
+
+- `~/Library/Caches` içindeki ve sandbox'lı uygulamaların kapsayıcılarındaki uygulama başına önbellek klasörleri. Her biri uygulamanın adı, simgesi ve kısa bir açıklamayla gösterilir.
+- Sistem gereksizleri: uygulama günlükleri, çökme raporları, eski macOS yükleyicileri ve artakalan macOS güncelleme dosyaları.
+- Premiere Pro ve After Effects gibi uygulamaların büyük medya önbellekleri.
+- Bir uygulama önbelleklerini birkaç yerde tutuyorsa bunlar tek satır olarak görünür.
+
+### Geliştirici Araçları
+
+- Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform ve diğerlerinin önbellekleri.
+- iOS simülatörleri, simülatör çalışma zamanları ve Xcode'un isteğe bağlı Metal Araç Zinciri.
+- Artık üzerinde çalışmadığınız projelerdeki derleme klasörleri: `node_modules`, Python sanal ortamları, Rust `target`, Flutter derleme çıktısı, `Pods` ve diğerleri. Bunlar projeye göre gruplanır. Bir projenin ne kadar eski olması gerektiğini 1 aydan 2 yıla kadar siz seçersiniz. Yaş, git etkinliği dahil projenin herhangi bir yerindeki son değişiklikten itibaren sayılır. İçinde terminal veya geliştirme sunucusu çalışan bir proje hiç gösterilmez.
+- Yapay zekâ kodlama araçlarının geride bıraktığı git worktree'leri. Bunlar, ait oldukları depo artık onları listelemediğinde gösterilir.
+
+<p align="center">
+  <img src="Assets/readme/dev-tools.png" width="600" alt="Önbellekleri Güvenle Temizlenebilir ve Önce Kontrol Et etiketleriyle listeleyen Geliştirici Araçları" />
+</p>
+
+### Büyük Dosyalar
+
+- Belgeler, Masaüstü, İndirilenler, Filmler, Müzik ve Resimler klasörlerindeki ve eklediğiniz klasör ya da sürücülerdeki büyük dosyalar.
+- Boyuta ve bir dosyayı en son ne zaman kullandığınıza ya da türe göre filtreleyin: videolar, görseller, arşivler, belgeler, sanal makineler ve diğerleri.
+- **Kopyalar**, bayt bayt aynı olan kopyaları bulur ve hangisinin saklanacağını önerir.
+- **Yapay Zekâ Modelleri**, Ollama, LM Studio, Hugging Face önbelleği, Whisper, GPT4All, Jan, Draw Things ve diğerlerindeki yerel modelleri her model için bir satır olacak şekilde listeler. Ollama'da boyut, yalnızca modeli silmenin boşaltacağı alanı sayar.
+- **Yalnızca iCloud'da Tut**, bir iCloud dosyasının bu Mac'te kapladığı alanı boşaltır ve dosyayı iCloud'da tutar. Finder'daki İndirileni Kaldır komutuyla aynı işi yapar.
+- Her satırda Hızlı Bakış ve Finder'da Göster bulunur.
+- Fotoğraflar, Müzik ve diğer uygulama kitaplıklarına dokunulmaz.
+
+<p align="center">
+  <img src="Assets/readme/large-files.png" width="600" alt="Yapay zekâ modellerini, büyük indirmeleri ve bir kopya dosyayı listeleyen Büyük Dosyalar" />
+</p>
+
+### Uygulama Kaldırıcı
+
+- Bir uygulamayı önbellekleri, tercihleri, kapsayıcıları, kayıtlı durumu, günlükleri ve oturum açma yardımcılarıyla birlikte kaldırır. Bir uygulamayı Çöp Sepeti'ne kendiniz sürüklerseniz bunların hepsi geride kalır.
+- Herhangi bir şey taşınmadan önce bir inceleme sayfası her öğeyi yolu ve boyutuyla listeler. Eşleştirme katıdır. Yüklü başka bir uygulamanın hâlâ kullandığı her şey yerinde bırakılır ve işaretlenir.
+- Purge çalışan bir uygulamadan kapanmasını ister ve onu asla zorla kapatmaz. Uygulama kapanmazsa yüklü kalır.
+- **Artıklar**, daha önce sildiğiniz uygulamalardan kalan dosyaları bulur. **Komut Satırı Araçları**, bir betikle ya da Homebrew, npm, pipx, uv veya Cargo ile yüklenen araçları kaldırır.
+- İsteğe bağlı: bir uygulamayı siler silmez artıklarını inceleyin ya da Finder'da bir uygulamaya sağ tıklayıp **Purge ile Kaldır** komutunu seçin.
+
+<p align="center">
+  <img src="Assets/readme/uninstaller.png" width="600" alt="VLC'yi ve artıklarını listeleyen Uygulama Kaldırıcı inceleme sayfası" />
+</p>
+
+### Zamanlanmış temizlik
+
+- **Ayarlar → Temizlik** bölümünde **Otomatik temizle** seçeneğini açın ve haftalık, aylık, 3 ayda bir ya da kendi belirlediğiniz bir aralığı seçin.
+- Zamanlanmış temizlikler yalnızca "Güvenle Temizlenebilir" öğeleri alır ve bunları Çöp Sepeti'ne taşır. İlk seferde Purge taşıyacağı her şeyi listeler ve sizi bekler.
+- Purge bir temizliğin zamanı geldiğinde size hatırlatır ve temizliği Purge'ü bir sonraki açışınızda çalıştırır. Asla arka planda temizlik yapmaz.
+- **Ayarlar → Güncellemeler ve Geçmiş** bölümündeki **Temizlik geçmişi**, her temizliği, neleri taşıdığını ve ne kadar yer açtığını gösterir.
+
+### Diğer yerlerde
+
+- **Menü çubuğu**: ne kadar yer açabileceğinizi gösteren ve güvenli bir temizlik çalıştıran isteğe bağlı bir simge.
+- **Kestirmeler ve Spotlight**: Gereksizleri Tara, Güvenli Gereksizleri Temizle ve Bir Uygulamayı Kaldır.
+- **Diller**: İngilizce, Basitleştirilmiş Çince, Rusça, Türkçe ve Arapça. Purge sistem dilinizi izler.
+
+Her özellik ve ayar [Purge in detail](docs/features.md) sayfasında (İngilizce) anlatılır.
+
+## Güvenlik etiketleri
+
+Purge'ün gösterdiği her öğenin bir etiketi ve sade bir açıklaması vardır.
+
+| Etiket | Anlamı |
+| --- | --- |
+| **Güvenle Temizlenebilir** | Yalnızca uygulamasının kendiliğinden yeniden oluşturduğu veriler, örneğin bir önbellek veya derleme klasörü. |
+| **Önce Kontrol Et** | Büyük olasılıkla kaldırılabilir, ancak size bir şeye mal olabilir: yavaş bir yeniden oluşturma, bir indirme ya da bir ayar. Önce açıklamayı okuyun. |
+
+Güvenli Öğeleri Temizle ve zamanlanmış temizlikler yalnızca "Güvenle Temizlenebilir" öğeleri alır. Purge'ün tanımadığı klasörler hiç gösterilmez.
+
+## Çöp Sepeti'ne ne gider
+
+Dosya ve klasörler Çöp Sepeti'ne gider ve Purge Çöp Sepeti'ni asla boşaltmaz. Birkaç şey Çöp Sepeti'ne gidemez, bu yüzden Purge bunları kalıcı olarak siler. Bunu, onları seçtiğiniz her yerde belirtir ve onları asla "Güvenle Temizlenebilir" olarak işaretlemez:
+
+- Xcode'un `simctl` aracıyla iOS simülatörleri ve simülatör çalışma zamanları
+- Bir projenin ihtiyacı olduğunda Xcode'un yeniden indirdiği Xcode Metal Araç Zinciri
+- Time Machine yerel anlık görüntüleri. Purge en yenisini ve son yedeklemenizden olanı saklar
+- macOS 27'de Purge'ün yeniden indirebildiği Apple Intelligence modelleri
+- Paket yöneticisiyle kaldırmayı seçtiğinizde komut satırı araçları ve Homebrew uygulamaları
+
+Docker Desktop'ın klasörü Çöp Sepeti'ne gider. Purge `docker system prune` çalıştırmaz.
 
 ## Güvenlik
 
 Purge dosya siler, bu yüzden güvenlik her şeyden önce gelir.
 
-- **Varsayılan olarak Çöp Sepeti**: Dosya ve klasörler Çöp Sepeti'ne taşınır ve Purge Çöp Sepeti'ni asla boşaltmaz. Birkaç şey kalıcı olarak kaldırılır ve Purge bunları seçtiğiniz yerde belirtir: iOS simülatörleri ve çalışma zamanları, Xcode Metal Toolchain, yerel Time Machine anlık görüntüleri, Apple Intelligence modelleri ve paket yöneticisiyle kaldırmayı seçtiğiniz araçlar ya da uygulamalar. [Tam liste](docs/features.md#what-goes-to-the-trash-and-what-is-removed-for-good) (İngilizce).
+- **Varsayılan olarak Çöp Sepeti**: Yukarıdaki kısa liste dışında Purge'ün kaldırdığı her şey Çöp Sepeti'ne gider.
 - **Yalnızca izin listesi**: Purge yalnızca güvenlik izin listesindeki konumları temizler ve tanımadığı hiçbir şeye dokunmaz. [Güvenlik sayfası](https://purgemac.com/safety/) bu konumların hepsini listeler.
-- **Kontrol edebileceğiniz etiketler**: Her öğe "Güvenle Temizlenebilir" ya da "Önce Kontrol Et" olarak işaretlenir ve sade bir açıklama taşır. Tek tıkla ve zamanlanmış temizlikler yalnızca "Güvenle Temizlenebilir" öğeleri alır.
+- **Silme anında yeniden denetim**: Herhangi bir şey taşınmadan hemen önce Purge her yolu güvenlik kurallarına göre yeniden denetler ve proje klasörlerinde git ve kilit dosyası denetimleri çalıştırır.
 - **Root yardımcısı varsayılan olarak kapalı**: Bir yöneticinin yüklediği uygulamalar için root olarak çalışan küçük yardımcı, siz açana kadar kapalı kalır. Kaynak kodu `PurgeHelper/` klasöründedir.
-- **Gizlilik**: Purge tamamen Mac'inizde çalışır ve yapay zekâ kullanmaz. Tek ağ isteği, kapatabileceğiniz günlük güncelleme denetimidir.
 - **Açık kaynak ve imzalı**: Tüm silme mantığı bu depodadır. Uygulama Apple tarafından onaylanmıştır ve Purge, geliştiricinin anahtarıyla imzalanmamış hiçbir güncellemeyi kabul etmez.
 
 Purge'ün silmemesi gereken bir yolu silebileceğini mi fark ettiniz? [SECURITY.md](SECURITY.md) üzerinden gizlice bildirin.
 
+## Gizlilik
+
+- Purge tamamen Mac'inizde çalışır. Taradığınız veya temizlediğiniz hiçbir şey karşıya yüklenmez.
+- Purge yapay zekâ kullanmaz.
+- Tek ağ isteği günlük güncelleme denetimidir. Bu istek Purge sürümünü gönderir, sizin veya Mac'iniz hakkında hiçbir şey göndermez. Denetimi **Ayarlar → Güncellemeler ve Geçmiş** bölümünden kapatabilirsiniz.
+
+[Gizlilik hakkında daha fazlası](docs/features.md#privacy) (İngilizce).
+
+## Klavye kısayolları
+
+| Kısayol | Eylem |
+| --- | --- |
+| ⌘R | Geçerli sekmeyi tara |
+| ⇧⌘R | Her Şeyi Tara |
+| ⌘1 ile ⌘5 arası | Genel Bakış, Önbellekler, Geliştirici, Büyük Dosyalar veya Kaldırıcı sekmesine git |
+| ⌥⌘1 ile ⌥⌘3 arası | Tümünü, "Güvenle Temizlenebilir" öğeleri veya "Önce Kontrol Et" öğelerini göster |
+| ⌘F | Büyük Dosyalar ve Kaldırıcı sekmelerinde ara |
+| ⌘, | Ayarlar'ı aç |
+
 ## SSS
 
 **Bir temizliği geri alabilir miyim?**
-Çöp Sepeti'ne giden her şey için evet: Çöp Sepeti'ni boşaltana kadar geri koyabilirsiniz. **Ayarlar → Güncellemeler ve Geçmiş → Temizlik geçmişi** neyin nereye gittiğini gösterir. Kalıcı olarak kaldırılanlar geri konamaz, ancak bazılarını Xcode ve Purge yeniden indirebilir.
+Çöp Sepeti'ne giden her şey için evet. Çöp Sepeti'ni boşaltana kadar Finder'daki Geri Koy komutunu kullanabilirsiniz. **Ayarlar → Güncellemeler ve Geçmiş → Temizlik geçmişi** neyin nereye gittiğini gösterir. Kalıcı olarak silinen öğeler geri konamaz, ancak bazılarını Xcode ve Purge yeniden indirebilir.
+
+**Temizlik uygulamalarımı bozar mı?**
+"Güvenle Temizlenebilir" öğeler, bir uygulamanın kendiliğinden yeniden oluşturduğu verilerdir. Bir uygulama, temizlikten sonraki ilk açılışında önbelleğini yeniden oluştururken biraz daha yavaş olabilir. "Önce Kontrol Et" öğeleri neyi kaybedebileceğinizi belirtir.
+
+**Purge neden bulduğu her şeyi temizlemiyor?**
+Purge yalnızca güvenli olduğunu bildiği şeyleri temizler. Tanımadığı bir klasörde ayarlar, anahtarlar ya da kendi çalışmalarınız olabilir, bu yüzden Purge ona dokunmaz.
 
 **Purge'ün Tam Disk Erişimi'ne ihtiyacı var mı?**
-Hayır. Bu izin olmadan Uygulama Önbellekleri ve Geliştirici Araçları'nı kullanırsınız. İzinle Büyük Dosyalar, Uygulama Kaldırıcı ve kalıntılar da gelir.
+Hayır. Bu izin olmadan Uygulama Önbellekleri ve Geliştirici Araçları'nı kullanırsınız. İzinle Büyük Dosyalar, Uygulama Kaldırıcı ve artıklar da gelir.
 
 **Purge'ü nasıl güncellerim?**
-Purge günde bir kez denetler ve bir şey yüklemeden önce sürüm notlarını gösterir. **Ayarlar → Güncellemeler ve Geçmiş** bölümünden güncellemelerin kendiliğinden yüklenmesini açabilir veya denetimi kapatabilirsiniz. Homebrew ile `brew upgrade --cask purge` çalıştırın. [Güncelleme hakkında daha fazlası](docs/features.md#updating) (İngilizce).
-
-**Purge, Mac'imden dışarı bir şey gönderir mi?**
-Yalnızca güncelleme denetimi; bu da sadece Purge sürümünü gönderir, sizin veya Mac'iniz hakkında hiçbir şey göndermez. [Gizlilik hakkında daha fazlası](docs/features.md#privacy) (İngilizce).
+Purge günde bir kez denetler ve bir şey yüklemeden önce sürüm notlarını gösterir. **Ayarlar → Güncellemeler ve Geçmiş** bölümünden güncellemelerin kendiliğinden yüklenmesine izin verebilir ya da denetimleri kapatabilirsiniz. Homebrew ile `brew upgrade --cask purge` çalıştırın. Her iki durumda da ayarlarınız, zamanlamanız ve geçmişiniz korunur. [Güncelleme hakkında daha fazlası](docs/features.md#updating) (İngilizce).
 
 **Purge'ü nasıl kaldırırım?**
-Purge menüsünden **Purge'ü Kaldır…** seçeneğini seçin. Purge arka planda çalıştırdığı her şeyi kapatır, ardından kendini Çöp Sepeti'ne taşır. [Kaldırma hakkında daha fazlası](docs/features.md#uninstalling) (İngilizce).
+Purge menüsünden **Purge'ü Kaldır…** seçeneğini seçin. Purge arka planda çalıştırdığı her şeyi kapatır, ardından kendini Çöp Sepeti'ne taşır. Ayarlarınız ve geçmişiniz, onları da Çöp Sepeti'ne atmak için kutuyu işaretlemediğiniz sürece kalır. [Kaldırma hakkında daha fazlası](docs/features.md#uninstalling) (İngilizce).
+
+## Gereksinimler
+
+- Apple silikon ya da Intel işlemcili bir Mac'te macOS 13 veya üstü
+- Büyük Dosyalar, Uygulama Kaldırıcı ve artıklar için Tam Disk Erişimi (isteğe bağlı)
+- iOS simülatörleri ve simülatör çalışma zamanları için Xcode (isteğe bağlı). Xcode'u sildiyseniz Purge, onun geride bıraktığı simülatörleri yine de bulur
 
 ## Kaynak koddan derleme
 
@@ -133,7 +241,7 @@ open purge.xcodeproj
 
 ## Katkıda Bulunma
 
-Hata raporları, güvenlik bulguları ve pull request'ler memnuniyetle karşılanır. [CONTRIBUTING.md](CONTRIBUTING.md) ile başlayın. Purge'ün neleri silebileceğini değiştiren katkılar daha sıkı incelenir; bu bilinçli bir tercihtir.
+Hata raporları, güvenlik bulguları ve pull request'ler memnuniyetle karşılanır. [CONTRIBUTING.md](CONTRIBUTING.md) ile başlayın. Purge'ün neleri silebileceğini değiştiren katkılar ek incelemeden geçer. Bu bilinçli bir tercihtir.
 
 ## Lisans
 
