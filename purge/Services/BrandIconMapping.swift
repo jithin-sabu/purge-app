@@ -133,6 +133,7 @@ enum BrandIconMapping {
         "android-system-images": "androidstudio",
         "old-figma-profiles": "figma",
         "orphaned-git-worktree": "git",
+        "finished-git-worktree": "git",
         // Tools with a glyph in the bundle that their rows did not use.
         "bun-cache": "bun",
         "deno-cache": "deno",
@@ -333,6 +334,10 @@ enum BrandIconMapping {
         // Each Xcode build folder row's key is its label, with the folder's path (#480).
         if XcodeBuildFolderScanPolicy.folderPath(inLabel: key) != nil {
             return "xcode"
+        }
+        // The same for each finished worktree's row (#483).
+        if FinishedWorktreeScanPolicy.worktreePath(inLabel: key) != nil {
+            return "git"
         }
         // Each NDK row's key is its label, `Android NDK <version>` (#324).
         if OldToolVersionScanPolicy.ndkVersion(inLabel: key) != nil {

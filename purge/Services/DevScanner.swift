@@ -313,6 +313,22 @@ nonisolated final class DevScanner {
         let deviceListing = DeviceListingOnce.live()
 
         await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                if Task.isCancelled { return }
+                let start = Date()
+                let (tools, jobs) = self.scanWorktreesAndBuildFolders(access: access)
+                ScanPhaseTiming.finish(
+                    "worktree and build folder discovery",
+                    since: start,
+                    detail: "\(tools.count) tools"
+                )
+                for tool in tools {
+                    if Task.isCancelled { return }
+                    continuation.yield(.devToolFound(tool))
+                }
+                await self.runDevToolSizeJobs(jobs, continuation: continuation)
+            }
+
             group.addTask { [toolSizeJobs] in
                 let sizingStart = Date()
                 await self.runDevToolSizeJobs(toolSizeJobs, continuation: continuation)
@@ -1083,7 +1099,6 @@ nonisolated final class DevScanner {
             + Self.oldCLIVersionDefinitions(home: home)
             + OldToolVersionScanPolicy.definitions(home: home)
             + PlaywrightBuildScanPolicy.definitions(home: home, access: access)
-            + XcodeBuildFolderScanPolicy.definitions(home: home, access: access)
             + CoworkVMImageScanPolicy.definitions(home: home.standardizedFileURL.path, context: .current())
         // Agent worktrees are judged by reading the git dir their `.git` file points
         // at, which is usually a repo in Documents or Desktop, and Claude Code's live
@@ -1092,8 +1107,33 @@ nonisolated final class DevScanner {
         if access == .full {
             staticDefinitions += discoverAgentLeftoverDefinitions(home: home)
         }
+        return devTools(from: staticDefinitions, home: home, access: access)
+    }
 
-        let built = staticDefinitions.compactMap { entry -> DevTool? in
+    /// The Xcode build folders outside DerivedData (#480) and the finished
+    /// worktrees (#483), which take the build folders built from them. Found
+    /// in a task of their own: a Mac with a hundred worktrees runs git a few
+    /// hundred times, and the other rows don't wait for that.
+    private func scanWorktreesAndBuildFolders(access: ScanAccess) -> ([DevTool], [DevToolSizeJob]) {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let worktrees = FinishedWorktreeScanPolicy.definitions(
+            home: home,
+            access: access,
+            buildFolders: XcodeBuildFolderScanPolicy.offeredFolders(home: home, access: access)
+        )
+        return devTools(
+            from: XcodeBuildFolderScanPolicy.rows(for: worktrees.otherBuildFolders) + worktrees.worktrees,
+            home: home,
+            access: access
+        )
+    }
+
+    private func devTools(
+        from definitions: [(label: String, paths: [URL])],
+        home: URL,
+        access: ScanAccess
+    ) -> ([DevTool], [DevToolSizeJob]) {
+        let built = definitions.compactMap { entry -> DevTool? in
             let label = entry.label
             let paths = entry.paths
             let existing = paths.filter {
@@ -1120,6 +1160,8 @@ nonisolated final class DevScanner {
                 // last built, read here because it needs the scan's access (#480).
                 safetyInfo: XcodeBuildFolderScanPolicy.folderPath(inLabel: label).map {
                     XcodeBuildFolderScanPolicy.safetyInfo(forFolder: $0, home: home, access: access)
+                } ?? FinishedWorktreeScanPolicy.worktreePath(inLabel: label).map {
+                    FinishedWorktreeScanPolicy.safetyInfo(forWorktree: $0)
                 } ?? safetyInfo(
                     forToolLabel: label,
                     primaryPath: existing.first

@@ -1574,3 +1574,19 @@
 "Built from a folder that's gone" = "مبني من مجلد لم يعد موجودًا";
 "Built from a folder still here" = "مبني من مجلد لا يزال موجودًا";
 "Select %@" = "تحديد %@";
+
+/* Finished worktrees (#483) */
+"Git's entry for %@" = "سجل Git لـ %@";
+"Detached" = "منفصل";
+"already in %@" = "موجود بالفعل في %@";
+"merged into %@ in %@" = "دُمج في %@ في %@";
+"Branch %@" = "الفرع %@";
+"Finished Worktree %@" = "مسار عمل منتهٍ %@";
+"Finished worktrees" = "مسارات العمل المنتهية";
+"%lld worktrees" = "مسارات العمل: %lld";
+"Everything in them is already in the default branch. Their Xcode build folders go with them." = "كل ما فيها موجود بالفعل في الفرع الافتراضي. تُنقل مجلدات بناء Xcode الخاصة بها معها.";
+"Select all finished worktrees" = "تحديد كل مسارات العمل المنتهية";
+"Last built %@" = "آخر بناء: %@";
+"Xcode build folder" = "مجلد بناء Xcode";
+"Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "يُنقل كل مسار عمل إلى سلة المهملات مع سجله في مجلد ‎.git الخاص بالمستودع، فينساه Git. لاستعادته، أعد الاثنين معًا.";
+"Git still lists this worktree. Run git worktree prune in its repository to remove it." = "لا يزال Git يُدرج مسار العمل هذا. شغّل git worktree prune في مستودعه لإزالته.";

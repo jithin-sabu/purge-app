@@ -161,8 +161,9 @@ nonisolated enum AgentWorktreeScanPolicy {
     }
 
     /// The last check before Trash: the path shape, and the repository still not
-    /// listing the folder. Purge never trashes a checkout its repository lists,
-    /// even if the repository took it back after the scan.
+    /// listing the folder. A checkout its repository lists fails here, even if the
+    /// repository took it back after the scan; it can go only as a finished
+    /// worktree (#483), which `FinishedWorktreeScanPolicy` checks before the move.
     static func passesImmediateTrashBoundary(
         _ url: URL,
         home: URL = FileManager.default.homeDirectoryForCurrentUser

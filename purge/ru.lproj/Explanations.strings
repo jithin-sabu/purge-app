@@ -638,3 +638,7 @@
 /* unity-asset-store */
 "Unity Asset Store Downloads" = "Загрузки Unity Asset Store";
 "Asset Store packages Unity downloaded. Imported assets stay in your projects. Download them again from My Assets. A package taken off the store may not return." = "Загрузки Asset Store. Ассеты остаются в проектах. Скачайте их снова в My Assets; снятый с продажи пакет может не вернуться.";
+
+/* finished-git-worktree */
+"Finished Git Worktrees" = "Завершённые рабочие деревья Git";
+"Its commits are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "Его коммиты уже в основной ветке, незакоммиченного нет. Игнорируемые файлы, например .env, уйдут в Корзину вместе с ним.";

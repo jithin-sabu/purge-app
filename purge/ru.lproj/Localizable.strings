@@ -1599,3 +1599,19 @@
 "Built from a folder that's gone" = "Собрано из папки, которой больше нет";
 "Built from a folder still here" = "Собрано из папки, которая ещё есть";
 "Select %@" = "Выбрать: %@";
+
+/* Finished worktrees (#483) */
+"Git's entry for %@" = "Запись Git для %@";
+"Detached" = "Отсоединённый HEAD";
+"already in %@" = "уже в %@";
+"merged into %@ in %@" = "влито в %@ коммитом %@";
+"Branch %@" = "Ветка %@";
+"Finished Worktree %@" = "Завершённое рабочее дерево %@";
+"Finished worktrees" = "Завершённые рабочие деревья";
+"%lld worktrees" = "Рабочих деревьев: %lld";
+"Everything in them is already in the default branch. Their Xcode build folders go with them." = "Всё в них уже есть в основной ветке. Их папки сборки Xcode удаляются вместе с ними.";
+"Select all finished worktrees" = "Выбрать все завершённые рабочие деревья";
+"Last built %@" = "Последняя сборка: %@";
+"Xcode build folder" = "Папка сборки Xcode";
+"Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "Каждое рабочее дерево отправляется в Корзину вместе со своей записью в папке .git репозитория, и Git о нём забывает. Чтобы вернуть его, восстановите оба объекта.";
+"Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git всё ещё показывает это рабочее дерево. Выполните git worktree prune в его репозитории, чтобы убрать его.";

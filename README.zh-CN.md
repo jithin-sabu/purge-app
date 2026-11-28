@@ -83,6 +83,7 @@
 
 - **全局开发工具缓存**：Xcode（Derived Data、Archives、DeviceSupport）、Homebrew、npm、pnpm、Yarn、CocoaPods、Gradle、Dart 和 Flutter 的 pub 缓存、Docker Desktop、VS Code、Cursor、JetBrains、Cargo、Terraform 等
 - **其他位置的 Xcode 构建文件夹**：`xcodebuild -derivedDataPath` 放在 Xcode 自己文件夹之外的构建文件。Purge 靠文件夹里 Xcode 的 `info.plist` 认出它们，从不靠名称。每个文件夹单独一行，标为“先检查”，并写明它是从哪个项目构建的。文件夹顶层有 Xcode 不会创建的东西、正被运行中的程序打开，或有 LaunchAgent 从中启动程序时，Purge 不会动它
+- **已完成的 Git 工作树**：工作已在默认分支中的关联工作树，无论是通过历史记录，还是通过合并或压缩（squash）提交；其中没有未提交或未跟踪的内容，没有上游缺少的提交，其分支上也没有储藏（stash）。每个工作树单独一行，标为“先检查”，并附带从它构建的 Xcode 构建文件夹。已锁定或正被程序使用的工作树不会被动。工作树和它在仓库 `.git` 文件夹中的记录会一起移到废纸篓，Git 就不再记得它；把两者都放回即可恢复
 - **iOS 模拟器**：每个已关闭的模拟器各占一行。正在运行的模拟器也会列出，以便计入它占用的空间，但无法选中
 - **模拟器运行时**：`simctl` 标记为可删除的运行时，每个一行
 - **Xcode 组件**：Xcode 可选的 Metal 工具链（约 900 MB），在完整的 Xcode 列出它已安装时，通过 `xcodebuild -deleteComponent` 移除
@@ -94,7 +95,7 @@
 
 开发项目也会来自你在 **设置 → 要扫描的其他文件夹** 中添加的文件夹和磁盘。在个人文件夹之外找到的项目始终标记为“先检查”，因此“清理安全项目”和定时清理绝不会动它们。在个人文件夹内添加的文件夹沿用通常的规则。没有完全磁盘访问权限时，只会搜索位于个人文件夹中的已添加文件夹。
 
-由 AI 编程工具（Cursor、Codex、Conductor、T3 Code 和 Claude Code）创建的 Git 工作树，只有在其仓库不再列出它们之后，才会出现在 **孤立 Git 工作树（Orphaned Git Worktrees）** 下。Git 仍在使用的工作树无论多旧都不会出现，终端或智能体正在其中工作的工作树同样不会出现。
+由 AI 编程工具（Cursor、Codex、Conductor、T3 Code 和 Claude Code）创建的 Git 工作树，只有在其仓库不再列出它们之后，才会出现在 **孤立 Git 工作树（Orphaned Git Worktrees）** 下。Git 仍列出的工作树无论多旧都不会出现在那里。它可能改为出现在 **已完成的 Git 工作树** 下，但前提是其中的所有内容都已在默认分支中；终端或智能体正在其中工作时，它永远不会出现。
 
 ### 大文件（Large Files）
 

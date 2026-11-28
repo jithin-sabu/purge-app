@@ -37,6 +37,15 @@ struct DeletionConfirmSheet: View {
             .sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
+    /// Finished worktrees (#483), whose git entry goes to the Trash with them.
+    var includesFinishedWorktree: Bool {
+        candidates.contains { FinishedWorktreeScanPolicy.facts(ofWorktree: $0.path.standardizedFileURL.path) != nil }
+    }
+
+    static let finishedWorktreeNote = String(
+        localized: "Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back."
+    )
+
     private var showsElevatedRiskLayout: Bool {
         candidates.contains { $0.safetyInfo.level == .unknown }
     }
@@ -115,6 +124,9 @@ struct DeletionConfirmSheet: View {
                         sectionHeader(level.displayName)
                         if level == .medium {
                             checkFirstNote(count: items.count)
+                            if includesFinishedWorktree {
+                                warningNote(Self.finishedWorktreeNote)
+                            }
                         }
                         ForEach(items) { item in
                             candidateCard(item)
@@ -165,6 +177,9 @@ struct DeletionConfirmSheet: View {
 
                     if !benignCandidates.isEmpty {
                         sectionHeader(String(localized: "Also in this cleanup"))
+                        if includesFinishedWorktree {
+                            warningNote(Self.finishedWorktreeNote)
+                        }
                         ForEach(benignCandidates) { item in
                             candidateCard(item)
                         }

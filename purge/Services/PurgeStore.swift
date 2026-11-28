@@ -6162,11 +6162,19 @@ final class PurgeStore: ObservableObject {
         }
     }
 
+    /// A build folder on a finished worktree's row (#483) is named as a build
+    /// folder, not after the worktree it goes with.
+    private static func finishedWorktreeBuildFolderTitle(_ tool: DevTool, path: String) -> String? {
+        guard let worktree = FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName), path != worktree else { return nil }
+        let name = XcodeBuildFolderScanPolicy.facts(ofFolder: path)?.name ?? URL(fileURLWithPath: path).lastPathComponent
+        return String(localized: "Xcode Build Files in \(name)")
+    }
+
     private func devToolDeletionCandidate(_ tool: DevTool, path: URL) -> DeletionCandidate {
         let key = path.standardizedFileURL.path
         let pathBytes = tool.pathSizeBytesByPath[key] ?? (tool.paths.count == 1 ? tool.sizeBytes : 0)
         return DeletionCandidate(
-            title: tool.safetyInfo.headline,
+            title: Self.finishedWorktreeBuildFolderTitle(tool, path: key) ?? tool.safetyInfo.headline,
             path: path,
             sizeBytes: pathBytes,
             safetyInfo: tool.safetyInfo,
