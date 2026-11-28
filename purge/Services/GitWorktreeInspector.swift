@@ -252,10 +252,10 @@ nonisolated enum GitWorktreeInspector {
         guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
               hasNothingMissingFromUpstream(entry, repository: repository.path),
               let finish = workIsInDefaultBranch(head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion),
-              isClean(entry.path),
-              // Status read the checkout as it is now. If HEAD moved since the
-              // listing, the history check was about another commit.
-              text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"]) == head else { return nil }
+              isClean(entry.path) else { return nil }
+        // Status read the checkout as it is now. If HEAD moved since the
+        // listing, the history check was about another commit.
+        guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"]) == head else { return nil }
         return finish
     }
 
