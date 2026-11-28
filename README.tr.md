@@ -44,7 +44,7 @@
 
 Mac'iniz hiç istemediğiniz dosyalarla dolar: uygulama önbellekleri, günlükler, eski yükleyiciler, derleme klasörleri, simülatörler, unutulmuş indirmeler ve uzun zaman önce sildiğiniz uygulamaların artıkları. Purge bunları bulur ve her birinin ne olduğunu, kaldırılmasının güvenli olup olmadığını sade bir dille anlatır. Sonra güvenli olanları tek tıkla temizler.
 
-Her şey Çöp Sepeti'ne gider ve Purge Çöp Sepeti'ni asla boşaltmaz. Fikrinizi değiştirirseniz geri koyabilirsiniz.
+Dosyalar Çöp Sepeti'ne gider ve Purge Çöp Sepeti'ni asla boşaltmaz, böylece onları geri koyabilirsiniz. Birkaç şey kalıcı olarak silinir. Bunlar [Çöp Sepeti'ne ne gider](#çöp-sepetine-ne-gider) bölümünde listelenir.
 
 ## Kurulum
 
@@ -65,7 +65,7 @@ brew install --cask purge
 <details>
 <summary>İndirmenizi doğrulayın (isteğe bağlı)</summary>
 
-Her sürümde bir `.dmg.sha256` dosyası bulunur. Bu dosyayı `.dmg` ile aynı klasöre indirin ve şunu çalıştırın:
+Her sürümde bir `.dmg.sha256` dosyası bulunur. Bu dosyayı `.dmg` ile aynı klasöre indirin ve denetimi o klasörde çalıştırın. Bu örnekte klasör İndirilenler:
 
 ```bash
 cd ~/Downloads
@@ -188,7 +188,7 @@ Purge'ün silmemesi gereken bir yolu silebileceğini mi fark ettiniz? [SECURITY.
 
 - Purge tamamen Mac'inizde çalışır. Taradığınız veya temizlediğiniz hiçbir şey karşıya yüklenmez.
 - Purge yapay zekâ kullanmaz.
-- Tek ağ isteği günlük güncelleme denetimidir. Bu istek Purge sürümünü gönderir, sizin veya Mac'iniz hakkında hiçbir şey göndermez. Denetimi **Ayarlar → Güncellemeler ve Geçmiş** bölümünden kapatabilirsiniz.
+- Purge yalnızca güncellemeler için internete bağlanır. Günde bir kez denetim yapar ve bir güncellemeyi yüklediğinizde onu indirir. Denetim Purge sürümünü gönderir, sizin veya Mac'iniz hakkında hiçbir şey göndermez. Denetimi **Ayarlar → Güncellemeler ve Geçmiş** bölümünden kapatabilirsiniz.
 
 [Gizlilik hakkında daha fazlası](docs/features.md#privacy) (İngilizce).
 
@@ -231,7 +231,7 @@ Purge menüsünden **Purge'ü Kaldır…** seçeneğini seçin. Purge arka pland
 
 ## Kaynak koddan derleme
 
-macOS 13 veya üstü ve Xcode 26 veya üstü gerekir.
+Xcode 26 veya üstü gerekir. Xcode 26 da macOS 15.6 veya üstünü ister. Derlediğiniz uygulama macOS 13 veya üstünde çalışır.
 
 ```bash
 git clone https://github.com/jithin-sabu/purge-app.git

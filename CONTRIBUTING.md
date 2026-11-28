@@ -72,9 +72,9 @@ The [README](README.md#build-from-source) has the short version. Here is the ful
 
 ### Prerequisites
 
-- macOS 13.0 or later
+- macOS 15.6 or later to build, because Xcode 26 needs it. The app itself runs on macOS 13 or later
 - **Xcode 26 or later** (from the Mac App Store). The project uses Swift 6.2 build settings (default actor isolation and approachable concurrency) and `@concurrent`, which need Xcode 26; earlier versions won't build it
-- [Node.js](https://nodejs.org) 18+ and npm, only needed if you want to regenerate brand icons
+- [Node.js](https://nodejs.org) 18.17 or later, 20.3 or later, or 21 and up, with npm. Only needed if you want to regenerate brand icons, because the `sharp` package needs one of those versions
 
 Dependencies are resolved by Swift Package Manager when you first build. The only one is [Sparkle](https://github.com/sparkle-project/Sparkle), which handles in-app updates.
 

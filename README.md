@@ -44,7 +44,7 @@
 
 Your Mac fills up with files you never asked for: app caches, logs, old installers, build folders, simulators, forgotten downloads and the leftovers of apps you deleted long ago. Purge finds them and tells you in plain language what each one is and whether it's safe to remove. Then it clears the safe ones in one click.
 
-Everything goes to the Trash, and Purge never empties it. If you change your mind, put it back.
+Files go to the Trash, and Purge never empties it, so you can put them back. A few things are deleted permanently, and [What goes to the Trash](#what-goes-to-the-trash) lists them.
 
 ## Installation
 
@@ -65,7 +65,7 @@ brew install --cask purge
 <details>
 <summary>Check your download (optional)</summary>
 
-Each release has a `.dmg.sha256` file. Download it into the same folder as the `.dmg`, then run:
+Each release has a `.dmg.sha256` file. Download it into the same folder as the `.dmg`, then run the check in that folder. This example uses Downloads:
 
 ```bash
 cd ~/Downloads
@@ -188,7 +188,7 @@ Found a path Purge could delete when it shouldn't? Report it privately through [
 
 - Purge runs entirely on your Mac. Nothing you scan or clean is uploaded.
 - Purge doesn't use AI.
-- The only network call is a daily update check. It sends the Purge version and nothing about you or your Mac, and you can turn it off in **Settings → Updates and History**.
+- Purge goes online only for updates. It checks once a day, and downloads an update when you install one. The check sends the Purge version and nothing about you or your Mac, and you can turn it off in **Settings → Updates and History**.
 
 [More about privacy](docs/features.md#privacy).
 
@@ -231,7 +231,7 @@ Choose **Uninstall Purge…** in the Purge menu. Purge turns off everything it r
 
 ## Build from source
 
-You need macOS 13 or later and Xcode 26 or later.
+You need Xcode 26 or later, which needs macOS 15.6 or later. The app you build runs on macOS 13 or later.
 
 ```bash
 git clone https://github.com/jithin-sabu/purge-app.git
