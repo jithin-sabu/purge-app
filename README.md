@@ -42,7 +42,9 @@
 
 ---
 
-Your Mac quietly fills up with cache and junk you never see and never asked for. Purge finds it, marks what is safe, and clears it in one click. Files go to the Trash, so you can put them back.
+Your Mac quietly fills up with cache and junk you never see and never asked for: app caches, logs, old installers, build folders, simulators, forgotten downloads and the leftovers of apps you deleted long ago. Purge finds it, tells you in plain language what each item is and whether it is safe to remove, and clears it in one click.
+
+Files go to the Trash, and Purge never empties the Trash, so you can put anything back until you empty it yourself.
 
 ## Installation
 
@@ -74,63 +76,149 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 </details>
 
-**Full Disk Access is optional.** Without it, Purge scans App Caches and Dev Tools. With it, Purge also finds App Store apps' caches, large files, installed apps and leftovers from deleted apps. Purge asks at the end of the first run, and you can turn it off anytime in System Settings.
+**Full Disk Access is optional.** Without it, Purge scans App Caches and Dev Tools. With it, Purge also finds App Store apps' caches, large files, installed apps and leftovers from deleted apps. Purge asks at the end of the first run. To grant it later, click **Look deeper**, then **Let Purge in**, and turn on Purge's switch in System Settings. You can turn it off again anytime.
 
 ## Features
 
-- **Overview**: see where your disk space went, and move every Safe to Clean item to the Trash at once
-- **App Caches**: app caches, logs, crash reports and leftover macOS installers
-- **Dev Tools**: caches from Xcode, Homebrew, npm, Docker and more, simulators, and build folders like `node_modules` in projects you no longer work on
-- **Large Files**: big files, duplicates, virtual machines and local AI models, with Quick Look before anything goes
-- **App Uninstaller**: removes an app together with its caches, settings and other leftovers
-- **Scheduled cleaning**: clears Safe to Clean items weekly, monthly or on your own schedule
-- **Menu bar, Shortcuts and Finder**: an optional menu bar companion, Shortcuts actions, and Uninstall with Purge in Finder's right-click menu
-- **Five languages**: English, Simplified Chinese, Russian, Turkish and Arabic
+### Overview
 
-Every feature, setting and keyboard shortcut is described in [Purge in detail](docs/features.md).
+- One bar for the whole disk. Used, free and total come straight from the volume, so they match System Settings.
+- A row for each category with its size and share of the disk: App Caches, Dev Tools, Large Files, installed apps and leftovers from deleted apps. Click a row to open its tab.
+- **Everything else** opens a read-only map of the rest of the disk: your own files, space you free in another app (Photos, Mail, the Trash), and what macOS manages.
+- **Clean Safe Items** moves every Safe to Clean item to the Trash after one confirmation.
+- **Hidden in System Data** shows Time Machine local snapshots and, on macOS 27, the Apple Intelligence models, which macOS gives you no switch to remove.
 
-## Screenshots
+### App Caches
 
-<table>
-  <tr>
-    <td><img src="Assets/readme/overview.png" width="360" alt="Overview showing where disk space went" /></td>
-    <td><img src="Assets/readme/dev-tools.png" width="360" alt="Dev Tools with Safe to Clean and Check First labels" /></td>
-  </tr>
-  <tr>
-    <td><img src="Assets/readme/large-files.png" width="360" alt="Large Files with AI models and a duplicate copy" /></td>
-    <td><img src="Assets/readme/uninstaller.png" width="360" alt="App Uninstaller review sheet listing VLC and its leftovers" /></td>
-  </tr>
-</table>
+- Per-app cache folders in `~/Library/Caches` and in sandboxed apps' containers, each with the app's name, icon and a short explanation.
+- System junk: app logs, crash reports, old macOS installers and leftover macOS update files.
+- Big media caches from apps like Premiere Pro and After Effects.
+- When one app keeps caches in several places, they show as one row.
+
+### Dev Tools
+
+- Caches from Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform and more.
+- iOS simulators, simulator runtimes, and Xcode's optional Metal Toolchain.
+- Build folders in projects you no longer work on: `node_modules`, Python virtual environments, Rust `target`, Flutter build output, `Pods` and more, grouped by project. You choose how old a project must be, from 1 month to 2 years. Age counts from the last change anywhere in the project, git activity included, and a project with a terminal or dev server running in it never shows.
+- Git worktrees that AI coding tools left behind, once their repository no longer lists them.
+
+<img src="Assets/readme/dev-tools.png" width="600" alt="Dev Tools listing caches with Safe to Clean and Check First labels" />
+
+### Large Files
+
+- Big files in Documents, Desktop, Downloads, Movies, Music and Pictures, and in any folders or drives you add.
+- Filter by size and by when you last used a file, or by kind: videos, images, archives, documents, virtual machines and more.
+- **Duplicates** finds byte-for-byte copies and suggests which one to keep.
+- **AI Models** lists local models one row per model, from Ollama, LM Studio, the Hugging Face cache, Whisper, GPT4All, Jan, Draw Things and others. For Ollama, the size counts only what deleting the model would actually free.
+- **Keep Only in iCloud** frees the space an iCloud file takes on this Mac and keeps it in iCloud, the same as Finder's Remove Download.
+- Quick Look and Show in Finder from every row. Photos, Music and other app libraries are left alone.
+
+<img src="Assets/readme/large-files.png" width="600" alt="Large Files listing AI models, big downloads and a duplicate copy" />
+
+### App Uninstaller
+
+- Removes an app together with its caches, preferences, containers, saved state, logs and login helpers. Dragging an app to the Trash leaves all of those behind.
+- A review sheet lists every item with its path and size before anything moves. Matching is strict, and anything another installed app still uses is kept back and marked.
+- A running app is asked to quit first, and only gracefully.
+- **Leftovers** finds files from apps you already deleted. **Command-Line Tools** removes tools installed by a script, or through Homebrew, npm, pipx, uv or Cargo.
+- Optional: review an app's leftovers as soon as you delete it, or right-click an app in Finder and choose **Uninstall with Purge**.
+
+<img src="Assets/readme/uninstaller.png" width="600" alt="App Uninstaller review sheet listing VLC and its leftovers" />
+
+### Cleaning on a schedule
+
+- Turn on **Clean automatically** in **Settings → Cleaning** and choose weekly, monthly, every 3 months or your own interval.
+- Only Safe to Clean items are taken, and they go to the Trash. The first time, Purge lists everything it would move and waits for you.
+- Purge reminds you when a clean is due and runs it the next time you open Purge. It never cleans in the background.
+- **Cleaning history** in **Settings → Updates and History** shows every clean, what it moved and how much space it freed.
+
+### Everywhere else
+
+- **Menu bar**: an optional menu bar companion that shows recoverable space and runs a safe clean.
+- **Shortcuts and Spotlight**: Scan for Junk, Clean Safe Junk and Uninstall an App.
+- **Languages**: English, Simplified Chinese, Russian, Turkish and Arabic, following your system language.
+
+Every feature and setting is described in [Purge in detail](docs/features.md).
+
+## Safety labels
+
+Every item Purge shows has a label and a plain-language explanation.
+
+| Label | Meaning |
+| --- | --- |
+| **Safe to Clean** | Only data its app rebuilds by itself, such as a cache or a build folder. |
+| **Check First** | Probably fine to remove, but it could cost you something: a slow rebuild, a download, or a setting. Read the explanation first. |
+
+Clean Safe Items and scheduled cleans take only Safe to Clean items. Folders Purge doesn't recognise are not shown at all.
+
+## What goes to the Trash
+
+Files and folders go to the Trash, and Purge never empties it. A few things can't go to the Trash, so Purge deletes them permanently. It says so wherever you pick them, and never marks them Safe to Clean:
+
+- iOS simulators and simulator runtimes, through Xcode's `simctl`
+- Xcode's Metal Toolchain, which Xcode downloads again when a project needs it
+- Time Machine local snapshots. Purge keeps the newest one and the one from your last backup
+- The Apple Intelligence models on macOS 27, which Purge can download again
+- Command-line tools and Homebrew apps, when you choose to remove them with their package manager
+
+Docker Desktop's folder goes to the Trash. Purge doesn't run `docker system prune`.
 
 ## Security
 
 Purge deletes files, so safety comes first.
 
-- **Trash by default.** Files and folders go to the Trash, and Purge never empties it. A few things are removed for good, and Purge says so where you pick them: iOS simulators and their runtimes, Xcode's Metal Toolchain, Time Machine local snapshots, the Apple Intelligence models, and tools or apps you choose to remove with their package manager. [The full list](docs/features.md#what-goes-to-the-trash-and-what-is-removed-for-good).
+- **Trash by default.** Everything else goes to the Trash, as described above.
 - **Allowlist only.** Purge cleans only places on its safety allowlist and never touches what it doesn't recognise. The [safety page](https://purgemac.com/safety/) lists every one.
-- **Labels you can check.** Every item is marked Safe to Clean or Check First and comes with a plain-language explanation. One-click and scheduled cleans take only Safe to Clean items.
+- **Checked again at delete time.** Right before anything moves, Purge checks each path against its safety rules again, and runs git and lockfile checks on project folders.
 - **Root helper off by default.** A small helper that runs as root, for apps an administrator installed, stays off until you turn it on. Its source is in `PurgeHelper/`.
-- **Private.** Purge runs entirely on your Mac and doesn't use AI. The only network call is a daily update check, which you can turn off.
 - **Open source and signed.** All the deletion logic is in this repo. The app is notarized by Apple, and Purge refuses any update that isn't signed by the developer's key.
 
 Found a path Purge could delete when it shouldn't? Report it privately through [SECURITY.md](SECURITY.md).
 
+## Privacy
+
+- Purge runs entirely on your Mac. Nothing you scan or clean is uploaded.
+- Purge doesn't use AI.
+- The only network call is a daily update check. It sends the Purge version and nothing about you or your Mac, and you can turn it off in **Settings → Updates and History**.
+
+[More about privacy](docs/features.md#privacy).
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| ⌘R | Scan the current tab |
+| ⇧⌘R | Scan Everything |
+| ⌘1 to ⌘5 | Go to Overview, App Caches, Dev Tools, Large Files or App Uninstaller |
+| ⌥⌘1 to ⌥⌘3 | Show All, Safe to Clean or Check First |
+| ⌘F | Search in Large Files and App Uninstaller |
+| ⌘, | Open Settings |
+
 ## FAQ
 
 **Can I undo a clean?**
-Yes, for anything that went to the Trash: put it back from the Trash until you empty it. **Settings → Updates and History → Cleaning history** shows what went where. Items removed for good can't be put back, though Xcode and Purge can download some of them again.
+Yes, for anything that went to the Trash: put it back from the Trash until you empty it. **Settings → Updates and History → Cleaning history** shows what went where. Items deleted permanently can't be put back, though Xcode and Purge can download some of them again.
+
+**Will cleaning break my apps?**
+Safe to Clean items are data an app rebuilds by itself. An app may be a little slower the first time it starts afterwards while it rebuilds its cache. Check First items say what you might lose.
+
+**Why doesn't Purge clean everything it finds?**
+Purge cleans only what it knows is safe. A folder it doesn't recognise could hold settings, keys or your own work, so Purge leaves it alone.
 
 **Does Purge need Full Disk Access?**
 No. Without it you get App Caches and Dev Tools. With it you also get Large Files, the App Uninstaller and leftovers.
 
 **How do I update Purge?**
-Purge checks once a day and shows the release notes before it installs anything. You can let it install updates on its own, or turn the checks off, in **Settings → Updates and History**. With Homebrew, run `brew upgrade --cask purge`. [More about updating](docs/features.md#updating).
-
-**Does Purge send anything off my Mac?**
-Only the update check, which sends the Purge version and nothing about you or your Mac. [More about privacy](docs/features.md#privacy).
+Purge checks once a day and shows the release notes before it installs anything. You can let it install updates on its own, or turn the checks off, in **Settings → Updates and History**. With Homebrew, run `brew upgrade --cask purge`. Your settings, schedule and history are kept either way. [More about updating](docs/features.md#updating).
 
 **How do I uninstall Purge?**
-Choose **Uninstall Purge…** in the Purge menu. Purge turns off everything it runs in the background, then moves itself to the Trash. [More about uninstalling](docs/features.md#uninstalling).
+Choose **Uninstall Purge…** in the Purge menu. Purge turns off everything it runs in the background, then moves itself to the Trash. Your settings and history stay unless you tick the box to trash them too. [More about uninstalling](docs/features.md#uninstalling).
+
+## Requirements
+
+- macOS 13 or later, on Apple silicon or Intel
+- Full Disk Access, optional, for Large Files, the App Uninstaller and leftovers
+- Xcode, optional, for iOS simulators and simulator runtimes. If you deleted Xcode, Purge still finds the simulators it left behind
 
 ## Build from source
 

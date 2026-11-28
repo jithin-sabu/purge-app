@@ -99,19 +99,6 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 كل ميزة وإعداد واختصار لوحة مفاتيح موصوف في صفحة [Purge in detail](docs/features.md) (بالإنجليزية).
 
-## لقطات الشاشة
-
-<table>
-  <tr>
-    <td><img src="Assets/readme/overview.png" width="360" alt="نظرة عامة توضح أين ذهبت مساحة القرص" /></td>
-    <td><img src="Assets/readme/dev-tools.png" width="360" alt="أدوات المطوّرين مع علامتي «آمن للتنظيف» و«افحص أولًا»" /></td>
-  </tr>
-  <tr>
-    <td><img src="Assets/readme/large-files.png" width="360" alt="الملفات الكبيرة مع نماذج ذكاء اصطناعي ونسخة مكررة" /></td>
-    <td><img src="Assets/readme/uninstaller.png" width="360" alt="نافذة إزالة التطبيقات تعرض VLC وبقاياه" /></td>
-  </tr>
-</table>
-
 ## الأمان
 
 يحذف Purge الملفات، لذا يأتي الأمان أولًا.

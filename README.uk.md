@@ -92,19 +92,6 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 Кожну функцію, налаштування й сполучення клавіш описано на сторінці [Purge in detail](docs/features.md) (англійською).
 
-## Знімки екрана
-
-<table>
-  <tr>
-    <td><img src="Assets/readme/overview.png" width="360" alt="Overview: куди поділося місце на диску" /></td>
-    <td><img src="Assets/readme/dev-tools.png" width="360" alt="Dev Tools з мітками Safe to Clean і Check First" /></td>
-  </tr>
-  <tr>
-    <td><img src="Assets/readme/large-files.png" width="360" alt="Large Files з моделями ШІ та дублікатом" /></td>
-    <td><img src="Assets/readme/uninstaller.png" width="360" alt="Вікно App Uninstaller: VLC і його залишки" /></td>
-  </tr>
-</table>
-
 ## Безпека
 
 Purge видаляє файли, тому безпека на першому місці.
