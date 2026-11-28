@@ -102,7 +102,9 @@ A result ending in `OK` means the file is exactly the one that was published.
 - Build folders in projects you no longer work on: `node_modules`, Python virtual environments, Rust `target`, Flutter build output, `Pods` and more, grouped by project. You choose how old a project must be, from 1 month to 2 years. Age counts from the last change anywhere in the project, git activity included, and a project with a terminal or dev server running in it never shows.
 - Git worktrees that AI coding tools left behind, once their repository no longer lists them.
 
-<img src="Assets/readme/dev-tools.png" width="600" alt="Dev Tools listing caches with Safe to Clean and Check First labels" />
+<p align="center">
+  <img src="Assets/readme/dev-tools.png" width="600" alt="Dev Tools listing caches with Safe to Clean and Check First labels" />
+</p>
 
 ### Large Files
 
@@ -113,7 +115,9 @@ A result ending in `OK` means the file is exactly the one that was published.
 - **Keep Only in iCloud** frees the space an iCloud file takes on this Mac and keeps it in iCloud, the same as Finder's Remove Download.
 - Quick Look and Show in Finder from every row. Photos, Music and other app libraries are left alone.
 
-<img src="Assets/readme/large-files.png" width="600" alt="Large Files listing AI models, big downloads and a duplicate copy" />
+<p align="center">
+  <img src="Assets/readme/large-files.png" width="600" alt="Large Files listing AI models, big downloads and a duplicate copy" />
+</p>
 
 ### App Uninstaller
 
@@ -123,7 +127,9 @@ A result ending in `OK` means the file is exactly the one that was published.
 - **Leftovers** finds files from apps you already deleted. **Command-Line Tools** removes tools installed by a script, or through Homebrew, npm, pipx, uv or Cargo.
 - Optional: review an app's leftovers as soon as you delete it, or right-click an app in Finder and choose **Uninstall with Purge**.
 
-<img src="Assets/readme/uninstaller.png" width="600" alt="App Uninstaller review sheet listing VLC and its leftovers" />
+<p align="center">
+  <img src="Assets/readme/uninstaller.png" width="600" alt="App Uninstaller review sheet listing VLC and its leftovers" />
+</p>
 
 ### Cleaning on a schedule
 
