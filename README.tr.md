@@ -89,6 +89,19 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 
 Her özellik, ayar ve klavye kısayolu [Purge in detail](docs/features.md) sayfasında (İngilizce) anlatılır.
 
+## Ekran görüntüleri
+
+<table>
+  <tr>
+    <td><img src="Assets/readme/overview.png" width="360" alt="Disk alanının nereye gittiğini gösteren Genel Bakış" /></td>
+    <td><img src="Assets/readme/dev-tools.png" width="360" alt="&quot;Güvenle Temizlenebilir&quot; ve &quot;Önce Kontrol Et&quot; etiketleriyle Geliştirici Araçları" /></td>
+  </tr>
+  <tr>
+    <td><img src="Assets/readme/large-files.png" width="360" alt="Yapay zekâ modelleri ve bir kopya dosyayla Büyük Dosyalar" /></td>
+    <td><img src="Assets/readme/uninstaller.png" width="360" alt="VLC'yi ve kalıntılarını listeleyen Uygulama Kaldırıcı onay penceresi" /></td>
+  </tr>
+</table>
+
 ## Güvenlik
 
 Purge dosya siler, bu yüzden güvenlik her şeyden önce gelir.

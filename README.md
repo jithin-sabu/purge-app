@@ -89,6 +89,19 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 Every feature, setting and keyboard shortcut is described in [Purge in detail](docs/features.md).
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="Assets/readme/overview.png" width="360" alt="Overview showing where disk space went" /></td>
+    <td><img src="Assets/readme/dev-tools.png" width="360" alt="Dev Tools with Safe to Clean and Check First labels" /></td>
+  </tr>
+  <tr>
+    <td><img src="Assets/readme/large-files.png" width="360" alt="Large Files with AI models and a duplicate copy" /></td>
+    <td><img src="Assets/readme/uninstaller.png" width="360" alt="App Uninstaller review sheet listing VLC and its leftovers" /></td>
+  </tr>
+</table>
+
 ## Security
 
 Purge deletes files, so safety comes first.

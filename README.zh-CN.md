@@ -93,6 +93,19 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 每项功能、设置和键盘快捷键的说明都在 [Purge 详细说明](docs/features.md)（英文）中。
 
+## 截图
+
+<table>
+  <tr>
+    <td><img src="Assets/readme/overview.png" width="360" alt="概览：磁盘空间都去哪了" /></td>
+    <td><img src="Assets/readme/dev-tools.png" width="360" alt="开发工具，带有“可安全清理”和“先检查”标签" /></td>
+  </tr>
+  <tr>
+    <td><img src="Assets/readme/large-files.png" width="360" alt="大文件，含 AI 模型和一份重复文件" /></td>
+    <td><img src="Assets/readme/uninstaller.png" width="360" alt="应用卸载的确认窗口，列出 VLC 及其残留文件" /></td>
+  </tr>
+</table>
+
 ## 安全
 
 Purge 会删除文件，所以安全永远放在第一位。
