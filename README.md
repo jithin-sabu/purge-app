@@ -42,9 +42,9 @@
 
 ---
 
-Your Mac quietly fills up with cache and junk you never see and never asked for: app caches, logs, old installers, build folders, simulators, forgotten downloads and the leftovers of apps you deleted long ago. Purge finds it, tells you in plain language what each item is and whether it is safe to remove, and clears it in one click.
+Your Mac fills up with files you never asked for: app caches, logs, old installers, build folders, simulators, forgotten downloads and the leftovers of apps you deleted long ago. Purge finds them and tells you in plain language what each one is and whether it's safe to remove. Then it clears the safe ones in one click.
 
-Files go to the Trash, and Purge never empties the Trash, so you can put anything back until you empty it yourself.
+Everything goes to the Trash, and Purge never empties it. If you change your mind, put it back.
 
 ## Installation
 
@@ -111,9 +111,10 @@ A result ending in `OK` means the file is exactly the one that was published.
 - Big files in Documents, Desktop, Downloads, Movies, Music and Pictures, and in any folders or drives you add.
 - Filter by size and by when you last used a file, or by kind: videos, images, archives, documents, virtual machines and more.
 - **Duplicates** finds byte-for-byte copies and suggests which one to keep.
-- **AI Models** lists local models one row per model, from Ollama, LM Studio, the Hugging Face cache, Whisper, GPT4All, Jan, Draw Things and others. For Ollama, the size counts only what deleting the model would actually free.
+- **AI Models** lists local models one row per model, from Ollama, LM Studio, the Hugging Face cache, Whisper, GPT4All, Jan, Draw Things and others. For Ollama, the size counts only what deleting the model would free.
 - **Keep Only in iCloud** frees the space an iCloud file takes on this Mac and keeps it in iCloud, the same as Finder's Remove Download.
-- Quick Look and Show in Finder from every row. Photos, Music and other app libraries are left alone.
+- Quick Look and Show in Finder from every row.
+- Photos, Music and other app libraries are left alone.
 
 <p align="center">
   <img src="Assets/readme/large-files.png" width="600" alt="Large Files listing AI models, big downloads and a duplicate copy" />
@@ -121,9 +122,9 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 ### App Uninstaller
 
-- Removes an app together with its caches, preferences, containers, saved state, logs and login helpers. Dragging an app to the Trash leaves all of those behind.
+- Removes an app together with its caches, preferences, containers, saved state, logs and login helpers. Drag an app to the Trash yourself and all of that stays behind.
 - A review sheet lists every item with its path and size before anything moves. Matching is strict, and anything another installed app still uses is kept back and marked.
-- A running app is asked to quit first, and only gracefully.
+- Purge asks a running app to quit and never force-quits it. If the app won't quit, it stays installed.
 - **Leftovers** finds files from apps you already deleted. **Command-Line Tools** removes tools installed by a script, or through Homebrew, npm, pipx, uv or Cargo.
 - Optional: review an app's leftovers as soon as you delete it, or right-click an app in Finder and choose **Uninstall with Purge**.
 
@@ -134,15 +135,15 @@ A result ending in `OK` means the file is exactly the one that was published.
 ### Cleaning on a schedule
 
 - Turn on **Clean automatically** in **Settings → Cleaning** and choose weekly, monthly, every 3 months or your own interval.
-- Only Safe to Clean items are taken, and they go to the Trash. The first time, Purge lists everything it would move and waits for you.
+- Scheduled cleans take only Safe to Clean items, and move them to the Trash. The first time, Purge lists everything it would move and waits for you.
 - Purge reminds you when a clean is due and runs it the next time you open Purge. It never cleans in the background.
 - **Cleaning history** in **Settings → Updates and History** shows every clean, what it moved and how much space it freed.
 
 ### Everywhere else
 
-- **Menu bar**: an optional menu bar companion that shows recoverable space and runs a safe clean.
+- **Menu bar**: an optional icon that shows how much space you can free and runs a safe clean.
 - **Shortcuts and Spotlight**: Scan for Junk, Clean Safe Junk and Uninstall an App.
-- **Languages**: English, Simplified Chinese, Russian, Turkish and Arabic, following your system language.
+- **Languages**: English, Simplified Chinese, Russian, Turkish and Arabic. Purge follows your system language.
 
 Every feature and setting is described in [Purge in detail](docs/features.md).
 
@@ -173,7 +174,7 @@ Docker Desktop's folder goes to the Trash. Purge doesn't run `docker system prun
 
 Purge deletes files, so safety comes first.
 
-- **Trash by default**: Everything else goes to the Trash, as described above.
+- **Trash by default**: Apart from the short list above, everything Purge removes goes to the Trash.
 - **Allowlist only**: Purge cleans only places on its safety allowlist and never touches what it doesn't recognise. The [safety page](https://purgemac.com/safety/) lists every one.
 - **Checked again at delete time**: Right before anything moves, Purge checks each path against its safety rules again, and runs git and lockfile checks on project folders.
 - **Root helper off by default**: A small helper that runs as root, for apps an administrator installed, stays off until you turn it on. Its source is in `PurgeHelper/`.
@@ -203,7 +204,7 @@ Found a path Purge could delete when it shouldn't? Report it privately through [
 ## FAQ
 
 **Can I undo a clean?**
-Yes, for anything that went to the Trash: put it back from the Trash until you empty it. **Settings → Updates and History → Cleaning history** shows what went where. Items deleted permanently can't be put back, though Xcode and Purge can download some of them again.
+Yes, for anything that went to the Trash. Use Put Back in Finder until you empty the Trash. **Settings → Updates and History → Cleaning history** shows what went where. Items deleted permanently can't be put back, though Xcode and Purge can download some of them again.
 
 **Will cleaning break my apps?**
 Safe to Clean items are data an app rebuilds by itself. An app may be a little slower the first time it starts afterwards while it rebuilds its cache. Check First items say what you might lose.
