@@ -1030,6 +1030,15 @@
     "kind": "build"
   },
   {
+    "key": "xcode-build-folder",
+    "display_name": "Xcode Build Files Elsewhere",
+    "tag": "medium",
+    "explanation": "Xcode makes these files again the next time you build the project.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "build"
+  },
+  {
     "key": "swiftpm",
     "display_name": "Swift Package Manager",
     "tag": "safe",
@@ -3420,10 +3429,37 @@
     "kind": "ai"
   },
   {
+    "key": "claude-cowork-vm-image",
+    "display_name": "Claude Cowork VM Disk",
+    "tag": "medium",
+    "explanation": "The disk of Claude's Cowork VM, listed while Claude is quit. Claude rebuilds it from a local copy when Cowork next starts, so it only helps if you rarely use Cowork.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "ai"
+  },
+  {
     "key": "android-ndk-version",
     "display_name": "Android NDK",
     "tag": "medium",
     "explanation": "An older Android NDK. Gradle downloads it again when a project needs it. A build without Gradle may fail until you reinstall it. The newest one stays.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "devices"
+  },
+  {
+    "key": "android-build-tools-version",
+    "display_name": "Android SDK Build-Tools",
+    "tag": "medium",
+    "explanation": "Older Android build tools. Gradle downloads one again when a project needs it, or reinstall it in the SDK Manager. The newest and those your projects name stay.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "devices"
+  },
+  {
+    "key": "android-sdk-platform",
+    "display_name": "Android SDK Platform",
+    "tag": "medium",
+    "explanation": "An older Android SDK platform. Gradle downloads it again when a project needs it, or reinstall it in the SDK Manager. The newest and those your projects name stay.",
     "bundle_ids": [],
     "aliases": [],
     "kind": "devices"
@@ -3649,6 +3685,24 @@
     "display_name": "Firebase Emulators",
     "tag": "safe",
     "explanation": "Emulator files the Firebase CLI downloaded. Safe to delete; the Firebase CLI downloads them again the next time you start the emulators.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "packages"
+  },
+  {
+    "key": "unity-package-cache",
+    "display_name": "Unity Package Cache",
+    "tag": "medium",
+    "explanation": "Packages Unity's Package Manager downloaded. Clean while Unity is closed. Unity downloads them again when a project needs them, which needs a connection.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "packages"
+  },
+  {
+    "key": "unity-asset-store",
+    "display_name": "Unity Asset Store Downloads",
+    "tag": "medium",
+    "explanation": "Asset Store packages Unity downloaded. Imported assets stay in your projects. Download them again from My Assets. A package taken off the store may not return.",
     "bundle_ids": [],
     "aliases": [],
     "kind": "packages"

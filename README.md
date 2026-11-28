@@ -98,6 +98,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 ### Dev Tools
 
 - Caches from Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform and more.
+- Xcode build folders that `xcodebuild -derivedDataPath` put outside Derived Data. Each one is Check First and names the project it was built from.
 - iOS simulators, simulator runtimes, and Xcode's optional Metal Toolchain.
 - Build folders in projects you no longer work on: `node_modules`, Python virtual environments, Rust `target`, Flutter build output, `Pods` and more, grouped by project. You choose how old a project must be, from 1 month to 2 years. Age counts from the last change anywhere in the project, git activity included, and a project with a terminal or dev server running in it never shows.
 - Git worktrees that AI coding tools left behind, once their repository no longer lists them.
@@ -110,6 +111,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 - Big files in Documents, Desktop, Downloads, Movies, Music and Pictures, and in any folders or drives you add.
 - Filter by size and by when you last used a file, or by kind: videos, images, archives, documents, virtual machines and more.
+- Virtual machines from Parallels, UTM, VMware Fusion, VirtualBox and Tart, one row per VM. A VM that is in use stays off the list.
 - **Duplicates** finds byte-for-byte copies and suggests which one to keep.
 - **AI Models** lists local models one row per model, from Ollama, LM Studio, the Hugging Face cache, Whisper, GPT4All, Jan, Draw Things and others. For Ollama, the size counts only what deleting the model would free.
 - **Keep Only in iCloud** frees the space an iCloud file takes on this Mac and keeps it in iCloud, the same as Finder's Remove Download.

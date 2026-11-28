@@ -195,6 +195,8 @@
 "An app manages this library and expects every file in it. Removing parts of it from outside the app can corrupt the library, so Purge only ever shows it." = "Этой библиотекой управляет приложение, и ему нужны все файлы в ней. Удаление части файлов извне может повредить библиотеку, поэтому Purge только показывает её.";
 "An unused leftover Chromium framework in %@. Relaunch the browser to clean versions still loaded; relaunching also removes old ones." = "Неиспользуемый остаток Chromium в %@. Перезапустите браузер: это очистит ещё загруженные версии и удалит старые.";
 "Android NDK %@" = "Android NDK %@";
+"Android SDK Build-Tools %@" = "Android SDK Build-Tools %@";
+"Android SDK Platform %@" = "Android SDK Platform %@";
 "Blocked in Login Items" = "Заблокировано в объектах входа";
 "Node.js %@ (nvm)" = "Node.js %@ (nvm)";
 "Node.js %@ (Vite+)" = "Node.js %@ (Vite+)";
@@ -272,6 +274,7 @@
 "Browser caches" = "Кэши браузеров";
 "Browser caches per profile" = "Кэши браузеров по профилям";
 "Build %@" = "Сборка %@";
+"Build %@. The size leaves out %@ of cache." = "Сборка %@. Размер не включает %@ кэша.";
 "Built in" = "Встроено";
 "Busy right now, so it can't be removed. Scan again in a moment." = "Сейчас занято, удалить нельзя. Просканируйте снова чуть позже.";
 "Buy me a coffee" = "Угостите кофе";
@@ -777,6 +780,8 @@
 "Open System Settings" = "Открыть Системные настройки";
 "Open TV" = "Открыть TV";
 "Open Toolbox" = "Открыть Toolbox";
+"Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "Unity Hub устанавливает сюда редакторы. Удаляйте их в Unity Hub: откройте Installs, затем меню редактора и выберите Uninstall. Если удалить папку в Finder, в Unity Hub останется битая запись.";
+"Open Unity Hub" = "Открыть Unity Hub";
 "Open Trash" = "Открыть Корзину";
 "Open Xcode once to accept its license, then try again." = "Откройте Xcode один раз и примите лицензию, затем повторите попытку.";
 "Open at login" = "Открывать при входе";
@@ -1302,6 +1307,8 @@
 "Virtual machine. Everything inside it goes with it. Remove it in Parallels Desktop so the app's list of virtual machines stays right." = "Виртуальная машина. Всё внутри удаляется вместе с ней. Удалите её в Parallels Desktop, чтобы список виртуальных машин в приложении оставался верным.";
 "Virtual machine. Everything inside it goes with it. Remove it in UTM so the app's list of virtual machines stays right." = "Виртуальная машина. Всё содержимое уйдёт вместе с ней. Удалите её в UTM, чтобы список виртуальных машин в приложении остался верным.";
 "Virtual machine. Everything inside it goes with it. Remove it in VMware Fusion so the app's list of virtual machines stays right." = "Виртуальная машина. Всё внутри удалится вместе с ней. Удалите её в VMware Fusion, чтобы список виртуальных машин в приложении оставался верным.";
+"Virtual machine. Everything inside it goes with it. Remove it in VirtualBox so the app's list of virtual machines stays right." = "Виртуальная машина. Всё внутри удалится вместе с ней. Удалите её в VirtualBox, чтобы список виртуальных машин в приложении оставался верным.";
+"Virtual machine. Everything inside it goes with it. Tart lists only the virtual machines in its folder, so moving it to the Trash keeps that list right, as tart delete does." = "Виртуальная машина. Всё внутри удалится вместе с ней. Tart показывает только виртуальные машины из своей папки, поэтому перенос в Корзину сохраняет его список верным, как и tart delete.";
 "Visual Intelligence, Photos Clean Up and Spatial Photos" = "Visual Intelligence, «Очистка» в «Фото» и пространственные фото";
 "Vite cache" = "Кэш Vite";
 "Waiting for %@" = "Ожидание «%@»";
@@ -1575,3 +1582,20 @@
 "Double-click it, then click Install." = "Дважды нажмите на него, затем нажмите «Установить».";
 "Confirm with Install, and your password if asked." = "Подтвердите кнопкой «Установить» и паролем, если его спросят.";
 "Select it, click the minus button, then Remove." = "Выберите его, нажмите кнопку «минус», затем «Удалить».";
+"Language" = "Язык";
+"System default" = "Как в системе";
+"Changes the language of Purge only. It's the same setting as Purge's entry under Language & Region > Applications in System Settings. Purge's layout runs right to left for Arabic only when your Mac itself uses Arabic." = "Меняет язык только для Purge. Это та же настройка, что и строка Purge в разделе «Язык и регион» > «Приложения» Системных настроек. Интерфейс Purge отражается справа налево для арабского, только когда арабский выбран языком самого Mac.";
+"Relaunch Purge to switch to %@." = "Перезапустите Purge, чтобы переключиться на %@.";
+"Relaunch Now" = "Перезапустить";
+"Xcode Build Files in %@" = "Файлы сборки Xcode в %@";
+"Built from %@ on %@." = "Собрано из %@, дата: %@.";
+"Built from %@." = "Собрано из %@.";
+"That folder is no longer on this Mac." = "Этой папки больше нет на этом Mac.";
+"Xcode build folders" = "Папки сборки Xcode";
+"Built outside Xcode's own folder. %@" = "Вне папки самого Xcode. %@";
+"Select all Xcode build folders" = "Выбрать все папки сборки Xcode";
+"Show folders" = "Показать папки";
+"Hide folders" = "Скрыть папки";
+"Built from a folder that's gone" = "Собрано из папки, которой больше нет";
+"Built from a folder still here" = "Собрано из папки, которая ещё есть";
+"Select %@" = "Выбрать: %@";

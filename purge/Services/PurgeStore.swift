@@ -1031,6 +1031,22 @@ final class PurgeStore: ObservableObject {
         isDeleting || isManualCleaningInProgress
     }
 
+    /// `true` while any scan or measurement runs, in the queue or beside it.
+    /// Relaunch Now in Settings waits for it, because quitting throws the work
+    /// away (#465). `isScanningAll` alone missed Large Files and the others.
+    var isAnyScanRunning: Bool {
+        scanQueue.isRunning
+            || isScanningAll
+            || isScanningGeneral
+            || isScanningDeveloper
+            || isScanningProjects
+            || isScanningLargeFiles
+            || isScanningInstalledApps
+            || isScanningOrphans
+            || isScanningCommandLineTools
+            || isMeasuringEverythingElse
+    }
+
     /// `true` while a review sheet, confirmation, clean, or its summary owns the
     /// window. `ContentView` can present only one of these at a time, so an
     /// unprompted review waits until this clears.
@@ -3053,9 +3069,9 @@ final class PurgeStore: ObservableObject {
     /// True once every listed app has a measured total, so the size sort can use
     /// the totals without reshuffling tiles while measurement is still in flight.
     var hasMeasuredAllRemovableTotals: Bool {
-        let ids = Set(installedApps.map(\.id))
-        guard !ids.isEmpty else { return false }
-        return ids.isSubset(of: removableBytesByAppID.keys)
+        // No set built per call: views ask this many times per render (#457).
+        guard !installedApps.isEmpty else { return false }
+        return installedApps.allSatisfy { removableBytesByAppID[$0.id] != nil }
     }
 
     /// Every app found has its full total, or there were none to measure. Stop can
@@ -6183,7 +6199,7 @@ final class PurgeStore: ObservableObject {
             sizeBytes: runtime.sizeBytes,
             safetyInfo: runtime.safetyInfo,
             reinstallCommand: nil,
-            subtitle: String(localized: "Build \(runtime.build)"),
+            subtitle: runtime.detailCaption,
             reinstallSafety: .notApplicable,
             gitStatus: .clean,
             simulatorRuntime: SimulatorRuntimeHandle(imageID: runtime.id, build: runtime.build)

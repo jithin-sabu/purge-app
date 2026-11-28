@@ -88,11 +88,14 @@ nonisolated final class DevScanner {
         "Dart Analysis Cache": "dart-analysis-cache",
         "Hermes Agent Cache": "hermes-agent-cache",
         "opencode Cache": "opencode-cache",
+        CoworkVMImageScanPolicy.label: CoworkVMImageScanPolicy.explanationKey,
         "Antigravity Browser Cache": "antigravity-browser-cache",
         "Bun Cache": "bun-cache",
         "nvm Download Cache": "nvm-download-cache",
         "giget Template Cache": "giget-cache",
         "Firebase Emulators": "firebase-emulators",
+        "Unity Package Cache": "unity-package-cache",
+        "Unity Asset Store Downloads": "unity-asset-store",
         "Gradle Logs and Temp Files": "gradle-leftovers",
         "Clang Module Cache": "clang-module-cache",
         "VS Code Old Workspace Data": "orphaned-editor-workspace-storage",
@@ -115,6 +118,33 @@ nonisolated final class DevScanner {
             return SafetyInfo(
                 level: base.level,
                 headline: String(localized: "Android NDK \(version)"),
+                explanation: base.explanation,
+                recoverySteps: base.recoverySteps,
+                reinstallCommand: base.reinstallCommand
+            )
+        }
+        // One row per build-tools and platform version, named like the NDK rows (#467).
+        if let version = AndroidSDKVersionPolicy.buildToolsVersion(inLabel: toolLabel) {
+            let base = SafetyInfo.fromExplanationDatabase(
+                key: AndroidSDKVersionPolicy.buildToolsExplanationKey,
+                friendlyFallback: toolLabel
+            )
+            return SafetyInfo(
+                level: base.level,
+                headline: String(localized: "Android SDK Build-Tools \(version)"),
+                explanation: base.explanation,
+                recoverySteps: base.recoverySteps,
+                reinstallCommand: base.reinstallCommand
+            )
+        }
+        if let level = AndroidSDKVersionPolicy.platformLevel(inLabel: toolLabel) {
+            let base = SafetyInfo.fromExplanationDatabase(
+                key: AndroidSDKVersionPolicy.platformExplanationKey,
+                friendlyFallback: toolLabel
+            )
+            return SafetyInfo(
+                level: base.level,
+                headline: String(localized: "Android SDK Platform \(level)"),
                 explanation: base.explanation,
                 recoverySteps: base.recoverySteps,
                 reinstallCommand: base.reinstallCommand
@@ -405,7 +435,7 @@ nonisolated final class DevScanner {
         // failed read is "unknown" and leaves every older-format one out (#165).
         let downloadBuilds = SimulatorRuntime.downloads().map { Set($0.map(\.build)) }
 
-        return SimulatorRuntime.parseRuntimeList(
+        let runtimes = SimulatorRuntime.parseRuntimeList(
             listing.stdout,
             deviceCountsByRuntimeIdentifier: deviceCounts,
             xcodeRuntimeBuilds: xcodeBuilds,
@@ -415,6 +445,13 @@ nonisolated final class DevScanner {
         )
         .filter { $0.safetyInfo.level.canSurfaceInScanResults }
         .filter { !ExcludedSimulatorRuntimesStore.isExcluded($0) }
+
+        // Each runtime's dyld cache, which `simctl` leaves out of its size (#473).
+        // Shown beside the size only, never counted in it, and never a delete
+        // candidate. Whether `simctl runtime delete` removes the folder is not
+        // yet confirmed by a live delete.
+        let dyldCaches = SimulatorRuntime.dyldCacheSizes(for: runtimes)
+        return runtimes.map { $0.withDyldCache(dyldCaches[$0.id]) }
     }
 
     // MARK: - Xcode components
@@ -719,8 +756,15 @@ nonisolated final class DevScanner {
     /// Folders claimed by name although no row lists them whole. The JetBrains and
     /// Playwright rows list entries inside their folders, so each folder is
     /// claimed here to keep App Caches off it. Reads nothing.
+    ///
+    /// `~/Library/Caches/Unity` holds Unity 6's package cache, which the Unity
+    /// Package Cache row lists as `upm` (#474). Claimed so App Caches never lists
+    /// the folder around it, should it ever get an entry of its own.
     nonisolated static func claimedRoots(home: URL) -> [URL] {
-        [home.appendingPathComponent("Library/Caches/JetBrains", isDirectory: true)]
+        [
+            home.appendingPathComponent("Library/Caches/JetBrains", isDirectory: true),
+            home.appendingPathComponent("Library/Caches/Unity", isDirectory: true),
+        ]
             + PlaywrightBuildScanPolicy.roots.map { home.appendingPathComponent($0, isDirectory: true) }
     }
 
@@ -741,6 +785,23 @@ nonisolated final class DevScanner {
             paths.append(version.appendingPathComponent("cache", isDirectory: true))
         }
         return paths
+    }
+
+    /// Each Asset Store download folder in `~/Library/Unity`, such as
+    /// `Asset Store-5.x` (#474). The policy allows the same names, and nothing
+    /// else in the folder. Only a real folder: a file or a link with one of
+    /// these names is not Unity's and is left alone.
+    nonisolated static func unityAssetStorePaths(home: URL) -> [URL] {
+        let unity = home.appendingPathComponent(DeletionSafetyPolicy.unityFolderRelative, isDirectory: true)
+        // Listing follows a link, so a `~/Library/Unity` linked into Documents is skipped.
+        guard ProtectedLocations.isReadable(unity, access: .limited, home: home) else { return [] }
+        // Built from the names, so each path keeps the spelling of `home`.
+        return ((try? FileManager.default.contentsOfDirectory(atPath: unity.path)) ?? [])
+            .filter(DeletionSafetyPolicy.isUnityAssetStoreFolderName)
+            .sorted()
+            .map { unity.appendingPathComponent($0, isDirectory: true) }
+            // `isDirectoryKey` reads the entry itself and does not follow a link.
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
     }
 
     /// Each `~/.gradle/daemon/<version>` folder and `~/.gradle/.tmp`. Which of them
@@ -877,6 +938,17 @@ nonisolated final class DevScanner {
             ("nvm Download Cache", [home.appendingPathComponent(".nvm/.cache", isDirectory: true)]),
             ("giget Template Cache", [home.appendingPathComponent(".cache/giget", isDirectory: true)]),
             ("Firebase Emulators", [home.appendingPathComponent(".cache/firebase/emulators", isDirectory: true)]),
+            // Check First (#474): a project whose `Library` folder is gone fetches its
+            // packages again, which needs a connection. Editors up to 2023.2 keep the
+            // cache in `~/Library/Unity/cache`, Unity 6 in `~/Library/Caches/Unity/upm`.
+            // A cache moved with `UPM_CACHE_ROOT` or Preferences is not listed.
+            ("Unity Package Cache", [
+                home.appendingPathComponent("Library/Unity/cache", isDirectory: true),
+                home.appendingPathComponent("Library/Caches/Unity/upm", isDirectory: true)
+            ]),
+            // Check First: these download again only from My Assets, with the Unity
+            // account. Nothing else in `~/Library/Unity` is listed.
+            ("Unity Asset Store Downloads", unityAssetStorePaths(home: home)),
             // In the per-user cache folder under /var/folders, not the home folder.
             ("Clang Module Cache", DeletionSafetyPolicy.clangModuleCachePaths.prefix(1).map {
                 URL(fileURLWithPath: $0, isDirectory: true)
@@ -1011,6 +1083,8 @@ nonisolated final class DevScanner {
             + Self.oldCLIVersionDefinitions(home: home)
             + OldToolVersionScanPolicy.definitions(home: home)
             + PlaywrightBuildScanPolicy.definitions(home: home, access: access)
+            + XcodeBuildFolderScanPolicy.definitions(home: home, access: access)
+            + CoworkVMImageScanPolicy.definitions(home: home.standardizedFileURL.path, context: .current())
         // Agent worktrees are judged by reading the git dir their `.git` file points
         // at, which is usually a repo in Documents or Desktop, and Claude Code's live
         // inside those projects. A limited scan cannot look there without a prompt,
@@ -1042,7 +1116,11 @@ nonisolated final class DevScanner {
                 lastModified: .distantPast,
                 isSelected: false,
                 isDetected: true,
-                safetyInfo: safetyInfo(
+                // An Xcode build folder's row names its project and when it was
+                // last built, read here because it needs the scan's access (#480).
+                safetyInfo: XcodeBuildFolderScanPolicy.folderPath(inLabel: label).map {
+                    XcodeBuildFolderScanPolicy.safetyInfo(forFolder: $0, home: home, access: access)
+                } ?? safetyInfo(
                     forToolLabel: label,
                     primaryPath: existing.first
                 ),
@@ -1326,6 +1404,14 @@ nonisolated final class DevScanner {
             }
             PyenvPythonVersionPolicy.ledger.record(
                 PyenvPythonVersionPolicy.recordedFiles(inProjectRoots: discoveredRoots.map(\.0), mayRead: mayRead),
+                home: home.standardizedFileURL.path,
+                fullAccess: access == .full,
+                mayRead: mayRead
+            )
+            // The Gradle build files of the Android projects this walk found keep
+            // the build-tools and platform versions they name (#467).
+            AndroidSDKVersionPolicy.ledger.record(
+                AndroidSDKVersionPolicy.gradleFiles(inProjectRoots: discoveredRoots, mayRead: mayRead),
                 home: home.standardizedFileURL.path,
                 fullAccess: access == .full,
                 mayRead: mayRead

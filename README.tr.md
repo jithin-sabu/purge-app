@@ -98,6 +98,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 ### Geliştirici Araçları
 
 - Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform ve diğerlerinin önbellekleri.
+- `xcodebuild -derivedDataPath` komutunun Derived Data dışına koyduğu Xcode derleme klasörleri. Her biri "Önce Kontrol Et" olarak işaretlenir ve hangi projeden derlendiğini gösterir.
 - iOS simülatörleri, simülatör çalışma zamanları ve Xcode'un isteğe bağlı Metal Araç Zinciri.
 - Artık üzerinde çalışmadığınız projelerdeki derleme klasörleri: `node_modules`, Python sanal ortamları, Rust `target`, Flutter derleme çıktısı, `Pods` ve diğerleri. Bunlar projeye göre gruplanır. Bir projenin ne kadar eski olması gerektiğini 1 aydan 2 yıla kadar siz seçersiniz. Yaş, git etkinliği dahil projenin herhangi bir yerindeki son değişiklikten itibaren sayılır. İçinde terminal veya geliştirme sunucusu çalışan bir proje hiç gösterilmez.
 - Yapay zekâ kodlama araçlarının geride bıraktığı git worktree'leri. Bunlar, ait oldukları depo artık onları listelemediğinde gösterilir.
@@ -110,6 +111,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 
 - Belgeler, Masaüstü, İndirilenler, Filmler, Müzik ve Resimler klasörlerindeki ve eklediğiniz klasör ya da sürücülerdeki büyük dosyalar.
 - Boyuta ve bir dosyayı en son ne zaman kullandığınıza ya da türe göre filtreleyin: videolar, görseller, arşivler, belgeler, sanal makineler ve diğerleri.
+- Parallels, UTM, VMware Fusion, VirtualBox ve Tart sanal makineleri, her biri tek satır. Kullanımdaki bir sanal makine listede görünmez.
 - **Kopyalar**, bayt bayt aynı olan kopyaları bulur ve hangisinin saklanacağını önerir.
 - **Yapay Zekâ Modelleri**, Ollama, LM Studio, Hugging Face önbelleği, Whisper, GPT4All, Jan, Draw Things ve diğerlerindeki yerel modelleri her model için bir satır olacak şekilde listeler. Ollama'da boyut, yalnızca modeli silmenin boşaltacağı alanı sayar.
 - **Yalnızca iCloud'da Tut**, bir iCloud dosyasının bu Mac'te kapladığı alanı boşaltır ve dosyayı iCloud'da tutar. Finder'daki İndirileni Kaldır komutuyla aynı işi yapar.

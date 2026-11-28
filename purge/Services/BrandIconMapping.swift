@@ -129,6 +129,7 @@ enum BrandIconMapping {
         "cursor-agent-install-leftovers": "cursor",
         "vite-plus-node-install-leftovers": "vite",
         "claude-code-downloads": "anthropic",
+        "claude-cowork-vm-image": "anthropic",
         "android-system-images": "androidstudio",
         "old-figma-profiles": "figma",
         "orphaned-git-worktree": "git",
@@ -197,6 +198,8 @@ enum BrandIconMapping {
         "screenflow": "ScreenFlow",
         "bartender": "Bartender 5",
         "lungo": "Lungo",
+        "unity-package-cache": "Unity Hub",
+        "unity-asset-store": "Unity Hub",
         "granola": "Granola",
         "yab": "Yab",
     ]
@@ -327,8 +330,17 @@ enum BrandIconMapping {
         if let slug = devToolDefinitionKeyToSlug[lower] ?? devToolDefinitionKeyToSlug[key] {
             return slug
         }
+        // Each Xcode build folder row's key is its label, with the folder's path (#480).
+        if XcodeBuildFolderScanPolicy.folderPath(inLabel: key) != nil {
+            return "xcode"
+        }
         // Each NDK row's key is its label, `Android NDK <version>` (#324).
         if OldToolVersionScanPolicy.ndkVersion(inLabel: key) != nil {
+            return "androidstudio"
+        }
+        // The same for build-tools and platform rows (#467).
+        if AndroidSDKVersionPolicy.buildToolsVersion(inLabel: key) != nil
+            || AndroidSDKVersionPolicy.platformLevel(inLabel: key) != nil {
             return "androidstudio"
         }
         // Each nvm Node row's key is its label, `nvm Node.js <version>` (#400).

@@ -16,11 +16,14 @@ on:
       - purge/Services/RustupToolchainPolicy.swift
       - purge/Services/UvPythonVersionPolicy.swift
       - purge/Services/PyenvPythonVersionPolicy.swift
+      - purge/Services/AndroidSDKVersionPolicy.swift
+      - purge/Services/CoworkVMImageScanPolicy.swift
       - purge/Services/CacheDiscoveryPaths.swift
       - purge/Services/EditorWorkspaceStoragePolicy.swift
       - purge/Services/CursorAgentLeftoverScanPolicy.swift
       - purge/Services/AgentWorktreeScanPolicy.swift
       - purge/Services/GoModuleCacheScanPolicy.swift
+      - purge/Services/XcodeBuildFolderScanPolicy.swift
       - purge/PrivilegedHelper/MacOSInstallLeftovers.swift
       - purge/Resources/explanations.json
       - purge/Models/ProjectArtifactCatalog.swift
@@ -36,11 +39,14 @@ on:
       - purge/Services/RustupToolchainPolicy.swift
       - purge/Services/UvPythonVersionPolicy.swift
       - purge/Services/PyenvPythonVersionPolicy.swift
+      - purge/Services/AndroidSDKVersionPolicy.swift
+      - purge/Services/CoworkVMImageScanPolicy.swift
       - purge/Services/CacheDiscoveryPaths.swift
       - purge/Services/EditorWorkspaceStoragePolicy.swift
       - purge/Services/CursorAgentLeftoverScanPolicy.swift
       - purge/Services/AgentWorktreeScanPolicy.swift
       - purge/Services/GoModuleCacheScanPolicy.swift
+      - purge/Services/XcodeBuildFolderScanPolicy.swift
       - purge/PrivilegedHelper/MacOSInstallLeftovers.swift
       - purge/Resources/explanations.json
       - purge/Models/ProjectArtifactCatalog.swift

@@ -102,6 +102,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 ### 开发工具
 
 - Xcode（Derived Data、Archives、Device Support）、Homebrew、npm、pnpm、Yarn、CocoaPods、Gradle、Flutter、Docker Desktop、VS Code、Cursor、JetBrains、Cargo、Terraform 等工具的缓存。
+- `xcodebuild -derivedDataPath` 放在 Derived Data 以外的 Xcode 构建文件夹。每个都标为“先检查”，并写明它来自哪个项目。
 - iOS 模拟器、模拟器运行时，以及 Xcode 的可选组件 Metal 工具链。
 - 你已不再开发的项目中的构建文件夹：`node_modules`、Python 虚拟环境、Rust 的 `target`、Flutter 构建输出、`Pods` 等，按项目分组。项目要闲置多久才显示由你决定，从 1 个月到 2 年不等。闲置时间从项目中任意位置的最后一次改动算起，包括 git 活动。如果项目中正运行着终端或开发服务器，它就不会显示。
 - AI 编程工具留下、所属仓库已不再列出的 git worktree。
@@ -114,6 +115,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 - 文稿、桌面、下载、影片、音乐和图片中的大文件，以及你添加的任何文件夹或磁盘中的大文件。
 - 可以按大小和上次使用时间筛选，也可以按类型筛选：视频、图片、压缩文件、文稿、虚拟机等。
+- Parallels、UTM、VMware Fusion、VirtualBox 和 Tart 的虚拟机，每台一行。正在使用的虚拟机不会出现在列表中。
 - **重复文件** 会找出逐字节相同的副本，并建议保留哪一份。
 - **AI 模型** 按每个模型一行列出本地模型，来源包括 Ollama、LM Studio、Hugging Face 缓存、Whisper、GPT4All、Jan、Draw Things 等。对于 Ollama，显示的大小只计算删除该模型后实际能释放的空间。
 - **只在 iCloud 中保留** 会释放 iCloud 文件在这台 Mac 上占用的空间，文件仍保留在 iCloud 中，效果与访达的“移除下载”相同。

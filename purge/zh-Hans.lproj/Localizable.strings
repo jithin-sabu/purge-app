@@ -90,6 +90,8 @@
 "All" = "全部";
 "All detected projects appear in Developer Projects regardless of when they were last used, except ones in use right now. Projects worked on in the last 6 months are marked Check First, so Clean Safe Items and scheduled cleans skip them." = "“开发项目”会显示所有检测到的项目，不限上次使用时间，但正在使用的项目除外。过去 6 个月内使用过的项目会标记为“先检查”，“清理安全项目”和定时清理都会跳过它们。";
 "Android NDK %@" = "Android NDK %@";
+"Android SDK Build-Tools %@" = "Android SDK Build-Tools %@";
+"Android SDK Platform %@" = "Android SDK Platform %@";
 "Node.js %@ (nvm)" = "Node.js %@ (nvm)";
 "Node.js %@ (Vite+)" = "Node.js %@ (Vite+)";
 "Not Now" = "暂时不用";
@@ -717,6 +719,8 @@
 "Virtual machine. Everything inside it goes with it. Remove it in Parallels Desktop so the app's list of virtual machines stays right." = "虚拟机。其中的所有内容会一并移除。请在 Parallels Desktop 中移除，以免应用里的虚拟机列表出错。";
 "Virtual machine. Everything inside it goes with it. Remove it in UTM so the app's list of virtual machines stays right." = "虚拟机。其中的所有内容会一并移除。请在 UTM 中移除，以免应用里的虚拟机列表出错。";
 "Virtual machine. Everything inside it goes with it. Remove it in VMware Fusion so the app's list of virtual machines stays right." = "虚拟机。其中的所有内容会一并移除。请在 VMware Fusion 中移除，以免应用里的虚拟机列表出错。";
+"Virtual machine. Everything inside it goes with it. Remove it in VirtualBox so the app's list of virtual machines stays right." = "虚拟机。其中的所有内容会一并移除。请在 VirtualBox 中移除，以免应用里的虚拟机列表出错。";
+"Virtual machine. Everything inside it goes with it. Tart lists only the virtual machines in its folder, so moving it to the Trash keeps that list right, as tart delete does." = "虚拟机。其中的所有内容会一并移除。Tart 只列出其文件夹中的虚拟机，所以移到废纸篓后它的列表仍然正确，与 tart delete 的效果相同。";
 "Virtual Machines" = "虚拟机";
 "Vite cache" = "Vite 缓存";
 "Waiting for App Caches and Dev Tools to finish scanning" = "等待应用缓存和开发工具扫描完成";
@@ -867,6 +871,7 @@
 ", syncs with iCloud" = "，与 iCloud 同步";
 "1 simulator uses it. %@" = "有 1 个模拟器在使用它。%@";
 "Build %@" = "构建版本 %@";
+"Build %@. The size leaves out %@ of cache." = "构建版本 %@。大小未计入 %@ 缓存。";
 "Choose an app to uninstall" = "请选择要卸载的应用";
 "Choose one app" = "请只选择一个应用";
 "Clean items marked Not Sure?" = "要清理标记为“无法确定”的项目吗？";
@@ -1086,6 +1091,8 @@
 "Open Steam" = "打开 Steam";
 "Toolbox keeps every version of each IDE it installed. Remove old versions in Toolbox under Settings." = "Toolbox 保留它安装的每个 IDE 的每个版本。可在 Toolbox 的“设置”中移除旧版本。";
 "Open Toolbox" = "打开 Toolbox";
+"Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "Unity Hub 将编辑器安装在这里。请在 Unity Hub 中移除：前往“Installs”，打开该编辑器的菜单并选择“Uninstall”。在访达中删除该文件夹会在 Unity Hub 中留下失效的条目。";
+"Open Unity Hub" = "打开 Unity Hub";
 "itch installs games here. Uninstall one from its page in the itch app." = "itch 把游戏安装在这里。可在 itch 应用中该游戏的页面上卸载。";
 "Open itch" = "打开 itch";
 "Mail keeps a copy of every message and attachment here. Mail > Settings > Accounts lets you download only recent attachments, and Mailbox > Erase Junk Mail and Erase Deleted Items free space." = "邮件会在这里保存每封邮件和附件的副本。在“邮件”>“设置”>“帐户”中可以只下载最近的附件；“邮箱”>“抹掉垃圾邮件”和“抹掉已删除的项目”可释放空间。";
@@ -1616,3 +1623,20 @@
 "Double-click it, then click Install." = "双击它，然后点按“安装”。";
 "Confirm with Install, and your password if asked." = "点按“安装”确认，如有要求请输入密码。";
 "Select it, click the minus button, then Remove." = "选择它，点按减号按钮，然后点按“移除”。";
+"Language" = "语言";
+"System default" = "跟随系统";
+"Changes the language of Purge only. It's the same setting as Purge's entry under Language & Region > Applications in System Settings. Purge's layout runs right to left for Arabic only when your Mac itself uses Arabic." = "仅更改 Purge 的语言。这与系统设置中“语言与地区”>“应用程序”下 Purge 的设置相同。只有当 Mac 本身使用阿拉伯语时，Purge 的界面才会为阿拉伯语从右向左排列。";
+"Relaunch Purge to switch to %@." = "重新启动 Purge 以切换到%@。";
+"Relaunch Now" = "立即重新启动";
+"Xcode Build Files in %@" = "%@ 中的 Xcode 构建文件";
+"Built from %@ on %@." = "由 %@ 构建于 %@。";
+"Built from %@." = "由 %@ 构建。";
+"That folder is no longer on this Mac." = "该文件夹已不在这台 Mac 上。";
+"Xcode build folders" = "Xcode 构建文件夹";
+"Built outside Xcode's own folder. %@" = "位于 Xcode 自己的文件夹之外。%@";
+"Select all Xcode build folders" = "选择所有 Xcode 构建文件夹";
+"Show folders" = "显示文件夹";
+"Hide folders" = "隐藏文件夹";
+"Built from a folder that's gone" = "构建自已删除的文件夹";
+"Built from a folder still here" = "构建自仍存在的文件夹";
+"Select %@" = "选择%@";
