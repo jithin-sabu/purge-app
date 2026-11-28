@@ -641,4 +641,4 @@
 
 /* finished-git-worktree */
 "Finished Git Worktrees" = "Завершённые рабочие деревья Git";
-"Its commits are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "Его коммиты уже в основной ветке, незакоммиченного нет. Игнорируемые файлы, например .env, уйдут в Корзину вместе с ним.";
+"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "Его изменения уже в основной ветке, всё закоммичено. Игнорируемые файлы, например .env, уйдут в Корзину вместе с ним.";

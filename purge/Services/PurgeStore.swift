@@ -1713,7 +1713,7 @@ final class PurgeStore: ObservableObject {
             xcodeComponent: xcodeComponentsByPath()[key]
         )
         switch outcome {
-        case .deleted(let bytes, let movedToTrash, let remaining, let keptRuntimeDownloads):
+        case .deleted(let bytes, let movedToTrash, let remaining, let keptRuntimeDownloads, let worktreeEntryKept):
             resolveRetriedFailure(
                 item: item,
                 bytes: bytes,
@@ -1723,6 +1723,11 @@ final class PurgeStore: ObservableObject {
             )
             for kept in keptRuntimeDownloads {
                 session.addNote(kept.note)
+            }
+            // The worktree went but git still lists it (#483). The first clean
+            // shows this as a skipped item; a retry has only its notes.
+            if worktreeEntryKept {
+                session.addNote(String(localized: "Git still lists this worktree. Run git worktree prune in its repository to remove it."))
             }
             return bytes
         case .alreadyGone:

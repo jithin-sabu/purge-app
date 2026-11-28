@@ -1268,4 +1268,4 @@
 
 /* finished-git-worktree */
 "Finished Git Worktrees" = "已完成的 Git 工作树";
-"Its commits are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "它的提交已在默认分支中，且没有未提交的内容。被忽略的文件（如 .env 或本地设置）会随它一起移到废纸篓。";
+"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "它的改动已在默认分支中，且没有未提交的内容。被忽略的文件（如 .env 或本地设置）会随它一起移到废纸篓。";

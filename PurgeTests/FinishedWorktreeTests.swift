@@ -229,40 +229,118 @@ struct FinishedWorktreeInspectorTests {
 
     /// merge-tree writes the trees it makes. They go to a folder of Purge's
     /// own, so the scan writes nothing into the repository.
-    @Test func theSquashSearchWritesNothingIntoTheRepository() throws {
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func theSquashSearchWritesNothingIntoTheRepository() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
         let worktree = try fixture.addWorktree("wt", branch: "feature")
         try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
-        // Commits on main that touch the same file without conflicting, so
-        // each merge-tree makes a tree that is new.
-        try fixture.commit("file.txt", "zero\none\ntwo\nthree\n")
-        try fixture.commit("file.txt", "zero\none\ntwo\nthree\nfour\n")
+        try fixture.squashMerge("feature")
+        let squash = try fixture.git("rev-parse", "HEAD")
+        // A later commit that undoes part of it, so the first merge-tree,
+        // with this commit, makes a tree that is new before the squash is found.
+        try fixture.commit("file.txt", "one\ntwo\nthree\nfour\n")
         let before = fixture.objectFileCount()
 
-        #expect(try finish(fixture, worktree) == nil)
+        #expect(try finish(fixture, worktree) == .mergedIn(commit: squash))
         #expect(fixture.objectFileCount() == before)
     }
 
-    @Test func worktreeListParses() {
-        let text = """
-        worktree /Users/me/repo
-        HEAD 1111111111111111111111111111111111111111
-        branch refs/heads/main
+    @Test func anEditGitHidesFromStatusKeepsIt() throws {
+        for flag in ["--skip-worktree", "--assume-unchanged"] {
+            let fixture = try TemporaryGitRepository.make()
+            defer { fixture.remove() }
+            let worktree = try fixture.addDetachedWorktree("wt")
+            #expect(try finish(fixture, worktree) == .contained)
 
-        worktree /Users/me/wt
-        HEAD 2222222222222222222222222222222222222222
-        detached
-        locked reason here
+            try fixture.git(in: worktree, "update-index", flag, "file.txt")
+            try fixture.write("file.txt", "kept only here\n", in: worktree)
+            #expect(try fixture.git(in: worktree, "status", "--porcelain").isEmpty, "\(flag)")
+            #expect(try finish(fixture, worktree) == nil, "\(flag)")
+        }
+    }
 
-        worktree /Users/me/gone
-        HEAD 3333333333333333333333333333333333333333
-        branch refs/heads/old
-        prunable gitdir file points to non-existent location
+    @Test func theFileListShowsWhatStatusSkips() {
+        #expect(!Inspector.hasHiddenEdits(inFileList: "H a.txt\0H b.txt\0"))
+        #expect(Inspector.hasHiddenEdits(inFileList: "H a.txt\0h b.txt\0"))
+        #expect(Inspector.hasHiddenEdits(inFileList: "S a.txt\0"))
+    }
 
-        """
+    @Test func aBisectUnderWayKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addDetachedWorktree("wt")
+        #expect(try finish(fixture, worktree) == .contained)
+
+        try fixture.git(in: worktree, "bisect", "start")
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    @Test func anyStoppedOperationKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addDetachedWorktree("wt")
+        let gitDir = try #require(GitRepositoryFinder.gitDirectory(forRepository: worktree))
+        #expect(!Inspector.hasOperationInProgress(at: worktree))
+
+        for marker in Inspector.operationMarkers {
+            let url = gitDir.appendingPathComponent(marker)
+            try Data().write(to: url)
+            #expect(Inspector.hasOperationInProgress(at: worktree), "\(marker)")
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// The default-branch answer is kept per launch. A detached worktree
+    /// must be in the history, so it never takes a branch's squash answer.
+    @Test func aDetachedWorktreeNeverReusesABranchSquash() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let branch = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: branch)
+        try fixture.squashMerge("feature")
+        let squash = try fixture.git("rev-parse", "HEAD")
+        let head = try fixture.git(in: branch, "rev-parse", "HEAD")
+        let detached = try fixture.addDetachedWorktree("detached", at: head)
+
+        #expect(try finish(fixture, branch) == .mergedIn(commit: squash))
+        #expect(try finish(fixture, detached) == nil)
+    }
+
+    @Test func aWorktreePathWithANewlineReadsAsOne() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addDetachedWorktree("a\nb")
+
+        let entries = try #require(Inspector.worktrees(ofRepository: fixture.repo.path))
+        #expect(entries.count == 2)
+        #expect(entries.last.map { FileIdentity(path: $0.path) } == FileIdentity(path: worktree.path))
+    }
+
+    @Test func gitBefore236ListsNothing() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        _ = try fixture.addDetachedWorktree("wt")
+
+        #expect(Inspector.worktrees(ofRepository: fixture.repo.path, gitVersion: (2, 35)) == nil)
+    }
+
+    @Test func anAlternateWithAColonIsQuoted() {
+        #expect(Inspector.alternate("/a/b/.git/objects") == "/a/b/.git/objects")
+        #expect(Inspector.alternate("/a:b/.git/objects") == "\"/a:b/.git/objects\"")
+        #expect(Inspector.alternate("/a\"b\\c") == "\"/a\\\"b\\\\c\"")
+    }
+
+    @Test func worktreeListParses() throws {
+        let text = [
+            "worktree /Users/me/repo", "HEAD 1111111111111111111111111111111111111111", "branch refs/heads/main", "",
+            "worktree /Users/me/wt\nwith a newline", "HEAD 2222222222222222222222222222222222222222", "detached",
+            "locked reason here", "",
+            "worktree /Users/me/gone", "HEAD 3333333333333333333333333333333333333333", "branch refs/heads/old",
+            "prunable gitdir file points to non-existent location", "",
+        ].joined(separator: "\0") + "\0"
         let entries = Inspector.parseWorktreeList(text)
-        #expect(entries.map(\.path) == ["/Users/me/repo", "/Users/me/wt", "/Users/me/gone"])
+        try #require(entries.map(\.path) == ["/Users/me/repo", "/Users/me/wt\nwith a newline", "/Users/me/gone"])
         #expect(entries[0].branch == "main")
         #expect(entries[1].branch == nil && entries[1].isLocked)
         #expect(entries[2].isPrunable && entries[2].branch == "old")
@@ -332,6 +410,70 @@ struct FinishedWorktreeScanTests {
         let main = try #require(Policy.mainRepository(of: done.path))
         #expect(FileIdentity(path: main) == FileIdentity(path: fixture.repo.path))
         #expect(Policy.mainRepository(of: fixture.repo.path) == fixture.repo.path)
+    }
+
+    /// Status never looks into an ignored folder or another repository, so
+    /// a clone or another worktree there would go to the Trash unchecked.
+    @Test func aWorktreeHoldingAnotherRepositoryStays() throws {
+        let (fixture, home, done, _) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try fixture.write(".git/info/exclude", "vendor/\n")
+        let clone = done.appendingPathComponent("vendor/lib", isDirectory: true)
+        try FileManager.default.createDirectory(at: clone, withIntermediateDirectories: true)
+        try fixture.git(in: clone, "init", "-q")
+        #expect(try fixture.git(in: done, "status", "--porcelain").isEmpty)
+
+        let found = Policy.finishedWorktrees(home: home, access: .full, lister: { "" })
+        #expect(!found.contains { $0.worktree.lastPathComponent == done.lastPathComponent })
+    }
+
+    @Test func aWorktreeHoldingAnotherWorktreeStays() throws {
+        let (fixture, home, done, _) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try fixture.write(".git/info/exclude", ".claude/\n")
+        let inner = done.appendingPathComponent(".claude/worktrees/x", isDirectory: true)
+        try fixture.git("worktree", "add", "-q", "--detach", inner.path)
+
+        let found = Policy.finishedWorktrees(home: home, access: .full, lister: { "" })
+        #expect(!found.contains { $0.worktree.lastPathComponent == done.lastPathComponent })
+    }
+
+    @Test func theWalkFindsAGitEntryAtAnyDepth() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-walk-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("a/b/c"), withIntermediateDirectories: true)
+        try Data("gitdir: /elsewhere\n".utf8).write(to: root.appendingPathComponent(".git"))
+        #expect(Policy.holdsAnotherRepository(root.path) == false)
+
+        try Data("gitdir: /elsewhere\n".utf8).write(to: root.appendingPathComponent("a/b/c/.git"))
+        #expect(Policy.holdsAnotherRepository(root.path) == true)
+        #expect(Policy.holdsAnotherRepository(root.path + "/missing") == nil)
+        #expect(Policy.holdsAnotherRepository(root.path, deadline: .distantPast) != false)
+    }
+
+    @Test func aSyncedFolderIsNeverACandidate() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let synced = home.appendingPathComponent("Dropbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: synced.appendingPathComponent("project/wt"), withIntermediateDirectories: true)
+        try Data().write(to: synced.appendingPathComponent(".dropbox"))
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("Developer/wt"), withIntermediateDirectories: true)
+
+        #expect(Policy.isSynced(synced.path + "/project/wt", home: home.path))
+        #expect(!Policy.isSynced(home.path + "/Developer/wt", home: home.path))
+    }
+
+    @Test func twoEntriesForOneFolderAreBothRefused() throws {
+        let (fixture, home, done, open) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        func entry(_ path: String) -> GitWorktreeInspector.Entry {
+            .init(path: path, head: nil, branch: nil, isBare: false, isLocked: false, isPrunable: false)
+        }
+        let doneIdentity = try #require(XcodeBuildFolderScanPolicy.FolderIdentity(done.path))
+        let shared = Policy.sharedFolders([entry(fixture.repo.path), entry(done.path), entry(done.path), entry(open.path)])
+        #expect(shared == [doneIdentity])
     }
 
     // MARK: Build folders
@@ -404,6 +546,8 @@ struct FinishedWorktreeGateTests {
         let folder: URL
         private let lock = NSLock()
         private(set) var moved: [String] = []
+        /// Runs after each move, to change the disk between two moves.
+        var afterMove: ((URL) throws -> Void)?
 
         init(in root: URL) throws {
             folder = root.appendingPathComponent("Trash", isDirectory: true)
@@ -415,6 +559,7 @@ struct FinishedWorktreeGateTests {
                 let target = folder.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
                 try FileManager.default.moveItem(at: url, to: target)
                 lock.withLock { moved.append(url.standardizedFileURL.path) }
+                try afterMove?(url)
             }
         }
     }
@@ -466,12 +611,16 @@ struct FinishedWorktreeGateTests {
             immediateMoveCheck: FileDeleter.defaultImmediateMoveCheck(openFiles: { "" })
         )
 
+        let identity = try #require(FileIdentity(path: worktree.path))
+        let listedPath = try #require(GitWorktreeInspector.worktrees(ofRepository: fixture.repo.path)?
+            .first { FileIdentity(path: $0.path) == identity }?.path)
+
         let report = try await deleter.deleteItems(at: [worktree])
 
         #expect(trash.moved == [worktree.path, admin.folder.path])
         #expect(report.deletedItems.map(\.path) == [worktree.path, admin.folder.path])
-        let listed = try fixture.git("worktree", "list", "--porcelain")
-        #expect(!listed.contains(worktree.lastPathComponent))
+        let listed = try #require(GitWorktreeInspector.worktrees(ofRepository: fixture.repo.path))
+        #expect(!listed.map(\.path).contains(listedPath))
         // The branch is free again.
         try fixture.git("checkout", "-q", "feature")
     }
@@ -519,6 +668,59 @@ struct FinishedWorktreeGateTests {
         #expect(trash.moved.first == done.path)
         #expect(!trash.moved.contains(busy.path))
         #expect(report.skippedItems.map(\.path) == [busy.path])
+    }
+
+    /// The admin folder can be outside home, so it has its own gate: no link
+    /// anywhere on its path.
+    @Test func aWorktreeWhoseEntryIsReachedThroughALinkStays() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let worktree = try fixture.addDetachedWorktree("wt")
+        let admin = try #require(Policy.adminFolder(ofWorktree: worktree))
+        let link = fixture.root.appendingPathComponent("entries-link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: admin.folder.deletingLastPathComponent())
+        let viaLink = link.appendingPathComponent(admin.folder.lastPathComponent).path
+        try Data("gitdir: \(viaLink)\n".utf8).write(to: worktree.appendingPathComponent(".git"))
+        #expect(Policy.adminFolder(ofWorktree: worktree) == nil)
+
+        let trash = try MovingTrash(in: fixture.root)
+        let deleter = FileDeleter(
+            trash: trash.trash,
+            immediateMoveCheck: FileDeleter.defaultImmediateMoveCheck(openFiles: { "" })
+        )
+        let report = try await deleter.deleteItems(at: [worktree])
+
+        #expect(trash.moved.isEmpty)
+        #expect(report.skippedItems.map(\.path) == [worktree.path])
+    }
+
+    /// The entry is swapped for a copy with the same `gitdir` between the two
+    /// moves. The copy is not the folder that was checked, so it stays.
+    @Test func anEntrySwappedDuringTheCleanStays() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let worktree = try fixture.addDetachedWorktree("wt")
+        let admin = try #require(Policy.adminFolder(ofWorktree: worktree))
+        let trash = try MovingTrash(in: fixture.root)
+        trash.afterMove = { url in
+            guard url.standardizedFileURL.path == worktree.path else { return }
+            let copy = fixture.root.appendingPathComponent("entry-copy")
+            try FileManager.default.copyItem(at: admin.folder, to: copy)
+            try FileManager.default.removeItem(at: admin.folder)
+            try FileManager.default.moveItem(at: copy, to: admin.folder)
+        }
+        let deleter = FileDeleter(
+            trash: trash.trash,
+            immediateMoveCheck: FileDeleter.defaultImmediateMoveCheck(openFiles: { "" })
+        )
+
+        let report = try await deleter.deleteItems(at: [worktree])
+
+        #expect(trash.moved == [worktree.path])
+        #expect(report.skippedItems.map(\.path) == [admin.folder.path])
+        #expect(report.skippedItems.first?.reason == FileDeleter.worktreeEntryKeptReason)
     }
 
     @Test func theEntryStaysWhenItNoLongerNamesTheWorktree() throws {

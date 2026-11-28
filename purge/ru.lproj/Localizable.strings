@@ -1609,7 +1609,7 @@
 "Finished Worktree %@" = "Завершённое рабочее дерево %@";
 "Finished worktrees" = "Завершённые рабочие деревья";
 "%lld worktrees" = "Рабочих деревьев: %lld";
-"Everything in them is already in the default branch. Their Xcode build folders go with them." = "Всё в них уже есть в основной ветке. Их папки сборки Xcode удаляются вместе с ними.";
+"Their work is already in the default branch. Their Xcode build folders go with them." = "Их работа уже в основной ветке. Их папки сборки Xcode удаляются вместе с ними.";
 "Select all finished worktrees" = "Выбрать все завершённые рабочие деревья";
 "Last built %@" = "Последняя сборка: %@";
 "Xcode build folder" = "Папка сборки Xcode";

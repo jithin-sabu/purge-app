@@ -1650,7 +1650,7 @@
 "Finished Worktree %@" = "已完成的工作树 %@";
 "Finished worktrees" = "已完成的工作树";
 "%lld worktrees" = "%lld 个工作树";
-"Everything in them is already in the default branch. Their Xcode build folders go with them." = "其中的所有内容都已在默认分支中。它们的 Xcode 构建文件夹会一并移除。";
+"Their work is already in the default branch. Their Xcode build folders go with them." = "它们的工作已在默认分支中。它们的 Xcode 构建文件夹会一并移除。";
 "Select all finished worktrees" = "全选已完成的工作树";
 "Last built %@" = "上次构建于 %@";
 "Xcode build folder" = "Xcode 构建文件夹";

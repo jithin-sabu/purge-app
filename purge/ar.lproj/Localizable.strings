@@ -1584,7 +1584,7 @@
 "Finished Worktree %@" = "مسار عمل منتهٍ %@";
 "Finished worktrees" = "مسارات العمل المنتهية";
 "%lld worktrees" = "مسارات العمل: %lld";
-"Everything in them is already in the default branch. Their Xcode build folders go with them." = "كل ما فيها موجود بالفعل في الفرع الافتراضي. تُنقل مجلدات بناء Xcode الخاصة بها معها.";
+"Their work is already in the default branch. Their Xcode build folders go with them." = "عملها موجود بالفعل في الفرع الافتراضي. تُنقل مجلدات بناء Xcode الخاصة بها معها.";
 "Select all finished worktrees" = "تحديد كل مسارات العمل المنتهية";
 "Last built %@" = "آخر بناء: %@";
 "Xcode build folder" = "مجلد بناء Xcode";

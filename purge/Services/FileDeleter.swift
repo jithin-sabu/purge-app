@@ -132,11 +132,14 @@ nonisolated enum RetryOutcome: Sendable, Equatable {
     /// `remaining` is what still failed this time: the entries of a folder emptied
     /// one by one that did not move, each its own row from here on.
     /// `keptRuntimeDownloads` is a runtime whose download Apple kept (#165).
+    /// `worktreeEntryKept` is a worktree that went while its entry in
+    /// `.git/worktrees` stayed, so git still lists it (#483).
     case deleted(
         bytes: Int64,
         movedToTrash: Bool,
         remaining: [FailedDeletionItem],
-        keptRuntimeDownloads: [KeptRuntimeDownload] = []
+        keptRuntimeDownloads: [KeptRuntimeDownload] = [],
+        worktreeEntryKept: Bool = false
     )
     /// Nothing was at the path any more. Something else removed it since the clean.
     case alreadyGone
@@ -1501,7 +1504,8 @@ nonisolated final class FileDeleter: Sendable {
                 bytes: report.bytesMovedToTrash + report.bytesRemovedDirectly,
                 movedToTrash: report.deletedItems.allSatisfy(\.movedToTrash),
                 remaining: report.failedItems,
-                keptRuntimeDownloads: report.keptRuntimeDownloads
+                keptRuntimeDownloads: report.keptRuntimeDownloads,
+                worktreeEntryKept: report.skippedItems.contains { $0.reason == Self.worktreeEntryKeptReason }
             )
         }
         if let failed = report.failedItems.first { return .failed(failed.reason) }

@@ -1650,7 +1650,7 @@
 "Finished Worktree %@" = "Tamamlanmış Çalışma Ağacı %@";
 "Finished worktrees" = "Tamamlanmış çalışma ağaçları";
 "%lld worktrees" = "%lld çalışma ağacı";
-"Everything in them is already in the default branch. Their Xcode build folders go with them." = "İçlerindeki her şey zaten varsayılan dalda. Xcode derleme klasörleri de onlarla birlikte gider.";
+"Their work is already in the default branch. Their Xcode build folders go with them." = "Çalışmaları zaten varsayılan dalda. Xcode derleme klasörleri de onlarla birlikte gider.";
 "Select all finished worktrees" = "Tüm tamamlanmış çalışma ağaçlarını seç";
 "Last built %@" = "Son derleme: %@";
 "Xcode build folder" = "Xcode derleme klasörü";

@@ -2062,8 +2062,11 @@ struct DevToolsView: View {
 
     // MARK: Finished worktrees card (#483)
 
+    /// Only while the worktree itself is on the row: once it has gone, a
+    /// build folder left behind shows as a row of its own.
     private static func isFinishedWorktree(_ tool: DevTool) -> Bool {
-        FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName) != nil
+        guard let worktree = FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName) else { return false }
+        return tool.standardizedPaths.contains(worktree)
     }
 
     /// The live worktree rows the filter shows, in the list's order.
@@ -2160,7 +2163,7 @@ struct DevToolsView: View {
     /// The header's second line: how many, and why they are listed.
     private static func finishedWorktreeSummary(count: Int) -> String {
         String(localized: "\(count) worktrees") + " · "
-            + String(localized: "Everything in them is already in the default branch. Their Xcode build folders go with them.")
+            + String(localized: "Their work is already in the default branch. Their Xcode build folders go with them.")
     }
 
     @ViewBuilder

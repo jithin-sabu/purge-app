@@ -242,6 +242,30 @@
 			<string>عُثر على %lld نسخة أخرى مطابقة</string>
 		</dict>
 	</dict>
+	<key>%lld worktrees</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld مسار عمل</string>
+			<key>one</key>
+			<string>%lld مسار عمل</string>
+			<key>two</key>
+			<string>%lld مسارا عمل</string>
+			<key>few</key>
+			<string>%lld مسارات عمل</string>
+			<key>many</key>
+			<string>%lld مسار عمل</string>
+			<key>other</key>
+			<string>%lld مسار عمل</string>
+		</dict>
+	</dict>
 	<key>%lld tools</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

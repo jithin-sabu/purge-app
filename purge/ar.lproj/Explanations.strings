@@ -641,4 +641,4 @@
 
 /* finished-git-worktree */
 "Finished Git Worktrees" = "مسارات عمل Git المنتهية";
-"Its commits are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "إيداعاته موجودة في الفرع الافتراضي ولا يحتوي على أي شيء غير مُودَع. الملفات المتجاهلة، مثل ‎.env أو الإعدادات المحلية، تُنقل معه إلى سلة المهملات.";
+"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "تغييراته موجودة في الفرع الافتراضي ولا يحتوي على أي شيء غير مُودَع. الملفات المتجاهلة، مثل ‎.env أو الإعدادات المحلية، تُنقل معه إلى سلة المهملات.";

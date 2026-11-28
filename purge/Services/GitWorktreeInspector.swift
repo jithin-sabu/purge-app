@@ -64,6 +64,10 @@ nonisolated enum GitWorktreeInspector {
     /// 14's on macOS 13, only gets the history check.
     static let mergeTreeMinimumVersion = (2, 38)
 
+    /// `worktree list --porcelain -z` came in Git 2.36. Without `-z` a path
+    /// holding a newline reads as two entries, so older git lists nothing.
+    static let worktreeListMinimumVersion = (2, 36)
+
     // MARK: - Running git
 
     /// The app's environment without any `GIT_` variable, so nothing set
@@ -146,16 +150,26 @@ nonisolated enum GitWorktreeInspector {
 
     // MARK: - Repository facts
 
+    /// `git worktree list --porcelain -z`: each field ends in NUL and an
+    /// empty field ends an entry, so a path may hold any character but NUL.
     static func parseWorktreeList(_ text: String) -> [Entry] {
         var entries: [Entry] = []
-        for block in text.components(separatedBy: "\n\n") {
+        var blocks: [[Substring]] = [[]]
+        for field in text.split(separator: "\0", omittingEmptySubsequences: false) {
+            if field.isEmpty {
+                if !(blocks.last ?? []).isEmpty { blocks.append([]) }
+            } else {
+                blocks[blocks.count - 1].append(field)
+            }
+        }
+        for block in blocks where !block.isEmpty {
             var path: String?
             var head: String?
             var branch: String?
             var bare = false
             var locked = false
             var prunable = false
-            for line in block.split(separator: "\n", omittingEmptySubsequences: true) {
+            for line in block {
                 let (key, value) = line.firstIndex(of: " ").map {
                     (String(line[..<$0]), String(line[line.index(after: $0)...]))
                 } ?? (String(line), "")
@@ -177,8 +191,9 @@ nonisolated enum GitWorktreeInspector {
     }
 
     /// The repository's worktrees, main checkout first, as git lists them.
-    static func worktrees(ofRepository repository: String) -> [Entry]? {
-        guard let result = git(repository, ["worktree", "list", "--porcelain"]), result.succeeded else { return nil }
+    static func worktrees(ofRepository repository: String, gitVersion: (Int, Int)? = installedVersion) -> [Entry]? {
+        guard let gitVersion, gitVersion >= worktreeListMinimumVersion,
+              let result = git(repository, ["worktree", "list", "--porcelain", "-z"]), result.succeeded else { return nil }
         return parseWorktreeList(result.stdoutText)
     }
 
@@ -215,9 +230,11 @@ nonisolated enum GitWorktreeInspector {
 
     /// Whether `entry` is finished, and why. Checks, in turn: the entry is a
     /// linked worktree that is not locked, bare or missing; no git lock is
-    /// held in it; its work is in the default branch; nothing in it is
-    /// uncommitted or untracked (ignored files don't count); no commit is
-    /// missing from its upstream; and no stash entry was made on its branch.
+    /// held in it and no rebase, merge, bisect, cherry-pick or revert is
+    /// under way; no stash entry was made on its branch; no commit is
+    /// missing from its upstream; its work is in the default branch; nothing
+    /// in it is uncommitted or untracked (ignored files don't count); and its
+    /// HEAD is still the commit all of that was read for.
     static func finish(
         of entry: Entry,
         in repository: Repository,
@@ -227,6 +244,7 @@ nonisolated enum GitWorktreeInspector {
               let head = entry.head, isObjectName(head) else { return nil }
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
+              !hasOperationInProgress(at: worktree),
               mayRunGit(in: entry.path) else { return nil }
 
         // Quickest first. `status` reads the whole checkout, so it runs only
@@ -234,8 +252,28 @@ nonisolated enum GitWorktreeInspector {
         guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
               hasNothingMissingFromUpstream(entry, repository: repository.path),
               let finish = workIsInDefaultBranch(head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion),
-              isClean(entry.path) else { return nil }
+              isClean(entry.path),
+              // Status read the checkout as it is now. If HEAD moved since the
+              // listing, the history check was about another commit.
+              text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"]) == head else { return nil }
         return finish
+    }
+
+    /// What git leaves in a worktree's own git dir while an operation is
+    /// stopped half way. Its state would go to the Trash with the admin folder.
+    static let operationMarkers = [
+        "rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+        "sequencer", "BISECT_LOG", "BISECT_START",
+    ]
+
+    /// Whether a rebase, merge, cherry-pick, revert or bisect is under way in
+    /// the worktree. True when its git dir can't be found.
+    static func hasOperationInProgress(at worktree: URL) -> Bool {
+        guard let gitDir = GitRepositoryFinder.gitDirectory(forRepository: worktree) else { return true }
+        return operationMarkers.contains {
+            var info = stat()
+            return lstat(gitDir.appendingPathComponent($0).path, &info) == 0 || errno != ENOENT
+        }
     }
 
     /// Stash entries are named "WIP on <branch>: …" or "On <branch>: …". One
@@ -248,8 +286,22 @@ nonisolated enum GitWorktreeInspector {
 
     static func isClean(_ worktree: String) -> Bool {
         guard let result = git(worktree, ["status", "--porcelain", "--untracked-files=normal"], timeout: statusTimeout),
-              result.succeeded else { return false }
-        return result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              result.succeeded,
+              result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        // Status leaves out an edited file marked assume-unchanged or
+        // skip-worktree (sparse checkout uses the second), so one such file
+        // keeps the worktree. The index is only read, never changed.
+        guard let flags = git(worktree, ["ls-files", "-v", "-z"], timeout: statusTimeout), flags.succeeded else { return false }
+        return !hasHiddenEdits(inFileList: flags.stdoutText)
+    }
+
+    /// Whether a `git ls-files -v -z` listing has a file git may skip in
+    /// status: a lowercase tag is assume-unchanged, `S` is skip-worktree.
+    static func hasHiddenEdits(inFileList text: String) -> Bool {
+        text.split(separator: "\0").contains { entry in
+            guard let tag = entry.first else { return false }
+            return tag == "S" || tag.isLowercase
+        }
     }
 
     /// A branch with an upstream that still exists must have every commit on
@@ -262,13 +314,23 @@ nonisolated enum GitWorktreeInspector {
               result.succeeded else { return false }
         let upstream = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !upstream.isEmpty else { return true }
-        guard text(repository, ["rev-parse", "--verify", "-q", upstream + "^{commit}"]) != nil else { return true }
+        // Only an upstream git says is gone passes here. One that can't be
+        // read, or a timeout, keeps the worktree.
+        guard let check = git(repository, ["show-ref", "--verify", "--quiet", upstream]), !check.timedOut else { return false }
+        switch check.status {
+        case 0: break
+        case 1: return true
+        default: return false
+        }
+        guard text(repository, ["rev-parse", "--verify", "-q", upstream + "^{commit}"]) != nil else { return false }
         return text(repository, ["rev-list", "--count", upstream + ".." + "refs/heads/" + branch]) == "0"
     }
 
-    /// Per launch, by (repository, HEAD, default branch head). Only the
-    /// default-branch answer is kept: it can't change while neither commit
-    /// does. Status, stash and upstream are read every time.
+    /// Per launch, by (repository, HEAD, default branch head, detached or
+    /// not). Only the default-branch answer is kept: it can't change while
+    /// neither commit does. A detached worktree must be in the history, so
+    /// it never reuses a branch's squash answer. Status, stash and upstream
+    /// are read every time.
     private static let finishCache = OSAllocatedUnfairLock<[String: Finish?]>(initialState: [:])
 
     static func workIsInDefaultBranch(
@@ -277,7 +339,10 @@ nonisolated enum GitWorktreeInspector {
         repository: Repository,
         gitVersion: (Int, Int)?
     ) -> Finish? {
-        let key = [repository.path, head, repository.defaultHead, String(supportsMergeTree(gitVersion))].joined(separator: "|")
+        let key = [
+            repository.path, head, repository.defaultHead, String(supportsMergeTree(gitVersion)),
+            branch == nil ? "detached" : "branch",
+        ].joined(separator: "|")
         if let cached = finishCache.withLock({ $0[key] }) { return cached }
         let answer = computeFinish(head: head, branch: branch, repository: repository, gitVersion: gitVersion)
         finishCache.withLock { $0[key] = answer }
@@ -350,6 +415,23 @@ nonisolated enum GitWorktreeInspector {
         }
     }
 
+    /// One entry for `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which splits on
+    /// colons: a path holding a colon, quote, backslash or newline is written
+    /// C-quoted, as git reads it.
+    static func alternate(_ path: String) -> String {
+        guard path.contains(where: { $0 == ":" || $0 == "\"" || $0 == "\\" || $0.isNewline }) else { return path }
+        var quoted = "\""
+        for character in path {
+            switch character {
+            case "\"": quoted += "\\\""
+            case "\\": quoted += "\\\\"
+            case "\n": quoted += "\\n"
+            default: quoted.append(character)
+            }
+        }
+        return quoted + "\""
+    }
+
     static func isObjectName(_ text: String) -> Bool {
         (text.count == 40 || text.count == 64) && text.allSatisfy(\.isHexDigit)
     }
@@ -369,7 +451,7 @@ nonisolated enum GitWorktreeInspector {
             self.folder = folder
             var environment = GitWorktreeInspector.baseEnvironment()
             environment["GIT_OBJECT_DIRECTORY"] = folder.path
-            environment["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = commonDir + "/objects"
+            environment["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = GitWorktreeInspector.alternate(commonDir + "/objects")
             self.environment = environment
         }
 

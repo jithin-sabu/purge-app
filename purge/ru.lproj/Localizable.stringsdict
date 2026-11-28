@@ -202,6 +202,26 @@
 			<string>%lld другие идентичные копии найдены</string>
 		</dict>
 	</dict>
+	<key>%lld worktrees</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld рабочих дерева</string>
+			<key>many</key>
+			<string>%lld рабочих деревьев</string>
+			<key>one</key>
+			<string>%lld рабочее дерево</string>
+			<key>other</key>
+			<string>%lld рабочих дерева</string>
+		</dict>
+	</dict>
 	<key>%lld tools</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

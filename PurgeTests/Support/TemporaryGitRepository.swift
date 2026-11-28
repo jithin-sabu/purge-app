@@ -15,6 +15,8 @@ struct TemporaryGitRepository {
         repo = root.appendingPathComponent("repo", isDirectory: true)
         try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
         try git("init", "-q")
+        // The developer's own global ignores would hide the test's files.
+        try git("config", "core.excludesFile", "/dev/null")
         try write("file.txt", "one\ntwo\nthree\n")
         try git("add", "file.txt")
         try git("commit", "-q", "-m", "first")
@@ -24,7 +26,13 @@ struct TemporaryGitRepository {
     static func make() throws -> TemporaryGitRepository {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("purge-git-\(UUID().uuidString)", isDirectory: true)
-        return try TemporaryGitRepository(root: root)
+        do {
+            return try TemporaryGitRepository(root: root)
+        } catch {
+            // No fixture comes back, so no caller can remove it.
+            try? FileManager.default.removeItem(at: root)
+            throw error
+        }
     }
 
     func remove() {

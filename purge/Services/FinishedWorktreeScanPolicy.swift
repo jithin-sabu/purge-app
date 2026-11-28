@@ -37,6 +37,10 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// How many worktrees are inspected at once.
     static let inspectionWidth = 8
 
+    /// The Xcode build folder rows wait for the worktree checks, so they
+    /// stop after this long. A worktree not reached by then isn't offered.
+    static let inspectionBudget: TimeInterval = 30
+
     /// What a row shows, read at scan time.
     struct Facts: Equatable, Sendable {
         let name: String
@@ -84,9 +88,11 @@ nonisolated enum FinishedWorktreeScanPolicy {
         home: URL,
         access: ScanAccess,
         lister: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
-        gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion
+        gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion,
+        budget: TimeInterval = inspectionBudget
     ) -> [Found] {
         guard DeveloperDirectory.exists else { return [] }
+        let deadline = Date().addingTimeInterval(budget)
         let homePath = home.standardizedFileURL.path
         let repositories = repositories(home: home, access: access)
         guard !repositories.isEmpty else { return [] }
@@ -94,11 +100,15 @@ nonisolated enum FinishedWorktreeScanPolicy {
         // Each repository's facts once, then every linked worktree of each.
         let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in
             guard let repository = GitWorktreeInspector.repository(at: path),
-                  let entries = GitWorktreeInspector.worktrees(ofRepository: path) else {
+                  let entries = GitWorktreeInspector.worktrees(ofRepository: path, gitVersion: gitVersion) else {
                 return [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)]()
             }
-            // The first entry is the main checkout, never offered.
-            return entries.dropFirst().map { respelled($0, home: homePath) }.filter {
+            // The first entry is the main checkout, never offered. Two entries
+            // for one folder can't both be right, so neither is.
+            let shared = sharedFolders(entries)
+            return entries.dropFirst().filter { entry in
+                XcodeBuildFolderScanPolicy.FolderIdentity(entry.path).map { !shared.contains($0) } ?? false
+            }.map { respelled($0, home: homePath) }.filter {
                 isCandidateLocation($0.path, home: homePath, access: access)
             }.map { (repository, $0) }
         }
@@ -110,9 +120,11 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let finished = ConcurrentMap.values(pairs, width: inspectionWidth) { pair -> Found? in
             let (repository, entry) = pair
             let url = URL(fileURLWithPath: entry.path, isDirectory: true)
-            guard GitWorktreeRegistration.state(of: url) == .registered,
+            guard Date() < deadline,
+                  GitWorktreeRegistration.state(of: url) == .registered,
                   !AgentWorktreeScanPolicy.isLive(url, live: live),
-                  let finish = GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion) else { return nil }
+                  let finish = GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion),
+                  holdsAnotherRepository(entry.path, deadline: deadline) == false else { return nil }
             return Found(worktree: url, facts: Facts(
                 name: url.lastPathComponent,
                 branch: entry.branch,
@@ -134,6 +146,51 @@ nonisolated enum FinishedWorktreeScanPolicy {
         return finished
             .filter { !inUse.contains($0.worktree.path) && seen.insert($0.worktree.path).inserted }
             .sorted { $0.worktree.path < $1.worktree.path }
+    }
+
+    /// The folders more than one of a repository's entries name.
+    static func sharedFolders(_ entries: [GitWorktreeInspector.Entry]) -> Set<XcodeBuildFolderScanPolicy.FolderIdentity> {
+        var seen: Set<XcodeBuildFolderScanPolicy.FolderIdentity> = []
+        var shared: Set<XcodeBuildFolderScanPolicy.FolderIdentity> = []
+        for entry in entries {
+            guard let identity = XcodeBuildFolderScanPolicy.FolderIdentity(entry.path) else { continue }
+            if !seen.insert(identity).inserted { shared.insert(identity) }
+        }
+        return shared
+    }
+
+    /// Whether a `.git` file or folder sits anywhere below the worktree's
+    /// own, ignored folders included. Status never looks inside another
+    /// repository or an ignored folder, so another worktree or a clone there
+    /// would go to the Trash with this one unchecked. Links are not followed.
+    /// Nil when part of it can't be read or the walk runs past `deadline`,
+    /// and then the worktree stays.
+    static func holdsAnotherRepository(_ worktree: String, deadline: Date = .distantFuture) -> Bool? {
+        guard let root = strdup(worktree) else { return nil }
+        defer { free(root) }
+        var roots: [UnsafeMutablePointer<CChar>?] = [root, nil]
+        guard let stream = fts_open(&roots, FTS_PHYSICAL | FTS_NOCHDIR | FTS_NOSTAT, nil) else { return nil }
+        defer { fts_close(stream) }
+        var visited = 0
+        while let entry = fts_read(stream) {
+            switch Int32(entry.pointee.fts_info) {
+            case FTS_DNR, FTS_ERR, FTS_NS:
+                return nil
+            case FTS_DC:
+                // A folder loop needs a link, and no link is followed.
+                return nil
+            default:
+                break
+            }
+            // Level 1 `.git` is the worktree's own file.
+            if entry.pointee.fts_level >= 2, entry.pointee.fts_namelen == 4,
+               String(cString: entry.pointee.fts_path).hasSuffix("/.git") {
+                return true
+            }
+            visited += 1
+            if visited % 1024 == 0, Date() >= deadline { return nil }
+        }
+        return errno == 0 ? false : nil
     }
 
     /// Git lists each worktree by its real path. One inside home is spelled
@@ -215,7 +272,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
             hasGitEntry($0)
         }
         var seen: Set<XcodeBuildFolderScanPolicy.FolderIdentity> = []
-        return found.compactMap { mainRepository(of: $0.path) }.filter { path in
+        return found.compactMap { mainRepository(of: $0.path, access: access, home: home) }.filter { path in
             // Git reads the repository's own folder, so it must be one a
             // limited scan may read without a prompt.
             guard ProtectedLocations.isReadable(URL(fileURLWithPath: path, isDirectory: true), access: access, home: home),
@@ -234,11 +291,18 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// its `.git` is a folder, or for a linked worktree the folder holding
     /// the common git dir its admin folder's `commondir` names. Nil for a
     /// submodule, a bare repository, or anything else.
-    static func mainRepository(of folder: String) -> String? {
+    /// The admin folder can be anywhere, so a limited scan reads its
+    /// `commondir` only where it may read without a prompt.
+    static func mainRepository(
+        of folder: String,
+        access: ScanAccess = .full,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> String? {
         let dotGit = folder + "/.git"
         if XcodeBuildFolderScanPolicy.isRealFolder(dotGit) { return folder }
         guard XcodeBuildFolderScanPolicy.isRegularFile(dotGit),
               let admin = GitRepositoryFinder.gitDirectory(forRepository: URL(fileURLWithPath: folder, isDirectory: true)),
+              ProtectedLocations.isReadable(admin, access: access, home: home),
               let commonDir = commonDirectory(ofAdminFolder: admin.path) else { return nil }
         return (commonDir as NSString).deletingLastPathComponent
     }
@@ -255,8 +319,9 @@ nonisolated enum FinishedWorktreeScanPolicy {
     }
 
     /// Where a worktree may be offered from: inside home and outside
-    /// `~/Library`, no link on the way, on a local disk, readable in this
-    /// scan, and not excluded from scans.
+    /// `~/Library`, no link on the way, on a local disk, not in iCloud or a
+    /// folder another sync service keeps, readable in this scan, and not
+    /// excluded from scans.
     static func isCandidateLocation(
         _ path: String,
         home: String,
@@ -272,7 +337,22 @@ nonisolated enum FinishedWorktreeScanPolicy {
         guard !mounts.contains(where: { PathContainment.isSameOrInside(path, $0) }) else { return false }
         let url = URL(fileURLWithPath: path, isDirectory: true)
         guard ProtectedLocations.isReadable(url, access: access) else { return false }
-        return !ExcludedPathsStore.isExcluded(url)
+        guard !ExcludedPathsStore.isExcluded(url) else { return false }
+        return !isSynced(path, home: home)
+    }
+
+    /// Whether the folder, or one between it and home, is in iCloud (Desktop
+    /// & Documents included) or is kept by another sync service. Trashing a
+    /// synced checkout takes it off every device.
+    static func isSynced(_ path: String, home: String) -> Bool {
+        var folder = home
+        for name in path.dropFirst(home.count).split(separator: "/") {
+            folder += "/" + name
+            let url = URL(fileURLWithPath: folder, isDirectory: true)
+            if ScanFolders.isOffLimits(url) { return true }
+            if (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true { return true }
+        }
+        return false
     }
 
     /// Splits build folders between the finished worktrees they were built
@@ -395,50 +475,61 @@ nonisolated enum FinishedWorktreeScanPolicy {
               adminFolder(ofWorktree: worktree) != nil,
               let repositoryPath = mainRepository(of: path),
               let repository = GitWorktreeInspector.repository(at: repositoryPath),
-              let entries = GitWorktreeInspector.worktrees(ofRepository: repositoryPath),
-              let identity = XcodeBuildFolderScanPolicy.FolderIdentity(path),
-              let entry = entries.dropFirst().first(where: { XcodeBuildFolderScanPolicy.FolderIdentity($0.path) == identity })
+              let entries = GitWorktreeInspector.worktrees(ofRepository: repositoryPath, gitVersion: gitVersion),
+              let identity = XcodeBuildFolderScanPolicy.FolderIdentity(path)
         else { return false }
+        // Exactly one linked entry names this folder.
+        let matches = entries.filter { XcodeBuildFolderScanPolicy.FolderIdentity($0.path) == identity }
+        guard matches.count == 1, let entry = matches.first, entry.path != entries.first?.path,
+              GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion) != nil,
+              holdsAnotherRepository(path) == false else { return false }
 
+        // What is running is read after the slow git checks, so it is fresh.
         let homeURL = URL(fileURLWithPath: home, isDirectory: true)
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: homeURL)
         guard live.processWorkingDirectories != nil, !AgentWorktreeScanPolicy.isLive(worktree, live: live),
-              GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion) != nil,
               OpenFileCheck.check(folders: [worktree], lister: ignoringGitFileWatchers(lister)) == .free else { return false }
         return !XcodeBuildFolderScanPolicy.launchAgentStartsProgram(from: worktree, home: homeURL)
     }
 
-    /// A worktree's entry in its repository's `.git/worktrees`, and the path
-    /// that entry names as the worktree's `.git`.
+    /// A worktree's entry in its repository's `.git/worktrees`, the path
+    /// that entry names as the worktree's `.git`, and which folder it was.
     struct AdminFolder: Equatable, Sendable {
         let folder: URL
         let recordedGitFile: String
+        let identity: FileIdentity
     }
 
     /// Read right before the worktree moves, while its `.git` file is still
     /// there: the admin folder must be a real folder directly in the common
-    /// git dir's `worktrees`, hold no git lock, and name this worktree's
-    /// `.git` as its own.
+    /// git dir's `worktrees`, with no link anywhere on its path, hold no git
+    /// lock, and name this worktree's `.git` as its own.
     static func adminFolder(ofWorktree worktree: URL) -> AdminFolder? {
         let path = worktree.standardizedFileURL.path
         guard let admin = GitRepositoryFinder.gitDirectory(forRepository: URL(fileURLWithPath: path, isDirectory: true)) else { return nil }
         let adminPath = (admin.path as NSString).standardizingPath
         guard XcodeBuildFolderScanPolicy.isRealFolder(adminPath),
+              XcodeBuildFolderScanPolicy.realPath(adminPath) == adminPath,
+              let identity = FileIdentity(path: adminPath),
               let commonDir = commonDirectory(ofAdminFolder: adminPath),
               (adminPath as NSString).deletingLastPathComponent == commonDir + "/worktrees",
               !hasLock(adminPath),
               let recorded = recordedGitFile(ofAdminFolder: adminPath),
               let ours = FileIdentity(path: path + "/.git"),
               FileIdentity(path: recorded) == ours else { return nil }
-        return AdminFolder(folder: URL(fileURLWithPath: adminPath, isDirectory: true), recordedGitFile: recorded)
+        return AdminFolder(folder: URL(fileURLWithPath: adminPath, isDirectory: true), recordedGitFile: recorded, identity: identity)
     }
 
     /// Read again once the worktree is in the Trash: the admin folder is
-    /// still a real folder with no lock, still names the same `.git`, and
-    /// nothing is at that path now. Only then may it follow the worktree.
+    /// the same folder, still with no link on its path and no lock, still
+    /// names the same `.git`, and nothing is at that path now. Only then may
+    /// it follow the worktree.
     static func adminFolderStillFollows(_ admin: AdminFolder) -> Bool {
         let path = admin.folder.path
-        guard XcodeBuildFolderScanPolicy.isRealFolder(path), !hasLock(path),
+        guard XcodeBuildFolderScanPolicy.isRealFolder(path),
+              XcodeBuildFolderScanPolicy.realPath(path) == path,
+              FileIdentity(path: path) == admin.identity,
+              !hasLock(path),
               recordedGitFile(ofAdminFolder: path) == admin.recordedGitFile else { return false }
         var info = stat()
         return lstat(admin.recordedGitFile, &info) != 0 && errno == ENOENT
