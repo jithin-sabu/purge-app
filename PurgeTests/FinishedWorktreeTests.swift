@@ -240,6 +240,33 @@ struct FinishedWorktreeInspectorTests {
         #expect(!Inspector.mayRunGit(in: worktree.path))
     }
 
+    /// A config value need not be UTF-8. Decoded as text, the listing came
+    /// back empty and the repository's merge driver went unseen.
+    @Test func aConfigValueThatIsNotUTF8StillStopsEverything() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let config = fixture.repo.appendingPathComponent(".git/config")
+        var data = try Data(contentsOf: config)
+        data.append(contentsOf: Array("[filter \"x\"]\n\tclean = ".utf8) + [0xFF] + Array("\n[merge \"y\"]\n\tdriver = true\n".utf8))
+        try data.write(to: config)
+
+        #expect(!Inspector.mayRunGit(in: fixture.repo.path))
+        #expect(!Inspector.onlyTrustedScopes(inConfigListing: Data()))
+        #expect(Inspector.onlyTrustedScopes(inConfigListing: Data("global\tfilter.lfs.clean git-lfs\n".utf8)))
+        #expect(!Inspector.onlyTrustedScopes(inConfigListing: Data("global\tfilter.lfs.clean x\nlocal\tmerge.y.driver true\n".utf8)))
+    }
+
+    /// An `origin/HEAD` that names a branch git can't read is not a reason
+    /// to compare with `main` instead.
+    @Test func aBrokenOriginHeadIsNoDefaultBranch() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        #expect(Inspector.defaultBranch(of: fixture.repo.path)?.name == "main")
+
+        try fixture.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop")
+        #expect(Inspector.defaultBranch(of: fixture.repo.path) == nil)
+    }
+
     /// Git before 2.38 has no `merge-tree --write-tree`, so only the history counts.
     @Test func olderGitOnlyUsesTheHistory() throws {
         let fixture = try TemporaryGitRepository.make()

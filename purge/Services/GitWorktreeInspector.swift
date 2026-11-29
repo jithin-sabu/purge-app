@@ -136,15 +136,26 @@ nonisolated enum GitWorktreeInspector {
         ]), !result.timedOut else { return false }
         switch result.status {
         case 0:
-            let trusted: Set<String> = ["global", "system"]
-            return !result.stdoutText.split(whereSeparator: \.isNewline).contains { line in
-                !trusted.contains(line.split(separator: "\t", maxSplits: 1).first.map(String.init) ?? "")
-            }
+            return onlyTrustedScopes(inConfigListing: result.stdout)
         case 1:
             // Nothing matched.
             return result.stdout.isEmpty
         default:
             return false
+        }
+    }
+
+    /// Whether every line of `config --show-scope --get-regexp` comes from
+    /// the global or system config. Read as bytes: a value need not be
+    /// UTF-8, and text decoding would turn the whole listing into nothing.
+    /// An empty listing with a match reported is refused.
+    static func onlyTrustedScopes(inConfigListing data: Data) -> Bool {
+        let lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true)
+        guard !lines.isEmpty else { return false }
+        let trusted: Set<String> = ["global", "system"]
+        return lines.allSatisfy { line in
+            let scope = line.prefix { $0 != UInt8(ascii: "\t") }
+            return trusted.contains(String(decoding: scope, as: UTF8.self))
         }
     }
 
@@ -198,18 +209,30 @@ nonisolated enum GitWorktreeInspector {
     }
 
     /// The default branch: what `origin/HEAD` points at, else a local `main`,
-    /// else `master`. Nil when there is none, and then nothing is finished.
+    /// else `master`. Each fallback is taken only when the ref before it is
+    /// confirmed gone: after an error, a timeout or a broken ref there is no
+    /// default branch, so nothing is compared against the wrong one.
     static func defaultBranch(of repository: String) -> (ref: String, name: String, head: String)? {
-        if let ref = text(repository, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]),
-           ref.hasPrefix("refs/remotes/"),
-           let head = text(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"]) {
+        guard let symbolic = git(repository, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]),
+              !symbolic.timedOut else { return nil }
+        switch symbolic.status {
+        case 0:
+            let ref = symbolic.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard ref.hasPrefix("refs/remotes/"),
+                  let head = text(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"]),
+                  isObjectName(head) else { return nil }
             return (ref, String(ref.split(separator: "/").last ?? "main"), head)
+        case 1:
+            guard refIsAbsent("refs/remotes/origin/HEAD", in: repository) else { return nil }
+        default:
+            return nil
         }
         for name in ["main", "master"] {
             let ref = "refs/heads/" + name
-            if let head = text(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"]) {
+            if let head = text(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"]), isObjectName(head) {
                 return (ref, name, head)
             }
+            guard refIsAbsent(ref, in: repository) else { return nil }
         }
         return nil
     }
