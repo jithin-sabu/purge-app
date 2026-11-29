@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Bounds for locally downloaded AI models.
@@ -33,6 +34,9 @@ nonisolated enum AIModelScanPolicy {
         case jan
         case diffusionBee
         case drawThings
+        /// Gemini Nano, which Chrome downloads into `OptGuideOnDeviceModel`
+        /// beside its profiles, one copy per channel (#472).
+        case chromeOnDeviceModel
         /// Weight files found outside any store above, in the places Large
         /// Files does not walk. Shown by the folder they sit in.
         case looseWeights
@@ -52,6 +56,7 @@ nonisolated enum AIModelScanPolicy {
             case .jan: return "Jan"
             case .diffusionBee: return "DiffusionBee"
             case .drawThings: return "Draw Things"
+            case .chromeOnDeviceModel: return "Chrome"
             case .looseWeights: return ""
             }
         }
@@ -83,14 +88,16 @@ nonisolated enum AIModelScanPolicy {
                 return String(localized: "Model downloaded with DiffusionBee. Download it again in DiffusionBee.")
             case .drawThings:
                 return String(localized: "Model in Draw Things' models folder. It may be one you imported or trained, which can't be downloaded again. Draw Things may still list it until it checks its models folder.")
+            case .chromeOnDeviceModel:
+                return String(localized: "Gemini Nano, the model Chrome downloads for its built-in AI features. Turn off On-device AI in Chrome's settings first, or Chrome may download it again. Turning it off also makes Chrome remove the model itself.")
             case .looseWeights:
                 return String(localized: "Model weights outside any model store Purge knows. The folder they sit in names the app that downloaded them, and that app may still list the model as installed.")
             }
         }
 
         /// Stores whose rows the generic folder walk cuts. Ollama has its own
-        /// manifest parser, the Hub its own layout, and the loose sweep its own
-        /// rules, so they are left out here.
+        /// manifest parser, the Hub its own layout, Chrome one fixed folder, and
+        /// the loose sweep its own rules, so they are left out here.
         nonisolated static var folderStores: [Store] {
             [.lmStudio, .swiftTransformers, .huggingFaceAppCache, .pyTorchHub, .whisper, .gpt4All, .jan, .diffusionBee, .drawThings]
         }
@@ -241,6 +248,10 @@ nonisolated enum AIModelScanPolicy {
             return [under(".diffusionbee/downloads")]
         case .drawThings:
             return [under("Library/Containers/com.liuliu.draw-things/Data/Documents/Models")]
+        case .chromeOnDeviceModel:
+            // The channels' user data folders. Only the model folder inside
+            // each is ever a row; the profiles beside it never are.
+            return ChromeChannel.allCases.map { chromeUserDataFolder($0, home: home) }
         case .looseWeights:
             return looseWeightRoots(home: home)
         }
@@ -292,6 +303,91 @@ nonisolated enum AIModelScanPolicy {
         let folder = "\(home)/Library/Caches/huggingface".lowercased()
         let path = path.lowercased()
         return PathContainment.isSameOrInside(path, folder)
+    }
+
+    // MARK: - Chrome
+
+    /// A Chrome channel that keeps its own user data folder, and with it its
+    /// own copy of the on-device model (#472).
+    nonisolated enum ChromeChannel: String, CaseIterable, Sendable {
+        case stable
+        case beta
+        case dev
+        case canary
+
+        /// The folder under `~/Library/Application Support/Google`. Also the
+        /// row's location label: product names, not translated.
+        nonisolated var folderName: String {
+            switch self {
+            case .stable: return "Chrome"
+            case .beta: return "Chrome Beta"
+            case .dev: return "Chrome Dev"
+            case .canary: return "Chrome Canary"
+            }
+        }
+
+        nonisolated var bundleIdentifier: String {
+            switch self {
+            case .stable: return "com.google.Chrome"
+            case .beta: return "com.google.Chrome.beta"
+            case .dev: return "com.google.Chrome.dev"
+            case .canary: return "com.google.Chrome.canary"
+            }
+        }
+
+        /// Whether any copy of this channel is running. Chrome reads the model
+        /// while it runs and may be part way through downloading a new one, so
+        /// the row is neither listed nor removed then.
+        nonisolated static func isRunning(_ channel: ChromeChannel) -> Bool {
+            !NSRunningApplication.runningApplications(withBundleIdentifier: channel.bundleIdentifier).isEmpty
+        }
+    }
+
+    /// The folders Chrome installs Gemini Nano into, beside its profiles.
+    /// `OptGuideOnDeviceModel` is the component updater's: one version folder
+    /// (`2025.8.8.1141/`) with `weights.bin` and a few small files. Chrome 158
+    /// still downloads into it (probed for #472), and its code also names
+    /// `OptGuideManifestModel` with `weights/weights.bin`, not yet seen on
+    /// disk. Neither holds anything of the user's. The manifest Chrome reads
+    /// to decide what to fetch (`OptimizationGuideModelsManifest`) is a few
+    /// KB and is left alone.
+    nonisolated static let chromeModelFolderNames = ["OptGuideOnDeviceModel", "OptGuideManifestModel"]
+
+    nonisolated static func chromeUserDataFolder(_ channel: ChromeChannel, home: URL) -> URL {
+        home.appendingPathComponent("Library/Application Support/Google", isDirectory: true)
+            .appendingPathComponent(channel.folderName, isDirectory: true)
+            .standardizedFileURL
+    }
+
+    nonisolated static func chromeModelFolders(_ channel: ChromeChannel, home: URL) -> [URL] {
+        let userData = chromeUserDataFolder(channel, home: home)
+        return chromeModelFolderNames.map { userData.appendingPathComponent($0, isDirectory: true) }
+    }
+
+    /// The Chrome gate. Inside a channel's user data folder, only that
+    /// channel's model folders may go, each whole, and only while
+    /// the channel is not running and no process has anything in the folder
+    /// open. Never a file inside it, which would leave Chrome a broken model,
+    /// and never anything else there: the profiles hold the user's history,
+    /// passwords and extensions. Names are compared without case, as APFS
+    /// compares them by default. When `lsof` can't be read, nothing goes.
+    nonisolated static func isEligibleChromeModel(
+        _ url: URL,
+        isDirectory: Bool,
+        channel: ChromeChannel,
+        home: URL,
+        isChromeRunning: (ChromeChannel) -> Bool,
+        openFiles: OpenFileCheck.Lister
+    ) -> Bool {
+        let path = url.path.lowercased()
+        guard isDirectory,
+              chromeModelFolders(channel, home: home).contains(where: { $0.path.lowercased() == path })
+        else { return false }
+        guard !isChromeRunning(channel) else { return false }
+        guard OpenFileCheck.check(folders: [url], lister: openFiles) == .free else { return false }
+        // lsof can take seconds, so ask again: Chrome may have started meanwhile
+        // without opening the model yet.
+        return !isChromeRunning(channel)
     }
 
     // MARK: - Loose weights
@@ -420,7 +516,8 @@ nonisolated enum AIModelScanPolicy {
 
     /// A path may be removed only if it is something a row stands for: an
     /// Ollama manifest or blob, a Hub model folder, a weight file or a folder
-    /// of weights inside a store, or a loose weight file the sweep would list.
+    /// of weights inside a store, a Chrome channel's model folder, or a loose
+    /// weight file the sweep would list.
     /// The roots themselves are never deletable — emptying `~/.ollama/models`
     /// wholesale is not something a row should ever mean — and neither is
     /// anything else that happens to sit in a store, such as GPT4All's
@@ -429,7 +526,9 @@ nonisolated enum AIModelScanPolicy {
         _ url: URL,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         environment: [String: String] = AIModelScanPolicy.modelEnvironment,
-        looseWeightSizeFloor: Int64 = looseWeightSizeFloorBytes
+        looseWeightSizeFloor: Int64 = looseWeightSizeFloorBytes,
+        isChromeRunning: (ChromeChannel) -> Bool = ChromeChannel.isRunning,
+        openFiles: OpenFileCheck.Lister = OpenFileCheck.liveListing
     ) -> Bool {
         let standardized = url.standardizedFileURL
         let path = standardized.path
@@ -443,6 +542,21 @@ nonisolated enum AIModelScanPolicy {
         guard !hasLinkInPath(standardized) else { return false }
 
         func isInside(_ root: URL) -> Bool { PathContainment.isInside(path, root.path) }
+
+        // Chrome: anything in a channel's user data folder answers to the
+        // Chrome gate alone, so no other rule here can reach a profile.
+        for channel in ChromeChannel.allCases {
+            let userData = chromeUserDataFolder(channel, home: home).path.lowercased()
+            guard PathContainment.isSameOrInside(path.lowercased(), userData) else { continue }
+            return isEligibleChromeModel(
+                standardized,
+                isDirectory: isDirectory.boolValue,
+                channel: channel,
+                home: home,
+                isChromeRunning: isChromeRunning,
+                openFiles: openFiles
+            )
+        }
 
         // Ollama: a manifest, or a blob the manifest names. Both are plain
         // files the scanner picked out of the store, and nothing else under

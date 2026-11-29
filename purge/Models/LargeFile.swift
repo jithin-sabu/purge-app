@@ -216,6 +216,12 @@ nonisolated struct LargeFile: Identifiable, Hashable {
     /// references.
     let componentPaths: [URL]
 
+    /// The measured size of each component that is a folder, keyed by its
+    /// standardized path. The delete engine sizes a file part itself but books
+    /// 0 for a folder, so a row made of several folders (Chrome's two model
+    /// folders, #472) passes these on. Empty for every other row.
+    let componentFolderSizes: [String: Int64]
+
     /// True when this file is an iCloud item (`isUbiquitousItem`). Trashing it
     /// removes the file from the user's other devices as well. Defaults to false
     /// so rows that never asked (AI models, and every existing call site) stay
@@ -268,6 +274,7 @@ nonisolated struct LargeFile: Identifiable, Hashable {
         displayNameOverride: String? = nil,
         sourceLabel: String? = nil,
         componentPaths: [URL]? = nil,
+        componentFolderSizes: [URL: Int64] = [:],
         syncsWithICloud: Bool = false,
         canMoveToTrash: Bool = true,
         canRemoveDownload: Bool = false,
@@ -281,6 +288,10 @@ nonisolated struct LargeFile: Identifiable, Hashable {
         self.displayNameOverride = displayNameOverride
         self.sourceLabel = sourceLabel
         self.componentPaths = (componentPaths ?? [path]).map(\.standardizedFileURL)
+        self.componentFolderSizes = Dictionary(
+            componentFolderSizes.map { ($0.key.standardizedFileURL.path, $0.value) },
+            uniquingKeysWith: { first, _ in first }
+        )
         self.syncsWithICloud = syncsWithICloud
         self.canMoveToTrash = canMoveToTrash
         self.canRemoveDownload = canRemoveDownload
@@ -322,6 +333,19 @@ nonisolated struct LargeFile: Identifiable, Hashable {
     /// manifest trashed but whose blobs didn't still occupies the disk.
     func isFullyRemoved(byDeleting deletedPaths: Set<String>) -> Bool {
         componentPaths.allSatisfy { deletedPaths.contains($0.path) }
+    }
+
+    /// Whether a delete run cleared this row: it removed at least one component,
+    /// and every other one is gone too, removed now or already missing. A retry
+    /// after a partial delete reports only what it moved, since a part that went
+    /// to the Trash the first time is skipped as missing, so the row must still
+    /// clear then.
+    func isCleared(
+        byDeleting deletedPaths: Set<String>,
+        fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+    ) -> Bool {
+        componentPaths.contains { deletedPaths.contains($0.path) }
+            && componentPaths.allSatisfy { deletedPaths.contains($0.path) || !fileExists($0.path) }
     }
 
     /// Copy for the trash confirmation when `syncedCount` of the `totalCount`

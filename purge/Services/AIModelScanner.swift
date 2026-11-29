@@ -13,7 +13,8 @@ import Foundation
 /// the Hugging Face Hub cache, swift-transformers' Documents folder, an app's
 /// own `~/Library/Caches/huggingface/models`, and the folders of GPT4All, Jan,
 /// DiffusionBee, Draw Things, PyTorch Hub and Whisper. Each model there is the
-/// first folder that holds weight files directly, or a loose weight file. A
+/// first folder that holds weight files directly, or a loose weight file.
+/// Chrome's Gemini Nano is one fixed folder per channel (#472). A
 /// last sweep over `~/Library/Caches`, `~/Library/Application Support` and
 /// `~/.cache` finds weights in stores Purge does not know, shown by the folder
 /// they sit in.
@@ -92,18 +93,20 @@ nonisolated final class AIModelScanner {
         home: URL,
         environment: [String: String] = AIModelScanPolicy.modelEnvironment,
         access: ScanAccess,
-        looseWeightSizeFloor: Int64 = AIModelScanPolicy.looseWeightSizeFloorBytes
+        looseWeightSizeFloor: Int64 = AIModelScanPolicy.looseWeightSizeFloorBytes,
+        isChromeRunning: (AIModelScanPolicy.ChromeChannel) -> Bool = AIModelScanPolicy.ChromeChannel.isRunning
     ) -> [LargeFile] {
-        knownStoreModels(home: home, environment: environment, access: access)
+        knownStoreModels(home: home, environment: environment, access: access, isChromeRunning: isChromeRunning)
             + looseWeights(home: home, environment: environment, access: access, sizeFloor: looseWeightSizeFloor)
     }
 
-    /// Every model in the stores Purge knows: Ollama, the Hub and the folder
-    /// stores. The loose sweep is left out; it is the slow part.
+    /// Every model in the stores Purge knows: Ollama, the Hub, the folder
+    /// stores and Chrome. The loose sweep is left out; it is the slow part.
     static func knownStoreModels(
         home: URL,
         environment: [String: String] = AIModelScanPolicy.modelEnvironment,
-        access: ScanAccess
+        access: ScanAccess,
+        isChromeRunning: (AIModelScanPolicy.ChromeChannel) -> Bool = AIModelScanPolicy.ChromeChannel.isRunning
     ) -> [LargeFile] {
         var models = ollamaModels(home: home, environment: environment, access: access)
         models += huggingFaceHubModels(home: home, environment: environment, access: access)
@@ -111,6 +114,7 @@ nonisolated final class AIModelScanner {
             if Task.isCancelled { return models }
             models += folderModels(store: store, home: home, environment: environment, access: access)
         }
+        models += chromeModels(home: home, access: access, isChromeRunning: isChromeRunning)
         return models
     }
 
@@ -400,6 +404,54 @@ nonisolated final class AIModelScanner {
             names[id] = name
         }
         return names
+    }
+
+    // MARK: - Chrome
+
+    /// Gemini Nano, one row per Chrome channel that has downloaded it: its
+    /// model folders, each whole, never a file inside one and never the
+    /// profile folder around them (#472). A channel that is running is left
+    /// out, since Chrome reads the model then and may be downloading a new one;
+    /// the delete gate asks again.
+    ///
+    /// Only a scan with Full Disk Access reads them. macOS guards a current
+    /// Chrome's user data folder as app data (`com.apple.macl`), so any other
+    /// app is refused even a listing there, and may be asked about it.
+    static func chromeModels(
+        home: URL,
+        access: ScanAccess = .full,
+        isChromeRunning: (AIModelScanPolicy.ChromeChannel) -> Bool = AIModelScanPolicy.ChromeChannel.isRunning
+    ) -> [LargeFile] {
+        guard access == .full else { return [] }
+        return AIModelScanPolicy.ChromeChannel.allCases.compactMap { channel in
+            if Task.isCancelled { return nil }
+            guard !isChromeRunning(channel) else { return nil }
+            var folders: [URL] = []
+            var folderSizes: [URL: Int64] = [:]
+            var bytes: Int64 = 0
+            var lastUsed = Date.distantPast
+            for folder in AIModelScanPolicy.chromeModelFolders(channel, home: home)
+            where canRead(folder, home: home, access: access) {
+                let measured = FolderSizing.walkedSize(at: folder, skipsPackages: false)
+                guard measured.bytes > 0 else { continue }
+                folders.append(folder)
+                folderSizes[folder] = measured.bytes
+                bytes += measured.bytes
+                lastUsed = max(lastUsed, measured.lastUsed)
+            }
+            guard let first = folders.first else { return nil }
+            return LargeFile(
+                path: first,
+                sizeBytes: bytes,
+                lastUsed: lastUsed,
+                category: .aiModel,
+                displayNameOverride: "Gemini Nano",
+                sourceLabel: channel.folderName,
+                componentPaths: folders,
+                componentFolderSizes: folderSizes,
+                kind: .aiModel(.chromeOnDeviceModel)
+            )
+        }
     }
 
     // MARK: - Loose weights
