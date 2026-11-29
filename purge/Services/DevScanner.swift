@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum DeveloperScanEvent {
     case devToolFound(DevTool)
@@ -316,7 +317,14 @@ nonisolated final class DevScanner {
             group.addTask {
                 if Task.isCancelled { return }
                 let start = Date()
-                let (tools, jobs) = self.scanWorktreesAndBuildFolders(access: access)
+                // The worktree checks run on threads of their own, which can't
+                // see this task's cancellation, so a flag carries it to them.
+                let cancelled = OSAllocatedUnfairLock(initialState: false)
+                let (tools, jobs) = await withTaskCancellationHandler {
+                    self.scanWorktreesAndBuildFolders(access: access, isCancelled: { cancelled.withLock { $0 } })
+                } onCancel: {
+                    cancelled.withLock { $0 = true }
+                }
                 ScanPhaseTiming.finish(
                     "worktree and build folder discovery",
                     since: start,
@@ -1114,12 +1122,16 @@ nonisolated final class DevScanner {
     /// worktrees (#483), which take the build folders built from them. Found
     /// in a task of their own: a Mac with a hundred worktrees runs git a few
     /// hundred times, and the other rows don't wait for that.
-    private func scanWorktreesAndBuildFolders(access: ScanAccess) -> ([DevTool], [DevToolSizeJob]) {
+    private func scanWorktreesAndBuildFolders(
+        access: ScanAccess,
+        isCancelled: @escaping @Sendable () -> Bool = { false }
+    ) -> ([DevTool], [DevToolSizeJob]) {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let worktrees = FinishedWorktreeScanPolicy.definitions(
             home: home,
             access: access,
-            buildFolders: XcodeBuildFolderScanPolicy.offeredFolders(home: home, access: access)
+            buildFolders: XcodeBuildFolderScanPolicy.offeredFolders(home: home, access: access),
+            isCancelled: isCancelled
         )
         return devTools(
             from: XcodeBuildFolderScanPolicy.rows(for: worktrees.otherBuildFolders) + worktrees.worktrees,

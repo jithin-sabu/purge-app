@@ -225,14 +225,20 @@ nonisolated enum GitWorktreeInspector {
     /// else `master`. Each fallback is taken only when the ref before it is
     /// confirmed gone: after an error, a timeout or a broken ref there is no
     /// default branch, so nothing is compared against the wrong one.
-    static func defaultBranch(of repository: String, deadline: Date = .distantFuture) -> (ref: String, name: String, head: String)? {
+    /// `lookup` reads a ref's commit; tests pass their own.
+    static func defaultBranch(
+        of repository: String,
+        deadline: Date = .distantFuture,
+        lookup: ((String) -> RefLookup)? = nil
+    ) -> (ref: String, name: String, head: String)? {
+        let resolve = lookup ?? { commit(of: $0, in: repository, deadline: deadline) }
         guard let symbolic = git(repository, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], deadline: deadline),
               !symbolic.timedOut else { return nil }
         switch symbolic.status {
         case 0:
             let ref = symbolic.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard ref.hasPrefix("refs/remotes/"),
-                  case .found(let head) = commit(of: ref, in: repository, deadline: deadline) else { return nil }
+                  case .found(let head) = resolve(ref) else { return nil }
             return (ref, String(ref.split(separator: "/").last ?? "main"), head)
         case 1:
             guard refIsAbsent("refs/remotes/origin/HEAD", in: repository, deadline: deadline) else { return nil }
@@ -241,7 +247,7 @@ nonisolated enum GitWorktreeInspector {
         }
         for name in ["main", "master"] {
             let ref = "refs/heads/" + name
-            switch commit(of: ref, in: repository, deadline: deadline) {
+            switch resolve(ref) {
             case .found(let head):
                 return (ref, name, head)
             case .notFound:
@@ -323,9 +329,32 @@ nonisolated enum GitWorktreeInspector {
               ),
               isClean(entry.path) else { return nil }
         // Status read the checkout as it is now. If HEAD moved since the
-        // listing, the history check was about another commit.
-        guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head else { return nil }
+        // listing, or the worktree switched branch at the same commit, the
+        // other checks were about something else. A stash made since the
+        // repository was read counts too.
+        guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head,
+              let branchNow = currentBranch(of: entry.path, deadline: deadline), branchNow == entry.branch,
+              let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded,
+              hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
+        else { return nil }
         return finish
+    }
+
+    /// The branch checked out in the worktree, as the listing names it:
+    /// `.some(nil)` when detached or on a ref outside `refs/heads/`, nil when
+    /// git can't say.
+    static func currentBranch(of worktree: String, deadline: Date = .distantFuture) -> String?? {
+        guard let result = git(worktree, ["symbolic-ref", "-q", "HEAD"], deadline: deadline), !result.timedOut else { return nil }
+        switch result.status {
+        case 0:
+            let ref = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !ref.isEmpty else { return nil }
+            return .some(ref.hasPrefix("refs/heads/") ? String(ref.dropFirst("refs/heads/".count)) : nil)
+        case 1:
+            return .some(nil)
+        default:
+            return nil
+        }
     }
 
     /// What git leaves in a worktree's own git dir while an operation is
@@ -369,15 +398,17 @@ nonisolated enum GitWorktreeInspector {
         // keeps the worktree. The index is only read, never changed.
         guard let flags = git(worktree, ["ls-files", "-v", "-z"], timeout: statusTimeout, deadline: deadline),
               flags.succeeded else { return false }
-        return !hasHiddenEdits(inFileList: flags.stdoutText)
+        return !hasHiddenEdits(inFileList: flags.stdout)
     }
 
     /// Whether a `git ls-files -v -z` listing has a file git may skip in
     /// status: a lowercase tag is assume-unchanged, `S` is skip-worktree.
-    static func hasHiddenEdits(inFileList text: String) -> Bool {
-        text.split(separator: "\0").contains { entry in
-            guard let tag = entry.first else { return false }
-            return tag == "S" || tag.isLowercase
+    /// Read as bytes: a path need not be UTF-8, and decoding the listing as
+    /// text would turn it into nothing.
+    static func hasHiddenEdits(inFileList data: Data) -> Bool {
+        data.split(separator: 0).contains { record in
+            guard let tag = record.first else { return false }
+            return tag == UInt8(ascii: "S") || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(tag)
         }
     }
 
@@ -464,29 +495,38 @@ nonisolated enum GitWorktreeInspector {
         complete: inout Bool
     ) -> Finish? {
         let repo = repository.path
-        // In the default branch's history: a fast-forward or a merge commit.
-        if let result = git(repo, ["merge-base", "--is-ancestor", head, repository.defaultHead], deadline: deadline), !result.timedOut {
-            if result.status == 0 { return .contained }
-            guard result.status == 1 else { return nil }
-        } else {
+        // Only a conclusive answer may be kept. A command that failed or ran
+        // out of time leaves the answer open, so the next scan asks again.
+        func unknown() -> Finish? {
+            complete = false
             return nil
         }
+        // In the default branch's history: a fast-forward or a merge commit.
+        guard let ancestry = git(repo, ["merge-base", "--is-ancestor", head, repository.defaultHead], deadline: deadline),
+              !ancestry.timedOut else { return unknown() }
+        switch ancestry.status {
+        case 0: return .contained
+        case 1: break
+        default: return unknown()
+        }
         // A detached HEAD must be in the history. A squash only has a branch to find.
-        guard branch != nil, supportsMergeTree(gitVersion),
-              let base = text(repo, ["merge-base", head, repository.defaultHead], deadline: deadline), isObjectName(base) else { return nil }
+        guard branch != nil, supportsMergeTree(gitVersion) else { return nil }
+        guard let base = text(repo, ["merge-base", head, repository.defaultHead], deadline: deadline),
+              isObjectName(base) else { return unknown() }
 
         // The files the branch changed. Its merge or squash commit changed
         // every one of them, so only commits that did are tried: one or two
         // merges per worktree instead of one per commit. A squash that lost
         // a change because the default branch already had it is missed, and
         // that worktree stays.
-        guard let changed = git(repo, ["diff", "--name-only", "--no-renames", "-z", base, head], deadline: deadline), changed.succeeded else { return nil }
+        guard let changed = git(repo, ["diff", "--name-only", "--no-renames", "-z", base, head], deadline: deadline),
+              changed.succeeded else { return unknown() }
         let files = Set(changed.stdoutText.split(separator: "\0").map(String.init))
         guard !files.isEmpty, files.count <= maxFilesCompared else { return nil }
         guard let log = git(repo, [
             "log", "--first-parent", "-m", "--no-renames", "-z", "--name-only", "--format=%x01%H %T",
             "--max-count=\(maxCommitsSearched)", base + ".." + repository.defaultHead, "--",
-        ] + files.sorted(), deadline: deadline), log.succeeded else { return nil }
+        ] + files.sorted(), deadline: deadline), log.succeeded else { return unknown() }
 
         let candidates = squashCandidates(inLog: log.stdoutText, changing: files)
         guard !candidates.isEmpty else { return nil }
@@ -494,21 +534,22 @@ nonisolated enum GitWorktreeInspector {
         // merge-tree writes the trees it makes. They go to a folder of
         // Purge's own, read through to the repository's objects, so the scan
         // writes nothing into the repository.
-        guard let objects = TemporaryObjectStore(repository: repo, deadline: deadline) else { return nil }
+        guard let objects = TemporaryObjectStore(repository: repo, deadline: deadline) else { return unknown() }
         defer { objects.remove() }
         for (commit, tree) in candidates {
-            guard let time = timeLeft(before: deadline, atMost: quickTimeout) else {
-                complete = false
-                return nil
-            }
             guard let result = git(repo, ["merge-tree", "--write-tree", "--no-messages", commit, head],
-                                   timeout: time, environment: objects.environment), !result.timedOut else {
-                if time < quickTimeout { complete = false }
-                return nil
+                                   environment: objects.environment, deadline: deadline),
+                  !result.timedOut else { return unknown() }
+            switch result.status {
+            case 0:
+                let merged = result.stdoutText.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+                if merged == tree { return .mergedIn(commit: commit) }
+            case 1:
+                // It conflicts with this commit, so this commit isn't its squash.
+                continue
+            default:
+                return unknown()
             }
-            guard result.status == 0 else { continue }
-            let merged = result.stdoutText.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-            if merged == tree { return .mergedIn(commit: commit) }
         }
         return nil
     }

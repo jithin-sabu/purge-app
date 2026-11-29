@@ -336,6 +336,26 @@ struct FinishedWorktreeInspectorTests {
         #expect(Date().timeIntervalSince(start) < 4)
     }
 
+    /// `main` can't be read while `master` exists: no fallback to `master`.
+    @Test func mainUnreadableWithMasterThereIsNoDefaultBranch() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("branch", "master")
+        let repo = fixture.repo.path
+        func lookup(main: GitWorktreeInspector.RefLookup) -> (String) -> GitWorktreeInspector.RefLookup {
+            { ref in ref == "refs/heads/main" ? main : Inspector.commit(of: ref, in: repo) }
+        }
+
+        // An error or a timeout reading main.
+        #expect(Inspector.defaultBranch(of: repo, lookup: lookup(main: .unknown)) == nil)
+        // Git finds no commit there, but main's ref file is on disk: broken, not gone.
+        #expect(Inspector.defaultBranch(of: repo, lookup: lookup(main: .notFound)) == nil)
+
+        // Once main is really gone, master is the default branch.
+        try fixture.git("branch", "-m", "main", "trunk")
+        #expect(Inspector.defaultBranch(of: repo)?.name == "master")
+    }
+
     /// A lookup that learns nothing is not a missing branch, so `master`
     /// is never taken because `main` couldn't be read.
     @Test func aLookupThatLearnsNothingIsNoDefaultBranch() throws {
@@ -347,6 +367,49 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.commit(of: "refs/heads/nope", in: fixture.repo.path) == .notFound)
         #expect(Inspector.commit(of: "refs/heads/main", in: fixture.repo.path, deadline: .distantPast) == .unknown)
         #expect(Inspector.defaultBranch(of: fixture.repo.path, deadline: .distantPast) == nil)
+    }
+
+    /// The listing named one branch; the worktree now has another at the
+    /// same commit. The stash and upstream checks were about the first.
+    @Test func aBranchSwitchAtTheSameCommitKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        let repository = try #require(Inspector.repository(at: fixture.repo.path))
+        let identity = try #require(FileIdentity(path: worktree.path))
+        let entry = try #require(Inspector.worktrees(ofRepository: fixture.repo.path)?
+            .first { FileIdentity(path: $0.path) == identity })
+        #expect(Inspector.finish(of: entry, in: repository) == .contained)
+
+        try fixture.git(in: worktree, "checkout", "-q", "-b", "other")
+        #expect(Inspector.finish(of: entry, in: repository) == nil)
+    }
+
+    /// A stash made after the repository was read still keeps the worktree.
+    @Test func aStashMadeDuringTheCheckKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        let repository = try #require(Inspector.repository(at: fixture.repo.path))
+        let identity = try #require(FileIdentity(path: worktree.path))
+        let entry = try #require(Inspector.worktrees(ofRepository: fixture.repo.path)?
+            .first { FileIdentity(path: $0.path) == identity })
+
+        try fixture.write("file.txt", "stashed\n", in: worktree)
+        try fixture.git(in: worktree, "stash", "-q")
+        #expect(try fixture.git(in: worktree, "status", "--porcelain").isEmpty)
+        #expect(repository.stashSubjects.isEmpty)
+        #expect(Inspector.finish(of: entry, in: repository) == nil)
+    }
+
+    @Test func theCurrentBranchReadsAsTheListingNamesIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let branch = try fixture.addWorktree("wt", branch: "feature")
+        let detached = try fixture.addDetachedWorktree("detached")
+        #expect(Inspector.currentBranch(of: branch.path) == .some("feature"))
+        #expect(Inspector.currentBranch(of: detached.path) == .some(nil))
+        #expect(Inspector.currentBranch(of: branch.path, deadline: .distantPast) == nil)
     }
 
     @Test func anEditGitHidesFromStatusKeepsIt() throws {
@@ -364,9 +427,12 @@ struct FinishedWorktreeInspectorTests {
     }
 
     @Test func theFileListShowsWhatStatusSkips() {
-        #expect(!Inspector.hasHiddenEdits(inFileList: "H a.txt\0H b.txt\0"))
-        #expect(Inspector.hasHiddenEdits(inFileList: "H a.txt\0h b.txt\0"))
-        #expect(Inspector.hasHiddenEdits(inFileList: "S a.txt\0"))
+        #expect(!Inspector.hasHiddenEdits(inFileList: Data("H a.txt\0H b.txt\0".utf8)))
+        #expect(Inspector.hasHiddenEdits(inFileList: Data("H a.txt\0h b.txt\0".utf8)))
+        #expect(Inspector.hasHiddenEdits(inFileList: Data("S a.txt\0".utf8)))
+        // A path that isn't UTF-8 doesn't hide the flag on another file.
+        let raw = Data("H ".utf8) + Data([0xFF]) + Data("\0h b.txt\0".utf8)
+        #expect(Inspector.hasHiddenEdits(inFileList: raw))
     }
 
     @Test func aBisectUnderWayKeepsIt() throws {
@@ -386,7 +452,12 @@ struct FinishedWorktreeInspectorTests {
         let gitDir = try #require(GitRepositoryFinder.gitDirectory(forRepository: worktree))
         #expect(!Inspector.hasOperationInProgress(at: worktree))
 
-        for marker in Inspector.operationMarkers {
+        // Written out here, not taken from the code, so dropping one there fails.
+        let markers = [
+            "rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+            "sequencer", "BISECT_LOG", "BISECT_START",
+        ]
+        for marker in markers {
             let url = gitDir.appendingPathComponent(marker)
             try Data().write(to: url)
             #expect(Inspector.hasOperationInProgress(at: worktree), "\(marker)")

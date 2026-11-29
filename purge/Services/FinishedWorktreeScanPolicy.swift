@@ -63,9 +63,10 @@ nonisolated enum FinishedWorktreeScanPolicy {
     static func definitions(
         home: URL,
         access: ScanAccess,
-        buildFolders: [URL]
+        buildFolders: [URL],
+        isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> (worktrees: [(label: String, paths: [URL])], otherBuildFolders: [URL]) {
-        let found = finishedWorktrees(home: home, access: access)
+        let found = finishedWorktrees(home: home, access: access, isCancelled: isCancelled)
         for item in found {
             record(item.facts, ofWorktree: item.worktree.path)
         }
@@ -89,7 +90,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
         access: ScanAccess,
         lister: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion,
-        budget: TimeInterval = inspectionBudget
+        budget: TimeInterval = inspectionBudget,
+        isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> [Found] {
         guard DeveloperDirectory.exists else { return [] }
         let deadline = Date().addingTimeInterval(budget)
@@ -98,8 +100,9 @@ nonisolated enum FinishedWorktreeScanPolicy {
         guard !repositories.isEmpty else { return [] }
 
         // Each repository's facts once, then every linked worktree of each.
-        let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in
-            guard let repository = GitWorktreeInspector.repository(at: path, deadline: deadline),
+        let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in autoreleasepool {
+            guard !isCancelled(),
+                  let repository = GitWorktreeInspector.repository(at: path, deadline: deadline),
                   let entries = GitWorktreeInspector.worktrees(ofRepository: path, gitVersion: gitVersion, deadline: deadline) else {
                 return [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)]()
             }
@@ -111,16 +114,22 @@ nonisolated enum FinishedWorktreeScanPolicy {
             }.map { respelled($0, home: homePath) }.filter {
                 isCandidateLocation($0.path, home: homePath, access: access)
             }.map { (repository, $0) }
-        }
+        } }
         guard !pairs.isEmpty else { return [] }
 
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: home)
         guard live.processWorkingDirectories != nil else { return [] }
 
-        let finished = ConcurrentMap.values(pairs, width: inspectionWidth) { pair -> Found? in
+        // Each git command leaves its pipe handles to the autorelease pool,
+        // which these worker threads never drain on their own. Without a pool
+        // per worktree the handles pile up, several hundred in one scan, and
+        // past a point every command stalls until its timeout.
+        let finished = ConcurrentMap.values(pairs, width: inspectionWidth) { pair -> Found? in autoreleasepool {
             let (repository, entry) = pair
             let url = URL(fileURLWithPath: entry.path, isDirectory: true)
-            guard Date() < deadline,
+            // A cancelled scan stops starting new worktrees; the git commands
+            // already running end at the deadline.
+            guard Date() < deadline, !isCancelled(),
                   GitWorktreeRegistration.state(of: url) == .registered,
                   !AgentWorktreeScanPolicy.isLive(url, live: live),
                   let finish = GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline),
@@ -132,8 +141,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
                 defaultBranch: repository.defaultName,
                 finish: finish
             ))
-        }.compactMap { $0 }
-        guard !finished.isEmpty, let listing = ignoringGitFileWatchers(lister)() else { return [] }
+        } }.compactMap { $0 }
+        guard !finished.isEmpty, !isCancelled(), let listing = ignoringGitFileWatchers(lister)() else { return [] }
 
         var worktreeBySpelling: [String: String] = [:]
         for item in finished {
