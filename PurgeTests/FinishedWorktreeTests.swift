@@ -319,6 +319,36 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.timeLeft(before: .distantFuture, atMost: 20) == 20)
     }
 
+    /// No git command starts after the scan's deadline, and none runs past it.
+    @Test func gitStopsAtTheDeadline() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        #expect(Inspector.git(fixture.repo.path, ["status"], deadline: .distantPast) == nil)
+        #expect(Inspector.repository(at: fixture.repo.path, deadline: .distantPast) == nil)
+
+        // A command that would take 5 s, started with half a second left.
+        let start = Date()
+        let result = Inspector.git(
+            fixture.repo.path, ["-c", "alias.nap=!sleep 5", "nap"],
+            deadline: Date().addingTimeInterval(0.5)
+        )
+        #expect(result.map { $0.timedOut || !$0.succeeded } ?? true)
+        #expect(Date().timeIntervalSince(start) < 4)
+    }
+
+    /// A lookup that learns nothing is not a missing branch, so `master`
+    /// is never taken because `main` couldn't be read.
+    @Test func aLookupThatLearnsNothingIsNoDefaultBranch() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let head = try fixture.git("rev-parse", "HEAD")
+
+        #expect(Inspector.commit(of: "refs/heads/main", in: fixture.repo.path) == .found(head))
+        #expect(Inspector.commit(of: "refs/heads/nope", in: fixture.repo.path) == .notFound)
+        #expect(Inspector.commit(of: "refs/heads/main", in: fixture.repo.path, deadline: .distantPast) == .unknown)
+        #expect(Inspector.defaultBranch(of: fixture.repo.path, deadline: .distantPast) == nil)
+    }
+
     @Test func anEditGitHidesFromStatusKeepsIt() throws {
         for flag in ["--skip-worktree", "--assume-unchanged"] {
             let fixture = try TemporaryGitRepository.make()

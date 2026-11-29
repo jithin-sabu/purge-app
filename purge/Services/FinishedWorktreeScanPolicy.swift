@@ -99,9 +99,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
 
         // Each repository's facts once, then every linked worktree of each.
         let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in
-            guard Date() < deadline,
-                  let repository = GitWorktreeInspector.repository(at: path),
-                  let entries = GitWorktreeInspector.worktrees(ofRepository: path, gitVersion: gitVersion) else {
+            guard let repository = GitWorktreeInspector.repository(at: path, deadline: deadline),
+                  let entries = GitWorktreeInspector.worktrees(ofRepository: path, gitVersion: gitVersion, deadline: deadline) else {
                 return [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)]()
             }
             // The first entry is the main checkout, never offered. Two entries

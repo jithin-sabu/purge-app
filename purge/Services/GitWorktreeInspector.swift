@@ -77,23 +77,27 @@ nonisolated enum GitWorktreeInspector {
             .merging(["GIT_TERMINAL_PROMPT": "0"]) { _, new in new }
     }
 
+    /// Nothing starts once `deadline` has passed, and nothing runs past it:
+    /// a command is given `timeout` or the time left, whichever is less.
     static func git(
         _ directory: String,
         _ arguments: [String],
         timeout: TimeInterval = quickTimeout,
-        environment: [String: String]? = nil
+        environment: [String: String]? = nil,
+        deadline: Date = .distantFuture
     ) -> ProcessRunner.Output? {
-        ProcessRunner.run(
+        guard let time = timeLeft(before: deadline, atMost: timeout) else { return nil }
+        return ProcessRunner.run(
             executablePath: gitPath,
             arguments: ["-C", directory, "--literal-pathspecs"]
                 + GitStatusChecker.untrustedRepositoryArguments + arguments,
-            timeout: timeout,
+            timeout: time,
             environment: environment ?? baseEnvironment()
         )
     }
 
-    private static func text(_ directory: String, _ arguments: [String]) -> String? {
-        guard let result = git(directory, arguments), result.succeeded else { return nil }
+    private static func text(_ directory: String, _ arguments: [String], deadline: Date = .distantFuture) -> String? {
+        guard let result = git(directory, arguments, deadline: deadline), result.succeeded else { return nil }
         let text = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
     }
@@ -128,12 +132,16 @@ nonisolated enum GitWorktreeInspector {
     /// in the worktree) names no filter and no merge driver. Filters and
     /// drivers from the user's global or system config, such as Git LFS, are
     /// the user's own and allowed.
-    static func mayRunGit(in directory: String, developerDirectoryExists: () -> Bool = { DeveloperDirectory.exists }) -> Bool {
+    static func mayRunGit(
+        in directory: String,
+        developerDirectoryExists: () -> Bool = { DeveloperDirectory.exists },
+        deadline: Date = .distantFuture
+    ) -> Bool {
         guard developerDirectoryExists() else { return false }
         guard !FileManager.default.fileExists(atPath: directory + "/.gitmodules") else { return false }
         guard let result = git(directory, [
             "config", "--show-scope", "--includes", "--get-regexp", "^(filter\\..*|merge\\..*\\.driver)$",
-        ]), !result.timedOut else { return false }
+        ], deadline: deadline), !result.timedOut else { return false }
         switch result.status {
         case 0:
             return onlyTrustedScopes(inConfigListing: result.stdout)
@@ -202,9 +210,14 @@ nonisolated enum GitWorktreeInspector {
     }
 
     /// The repository's worktrees, main checkout first, as git lists them.
-    static func worktrees(ofRepository repository: String, gitVersion: (Int, Int)? = installedVersion) -> [Entry]? {
+    static func worktrees(
+        ofRepository repository: String,
+        gitVersion: (Int, Int)? = installedVersion,
+        deadline: Date = .distantFuture
+    ) -> [Entry]? {
         guard let gitVersion, gitVersion >= worktreeListMinimumVersion,
-              let result = git(repository, ["worktree", "list", "--porcelain", "-z"]), result.succeeded else { return nil }
+              let result = git(repository, ["worktree", "list", "--porcelain", "-z"], deadline: deadline),
+              result.succeeded else { return nil }
         return parseWorktreeList(result.stdoutText)
     }
 
@@ -212,34 +225,60 @@ nonisolated enum GitWorktreeInspector {
     /// else `master`. Each fallback is taken only when the ref before it is
     /// confirmed gone: after an error, a timeout or a broken ref there is no
     /// default branch, so nothing is compared against the wrong one.
-    static func defaultBranch(of repository: String) -> (ref: String, name: String, head: String)? {
-        guard let symbolic = git(repository, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]),
+    static func defaultBranch(of repository: String, deadline: Date = .distantFuture) -> (ref: String, name: String, head: String)? {
+        guard let symbolic = git(repository, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], deadline: deadline),
               !symbolic.timedOut else { return nil }
         switch symbolic.status {
         case 0:
             let ref = symbolic.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard ref.hasPrefix("refs/remotes/"),
-                  let head = text(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"]),
-                  isObjectName(head) else { return nil }
+                  case .found(let head) = commit(of: ref, in: repository, deadline: deadline) else { return nil }
             return (ref, String(ref.split(separator: "/").last ?? "main"), head)
         case 1:
-            guard refIsAbsent("refs/remotes/origin/HEAD", in: repository) else { return nil }
+            guard refIsAbsent("refs/remotes/origin/HEAD", in: repository, deadline: deadline) else { return nil }
         default:
             return nil
         }
         for name in ["main", "master"] {
             let ref = "refs/heads/" + name
-            if let head = text(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"]), isObjectName(head) {
+            switch commit(of: ref, in: repository, deadline: deadline) {
+            case .found(let head):
                 return (ref, name, head)
+            case .notFound:
+                guard refIsAbsent(ref, in: repository, deadline: deadline) else { return nil }
+            case .unknown:
+                return nil
             }
-            guard refIsAbsent(ref, in: repository) else { return nil }
         }
         return nil
     }
 
-    static func repository(at path: String) -> Repository? {
-        guard mayRunGit(in: path), let branch = defaultBranch(of: path),
-              let stash = git(path, ["stash", "list", "--format=%gs"]), stash.succeeded else { return nil }
+    enum RefLookup: Equatable {
+        case found(String)
+        /// Git found no commit there: the ref is gone, or broken.
+        case notFound
+        /// An error or a timeout: nothing is known.
+        case unknown
+    }
+
+    /// The commit `ref` names, keeping why there is none.
+    static func commit(of ref: String, in repository: String, deadline: Date = .distantFuture) -> RefLookup {
+        guard let result = git(repository, ["rev-parse", "--verify", "-q", ref + "^{commit}"], deadline: deadline),
+              !result.timedOut else { return .unknown }
+        switch result.status {
+        case 0:
+            let head = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+            return isObjectName(head) ? .found(head) : .unknown
+        case 1:
+            return .notFound
+        default:
+            return .unknown
+        }
+    }
+
+    static func repository(at path: String, deadline: Date = .distantFuture) -> Repository? {
+        guard mayRunGit(in: path, deadline: deadline), let branch = defaultBranch(of: path, deadline: deadline),
+              let stash = git(path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded else { return nil }
         return Repository(
             path: path,
             defaultRef: branch.ref,
@@ -271,21 +310,21 @@ nonisolated enum GitWorktreeInspector {
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
               !hasOperationInProgress(at: worktree),
-              mayRunGit(in: entry.path) else { return nil }
+              mayRunGit(in: entry.path, deadline: deadline) else { return nil }
+        // Every command below stops at the deadline, status included.
+        let isClean = { (path: String) in Self.isClean(path, deadline: deadline) }
 
         // Quickest first. `status` reads the whole checkout, so it runs only
         // for a worktree whose work is already in the default branch.
         guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
-              hasNothingMissingFromUpstream(entry, repository: repository.path),
+              hasNothingMissingFromUpstream(entry, repository: repository.path, deadline: deadline),
               let finish = workIsInDefaultBranch(
                   head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion, deadline: deadline
               ),
-              // Status keeps its own limit and starts only before the deadline.
-              Date() < deadline,
               isClean(entry.path) else { return nil }
         // Status read the checkout as it is now. If HEAD moved since the
         // listing, the history check was about another commit.
-        guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"]) == head else { return nil }
+        guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head else { return nil }
         return finish
     }
 
@@ -321,14 +360,15 @@ nonisolated enum GitWorktreeInspector {
         return remaining > 0 ? min(limit, remaining) : nil
     }
 
-    static func isClean(_ worktree: String) -> Bool {
-        guard let result = git(worktree, ["status", "--porcelain", "--untracked-files=normal"], timeout: statusTimeout),
+    static func isClean(_ worktree: String, deadline: Date = .distantFuture) -> Bool {
+        guard let result = git(worktree, ["status", "--porcelain", "--untracked-files=normal"], timeout: statusTimeout, deadline: deadline),
               result.succeeded,
               result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         // Status leaves out an edited file marked assume-unchanged or
         // skip-worktree (sparse checkout uses the second), so one such file
         // keeps the worktree. The index is only read, never changed.
-        guard let flags = git(worktree, ["ls-files", "-v", "-z"], timeout: statusTimeout), flags.succeeded else { return false }
+        guard let flags = git(worktree, ["ls-files", "-v", "-z"], timeout: statusTimeout, deadline: deadline),
+              flags.succeeded else { return false }
         return !hasHiddenEdits(inFileList: flags.stdoutText)
     }
 
@@ -345,31 +385,32 @@ nonisolated enum GitWorktreeInspector {
     /// it. An upstream that was deleted, as GitHub does after a merge, can't
     /// be compared, and then the default-branch check decides alone: removing
     /// a worktree never removes its branch or commits.
-    static func hasNothingMissingFromUpstream(_ entry: Entry, repository: String) -> Bool {
+    static func hasNothingMissingFromUpstream(_ entry: Entry, repository: String, deadline: Date = .distantFuture) -> Bool {
         guard let branch = entry.branch else { return true }
-        guard let result = git(repository, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch]),
+        guard let result = git(repository, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),
               result.succeeded else { return false }
         let upstream = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !upstream.isEmpty else { return true }
         // Only an upstream git says is gone passes here. One that can't be
         // read, or a timeout, keeps the worktree.
-        guard let check = git(repository, ["show-ref", "--verify", "--quiet", upstream]), !check.timedOut else { return false }
+        guard let check = git(repository, ["show-ref", "--verify", "--quiet", upstream], deadline: deadline),
+              !check.timedOut else { return false }
         switch check.status {
         case 0: break
-        case 1: return refIsAbsent(upstream, in: repository)
+        case 1: return refIsAbsent(upstream, in: repository, deadline: deadline)
         default: return false
         }
-        guard text(repository, ["rev-parse", "--verify", "-q", upstream + "^{commit}"]) != nil else { return false }
-        return text(repository, ["rev-list", "--count", upstream + ".." + "refs/heads/" + branch]) == "0"
+        guard text(repository, ["rev-parse", "--verify", "-q", upstream + "^{commit}"], deadline: deadline) != nil else { return false }
+        return text(repository, ["rev-list", "--count", upstream + ".." + "refs/heads/" + branch], deadline: deadline) == "0"
     }
 
     /// `show-ref` says 1 for a ref that is broken as well as for one that is
     /// gone. Gone means no loose ref file, no line in `packed-refs`, and the
     /// repository doesn't keep its refs in a reftable, where this can't be
     /// read. Anything else keeps the worktree.
-    static func refIsAbsent(_ ref: String, in repository: String) -> Bool {
+    static func refIsAbsent(_ ref: String, in repository: String, deadline: Date = .distantFuture) -> Bool {
         guard ref.hasPrefix("refs/"), !ref.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }),
-              let commonDir = text(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+              let commonDir = text(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"], deadline: deadline),
               commonDir.hasPrefix("/") else { return false }
         var info = stat()
         guard lstat(commonDir + "/reftable", &info) != 0, errno == ENOENT else { return false }
@@ -407,7 +448,9 @@ nonisolated enum GitWorktreeInspector {
             head: head, branch: branch, repository: repository, gitVersion: gitVersion,
             deadline: deadline, complete: &complete
         )
-        if complete { finishCache.withLock { $0[key] = answer } }
+        // A command the deadline stopped reads as a failure, so nothing
+        // learnt after the deadline is kept.
+        if complete, Date() < deadline { finishCache.withLock { $0[key] = answer } }
         return answer
     }
 
@@ -422,7 +465,7 @@ nonisolated enum GitWorktreeInspector {
     ) -> Finish? {
         let repo = repository.path
         // In the default branch's history: a fast-forward or a merge commit.
-        if let result = git(repo, ["merge-base", "--is-ancestor", head, repository.defaultHead]), !result.timedOut {
+        if let result = git(repo, ["merge-base", "--is-ancestor", head, repository.defaultHead], deadline: deadline), !result.timedOut {
             if result.status == 0 { return .contained }
             guard result.status == 1 else { return nil }
         } else {
@@ -430,20 +473,20 @@ nonisolated enum GitWorktreeInspector {
         }
         // A detached HEAD must be in the history. A squash only has a branch to find.
         guard branch != nil, supportsMergeTree(gitVersion),
-              let base = text(repo, ["merge-base", head, repository.defaultHead]), isObjectName(base) else { return nil }
+              let base = text(repo, ["merge-base", head, repository.defaultHead], deadline: deadline), isObjectName(base) else { return nil }
 
         // The files the branch changed. Its merge or squash commit changed
         // every one of them, so only commits that did are tried: one or two
         // merges per worktree instead of one per commit. A squash that lost
         // a change because the default branch already had it is missed, and
         // that worktree stays.
-        guard let changed = git(repo, ["diff", "--name-only", "--no-renames", "-z", base, head]), changed.succeeded else { return nil }
+        guard let changed = git(repo, ["diff", "--name-only", "--no-renames", "-z", base, head], deadline: deadline), changed.succeeded else { return nil }
         let files = Set(changed.stdoutText.split(separator: "\0").map(String.init))
         guard !files.isEmpty, files.count <= maxFilesCompared else { return nil }
         guard let log = git(repo, [
             "log", "--first-parent", "-m", "--no-renames", "-z", "--name-only", "--format=%x01%H %T",
             "--max-count=\(maxCommitsSearched)", base + ".." + repository.defaultHead, "--",
-        ] + files.sorted()), log.succeeded else { return nil }
+        ] + files.sorted(), deadline: deadline), log.succeeded else { return nil }
 
         let candidates = squashCandidates(inLog: log.stdoutText, changing: files)
         guard !candidates.isEmpty else { return nil }
@@ -451,7 +494,7 @@ nonisolated enum GitWorktreeInspector {
         // merge-tree writes the trees it makes. They go to a folder of
         // Purge's own, read through to the repository's objects, so the scan
         // writes nothing into the repository.
-        guard let objects = TemporaryObjectStore(repository: repo) else { return nil }
+        guard let objects = TemporaryObjectStore(repository: repo, deadline: deadline) else { return nil }
         defer { objects.remove() }
         for (commit, tree) in candidates {
             guard let time = timeLeft(before: deadline, atMost: quickTimeout) else {
@@ -514,8 +557,10 @@ nonisolated enum GitWorktreeInspector {
         let folder: URL
         let environment: [String: String]
 
-        init?(repository: String) {
-            guard let commonDir = GitWorktreeInspector.text(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+        init?(repository: String, deadline: Date = .distantFuture) {
+            guard let commonDir = GitWorktreeInspector.text(
+                repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"], deadline: deadline
+            ),
                   commonDir.hasPrefix("/") else { return nil }
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("purge-merge-tree-\(UUID().uuidString)", isDirectory: true)
