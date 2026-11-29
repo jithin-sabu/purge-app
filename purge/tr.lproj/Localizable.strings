@@ -1647,6 +1647,7 @@
 "Detached" = "Ayrık";
 "already in %@" = "zaten %@ içinde";
 "merged into %@ in %@" = "%@ dalına %@ ile birleştirildi";
+"merged in %@" = "%@ ile birleştirildi";
 "Branch %@" = "%@ dalı";
 "Finished Worktree %@" = "Tamamlanmış Çalışma Ağacı %@";
 "Finished worktrees" = "Tamamlanmış çalışma ağaçları";

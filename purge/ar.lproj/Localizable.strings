@@ -1581,6 +1581,7 @@
 "Detached" = "منفصل";
 "already in %@" = "موجود بالفعل في %@";
 "merged into %@ in %@" = "دُمج في %@ في %@";
+"merged in %@" = "دُمج في %@";
 "Branch %@" = "الفرع %@";
 "Finished Worktree %@" = "مسار عمل منتهٍ %@";
 "Finished worktrees" = "مسارات العمل المنتهية";

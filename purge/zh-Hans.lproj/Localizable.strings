@@ -1647,6 +1647,7 @@
 "Detached" = "已分离";
 "already in %@" = "已在 %@ 中";
 "merged into %@ in %@" = "已合并到 %@（%@）";
+"merged in %@" = "已通过 %@ 合并";
 "Branch %@" = "分支 %@";
 "Finished Worktree %@" = "已完成的工作树 %@";
 "Finished worktrees" = "已完成的工作树";
