@@ -11,13 +11,14 @@ struct FinishedWorktreeInspectorTests {
     private func finish(
         _ fixture: TemporaryGitRepository,
         _ worktree: URL,
-        gitVersion: (Int, Int)? = Inspector.installedVersion
+        gitVersion: (Int, Int)? = Inspector.installedVersion,
+        deadline: Date = .distantFuture
     ) throws -> Inspector.Finish? {
         let repository = try #require(Inspector.repository(at: fixture.repo.path))
         let entries = try #require(Inspector.worktrees(ofRepository: fixture.repo.path))
         let identity = try #require(FileIdentity(path: worktree.path))
         let entry = try #require(entries.first { FileIdentity(path: $0.path) == identity })
-        return Inspector.finish(of: entry, in: repository, gitVersion: gitVersion)
+        return Inspector.finish(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline)
     }
 
     @Test func aFastForwardedBranchIsFinished() throws {
@@ -30,7 +31,8 @@ struct FinishedWorktreeInspectorTests {
         #expect(try finish(fixture, worktree) == .contained)
     }
 
-    @Test func aSquashMergedBranchIsFinished() throws {
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func aSquashMergedBranchIsFinished() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
         let worktree = try fixture.addWorktree("wt", branch: "feature")
@@ -44,7 +46,8 @@ struct FinishedWorktreeInspectorTests {
 
     /// Comparing with the default branch's tip alone conflicts once the
     /// default branch changed the same lines later. The walk finds the squash.
-    @Test func aSquashFoundBehindLaterChangesToTheSameLines() throws {
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func aSquashFoundBehindLaterChangesToTheSameLines() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
         let worktree = try fixture.addWorktree("wt", branch: "feature")
@@ -142,7 +145,8 @@ struct FinishedWorktreeInspectorTests {
 
     /// GitHub deletes the branch after a merge. With nothing to compare, the
     /// default-branch check decides: the branch and its commits stay anyway.
-    @Test func anUpstreamThatWasDeletedIsNoObstacle() throws {
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func anUpstreamThatWasDeletedIsNoObstacle() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
         let remote = fixture.root.appendingPathComponent("remote.git", isDirectory: true)
@@ -246,6 +250,23 @@ struct FinishedWorktreeInspectorTests {
         #expect(fixture.objectFileCount() == before)
     }
 
+    /// The scan's time limit stops the squash search. An answer it cut short
+    /// is not kept, so the check right before the move still finds the squash.
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func aDeadlineStopsTheSearchAndItsAnswerIsNotKept() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
+        try fixture.squashMerge("feature")
+        let squash = try fixture.git("rev-parse", "HEAD")
+
+        #expect(try finish(fixture, worktree, deadline: .distantPast) == nil)
+        #expect(try finish(fixture, worktree) == .mergedIn(commit: squash))
+        #expect(Inspector.timeLeft(before: .distantPast, atMost: 20) == nil)
+        #expect(Inspector.timeLeft(before: .distantFuture, atMost: 20) == 20)
+    }
+
     @Test func anEditGitHidesFromStatusKeepsIt() throws {
         for flag in ["--skip-worktree", "--assume-unchanged"] {
             let fixture = try TemporaryGitRepository.make()
@@ -293,7 +314,8 @@ struct FinishedWorktreeInspectorTests {
 
     /// The default-branch answer is kept per launch. A detached worktree
     /// must be in the history, so it never takes a branch's squash answer.
-    @Test func aDetachedWorktreeNeverReusesABranchSquash() throws {
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func aDetachedWorktreeNeverReusesABranchSquash() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
         let branch = try fixture.addWorktree("wt", branch: "feature")
@@ -597,7 +619,8 @@ struct FinishedWorktreeGateTests {
         #expect(Policy.passesImmediateTrashBoundary(fixture.root, home: home, lister: { nil }))
     }
 
-    @Test func deletingMovesTheWorktreeThenItsEntryAndGitForgetsIt() async throws {
+    @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
+    func deletingMovesTheWorktreeThenItsEntryAndGitForgetsIt() async throws {
         let folders = RealHomeFolders()
         defer { folders.remove() }
         let fixture = try makeRepository(folders)

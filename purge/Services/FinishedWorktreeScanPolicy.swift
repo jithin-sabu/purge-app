@@ -99,7 +99,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
 
         // Each repository's facts once, then every linked worktree of each.
         let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in
-            guard let repository = GitWorktreeInspector.repository(at: path),
+            guard Date() < deadline,
+                  let repository = GitWorktreeInspector.repository(at: path),
                   let entries = GitWorktreeInspector.worktrees(ofRepository: path, gitVersion: gitVersion) else {
                 return [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)]()
             }
@@ -123,8 +124,9 @@ nonisolated enum FinishedWorktreeScanPolicy {
             guard Date() < deadline,
                   GitWorktreeRegistration.state(of: url) == .registered,
                   !AgentWorktreeScanPolicy.isLive(url, live: live),
-                  let finish = GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion),
-                  holdsAnotherRepository(entry.path, deadline: deadline) == false else { return nil }
+                  let finish = GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline),
+                  holdsAnotherRepository(entry.path, deadline: deadline) == false,
+                  Date() < deadline else { return nil }
             return Found(worktree: url, facts: Facts(
                 name: url.lastPathComponent,
                 branch: entry.branch,
@@ -481,15 +483,16 @@ nonisolated enum FinishedWorktreeScanPolicy {
         // Exactly one linked entry names this folder.
         let matches = entries.filter { XcodeBuildFolderScanPolicy.FolderIdentity($0.path) == identity }
         guard matches.count == 1, let entry = matches.first, entry.path != entries.first?.path,
-              GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion) != nil,
               holdsAnotherRepository(path) == false else { return false }
 
-        // What is running is read after the slow git checks, so it is fresh.
         let homeURL = URL(fileURLWithPath: home, isDirectory: true)
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: homeURL)
         guard live.processWorkingDirectories != nil, !AgentWorktreeScanPolicy.isLive(worktree, live: live),
-              OpenFileCheck.check(folders: [worktree], lister: ignoringGitFileWatchers(lister)) == .free else { return false }
-        return !XcodeBuildFolderScanPolicy.launchAgentStartsProgram(from: worktree, home: homeURL)
+              OpenFileCheck.check(folders: [worktree], lister: ignoringGitFileWatchers(lister)) == .free,
+              !XcodeBuildFolderScanPolicy.launchAgentStartsProgram(from: worktree, home: homeURL) else { return false }
+        // Git's checks come last, status last of all, so the clean answer is
+        // the newest thing read before the move.
+        return GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion) != nil
     }
 
     /// A worktree's entry in its repository's `.git/worktrees`, the path

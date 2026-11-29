@@ -235,10 +235,13 @@ nonisolated enum GitWorktreeInspector {
     /// missing from its upstream; its work is in the default branch; nothing
     /// in it is uncommitted or untracked (ignored files don't count); and its
     /// HEAD is still the commit all of that was read for.
+    /// Past `deadline` no further command starts, and none runs past it:
+    /// the worktree is then not finished.
     static func finish(
         of entry: Entry,
         in repository: Repository,
-        gitVersion: (Int, Int)? = installedVersion
+        gitVersion: (Int, Int)? = installedVersion,
+        deadline: Date = .distantFuture
     ) -> Finish? {
         guard !entry.isBare, !entry.isLocked, !entry.isPrunable, entry.path != repository.path,
               let head = entry.head, isObjectName(head) else { return nil }
@@ -251,7 +254,11 @@ nonisolated enum GitWorktreeInspector {
         // for a worktree whose work is already in the default branch.
         guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
               hasNothingMissingFromUpstream(entry, repository: repository.path),
-              let finish = workIsInDefaultBranch(head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion),
+              let finish = workIsInDefaultBranch(
+                  head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion, deadline: deadline
+              ),
+              // Status keeps its own limit and starts only before the deadline.
+              Date() < deadline,
               isClean(entry.path) else { return nil }
         // Status read the checkout as it is now. If HEAD moved since the
         // listing, the history check was about another commit.
@@ -282,6 +289,13 @@ nonisolated enum GitWorktreeInspector {
     static func hasNoStash(onBranch branch: String?, subjects: [String]) -> Bool {
         let name = branch ?? "(no branch)"
         return !subjects.contains { $0.hasPrefix("WIP on \(name):") || $0.hasPrefix("On \(name):") }
+    }
+
+    /// The time a command may take: `limit`, or less when `deadline` is
+    /// nearer. Nil once the deadline has passed.
+    static func timeLeft(before deadline: Date, atMost limit: TimeInterval) -> TimeInterval? {
+        let remaining = deadline.timeIntervalSinceNow
+        return remaining > 0 ? min(limit, remaining) : nil
     }
 
     static func isClean(_ worktree: String) -> Bool {
@@ -330,30 +344,38 @@ nonisolated enum GitWorktreeInspector {
     /// not). Only the default-branch answer is kept: it can't change while
     /// neither commit does. A detached worktree must be in the history, so
     /// it never reuses a branch's squash answer. Status, stash and upstream
-    /// are read every time.
+    /// are read every time. An answer cut short by a deadline is not kept.
     private static let finishCache = OSAllocatedUnfairLock<[String: Finish?]>(initialState: [:])
 
     static func workIsInDefaultBranch(
         head: String,
         branch: String?,
         repository: Repository,
-        gitVersion: (Int, Int)?
+        gitVersion: (Int, Int)?,
+        deadline: Date = .distantFuture
     ) -> Finish? {
         let key = [
             repository.path, head, repository.defaultHead, String(supportsMergeTree(gitVersion)),
             branch == nil ? "detached" : "branch",
         ].joined(separator: "|")
         if let cached = finishCache.withLock({ $0[key] }) { return cached }
-        let answer = computeFinish(head: head, branch: branch, repository: repository, gitVersion: gitVersion)
-        finishCache.withLock { $0[key] = answer }
+        var complete = true
+        let answer = computeFinish(
+            head: head, branch: branch, repository: repository, gitVersion: gitVersion,
+            deadline: deadline, complete: &complete
+        )
+        if complete { finishCache.withLock { $0[key] = answer } }
         return answer
     }
 
+    /// Sets `complete` to false when `deadline` stopped it before it knew.
     private static func computeFinish(
         head: String,
         branch: String?,
         repository: Repository,
-        gitVersion: (Int, Int)?
+        gitVersion: (Int, Int)?,
+        deadline: Date,
+        complete: inout Bool
     ) -> Finish? {
         let repo = repository.path
         // In the default branch's history: a fast-forward or a merge commit.
@@ -389,8 +411,15 @@ nonisolated enum GitWorktreeInspector {
         guard let objects = TemporaryObjectStore(repository: repo) else { return nil }
         defer { objects.remove() }
         for (commit, tree) in candidates {
+            guard let time = timeLeft(before: deadline, atMost: quickTimeout) else {
+                complete = false
+                return nil
+            }
             guard let result = git(repo, ["merge-tree", "--write-tree", "--no-messages", commit, head],
-                                   environment: objects.environment), !result.timedOut else { return nil }
+                                   timeout: time, environment: objects.environment), !result.timedOut else {
+                if time < quickTimeout { complete = false }
+                return nil
+            }
             guard result.status == 0 else { continue }
             let merged = result.stdoutText.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             if merged == tree { return .mergedIn(commit: commit) }
