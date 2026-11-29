@@ -1265,3 +1265,7 @@
 /* claude-cowork-vm-image */
 "Claude Cowork VM Disk" = "Claude Cowork 虚拟机磁盘";
 "The disk of Claude's Cowork VM, listed while Claude is quit. Claude rebuilds it from a local copy when Cowork next starts, so it only helps if you rarely use Cowork." = "Claude 的 Cowork 虚拟机磁盘，仅在 Claude 退出时列出。下次启动 Cowork 时，Claude 会用本地副本重建它，所以只有在你很少用 Cowork 时才有帮助。";
+
+/* finished-git-worktree */
+"Finished Git Worktrees" = "已完成的 Git 工作树";
+"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "它的改动已在默认分支中，且没有未提交的内容。被忽略的文件（如 .env 或本地设置）会随它一起移到废纸篓。";

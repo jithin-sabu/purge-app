@@ -25,6 +25,8 @@ struct DevToolsView: View {
     /// Whether the Xcode build folders card is open, and which of its parts (#480).
     @State private var buildFoldersExpanded = false
     @State private var expandedBuildFolderParts = Set<XcodeBuildFolderGroup.Part>()
+    /// Whether the finished worktrees card is open (#483).
+    @State private var finishedWorktreesExpanded = false
 
     /// The keyboard highlight and keys (#96). Held as a plain reference so this
     /// view never observes the highlight; only the rows do.
@@ -43,6 +45,8 @@ struct DevToolsView: View {
         /// The folders themselves are `.tool` rows.
         case buildFolders
         case buildFolderPart(XcodeBuildFolderGroup.Part)
+        /// The finished worktrees card's header (#483). The worktrees are `.tool` rows.
+        case finishedWorktrees
     }
 
     /// The project card's expand chevron, and the empty slot that stands in for it
@@ -89,11 +93,16 @@ struct DevToolsView: View {
         case buildFolders
         /// The same card from the last scan, read only, until the scan lands one.
         case savedBuildFolders
+        /// The finished worktrees card, in place of their rows (#483), and the
+        /// last scan's until the scan lands one.
+        case finishedWorktrees
+        case savedFinishedWorktrees
 
         var id: String {
             switch self {
             case .tool(let id, _), .savedTool(let id, _): return "merged-tool-\(id)"
             case .buildFolders, .savedBuildFolders: return "merged-build-folders"
+            case .finishedWorktrees, .savedFinishedWorktrees: return "merged-finished-worktrees"
             }
         }
     }
@@ -341,13 +350,13 @@ struct DevToolsView: View {
     }
 
     private func mergedStandardRowEntries() -> [MergedDevStandardRow] {
-        let tools = sortedStandardToolIndices().filter { !Self.isBuildFolder(store.devTools[$0]) }
+        let tools = sortedStandardToolIndices().filter { !Self.isInCard(store.devTools[$0]) }
         var rows: [MergedDevStandardRow] = tools.map { .tool(id: store.devTools[$0].id, index: $0) }
         let filter = currentSafetyFilter
         let saved = store.lastScanRows.devTools
         let liveIDs = Set(store.devTools.map(\.id))
         for index in saved.indices where saved[index].isDetected && !liveIDs.contains(saved[index].id)
-            && filter.matches(saved[index].safetyInfo) && !Self.isBuildFolder(saved[index]) {
+            && filter.matches(saved[index].safetyInfo) && !Self.isInCard(saved[index]) {
             rows.append(.savedTool(id: saved[index].id, index: index))
         }
         // The build folders go in one card (#480): the live one once the scan
@@ -359,6 +368,14 @@ struct DevToolsView: View {
         } else if !savedBuildFolders.isEmpty {
             rows.append(.savedBuildFolders)
         }
+        // The same for the finished worktrees (#483).
+        let liveWorktrees = visibleFinishedWorktreeTools()
+        let savedWorktrees = liveWorktrees.isEmpty ? visibleSavedFinishedWorktreeTools() : []
+        if !liveWorktrees.isEmpty {
+            rows.append(.finishedWorktrees)
+        } else if !savedWorktrees.isEmpty {
+            rows.append(.savedFinishedWorktrees)
+        }
 
         func members(_ e: MergedDevStandardRow) -> [DevTool] {
             switch e {
@@ -366,6 +383,8 @@ struct DevToolsView: View {
             case .savedTool(_, let i): return [saved[i]]
             case .buildFolders: return liveBuildFolders
             case .savedBuildFolders: return savedBuildFolders
+            case .finishedWorktrees: return liveWorktrees
+            case .savedFinishedWorktrees: return savedWorktrees
             }
         }
 
@@ -380,6 +399,7 @@ struct DevToolsView: View {
         func entryName(_ e: MergedDevStandardRow) -> String {
             switch e {
             case .buildFolders, .savedBuildFolders: return String(localized: "Xcode build folders")
+            case .finishedWorktrees, .savedFinishedWorktrees: return String(localized: "Finished worktrees")
             case .tool, .savedTool: return members(e).first?.safetyInfo.headline ?? ""
             }
         }
@@ -403,6 +423,11 @@ struct DevToolsView: View {
 
     private static func isBuildFolder(_ tool: DevTool) -> Bool {
         XcodeBuildFolderScanPolicy.folderPath(inLabel: tool.toolName) != nil
+    }
+
+    /// A row drawn inside one of the cards instead of on its own.
+    private static func isInCard(_ tool: DevTool) -> Bool {
+        isBuildFolder(tool) || isFinishedWorktree(tool)
     }
 
     /// The live build folder rows the filter shows, in the list's order.
@@ -757,6 +782,12 @@ struct DevToolsView: View {
                         keys += group.members(in: part).map { .tool($0.id) }
                     }
                 }
+            case .savedFinishedWorktrees:
+                keys.append(.finishedWorktrees)
+            case .finishedWorktrees:
+                keys.append(.finishedWorktrees)
+                guard finishedWorktreesExpanded else { continue }
+                keys += visibleFinishedWorktreeTools().map { .tool($0.id) }
             }
         }
         if simulatorSectionVisible {
@@ -835,6 +866,9 @@ struct DevToolsView: View {
                 let live = visibleBuildFolderTools()
                 return (live.isEmpty ? visibleSavedBuildFolderTools() : live).flatMap(\.paths)
             case .buildFolderPart(let part): return buildFolderTools(in: part).flatMap(\.paths)
+            case .finishedWorktrees:
+                let live = visibleFinishedWorktreeTools()
+                return (live.isEmpty ? visibleSavedFinishedWorktreeTools() : live).flatMap(\.paths)
             }
         }
 
@@ -866,6 +900,9 @@ struct DevToolsView: View {
                 case .buildFolderPart(let part):
                     guard let group = buildFolderGroup(), !group.members(in: part).isEmpty else { return false }
                     apply(group.toggled(part: part))
+                case .finishedWorktrees:
+                    guard let group = finishedWorktreeGroup() else { return false }
+                    apply(group.toggled())
                 }
                 return true
             },
@@ -880,7 +917,7 @@ struct DevToolsView: View {
                     return store.presentKeyboardDeletionSheet(.artifact(id: store.projectGroups[gi].artifacts[visible[0]].id))
                 case .simulator, .runtime, .component: return false
                 // Several folders at once go through Clean Selected and its sheet.
-                case .buildFolders, .buildFolderPart: return false
+                case .buildFolders, .buildFolderPart, .finishedWorktrees: return false
                 }
             },
             previewURL: { locations($0).first },
@@ -897,6 +934,8 @@ struct DevToolsView: View {
                 case .artifact(let groupID, let artifactID): return artifact(groupID, artifactID) != nil
                 case .buildFolders: return !visibleBuildFolderTools().isEmpty || !visibleSavedBuildFolderTools().isEmpty
                 case .buildFolderPart(let part): return !buildFolderTools(in: part).isEmpty
+                case .finishedWorktrees:
+                    return !visibleFinishedWorktreeTools().isEmpty || !visibleSavedFinishedWorktreeTools().isEmpty
                 }
             },
             parent: { key in
@@ -904,10 +943,13 @@ struct DevToolsView: View {
                 case .artifact(let groupID, _): return .project(groupID)
                 case .buildFolderPart: return .buildFolders
                 case .tool(let id):
-                    // A build folder's row sits in its part of the card.
-                    guard let tool = store.devTools.first(where: { $0.id == id }), Self.isBuildFolder(tool) else { return nil }
+                    // A build folder's row sits in its part of the card, and a
+                    // finished worktree's in its card.
+                    guard let tool = store.devTools.first(where: { $0.id == id }) else { return nil }
+                    if Self.isFinishedWorktree(tool) { return .finishedWorktrees }
+                    guard Self.isBuildFolder(tool) else { return nil }
                     return .buildFolderPart(buildFolderPart(of: tool))
-                case .simulator, .runtime, .component, .project, .buildFolders: return nil
+                case .simulator, .runtime, .component, .project, .buildFolders, .finishedWorktrees: return nil
                 }
             },
             expand: { key in
@@ -923,6 +965,9 @@ struct DevToolsView: View {
                 case .buildFolderPart(let part):
                     guard !expandedBuildFolderParts.contains(part) else { return false }
                     toggleBuildFolderPartExpanded(part)
+                case .finishedWorktrees:
+                    guard !finishedWorktreesExpanded, !visibleFinishedWorktreeTools().isEmpty else { return false }
+                    toggleFinishedWorktreesExpanded()
                 case .tool, .simulator, .runtime, .component, .artifact: return false
                 }
                 return true
@@ -938,6 +983,9 @@ struct DevToolsView: View {
                 case .buildFolderPart(let part):
                     guard expandedBuildFolderParts.contains(part) else { return false }
                     toggleBuildFolderPartExpanded(part)
+                case .finishedWorktrees:
+                    guard finishedWorktreesExpanded else { return false }
+                    toggleFinishedWorktreesExpanded()
                 case .tool, .simulator, .runtime, .component, .artifact: return false
                 }
                 return true
@@ -1069,6 +1117,7 @@ struct DevToolsView: View {
     private enum DeveloperListRowID: Hashable {
         case tool(String)
         case buildFolders
+        case finishedWorktrees
         case simulators
         case runtimes
         case xcodeComponents
@@ -1080,6 +1129,7 @@ struct DevToolsView: View {
         switch mergedStandardRowEntries().first {
         case .tool(let id, _): return .tool(id)
         case .buildFolders, .savedBuildFolders: return .buildFolders
+        case .finishedWorktrees, .savedFinishedWorktrees: return .finishedWorktrees
         // A saved row is never scrolled to, as before.
         case .savedTool, nil: break
         }
@@ -1203,6 +1253,27 @@ struct DevToolsView: View {
                 case .savedBuildFolders:
                     lastScanBuildFolderCard
                         .id(DeveloperListRowID.buildFolders)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                case .finishedWorktrees:
+                    // Drawn like the build folders card (#483).
+                    let tools = visibleFinishedWorktreeTools()
+                    let rows = finishedWorktreeListRows(tools: tools)
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        let slice = XcodeBuildFolderCardSlice.at(index, of: rows.count)
+                        finishedWorktreeListRowView(row, tools: tools)
+                            .modifier(XcodeBuildFolderCardChrome(slice: slice))
+                            .id(row.isHeader ? AnyHashable(DeveloperListRowID.finishedWorktrees) : AnyHashable(row.id))
+                            .listRowInsets(XcodeBuildFolderCardSlice.listInsets)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .transition(row.isHeader || row.isFooter ? rowInsertionTransition : .identity)
+                    }
+                case .savedFinishedWorktrees:
+                    lastScanFinishedWorktreeCard
+                        .id(DeveloperListRowID.finishedWorktrees)
                         .listRowInsets(ScanListRowInsets.standard)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -1983,6 +2054,244 @@ struct DevToolsView: View {
             .help(LastScanRowMarker.help)
             .devToolsGroupCardChrome()
             .scanListRow(DevRowKey.buildFolders, in: keyboard)
+            .opacity(0.55)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(LastScanRowMarker.help)
+        }
+    }
+
+    // MARK: Finished worktrees card (#483)
+
+    /// Only while the worktree itself is on the row: once it has gone, a
+    /// build folder left behind shows as a row of its own.
+    private static func isFinishedWorktree(_ tool: DevTool) -> Bool {
+        guard let worktree = FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName) else { return false }
+        return tool.standardizedPaths.contains(worktree)
+    }
+
+    /// The live worktree rows the filter shows, in the list's order.
+    private func visibleFinishedWorktreeTools() -> [DevTool] {
+        sortedStandardToolIndices().map { store.devTools[$0] }.filter(Self.isFinishedWorktree)
+    }
+
+    /// The last scan's worktree rows the live list doesn't have yet.
+    private func visibleSavedFinishedWorktreeTools() -> [DevTool] {
+        let filter = currentSafetyFilter
+        return lastScanTools.filter { Self.isFinishedWorktree($0) && filter.matches($0.safetyInfo) }
+            .sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    /// The card's model, read from the current selection.
+    private func finishedWorktreeGroup() -> FinishedWorktreeGroup? {
+        let selected = store.scanSelection.devToolIDs
+        return FinishedWorktreeGroup(members: visibleFinishedWorktreeTools().map {
+            .init(id: $0.id, bytes: $0.sizeBytes, isSelected: selected.contains($0.id))
+        })
+    }
+
+    private func apply(_ change: FinishedWorktreeGroup.Change) {
+        for id in change.select { store.setDevToolSelected(id: id, isSelected: true) }
+        for id in change.deselect { store.setDevToolSelected(id: id, isSelected: false) }
+    }
+
+    private func toggleFinishedWorktreesExpanded() {
+        withoutAnimation { finishedWorktreesExpanded.toggle() }
+    }
+
+    /// One row of the finished worktrees card.
+    private struct FinishedWorktreeListRow: Identifiable {
+        enum Kind {
+            case header
+            case worktree(DevTool)
+            /// A build folder under its worktree: the path and its size.
+            case buildFolder(path: String, sizeBytes: Int64?)
+            /// The space under the header while the card is closed.
+            case footer
+        }
+
+        let kind: Kind
+        let id: String
+        /// The first child of its parent, which gets the elbow.
+        var isFirstChild = false
+        /// Has its first child right below, so the elbow starts in this row.
+        var showsStub = false
+
+        var isHeader: Bool {
+            if case .header = kind { return true }
+            return false
+        }
+
+        var isFooter: Bool {
+            if case .footer = kind { return true }
+            return false
+        }
+    }
+
+    /// The build folders on a worktree's row: every path but the worktree's.
+    private static func buildFolderPaths(of tool: DevTool) -> [(path: String, sizeBytes: Int64?)] {
+        let worktree = FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName)
+        return zip(tool.paths, tool.standardizedPaths)
+            .filter { $0.1 != worktree }
+            .map { ($0.1, tool.pathSizeBytesByPath[$0.1]) }
+    }
+
+    /// The card's rows in order: the header and, closed, the footer; open,
+    /// each worktree and the build folders built from it.
+    private func finishedWorktreeListRows(tools: [DevTool]) -> [FinishedWorktreeListRow] {
+        var rows = [FinishedWorktreeListRow(kind: .header, id: "fw-header", showsStub: finishedWorktreesExpanded && !tools.isEmpty)]
+        let footer = FinishedWorktreeListRow(kind: .footer, id: "fw-footer")
+        guard finishedWorktreesExpanded, !tools.isEmpty else { return rows + [footer] }
+        for (index, tool) in tools.enumerated() {
+            let folders = Self.buildFolderPaths(of: tool)
+            rows.append(FinishedWorktreeListRow(
+                kind: .worktree(tool),
+                id: "fw-worktree-\(tool.id)",
+                isFirstChild: index == 0,
+                showsStub: !folders.isEmpty
+            ))
+            for (folderIndex, folder) in folders.enumerated() {
+                rows.append(FinishedWorktreeListRow(
+                    kind: .buildFolder(path: folder.path, sizeBytes: folder.sizeBytes),
+                    id: "fw-build-\(tool.id)-\(folder.path)",
+                    isFirstChild: folderIndex == 0
+                ))
+            }
+        }
+        return rows
+    }
+
+    /// The header's second line: how many, and why they are listed.
+    private static func finishedWorktreeSummary(count: Int) -> String {
+        String(localized: "\(count) worktrees") + " · "
+            + String(localized: "Their work is already in the default branch. Their Xcode build folders go with them.")
+    }
+
+    @ViewBuilder
+    private func finishedWorktreeListRowView(_ row: FinishedWorktreeListRow, tools: [DevTool]) -> some View {
+        switch row.kind {
+        case .header:
+            if let iconTool = tools.first {
+                ScanSelectionScope(selection: store.scanSelection, isSelected: { _ in false }) { _ in
+                    XcodeBuildFolderGroupHeader(
+                        iconTool: iconTool,
+                        folderCount: tools.count,
+                        bytes: tools.reduce(0) { $0 + $1.sizeBytes },
+                        isExpanded: finishedWorktreesExpanded,
+                        showsStub: row.showsStub,
+                        selectionState: finishedWorktreeGroup()?.state ?? .none,
+                        onToggleSelection: {
+                            keyboard.highlight(DevRowKey.finishedWorktrees)
+                            if let group = finishedWorktreeGroup() { apply(group.toggled()) }
+                        },
+                        onToggleExpanded: {
+                            keyboard.highlight(DevRowKey.finishedWorktrees)
+                            toggleFinishedWorktreesExpanded()
+                        },
+                        customTitle: String(localized: "Finished worktrees"),
+                        customSummary: Self.finishedWorktreeSummary(count: tools.count),
+                        selectAllLabel: String(localized: "Select all finished worktrees")
+                    )
+                }
+                .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
+                .accessibilityElement(children: .contain)
+            }
+        case .worktree(let tool):
+            finishedWorktreeRow(tool, isFirst: row.isFirstChild, showsStub: row.showsStub)
+        case .buildFolder(let path, let sizeBytes):
+            let facts = XcodeBuildFolderScanPolicy.facts(ofFolder: path)
+            FinishedWorktreeBuildFolderLine(
+                name: facts?.name ?? URL(fileURLWithPath: path).lastPathComponent,
+                detail: facts?.lastBuilt.map {
+                    String(localized: "Last built \($0.formatted(date: .abbreviated, time: .omitted))")
+                },
+                formattedSize: sizeBytes.map(formatBytes),
+                showsElbow: row.isFirstChild
+            )
+        case .footer:
+            Color.clear
+                .frame(height: XcodeBuildFolderTree.headerPadding)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// One worktree inside the open card, as a compact row of the tree.
+    private func finishedWorktreeRow(_ tool: DevTool, isFirst: Bool, showsStub: Bool) -> some View {
+        let toolID = tool.id
+        let path = FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName) ?? ""
+        let facts = FinishedWorktreeScanPolicy.facts(ofWorktree: path)
+        let locations = {
+            zip(tool.paths, tool.standardizedPaths).map { ScanRowLocation(url: $0, sizeBytes: tool.pathSizeBytesByPath[$1]) }
+        }
+        return ScanSelectionScope(
+            selection: store.scanSelection,
+            isSelected: { $0.devToolIDs.contains(toolID) }
+        ) { selected in
+            FinishedWorktreeRow(
+                name: facts?.name ?? URL(fileURLWithPath: path).lastPathComponent,
+                detail: facts.map(FinishedWorktreeScanPolicy.detail(of:)),
+                formattedSize: tool.formattedSize,
+                isSelected: selected,
+                showsElbow: isFirst,
+                showsStub: showsStub,
+                onToggle: {
+                    keyboard.highlight(DevRowKey.tool(toolID))
+                    store.setDevToolSelected(id: toolID, isSelected: !store.scanSelection.devToolIDs.contains(toolID))
+                }
+            )
+            .overlay {
+                ScanRowContextMenu(isMenuActive: .constant(false)) {
+                    [
+                        .action(title: String(localized: "Exclude from scans")) { store.excludeFromScans(tool) },
+                        .separator,
+                    ] + FinderReveal.menuEntries(for: locations())
+                }
+            }
+            .modifier(ScanRowAccessibilityActions(
+                onExcludeFromScans: { store.excludeFromScans(tool) },
+                revealLocations: locations
+            ))
+        }
+        .scanListRow(DevRowKey.tool(toolID), in: keyboard, cornerRadius: AppStyle.Radius.md, ring: .inside)
+    }
+
+    /// The card from the last scan (#283), read only, with the clock where its
+    /// checkbox goes, until the scan lands the live one.
+    @ViewBuilder
+    private var lastScanFinishedWorktreeCard: some View {
+        let tools = visibleSavedFinishedWorktreeTools()
+        if let iconTool = tools.first {
+            HStack(alignment: .center, spacing: AppStyle.Spacing.small) {
+                LastScanRowMarker()
+                    .frame(width: 24)
+                AdaptiveBrandIconImage(source: .devTool(iconTool), squareSize: AppStyle.Row.listIconFrameSize)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                    Text("Finished worktrees")
+                        .font(AppStyle.Typography.rowTitle)
+                    Text(Self.finishedWorktreeSummary(count: tools.count))
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(formatBytes(tools.reduce(Int64(0)) { $0 + $1.sizeBytes }))
+                    .font(AppStyle.Typography.rowTitle.numbers)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .monospacedDigit()
+                projectBadge(level: .medium)
+                // Where the chevron sits, so sizes line up with the live cards.
+                Color.clear
+                    .frame(width: Self.chevronSize, height: Self.chevronSize)
+                    .padding(.trailing, AppStyle.Spacing.xSmall)
+            }
+            .padding(.vertical, AppStyle.Spacing.xSmall)
+            .padding(.horizontal, AppStyle.Spacing.xSmall)
+            .frame(minHeight: AppStyle.Row.parentHeight)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: highlightAction(.finishedWorktrees))
+            .help(LastScanRowMarker.help)
+            .devToolsGroupCardChrome()
+            .scanListRow(DevRowKey.finishedWorktrees, in: keyboard)
             .opacity(0.55)
             .accessibilityElement(children: .combine)
             .accessibilityHint(LastScanRowMarker.help)

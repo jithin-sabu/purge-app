@@ -136,9 +136,19 @@ nonisolated enum XcodeBuildFolderScanPolicy {
     /// One row per build folder found. Each is remembered as offered, so the
     /// move is refused if it loses Xcode's mark later.
     static func definitions(home: URL, access: ScanAccess) -> [(label: String, paths: [URL])] {
+        rows(for: offeredFolders(home: home, access: access))
+    }
+
+    /// Every build folder found, each remembered as offered. A finished
+    /// worktree's row takes the ones built from it (#483).
+    static func offeredFolders(home: URL, access: ScanAccess) -> [URL] {
         let folders = buildFolders(in: searchRoots(home: home), home: home, access: access)
         recordOffered(folders)
-        return folders.map { (labelPrefix + $0.path, [$0]) }
+        return folders
+    }
+
+    static func rows(for folders: [URL]) -> [(label: String, paths: [URL])] {
+        folders.map { (labelPrefix + $0.path, [$0]) }
     }
 
     // MARK: - Folders offered
@@ -303,13 +313,18 @@ nonisolated enum XcodeBuildFolderScanPolicy {
     /// below a folder added in Settings it skips a copy of a Mac or a home
     /// folder, a backup, and a folder another sync service keeps
     /// (`ScanFolders.isOffLimits`).
+    ///
+    /// `matches` says what the walk looks for and stops at. It is Xcode's
+    /// mark, and a folder holding `.git` for the finished worktrees (#483).
     static func walk(
         _ roots: [URL],
         home: URL,
         access: ScanAccess,
         depth: Int = walkDepth,
         addedRoots: [String]? = nil,
-        nonLocalMounts: Set<String>? = nil
+        nonLocalMounts: Set<String>? = nil,
+        deadline: Date = .distantFuture,
+        matches: (String) -> Bool = { mark(at: $0) != nil }
     ) -> [URL] {
         let fm = FileManager.default
         let homePath = home.standardizedFileURL.path
@@ -353,7 +368,8 @@ nonisolated enum XcodeBuildFolderScanPolicy {
         var found: [String] = []
         var foundIdentities: Set<FolderIdentity> = []
         var visited: Set<FolderIdentity> = []
-        while !level.isEmpty, !Task.isCancelled {
+        // Past `deadline` no further level is read: what was found so far comes back.
+        while !level.isEmpty, !Task.isCancelled, Date() < deadline {
             let reads = ConcurrentMap.values(level) { item -> (found: [String], next: [(String, Int)]) in
                 let (folder, remaining) = item
                 guard let entries = try? fm.contentsOfDirectory(
@@ -381,7 +397,7 @@ nonisolated enum XcodeBuildFolderScanPolicy {
                     guard !name.hasPrefix("."), !skipsName(name) else { continue }
                     let child = "\(folder)/\(name)"
                     guard mayEnter(child), isRealFolder(child) else { continue }
-                    if mark(at: child) != nil {
+                    if matches(child) {
                         hits.append(child)
                     } else if remaining > 1 {
                         next.append((child, remaining - 1))

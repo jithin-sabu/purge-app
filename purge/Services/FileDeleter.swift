@@ -132,11 +132,14 @@ nonisolated enum RetryOutcome: Sendable, Equatable {
     /// `remaining` is what still failed this time: the entries of a folder emptied
     /// one by one that did not move, each its own row from here on.
     /// `keptRuntimeDownloads` is a runtime whose download Apple kept (#165).
+    /// `worktreeEntryKept` is a worktree that went while its entry in
+    /// `.git/worktrees` stayed, so git still lists it (#483).
     case deleted(
         bytes: Int64,
         movedToTrash: Bool,
         remaining: [FailedDeletionItem],
-        keptRuntimeDownloads: [KeptRuntimeDownload] = []
+        keptRuntimeDownloads: [KeptRuntimeDownload] = [],
+        worktreeEntryKept: Bool = false
     )
     /// Nothing was at the path any more. Something else removed it since the clean.
     case alreadyGone
@@ -245,7 +248,7 @@ nonisolated final class FileDeleter: Sendable {
 
     /// The move check every real clean uses: nvm's rules, then Vite+'s, then
     /// rustup's, then uv's, then pyenv's, then an Android build-tools or platform version's (#467),
-    /// then an Xcode build folder's (#480), then Claude's Cowork VM disk's (#468), then a browser
+    /// then an Xcode build folder's (#480), then a finished worktree's (#483), then Claude's Cowork VM disk's (#468), then a browser
     /// cache's shape (#440). Tests pass a throwaway home and fake reads to prove each part runs.
     static func defaultImmediateMoveCheck(
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
@@ -266,10 +269,52 @@ nonisolated final class FileDeleter: Sendable {
                 && PyenvPythonVersionPolicy.passesImmediateTrashBoundary(url, home: home, context: pyenv)
                 && AndroidSDKVersionPolicy.passesImmediateTrashBoundary(url, home: home, context: androidSDKVersions)
                 && XcodeBuildFolderScanPolicy.passesImmediateTrashBoundary(url, home: home, lister: openFiles)
+                && FinishedWorktreeScanPolicy.passesImmediateTrashBoundary(url, home: home, lister: openFiles)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
         }
     }
+
+    /// Moves a worktree's entry in `.git/worktrees` to the Trash right after
+    /// the worktree, so git forgets it without `git worktree prune`, which
+    /// deletes the entry permanently and forgets every other missing
+    /// worktree too (#483). The entry goes only while it still names the
+    /// `.git` that just left. Otherwise it stays, git lists the worktree as
+    /// prunable, and the clean says so. Returns the bytes moved.
+    private func moveWorktreeAdminFolder(
+        _ admin: FinishedWorktreeScanPolicy.AdminFolder,
+        worktree: URL,
+        deletedItems: inout [DeletedItem],
+        skippedItems: inout [SkippedDeletionItem]
+    ) -> Int64 {
+        let name = String(localized: "Git's entry for \(worktree.lastPathComponent)")
+        let size = FolderSizing.directoryByteSize(at: admin.folder)
+        guard FinishedWorktreeScanPolicy.adminFolderStillFollows(admin) else {
+            skippedItems.append(SkippedDeletionItem(
+                path: admin.folder.path,
+                displayName: name,
+                reason: Self.worktreeEntryKeptReason,
+                isUserVisible: true
+            ))
+            return 0
+        }
+        do {
+            try trash(admin.folder)
+            deletedItems.append(DeletedItem(path: admin.folder.path, sizeBytes: size, displayName: name))
+            return size
+        } catch {
+            skippedItems.append(SkippedDeletionItem(
+                path: admin.folder.path,
+                displayName: name,
+                reason: Self.worktreeEntryKeptReason,
+                isUserVisible: true
+            ))
+            return 0
+        }
+    }
+
+    /// A localization key, like every skip reason.
+    static let worktreeEntryKeptReason = "Git still lists this worktree. Run git worktree prune in its repository to remove it."
 
     /// Whether Purge has Full Disk Access. A clean asks once at the start, to read
     /// the added folders the way the scan did, and again after a permission
@@ -486,8 +531,12 @@ nonisolated final class FileDeleter: Sendable {
                 let allowlistHome = FileManager.default.homeDirectoryForCurrentUser
                 let failsCursorBoundary = CursorAgentLeftoverScanPolicy.looksLikeCursorLeftoverPath(url, home: allowlistHome)
                     && !CursorAgentLeftoverScanPolicy.passesImmediateTrashBoundary(url)
+                // An agent's worktree goes only once git has dropped it (#61), or
+                // while git lists it and it is finished (#483). The move check
+                // proves the second: `FinishedWorktreeScanPolicy` re-reads it.
                 let failsWorktreeBoundary = AgentWorktreeScanPolicy.looksLikeAgentWorktreePath(url, home: allowlistHome)
                     && !AgentWorktreeScanPolicy.passesImmediateTrashBoundary(url)
+                    && !FinishedWorktreeScanPolicy.isRegisteredWorktree(url)
                 // An nvm version a config or `bin` link names, or a process has
                 // open, stays. `isOfferedForCleanup` skips these reads because it
                 // also runs on the main thread (#400).
@@ -640,11 +689,34 @@ nonisolated final class FileDeleter: Sendable {
                         }
                         goModeChanges = changes
                     }
+                    // A worktree git lists takes its entry in `.git/worktrees`
+                    // along (#483), read now while its `.git` file is still here.
+                    var worktreeAdmin: FinishedWorktreeScanPolicy.AdminFolder?
+                    if FinishedWorktreeScanPolicy.isRegisteredWorktree(url) {
+                        guard let admin = FinishedWorktreeScanPolicy.adminFolder(ofWorktree: url) else {
+                            skippedItems.append(SkippedDeletionItem(
+                                path: url.path,
+                                displayName: friendlyTitle,
+                                reason: "This file was skipped for safety",
+                                isUserVisible: true
+                            ))
+                            continue
+                        }
+                        worktreeAdmin = admin
+                    }
                     do {
                         try trash(url)
                         bytesMovedToTrash += size
                         deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle))
                         onProgress?(.itemDeleted(sizeBytes: size))
+                        if let worktreeAdmin {
+                            bytesMovedToTrash += moveWorktreeAdminFolder(
+                                worktreeAdmin,
+                                worktree: url,
+                                deletedItems: &deletedItems,
+                                skippedItems: &skippedItems
+                            )
+                        }
                     } catch {
                         // Put Go's read-only mark back, so a Retry still
                         // recognises the cache.
@@ -1432,7 +1504,8 @@ nonisolated final class FileDeleter: Sendable {
                 bytes: report.bytesMovedToTrash + report.bytesRemovedDirectly,
                 movedToTrash: report.deletedItems.allSatisfy(\.movedToTrash),
                 remaining: report.failedItems,
-                keptRuntimeDownloads: report.keptRuntimeDownloads
+                keptRuntimeDownloads: report.keptRuntimeDownloads,
+                worktreeEntryKept: report.skippedItems.contains { $0.reason == Self.worktreeEntryKeptReason }
             )
         }
         if let failed = report.failedItems.first { return .failed(failed.reason) }

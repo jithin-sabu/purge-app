@@ -1640,3 +1640,19 @@
 "Built from a folder that's gone" = "Artık olmayan bir klasörden derlendi";
 "Built from a folder still here" = "Hâlâ var olan bir klasörden derlendi";
 "Select %@" = "Seç: %@";
+
+/* Finished worktrees (#483) */
+"Git's entry for %@" = "%@ için Git kaydı";
+"Detached" = "Ayrık";
+"already in %@" = "zaten %@ içinde";
+"merged into %@ in %@" = "%@ dalına %@ ile birleştirildi";
+"Branch %@" = "%@ dalı";
+"Finished Worktree %@" = "Tamamlanmış Çalışma Ağacı %@";
+"Finished worktrees" = "Tamamlanmış çalışma ağaçları";
+"%lld worktrees" = "%lld çalışma ağacı";
+"Their work is already in the default branch. Their Xcode build folders go with them." = "Çalışmaları zaten varsayılan dalda. Xcode derleme klasörleri de onlarla birlikte gider.";
+"Select all finished worktrees" = "Tüm tamamlanmış çalışma ağaçlarını seç";
+"Last built %@" = "Son derleme: %@";
+"Xcode build folder" = "Xcode derleme klasörü";
+"Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "Her çalışma ağacı, deponun .git klasöründeki kaydıyla birlikte Çöp Sepeti'ne gider ve Git onu unutur. Geri almak için ikisini de geri koyun.";
+"Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git bu çalışma ağacını hâlâ listeliyor. Kaldırmak için deposunda git worktree prune komutunu çalıştırın.";

@@ -99,6 +99,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 - Caches from Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform and more.
 - Xcode build folders that `xcodebuild -derivedDataPath` put outside Derived Data. Each one is Check First and names the project it was built from.
+- Finished Git worktrees: linked worktrees whose work is already in the default branch, with nothing uncommitted. Each is Check First, with the Xcode build folders built from it. The worktree and Git's entry for it go to the Trash together.
 - iOS simulators, simulator runtimes, and Xcode's optional Metal Toolchain.
 - Build folders in projects you no longer work on: `node_modules`, Python virtual environments, Rust `target`, Flutter build output, `Pods` and more, grouped by project. You choose how old a project must be, from 1 month to 2 years. Age counts from the last change anywhere in the project, git activity included, and a project with a terminal or dev server running in it never shows.
 - Git worktrees that AI coding tools left behind, once their repository no longer lists them.

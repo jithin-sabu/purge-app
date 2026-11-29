@@ -162,6 +162,22 @@
 			<string>%lld other identical copies</string>
 		</dict>
 	</dict>
+	<key>%lld worktrees</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld worktree</string>
+			<key>other</key>
+			<string>%lld worktrees</string>
+		</dict>
+	</dict>
 	<key>%lld tools</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

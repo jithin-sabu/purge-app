@@ -24,6 +24,8 @@ on:
       - purge/Services/AgentWorktreeScanPolicy.swift
       - purge/Services/GoModuleCacheScanPolicy.swift
       - purge/Services/XcodeBuildFolderScanPolicy.swift
+      - purge/Services/FinishedWorktreeScanPolicy.swift
+      - purge/Services/GitWorktreeInspector.swift
       - purge/PrivilegedHelper/MacOSInstallLeftovers.swift
       - purge/Resources/explanations.json
       - purge/Models/ProjectArtifactCatalog.swift
@@ -47,6 +49,8 @@ on:
       - purge/Services/AgentWorktreeScanPolicy.swift
       - purge/Services/GoModuleCacheScanPolicy.swift
       - purge/Services/XcodeBuildFolderScanPolicy.swift
+      - purge/Services/FinishedWorktreeScanPolicy.swift
+      - purge/Services/GitWorktreeInspector.swift
       - purge/PrivilegedHelper/MacOSInstallLeftovers.swift
       - purge/Resources/explanations.json
       - purge/Models/ProjectArtifactCatalog.swift

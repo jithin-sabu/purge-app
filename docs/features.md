@@ -36,6 +36,7 @@ Five groups in one view:
 
 - **Global dev tool caches**: Xcode (Derived Data, Archives, DeviceSupport), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, the Dart and Flutter pub cache, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform, and more
 - **Xcode build folders elsewhere**: build files that `xcodebuild -derivedDataPath` put outside Xcode's own folder, found by Xcode's `info.plist` inside them, never by name. Each folder is its own Check First row naming the project it was built from. A folder holding anything at its top that Xcode doesn't make, one a running program has open, or one a LaunchAgent starts a program from is left alone
+- **Finished Git worktrees**: linked worktrees whose work is already in the default branch, by its history or by a merge or squash commit, with nothing uncommitted or untracked, no commit missing from its upstream, and no stash made on its branch. Each is its own Check First row, with the Xcode build folders built from it. A worktree is left alone when it is locked, a program is using it, a rebase, merge or bisect is under way in it, another repository or worktree sits inside it, or it is in iCloud or a synced folder. The worktree and its entry in the repository's `.git` folder go to the Trash together, so Git forgets it, and putting both back restores it. If that entry can't follow safely, it stays, and the clean says to run `git worktree prune`
 - **iOS Simulators**: every simulator that is shut down, one row each. A running simulator is listed so its space is counted, but it can't be selected
 - **Simulator Runtimes**: one row per runtime that `simctl` reports as deletable
 - **Xcode Components**: Xcode's optional Metal Toolchain (about 900 MB), removed with `xcodebuild -deleteComponent` when a full Xcode lists it as installed
@@ -47,7 +48,7 @@ In **Settings → Cleaning**, choose **Projects count as stale after** (1 month 
 
 Developer projects also come from the folders and drives you add under **Settings → Other folders to scan**. Projects found outside your home folder are always Check First, so Clean Safe Items and scheduled cleans never take them. A folder you add inside your home folder keeps the usual rules. Without Full Disk Access, only added folders inside your home folder are searched.
 
-Git worktrees made by AI coding tools (Cursor, Codex, Conductor, T3 Code, and Claude Code) appear under **Orphaned Git Worktrees** only once their repository no longer lists them. A worktree Git still uses never appears however old it is, and neither does one a terminal or agent is working inside.
+Git worktrees made by AI coding tools (Cursor, Codex, Conductor, T3 Code, and Claude Code) appear under **Orphaned Git Worktrees** only once their repository no longer lists them. A worktree Git still lists never appears there however old it is. It can appear under **Finished Git worktrees** instead, but only once everything in it is already in the default branch, and never while a terminal or agent is working inside it.
 
 ## Large Files
 

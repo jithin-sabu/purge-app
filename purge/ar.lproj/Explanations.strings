@@ -638,3 +638,7 @@
 /* unity-asset-store */
 "Unity Asset Store Downloads" = "تنزيلات Unity Asset Store";
 "Asset Store packages Unity downloaded. Imported assets stay in your projects. Download them again from My Assets. A package taken off the store may not return." = "حزم Asset Store التي نزّلها Unity. تبقى الأصول المستوردة في مشاريعك. نزّلها مجددًا من My Assets. قد لا تعود حزمة أُزيلت من المتجر.";
+
+/* finished-git-worktree */
+"Finished Git Worktrees" = "مسارات عمل Git المنتهية";
+"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "تغييراته موجودة في الفرع الافتراضي ولا يحتوي على أي شيء غير مُودَع. الملفات المتجاهلة، مثل ‎.env أو الإعدادات المحلية، تُنقل معه إلى سلة المهملات.";

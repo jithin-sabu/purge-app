@@ -180,10 +180,15 @@ struct XcodeBuildFolderGroupHeader: View {
     let selectionState: SelectAllTriState
     let onToggleSelection: () -> Void
     let onToggleExpanded: () -> Void
+    /// The finished worktrees card (#483) is drawn by the same header, with
+    /// its own title, summary and checkbox label.
+    var customTitle: String?
+    var customSummary: String?
+    var selectAllLabel: String?
 
-    private var title: String { String(localized: "Xcode build folders") }
+    private var title: String { customTitle ?? String(localized: "Xcode build folders") }
 
-    private var summary: String { Self.summary(folderCount: folderCount) }
+    private var summary: String { customSummary ?? Self.summary(folderCount: folderCount) }
 
     /// The count, where the folders are, and that Xcode makes them again, in
     /// two lines like the explanation on every other scan row. The last
@@ -201,7 +206,7 @@ struct XcodeBuildFolderGroupHeader: View {
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
             TriStateCheckbox(title: "", state: selectionState, action: onToggleSelection)
-                .accessibilityLabel(Text("Select all Xcode build folders"))
+                .accessibilityLabel(selectAllLabel.map { Text(verbatim: $0) } ?? Text("Select all Xcode build folders"))
                 .frame(width: XcodeBuildFolderTree.checkboxSlot)
 
             HStack(spacing: AppStyle.Spacing.small) {

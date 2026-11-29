@@ -2092,6 +2092,13 @@ enum DeletionSafetyPolicy {
         if XcodeBuildFolderScanPolicy.isWhitelistedPath(path, home: home) {
             return resolvesIntoNeverDelete(standardized) ? .blockedNeverDelete : .allow
         }
+        // A linked worktree git still lists (#483). Below the never-delete guards
+        // like project artifacts: it can be anywhere in home. Whether it is
+        // finished and unused is checked when the list is built and again right
+        // before the move, for every listed worktree, offered or not.
+        if FinishedWorktreeScanPolicy.isWhitelistedPath(path, home: home) {
+            return resolvesIntoNeverDelete(standardized) ? .blockedNeverDelete : .allow
+        }
         // Claude Code's `<project>/.claude/worktrees/<name>`. Below the never-delete
         // guards for the same reason as project artifacts: the project can be anywhere.
         if AgentWorktreeScanPolicy.isWhitelistedProjectWorktreePath(path, home: home) {
