@@ -333,11 +333,31 @@ nonisolated enum GitWorktreeInspector {
         guard let check = git(repository, ["show-ref", "--verify", "--quiet", upstream]), !check.timedOut else { return false }
         switch check.status {
         case 0: break
-        case 1: return true
+        case 1: return refIsAbsent(upstream, in: repository)
         default: return false
         }
         guard text(repository, ["rev-parse", "--verify", "-q", upstream + "^{commit}"]) != nil else { return false }
         return text(repository, ["rev-list", "--count", upstream + ".." + "refs/heads/" + branch]) == "0"
+    }
+
+    /// `show-ref` says 1 for a ref that is broken as well as for one that is
+    /// gone. Gone means no loose ref file, no line in `packed-refs`, and the
+    /// repository doesn't keep its refs in a reftable, where this can't be
+    /// read. Anything else keeps the worktree.
+    static func refIsAbsent(_ ref: String, in repository: String) -> Bool {
+        guard ref.hasPrefix("refs/"), !ref.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }),
+              let commonDir = text(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+              commonDir.hasPrefix("/") else { return false }
+        var info = stat()
+        guard lstat(commonDir + "/reftable", &info) != 0, errno == ENOENT else { return false }
+        guard lstat(commonDir + "/" + ref, &info) != 0, errno == ENOENT else { return false }
+        if lstat(commonDir + "/packed-refs", &info) == 0 {
+            guard let packed = try? String(contentsOfFile: commonDir + "/packed-refs", encoding: .utf8) else { return false }
+            if packed.split(whereSeparator: \.isNewline).contains(where: { $0.hasSuffix(" " + ref) }) { return false }
+        } else if errno != ENOENT {
+            return false
+        }
+        return true
     }
 
     /// Per launch, by (repository, HEAD, default branch head, detached or

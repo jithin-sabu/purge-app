@@ -161,6 +161,31 @@ struct FinishedWorktreeInspectorTests {
         #expect(try finish(fixture, worktree) != nil)
     }
 
+    /// `show-ref` gives the same answer for a broken ref as for a deleted
+    /// one. A broken upstream keeps the worktree.
+    @Test func aBrokenUpstreamKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addDetachedWorktree("wt")
+        try fixture.git("branch", "feature")
+        try fixture.git("config", "branch.feature.remote", "origin")
+        try fixture.git("config", "branch.feature.merge", "refs/heads/feature")
+        try fixture.git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+        let ref = "refs/remotes/origin/feature"
+        let entry = Inspector.Entry(path: worktree.path, head: nil, branch: "feature", isBare: false, isLocked: false, isPrunable: false)
+
+        // Gone: nothing to compare, so it passes.
+        #expect(Inspector.hasNothingMissingFromUpstream(entry, repository: fixture.repo.path))
+
+        try fixture.write(".git/" + ref, "not-a-valid-object\n")
+        #expect(!Inspector.refIsAbsent(ref, in: fixture.repo.path))
+        #expect(!Inspector.hasNothingMissingFromUpstream(entry, repository: fixture.repo.path))
+
+        try FileManager.default.removeItem(at: fixture.repo.appendingPathComponent(".git/" + ref))
+        try fixture.write(".git/packed-refs", "# pack-refs with: peeled fully-peeled sorted\n1111111111111111111111111111111111111111 \(ref)\n")
+        #expect(!Inspector.hasNothingMissingFromUpstream(entry, repository: fixture.repo.path))
+    }
+
     @Test func aStashMadeOnTheBranchKeepsIt() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
