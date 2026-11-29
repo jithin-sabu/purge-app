@@ -613,6 +613,14 @@ struct FinishedWorktreeScanTests {
         #expect(!found.contains { $0.worktree.lastPathComponent == done.lastPathComponent })
     }
 
+    /// The repository walk stops at the scan's deadline too.
+    @Test func theRepositoryWalkStopsAtTheDeadline() throws {
+        let (_, home, _, _) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(!Policy.repositories(home: home, access: .full).isEmpty)
+        #expect(Policy.repositories(home: home, access: .full, deadline: .distantPast).isEmpty)
+    }
+
     @Test func theWalkFindsAGitEntryAtAnyDepth() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("purge-walk-\(UUID().uuidString)", isDirectory: true)

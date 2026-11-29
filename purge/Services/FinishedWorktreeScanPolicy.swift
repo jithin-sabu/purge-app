@@ -96,7 +96,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         guard DeveloperDirectory.exists else { return [] }
         let deadline = Date().addingTimeInterval(budget)
         let homePath = home.standardizedFileURL.path
-        let repositories = repositories(home: home, access: access)
+        let repositories = repositories(home: home, access: access, deadline: deadline)
         guard !repositories.isEmpty else { return [] }
 
         // Each repository's facts once, then every linked worktree of each.
@@ -276,9 +276,9 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// The main checkouts of the repositories in the folders Dev Projects
     /// walks, each once. A folder holding `.git` stops the walk. A linked
     /// worktree found there leads to its main checkout, wherever that is.
-    static func repositories(home: URL, access: ScanAccess) -> [String] {
+    static func repositories(home: URL, access: ScanAccess, deadline: Date = .distantFuture) -> [String] {
         let roots = XcodeBuildFolderScanPolicy.searchRoots(home: home)
-        let found = XcodeBuildFolderScanPolicy.walk(roots, home: home, access: access, depth: walkDepth) {
+        let found = XcodeBuildFolderScanPolicy.walk(roots, home: home, access: access, depth: walkDepth, deadline: deadline) {
             hasGitEntry($0)
         }
         var seen: Set<XcodeBuildFolderScanPolicy.FolderIdentity> = []

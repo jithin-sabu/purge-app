@@ -323,6 +323,7 @@ nonisolated enum XcodeBuildFolderScanPolicy {
         depth: Int = walkDepth,
         addedRoots: [String]? = nil,
         nonLocalMounts: Set<String>? = nil,
+        deadline: Date = .distantFuture,
         matches: (String) -> Bool = { mark(at: $0) != nil }
     ) -> [URL] {
         let fm = FileManager.default
@@ -367,7 +368,8 @@ nonisolated enum XcodeBuildFolderScanPolicy {
         var found: [String] = []
         var foundIdentities: Set<FolderIdentity> = []
         var visited: Set<FolderIdentity> = []
-        while !level.isEmpty, !Task.isCancelled {
+        // Past `deadline` no further level is read: what was found so far comes back.
+        while !level.isEmpty, !Task.isCancelled, Date() < deadline {
             let reads = ConcurrentMap.values(level) { item -> (found: [String], next: [(String, Int)]) in
                 let (folder, remaining) = item
                 guard let entries = try? fm.contentsOfDirectory(
