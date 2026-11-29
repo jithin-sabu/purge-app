@@ -1872,12 +1872,7 @@ final class PurgeStore: ObservableObject {
     /// none of them is left: the one just retried, and any the clean or an earlier
     /// retry already took, which are gone from disk.
     private func removeUserSelectedRows(deletedPaths: Set<String>) {
-        let clearedRows = largeFiles.filter { row in
-            row.componentPaths.contains { deletedPaths.contains($0.path) }
-                && row.componentPaths.allSatisfy {
-                    deletedPaths.contains($0.path) || !FileManager.default.fileExists(atPath: $0.path)
-                }
-        }
+        let clearedRows = largeFiles.filter { $0.isCleared(byDeleting: deletedPaths) }
         if !clearedRows.isEmpty { removeClearedLargeFileRows(clearedRows) }
         removeOrphanLeftoverRows(deletedPaths: deletedPaths)
     }
@@ -2729,6 +2724,10 @@ final class PurgeStore: ObservableObject {
             // total doesn't count the row's bytes once per component.
             if file.componentPaths.count == 1, let only = file.componentPaths.first {
                 pathToExpectedSizeBytes[only.path] = file.sizeBytes
+            } else {
+                // A folder part's size comes from the scan: the engine would book
+                // 0 for it (#472).
+                pathToExpectedSizeBytes.merge(file.componentFolderSizes) { first, _ in first }
             }
         }
 
@@ -2746,8 +2745,9 @@ final class PurgeStore: ObservableObject {
                 // and since blobs are only ever discovered through their manifest, a
                 // later scan could never surface it again. Rows that deleted
                 // partially stay listed and stay selected, so a retry can finish the
-                // job (the already-trashed manifest is skipped as non-existent).
-                removeClearedLargeFileRows(largeFiles.filter { $0.isFullyRemoved(byDeleting: deletedPaths) })
+                // job. The retry skips the already-trashed part as missing and
+                // doesn't report it, so a part that no longer exists counts as gone.
+                removeClearedLargeFileRows(largeFiles.filter { $0.isCleared(byDeleting: deletedPaths) })
             },
             failureMessage: String(localized: "Unable to delete the selected files. Please try again.")
         )

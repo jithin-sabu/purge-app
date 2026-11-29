@@ -427,6 +427,7 @@ nonisolated final class AIModelScanner {
             if Task.isCancelled { return nil }
             guard !isChromeRunning(channel) else { return nil }
             var folders: [URL] = []
+            var folderSizes: [URL: Int64] = [:]
             var bytes: Int64 = 0
             var lastUsed = Date.distantPast
             for folder in AIModelScanPolicy.chromeModelFolders(channel, home: home)
@@ -434,6 +435,7 @@ nonisolated final class AIModelScanner {
                 let measured = FolderSizing.walkedSize(at: folder, skipsPackages: false)
                 guard measured.bytes > 0 else { continue }
                 folders.append(folder)
+                folderSizes[folder] = measured.bytes
                 bytes += measured.bytes
                 lastUsed = max(lastUsed, measured.lastUsed)
             }
@@ -446,6 +448,7 @@ nonisolated final class AIModelScanner {
                 displayNameOverride: "Gemini Nano",
                 sourceLabel: channel.folderName,
                 componentPaths: folders,
+                componentFolderSizes: folderSizes,
                 kind: .aiModel(.chromeOnDeviceModel)
             )
         }

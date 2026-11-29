@@ -209,6 +209,56 @@ struct ChromeOnDeviceModelTests {
         #expect(!eligible(folder, in: home))
     }
 
+    @Test("A link at the Google folder or at a channel folder hides the model from the scan and the gate")
+    func linkAboveTheModelIsRefused() throws {
+        for linkedPart in ["Library/Application Support/Google", "Library/Application Support/Google/Chrome"] {
+            let home = try Home()
+            // The real folder the link points at, holding a model of its own.
+            let target = home.url.appendingPathComponent("Elsewhere/\(UUID().uuidString)")
+            let inside = linkedPart.hasSuffix("/Chrome") ? "" : "/Chrome"
+            try home.file("Elsewhere/\(target.lastPathComponent)\(inside)/OptGuideOnDeviceModel/2025.8.8.1141/weights.bin", bytes: 8192)
+            let link = home.url.appendingPathComponent(linkedPart)
+            try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+            #expect(AIModelScanner.chromeModels(home: home.url, isChromeRunning: Self.nothingRunning).isEmpty, "\(linkedPart)")
+            let folder = AIModelScanPolicy.chromeModelFolders(.stable, home: home.url)[0]
+            #expect(!eligible(folder, in: home), "\(linkedPart)")
+        }
+    }
+
+    @Test("The gate asks again after lsof, and refuses if Chrome started meanwhile")
+    func gateRefusesWhenChromeStartsDuringTheCheck() throws {
+        let home = try Home()
+        let folder = try home.model(.stable)
+        final class Calls: @unchecked Sendable { var count = 0 }
+        let calls = Calls()
+        // Closed at the first ask, running by the time lsof returns.
+        let startsDuringCheck: (Channel) -> Bool = { _ in
+            calls.count += 1
+            return calls.count > 1
+        }
+        #expect(!eligible(folder, in: home, running: startsDuringCheck))
+        #expect(calls.count == 2)
+    }
+
+    @Test("A row is cleared once a run removed one part and the other is already gone")
+    func partlyTrashedRowClearsOnRetry() throws {
+        let home = try Home()
+        let legacy = try home.model(.stable)
+        let manifest = try home.manifestModel(.stable)
+        let row = try #require(AIModelScanner.chromeModels(home: home.url, isChromeRunning: Self.nothingRunning).first)
+        #expect(row.componentPaths == [legacy, manifest])
+
+        // The first run moved only the legacy folder; the manifest folder failed.
+        #expect(!row.isCleared(byDeleting: [legacy.path]))
+        // The retry moves the manifest folder and skips the legacy one as missing.
+        try FileManager.default.removeItem(at: legacy)
+        #expect(row.isCleared(byDeleting: [manifest.path]))
+        // A run that removed nothing of this row never clears it.
+        #expect(!row.isCleared(byDeleting: []))
+    }
+
     @Test("A Chrome row is never Safe: it lives only on the AI Models tab")
     func rowsAreAIModels() throws {
         let home = try Home()
@@ -236,5 +286,30 @@ struct ChromeOnDeviceModelTests {
         )
         #expect(trash.trashedPaths == [folder.standardizedFileURL.path])
         #expect(report.skippedItems.count == 2)
+    }
+
+    @Test(
+        "A row with both model folders books both folders' sizes at the delete engine",
+        .enabled(if: !AIModelScanPolicy.ChromeChannel.isRunning(.canary), "Chrome Canary is running")
+    )
+    func twoFolderRowBooksItsWholeSize() async throws {
+        let home = try Home()
+        let legacy = try home.model(.canary, weightBytes: 50_000)
+        let manifest = try home.manifestModel(.canary, weightBytes: 70_000)
+        let row = try #require(AIModelScanner.chromeModels(home: home.url, isChromeRunning: Self.nothingRunning).first)
+        #expect(row.componentPaths == [legacy, manifest])
+        #expect(row.componentFolderSizes.count == 2)
+        #expect(row.componentFolderSizes.values.reduce(0, +) == row.sizeBytes)
+
+        // What PurgeStore passes for a row with more than one part.
+        let trash = FakeTrash()
+        let report = try await FileDeleter(home: home.url, trash: trash.trash).deleteUserSelectedFiles(
+            at: row.componentPaths,
+            pathToExpectedSizeBytes: row.componentFolderSizes,
+            aiModelPaths: Set(row.componentPaths.map(\.path))
+        )
+        #expect(trash.trashedPaths.count == 2)
+        #expect(report.bytesMovedToTrash == row.sizeBytes)
+        #expect(report.bytesMovedToTrash >= 120_000)
     }
 }

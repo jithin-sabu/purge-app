@@ -384,7 +384,10 @@ nonisolated enum AIModelScanPolicy {
               chromeModelFolders(channel, home: home).contains(where: { $0.path.lowercased() == path })
         else { return false }
         guard !isChromeRunning(channel) else { return false }
-        return OpenFileCheck.check(folders: [url], lister: openFiles) == .free
+        guard OpenFileCheck.check(folders: [url], lister: openFiles) == .free else { return false }
+        // lsof can take seconds, so ask again: Chrome may have started meanwhile
+        // without opening the model yet.
+        return !isChromeRunning(channel)
     }
 
     // MARK: - Loose weights
