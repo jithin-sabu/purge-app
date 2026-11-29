@@ -37,9 +37,10 @@ enum FinishedWorktreeTree {
 /// and how its work reached the default branch on a second line, so neither
 /// pushes the other out. Its size counts its build folders. A chevron after
 /// the name says it has build folders; their count is read out to VoiceOver
-/// and seen when it opens. The card's badge already says Check First. A tap ticks it, as on every scan row, except on
-/// the name of a worktree with build folders, which opens or closes them, as
-/// on the build folders card's parts.
+/// and seen when it opens. The card's badge already says Check First. A tap
+/// ticks it, as on every scan row, except on the name and chevron of a
+/// worktree with build folders, which open or close them, as on the build
+/// folders card's parts.
 struct FinishedWorktreeRow: View {
     let name: String
     let detail: String?
@@ -78,6 +79,9 @@ struct FinishedWorktreeRow: View {
                             XcodeBuildFolderChevron(isExpanded: isExpanded)
                         }
                     }
+                    // Only the name and chevron open the folders; the branch
+                    // line and the space after them tick the row.
+                    .modifier(DisclosureTap(isActive: hasFolders, action: onToggleExpanded))
                     if let detail {
                         // The commit is at the end, so cut the middle of a
                         // long branch name rather than the commit.
@@ -89,10 +93,6 @@ struct FinishedWorktreeRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if hasFolders { onToggleExpanded() } else { onToggle() }
-                }
 
                 Text(formattedSize)
                     .font(AppStyle.Typography.metadata.weight(.medium).numbers)
@@ -120,6 +120,24 @@ struct FinishedWorktreeRow: View {
 
     private var accessibilityText: String {
         [name, detail, hasFolders ? folderCountText : nil, formattedSize].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// The tap that opens or closes a worktree's build folders, on its name and
+/// chevron only. Without folders there is no tap here, so a click falls
+/// through to the row and ticks it.
+private struct DisclosureTap: ViewModifier {
+    let isActive: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if isActive {
+            content
+                .contentShape(Rectangle())
+                .onTapGesture(perform: action)
+        } else {
+            content
+        }
     }
 }
 
