@@ -307,6 +307,20 @@ struct FinishedWorktreeInspectorTests {
         #expect(try finish(fixture, worktree) == nil)
     }
 
+    /// With `extensions.worktreeConfig`, a worktree can set its upstream in
+    /// config the main checkout never reads.
+    @Test func anUpstreamSetInTheWorktreesOwnConfigCounts() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("config", "extensions.worktreeConfig", "true")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.remote", ".")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.merge", "refs/heads/main")
+        #expect(try fixture.git("for-each-ref", "--format=%(upstream)", "refs/heads/keep") == "")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
     /// In a fork, the default branch of the repository it came from counts too.
     @Test func aBranchThatTracksAForksUpstreamMainIsNot() throws {
         let fixture = try TemporaryGitRepository.make()
@@ -345,8 +359,8 @@ struct FinishedWorktreeInspectorTests {
             stashSubjects: []
         )
 
-        #expect(!Inspector.checksOutDefaultBranch("2", repository: repository))
-        #expect(Inspector.checksOutDefaultBranch("release/2", repository: repository))
+        #expect(!Inspector.checksOutDefaultBranch("2", in: fixture.repo.path, repository: repository))
+        #expect(Inspector.checksOutDefaultBranch("release/2", in: fixture.repo.path, repository: repository))
     }
 
     /// A merge driver in the repository's own config can start a program

@@ -313,12 +313,12 @@ nonisolated enum GitWorktreeInspector {
         deadline: Date = .distantFuture
     ) -> Finish? {
         guard !entry.isBare, !entry.isLocked, !entry.isPrunable, entry.path != repository.path,
-              let head = entry.head, isObjectName(head),
-              !checksOutDefaultBranch(entry.branch, repository: repository, deadline: deadline) else { return nil }
+              let head = entry.head, isObjectName(head) else { return nil }
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
               !hasOperationInProgress(at: worktree),
-              mayRunGit(in: entry.path, deadline: deadline) else { return nil }
+              mayRunGit(in: entry.path, deadline: deadline),
+              !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline) else { return nil }
         // Every command below stops at the deadline, status included.
         let isClean = { (path: String) in Self.isClean(path, deadline: deadline) }
 
@@ -337,7 +337,7 @@ nonisolated enum GitWorktreeInspector {
         // the default branch.
         guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head,
               let branchNow = currentBranch(of: entry.path, deadline: deadline), branchNow == entry.branch,
-              !checksOutDefaultBranch(entry.branch, repository: repository, deadline: deadline),
+              !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline),
               let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded,
               hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
         else { return nil }
@@ -351,15 +351,21 @@ nonisolated enum GitWorktreeInspector {
     ///
     /// Compared by name, so `main`, `origin/main` and a fork's `upstream/main`
     /// all count as the default branch `main`, whichever of them `defaultRef`
-    /// names. When the upstream can't be read, the branch counts as one and
-    /// the worktree stays.
-    static func checksOutDefaultBranch(_ branch: String?, repository: Repository, deadline: Date = .distantFuture) -> Bool {
+    /// names. The upstream is read in the worktree, where config of its own
+    /// (`extensions.worktreeConfig`) can set it. When it can't be read, the
+    /// branch counts as one and the worktree stays.
+    static func checksOutDefaultBranch(
+        _ branch: String?,
+        in worktree: String,
+        repository: Repository,
+        deadline: Date = .distantFuture
+    ) -> Bool {
         guard let branch else { return false }
         guard let defaultBranch = localName(ofDefaultRef: repository.defaultRef) else { return true }
         if branch == defaultBranch { return true }
         // The tracking ref, and the branch it fetches on the remote: a fetch
         // refspec can give the two different names.
-        guard let result = git(repository.path, [
+        guard let result = git(worktree, [
             "for-each-ref", "--format=%(upstream)%0a%(upstream:remoteref)", "refs/heads/" + branch,
         ], deadline: deadline), result.succeeded else { return true }
         return result.stdoutText.split(whereSeparator: \.isNewline).contains {
