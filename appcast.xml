@@ -3,6 +3,30 @@
   <channel>
     <title>Purge</title>
     <item>
+      <title>Version 1.19.0</title>
+      <pubDate>Mon, 30 Nov 2026 22:07:57 +0000</pubDate>
+      <sparkle:version>50</sparkle:version>
+      <sparkle:shortVersionString>1.19.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Finished worktrees</strong>: Dev Tools offers git worktrees whose work is already in the default branch, with their build folders, as Check First.</li>
+          <li><strong>Xcode build folders anywhere</strong>: Build folders outside DerivedData are found and offered as Check First, with the project each came from.</li>
+          <li><strong>More to review</strong>: Old Android SDK versions, Unity's caches and Claude's Cowork VM disk are Check First. Chrome's on-device model is on AI Models.</li>
+          <li><strong>VMs in Large Files</strong>: VirtualBox and Tart virtual machines show up in Large Files.</li>
+          <li><strong>See it before it goes</strong>: The first scheduled clean shows its list first, and each Time Machine snapshot is listed before removal.</li>
+          <li><strong>Arabic and a language picker</strong>: Purge is now in Arabic, and Settings can set Purge's language apart from the Mac's.</li>
+          <li><strong>Faster</strong>: Quicker on Intel Macs, and Everything else opens on its last walk.</li>
+          <li><strong>Fixes</strong>: The watcher no longer opens Purge when an installer replaces an app, and sizes use your region's digits.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/jithin-sabu/purge-app/releases/download/v1.19.0/Purgev1.19.0.dmg"
+        sparkle:edSignature="kYSbGIFau3W3V/jrztGgL20um3E+WnN7RCT00ctWhuC3mHH3ugT7luk6d/NHE3kp4otVP4LNRBot/Ea4FxheCg=="
+        length="14248419"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.18.1</title>
       <pubDate>Tue, 24 Nov 2026 00:55:54 +0000</pubDate>
       <sparkle:version>49</sparkle:version>
