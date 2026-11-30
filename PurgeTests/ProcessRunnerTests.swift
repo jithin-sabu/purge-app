@@ -138,6 +138,24 @@ struct ProcessRunnerTests {
     /// `CacheScanner.runSizeJobs` invoke this straight from Swift concurrency tasks, so those
     /// blocked threads were the cooperative pool — only as wide as the core count. Saturate it
     /// and the helper reads never got scheduled. This hangs against that version.
+    /// A clean of many finished worktrees runs dozens of children per worktree from one
+    /// task (#500). A cooperative-pool thread never drains an autorelease pool on its own,
+    /// so each run must give its pipes back as it returns. The first 1.19.0 build reached
+    /// the open-file limit partway through such a clean and spun in `poll`.
+    @Test("Many runs from one task give their pipes back")
+    func runsGiveTheirPipesBack() async throws {
+        func openFileCount() -> Int {
+            (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1
+        }
+        let before = openFileCount()
+        for _ in 0..<300 {
+            _ = ProcessRunner.run(executablePath: "/usr/bin/true", arguments: [], timeout: 10)
+        }
+        let after = openFileCount()
+        #expect(before > 0)
+        #expect(after - before < 50, "open files grew from \(before) to \(after) over 300 runs")
+    }
+
     @Test("Saturating the cooperative pool still completes every child")
     func survivesCooperativePoolSaturation() async throws {
         let jobs = max(ProcessInfo.processInfo.activeProcessorCount * 3, 24)

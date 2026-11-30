@@ -50,11 +50,27 @@ nonisolated enum ProcessRunner {
     /// against reintroducing the launch freeze: this must never run on the main queue.
     ///
     /// `environment`, when given, replaces the inherited one whole.
+    ///
+    /// Each run gives its pipes back before it returns (#500). The read ends are closed
+    /// here, and the run sits in its own autorelease pool, because a Swift concurrency
+    /// thread never drains one on its own: a clean of many worktrees ran thousands of
+    /// children from one task, reached the open-file limit, and spun.
     static func run(
         executablePath: String,
         arguments: [String],
         timeout: TimeInterval,
         environment: [String: String]? = nil
+    ) -> Output? {
+        autoreleasepool {
+            runInPool(executablePath: executablePath, arguments: arguments, timeout: timeout, environment: environment)
+        }
+    }
+
+    private static func runInPool(
+        executablePath: String,
+        arguments: [String],
+        timeout: TimeInterval,
+        environment: [String: String]?
     ) -> Output? {
         #if DEBUG
         dispatchPrecondition(condition: .notOnQueue(.main))
@@ -79,6 +95,12 @@ nonisolated enum ProcessRunner {
         }
 
         return withExtendedLifetime((outPipe, errPipe)) {
+            // Only Purge holds the read ends, so closing them here can't touch a
+            // descriptor anyone else has reused.
+            defer {
+                try? outPipe.fileHandleForReading.close()
+                try? errPipe.fileHandleForReading.close()
+            }
             let stdoutFD = outPipe.fileHandleForReading.fileDescriptor
             let stderrFD = errPipe.fileHandleForReading.fileDescriptor
             // Required: `drainReadable` keeps reading until EAGAIN, which a blocking descriptor
