@@ -256,6 +256,83 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.localName(ofDefaultRef: "refs/tags/v1") == nil)
     }
 
+    /// A bare remote named `name` holding `main`, fetched into the fixture.
+    private func addRemote(_ name: String, to fixture: TemporaryGitRepository) throws {
+        let remote = fixture.root.appendingPathComponent("\(name).git", isDirectory: true)
+        try fixture.git("init", "-q", "--bare", remote.path)
+        try fixture.git("remote", "add", name, remote.path)
+        try fixture.git("push", "-q", name, "main")
+    }
+
+    /// In a clone `defaultRef` is `origin/main`, and a branch that tracks
+    /// local `main` is the same checkout under another name.
+    @Test func aBranchThatTracksLocalMainInACloneIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        try fixture.git("remote", "set-head", "origin", "main")
+        #expect(try #require(Inspector.repository(at: fixture.repo.path)).defaultRef == "refs/remotes/origin/main")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("branch", "-q", "--set-upstream-to=main", "keep")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// With no `origin/HEAD`, `defaultRef` is local `main`, and a branch that
+    /// tracks `origin/main` still counts.
+    @Test func aBranchThatTracksOriginMainWithoutOriginHeadIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        #expect(try #require(Inspector.repository(at: fixture.repo.path)).defaultRef == "refs/heads/main")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("branch", "-q", "--set-upstream-to=origin/main", "keep")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// In a fork, the default branch of the repository it came from counts too.
+    @Test func aBranchThatTracksAForksUpstreamMainIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("upstream", to: fixture)
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("branch", "-q", "--set-upstream-to=upstream/main", "keep")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// A finished branch that tracks its own remote branch is still offered.
+    @Test func aBranchThatTracksItsOwnRemoteBranchIsStillFinished() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
+        try fixture.git(in: worktree, "push", "-q", "-u", "origin", "feature")
+        try fixture.git("merge", "-q", "--ff-only", "feature")
+
+        #expect(try finish(fixture, worktree) == .contained)
+    }
+
+    /// The default branch `release/2` is known by its whole name, so a local
+    /// branch called `2` with no upstream is not taken for it.
+    @Test func aBranchNamedLikeTheDefaultsLastPartIsNotTheDefault() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("branch", "2")
+        let repository = Inspector.Repository(
+            path: fixture.repo.path,
+            defaultRef: "refs/remotes/origin/release/2",
+            defaultName: "2",
+            defaultHead: try fixture.git("rev-parse", "HEAD"),
+            stashSubjects: []
+        )
+
+        #expect(!Inspector.checksOutDefaultBranch("2", repository: repository))
+        #expect(Inspector.checksOutDefaultBranch("release/2", repository: repository))
+    }
+
     /// A merge driver in the repository's own config can start a program
     /// when merge-tree runs, so git isn't run there at all.
     @Test func aRepositoryMergeDriverStopsEverything() throws {

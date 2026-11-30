@@ -345,18 +345,25 @@ nonisolated enum GitWorktreeInspector {
     /// Whether `branch` is the default branch, or a branch whose upstream is
     /// the default branch. A worktree on one is a checkout someone keeps to
     /// work on that branch, not a task that ended, and its work always reads
-    /// as in the default branch. A detached worktree is never one. When the
-    /// upstream can't be read, the branch counts as one and the worktree stays.
+    /// as in the default branch. A detached worktree is never one.
+    ///
+    /// Compared by name, so `main`, `origin/main` and a fork's `upstream/main`
+    /// all count as the default branch `main`, whichever of them `defaultRef`
+    /// names. When the upstream can't be read, the branch counts as one and
+    /// the worktree stays.
     static func checksOutDefaultBranch(_ branch: String?, repository: Repository, deadline: Date = .distantFuture) -> Bool {
         guard let branch else { return false }
-        if branch == repository.defaultName || branch == localName(ofDefaultRef: repository.defaultRef) { return true }
+        guard let defaultBranch = localName(ofDefaultRef: repository.defaultRef) else { return true }
+        if branch == defaultBranch { return true }
         guard let result = git(repository.path, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),
               result.succeeded else { return true }
-        return result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines) == repository.defaultRef
+        let upstream = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !upstream.isEmpty && localName(ofDefaultRef: upstream) == defaultBranch
     }
 
-    /// The branch name a default ref stands for: `main` for `refs/heads/main`
-    /// and for `refs/remotes/origin/main`, `release/2` for `refs/remotes/origin/release/2`.
+    /// The branch name a ref stands for: `main` for `refs/heads/main` and
+    /// for `refs/remotes/origin/main`, `release/2` for `refs/remotes/origin/release/2`.
+    /// Nil for any other ref.
     static func localName(ofDefaultRef ref: String) -> String? {
         if ref.hasPrefix("refs/heads/") { return String(ref.dropFirst("refs/heads/".count)) }
         guard ref.hasPrefix("refs/remotes/") else { return nil }
