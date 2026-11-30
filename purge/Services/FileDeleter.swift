@@ -275,6 +275,14 @@ nonisolated final class FileDeleter: Sendable {
         }
     }
 
+    /// Whether the move check for `url` waits for the last read right before
+    /// the move: a linked worktree git lists (#483), or a folder with Xcode's
+    /// build mark (#480). Both reads are a few `lstat`s and one small file.
+    static func isCheckedOnlyBeforeTheMove(_ url: URL) -> Bool {
+        FinishedWorktreeScanPolicy.isRegisteredWorktree(url)
+            || XcodeBuildFolderScanPolicy.mark(at: url.standardizedFileURL.path) != nil
+    }
+
     /// Moves a worktree's entry in `.git/worktrees` to the Trash right after
     /// the worktree, so git forgets it without `git worktree prune`, which
     /// deletes the entry permanently and forgets every other missing
@@ -540,7 +548,14 @@ nonisolated final class FileDeleter: Sendable {
                 // An nvm version a config or `bin` link names, or a process has
                 // open, stays. `isOfferedForCleanup` skips these reads because it
                 // also runs on the main thread (#400).
-                let failsNvmBoundary = !immediateMoveCheck(url)
+                // A finished worktree or an Xcode build folder gets the check
+                // once, right before its move below, after sizing: it reads lsof,
+                // ps and git, and asking twice doubled a clean of many worktrees
+                // (#498). A folder emptied entry by entry never reaches that
+                // second check, so it is always asked here.
+                let checksOnlyBeforeTheMove = !DeletionSafetyPolicy.shouldDeleteContentsOnly(url)
+                    && Self.isCheckedOnlyBeforeTheMove(url)
+                let failsNvmBoundary = !checksOnlyBeforeTheMove && !immediateMoveCheck(url)
                 let projectIsInUse = ProjectActivityPolicy.artifactBelongsToActiveProject(url, access: scanAccess)
                 if failsCursorBoundary || failsWorktreeBoundary || failsNvmBoundary || projectIsInUse {
                     skippedItems.append(SkippedDeletionItem(

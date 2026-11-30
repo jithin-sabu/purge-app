@@ -1077,4 +1077,93 @@ struct FinishedWorktreeGateTests {
         try Data("/somewhere/else/.git\n".utf8).write(to: admin.folder.appendingPathComponent("gitdir"))
         #expect(!Policy.adminFolderStillFollows(admin))
     }
+
+    // MARK: - One full check per move (#498)
+
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var paths: [String] = []
+        func add(_ url: URL) { lock.withLock { paths.append(url.standardizedFileURL.path) } }
+        var all: [String] { lock.withLock { paths } }
+    }
+
+    /// The check reads lsof, ps and git, so it runs once, right before the move.
+    @Test func aWorktreeIsCheckedOnceRightBeforeItsMove() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let worktree = try fixture.addDetachedWorktree("wt")
+        let trash = try MovingTrash(in: fixture.root)
+        let asked = Asked()
+        let deleter = FileDeleter(trash: trash.trash, immediateMoveCheck: { asked.add($0); return true })
+
+        _ = try await deleter.deleteItems(at: [worktree])
+
+        #expect(asked.all == [worktree.standardizedFileURL.path])
+        #expect(trash.moved.first == worktree.path)
+    }
+
+    /// Asked once, the check still has the last word.
+    @Test func aWorktreeTheLastCheckRefusesStays() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let worktree = try fixture.addDetachedWorktree("wt")
+        let trash = try MovingTrash(in: fixture.root)
+        let asked = Asked()
+        let deleter = FileDeleter(trash: trash.trash, immediateMoveCheck: { asked.add($0); return false })
+
+        let report = try await deleter.deleteItems(at: [worktree])
+
+        #expect(asked.all == [worktree.standardizedFileURL.path])
+        #expect(trash.moved.isEmpty)
+        #expect(report.skippedItems.map(\.path) == [worktree.path])
+        #expect(FileManager.default.fileExists(atPath: worktree.path))
+    }
+
+    /// An Xcode build folder outside DerivedData is checked once too.
+    @Test func aBuildFolderIsCheckedOnceRightBeforeItsMove() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let root = try folders.make("PurgeTests-498-\(UUID().uuidString)")
+        let build = root.appendingPathComponent("dd", isDirectory: true)
+        for sub in ["Build", "Logs"] {
+            try FileManager.default.createDirectory(at: build.appendingPathComponent(sub), withIntermediateDirectories: true)
+        }
+        let plist: [String: Any] = ["WorkspacePath": root.appendingPathComponent("App.xcodeproj").path]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: build.appendingPathComponent("info.plist"))
+        try #require(FileDeleter.isCheckedOnlyBeforeTheMove(build))
+        try #require(DeletionSafetyPolicy.isOfferedForCleanup(build))
+        let trash = try MovingTrash(in: root)
+        let asked = Asked()
+        let deleter = FileDeleter(trash: trash.trash, immediateMoveCheck: { asked.add($0); return false })
+
+        let report = try await deleter.deleteItems(at: [build])
+
+        #expect(asked.all == [build.standardizedFileURL.path])
+        #expect(trash.moved.isEmpty)
+        #expect(report.skippedItems.map(\.path) == [build.path])
+    }
+
+    /// `ps` runs only when lsof names the worktree, and leaving git's own
+    /// file watcher out is the only thing it can change.
+    @Test func gitsFileWatcherIsAskedForOnlyWhenTheWorktreeIsOpen() throws {
+        let worktree = URL(fileURLWithPath: home + "/PurgeTests-498-\(UUID().uuidString)", isDirectory: true)
+        let elsewhere = "p10\ncvim\nn/tmp/other.txt\n"
+        let watcher = "p20\ncgit\nn\(worktree.path)\n"
+        let editor = "p30\ncvim\nn\(worktree.path)/file.txt\n"
+        let calls = Asked()
+        let watchers: @Sendable () -> Set<String>? = { calls.add(URL(fileURLWithPath: "/ps")); return ["20"] }
+
+        #expect(Policy.isFreeOfOtherProcesses(worktree, lister: { elsewhere }, watchers: watchers))
+        #expect(calls.all.isEmpty)
+
+        #expect(Policy.isFreeOfOtherProcesses(worktree, lister: { elsewhere + watcher }, watchers: watchers))
+        #expect(calls.all.count == 1)
+
+        #expect(!Policy.isFreeOfOtherProcesses(worktree, lister: { watcher + editor }, watchers: watchers))
+        #expect(!Policy.isFreeOfOtherProcesses(worktree, lister: { watcher }, watchers: { nil }))
+        #expect(!Policy.isFreeOfOtherProcesses(worktree, lister: { nil }, watchers: watchers))
+    }
 }
