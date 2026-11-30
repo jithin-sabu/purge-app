@@ -491,7 +491,11 @@ extension PurgeStore {
                 self.closeEverythingElseFolders(keeping: self.everythingElseOpenFolders.count)
             }
             if !unreadable.isEmpty {
-                self.everythingElseFolderContents = self.everythingElseFolderContents.filter { !unreadable.contains($0.key) }
+                // The folders under one closed with it, and their contents are
+                // from the walk before as well: reopening sizes them again.
+                self.everythingElseFolderContents = self.everythingElseFolderContents.filter { key, _ in
+                    !unreadable.contains { key == $0 || key.hasPrefix($0 + "/") }
+                }
                 self.everythingElseFolderContentsRevision &+= 1
             }
             guard !sized.isEmpty else { return }

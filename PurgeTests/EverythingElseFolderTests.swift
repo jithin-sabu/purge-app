@@ -548,13 +548,18 @@ struct EverythingElseFolderStoreTests {
         #expect(try tile(store, "Work").bytes == 45 * gb)
         #expect(store.everythingElseOpenLevel()?.bytes == 45 * gb)
 
-        // Work can't be read when the next walk sizes it again: it closes
-        // rather than keep tiles that add up to the old figure.
+        // Work can't be read when the next walk sizes it again: it closes,
+        // with Renders open under it, rather than keep tiles that add up to
+        // the old figure, and neither keeps its old contents.
+        store.openEverythingElseFolder(try child(store.everythingElseOpenLevel(), "Renders"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 2 && store.everythingElseOpenLevel() != nil })
+        #expect(store.everythingElseFolderContents["\(base)/Work/Renders"] != nil)
         fake.everythingElseFolders["\(base)/Work"] = nil
         store.measureEverythingElseAgain()
         #expect(await eventually { fake.everythingElseAccesses.count == 5 && isIdle(store) })
         #expect(await eventually { store.everythingElseOpenFolders.isEmpty })
         #expect(store.everythingElseFolderContents["\(base)/Work"] == nil)
+        #expect(store.everythingElseFolderContents["\(base)/Work/Renders"] == nil)
         #expect(store.everythingElseOpenLevel() == nil)
         fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
             path: "\(base)/Work",
