@@ -133,6 +133,34 @@ struct ProcessRunnerTests {
         #expect(result.stdout.isEmpty)
     }
 
+    /// A clean of many finished worktrees runs dozens of children per worktree from one
+    /// task (#500). A cooperative-pool thread never drains an autorelease pool on its own,
+    /// so each run must give its pipes back as it returns. The first 1.19.0 build reached
+    /// the open-file limit partway through such a clean and spun in `poll`.
+    ///
+    /// `/dev/fd` counts every open file in the test process, and other tests run at the
+    /// same time. Over 3,000 runs a leak of even one descriptor per three runs reaches the
+    /// bound and fails, while other tests hold a few dozen at most, so their pipes can't
+    /// decide the result. Every run must launch and succeed, or the count would measure
+    /// nothing.
+    @Test("Many runs from one task give their pipes back")
+    func runsGiveTheirPipesBack() async throws {
+        func openFileCount() throws -> Int {
+            try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
+        }
+        let runs = 3_000
+        let before = try openFileCount()
+        var succeeded = 0
+        for _ in 0..<runs {
+            if ProcessRunner.run(executablePath: "/usr/bin/true", arguments: [], timeout: 10)?.succeeded == true {
+                succeeded += 1
+            }
+        }
+        let after = try openFileCount()
+        #expect(succeeded == runs)
+        #expect(after - before < 1_000, "open files grew from \(before) to \(after) over \(runs) runs")
+    }
+
     /// The second freeze, caused by the first fix: draining on two helper queues meant every
     /// `run` blocked its thread waiting for work that needed *more* threads. Callers like
     /// `CacheScanner.runSizeJobs` invoke this straight from Swift concurrency tasks, so those
