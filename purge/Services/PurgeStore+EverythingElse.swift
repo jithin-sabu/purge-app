@@ -171,6 +171,13 @@ extension PurgeStore {
                 everythingElseMeasurement = previous
                 everythingElseMeasurementRevision &+= 1
             }
+            // A stopped walk may have stopped the sizing of open folders that
+            // were still from the walk before: they are sized again against
+            // the figures back on screen.
+            let stale = (everythingElseOpenFolders + everythingElsePendingFolders).filter {
+                everythingElseStaleContents.contains(OverviewSizedItem.normalized($0.path))
+            }
+            resizeEverythingElseFolders(stale)
             return
         }
         measurement.isComplete = true
