@@ -111,6 +111,8 @@ extension PurgeStore {
         refreshPermission()
         everythingElseMeasureGeneration += 1
         let generation = everythingElseMeasureGeneration
+        everythingElseResizeTask?.cancel()
+        everythingElseResizeTask = nil
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         // A walk made without Full Disk Access is not shown behind one with it:
         // the groups it could not read would land as new tiles all at once.
@@ -316,6 +318,10 @@ extension PurgeStore {
         if kept < everythingElseOpenFolders.count {
             everythingElseOpenFolders.removeSubrange(kept...)
         }
+        if everythingElseOpenFolders.isEmpty {
+            everythingElseResizeTask?.cancel()
+            everythingElseResizeTask = nil
+        }
         if let sizing = everythingElseFolderSizing,
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == sizing.path }) {
             cancelEverythingElseFolderSizing()
@@ -449,7 +455,8 @@ extension PurgeStore {
         let generation = everythingElseMeasureGeneration
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         let sources = scanSources
-        Task { [weak self] in
+        everythingElseResizeTask?.cancel()
+        everythingElseResizeTask = Task { [weak self] in
             var sized: [String: EverythingElseFolderContents] = [:]
             for folder in folders {
                 if Task.isCancelled { return }
@@ -457,7 +464,7 @@ extension PurgeStore {
                     sized[OverviewSizedItem.normalized(folder.path)] = contents
                 }
             }
-            guard let self, self.everythingElseMeasureGeneration == generation, !sized.isEmpty else { return }
+            guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation, !sized.isEmpty else { return }
             // Only folders still open: one closed meanwhile is sized again
             // when next opened.
             let stillOpen = Set((self.everythingElseOpenFolders + self.everythingElsePendingFolders)
