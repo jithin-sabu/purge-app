@@ -449,7 +449,9 @@ extension PurgeStore {
     /// Sizes `folders` again after a new walk landed behind them, one after
     /// another, with no glass: their old contents stay on screen until the new
     /// ones are in, and then the map takes them as it takes the walk's figures.
-    /// A folder that can no longer be read keeps what it had.
+    /// A folder that can no longer be read closes, with the folders under it,
+    /// as an open that can't be read does: its old tiles would not add up to
+    /// the new figures.
     private func resizeEverythingElseFolders(_ folders: [EverythingElseFolder]) {
         guard !folders.isEmpty else { return }
         let generation = everythingElseMeasureGeneration
@@ -458,13 +460,31 @@ extension PurgeStore {
         everythingElseResizeTask?.cancel()
         everythingElseResizeTask = Task { [weak self] in
             var sized: [String: EverythingElseFolderContents] = [:]
+            var unreadable: Set<String> = []
             for folder in folders {
                 if Task.isCancelled { return }
+                let path = OverviewSizedItem.normalized(folder.path)
                 if let contents = await sources.everythingElseFolder(folder.url, folder.group, access, { _ in }) {
-                    sized[OverviewSizedItem.normalized(folder.path)] = contents
+                    sized[path] = contents
+                } else {
+                    unreadable.insert(path)
                 }
             }
-            guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation, !sized.isEmpty else { return }
+            guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
+            if let index = self.everythingElseOpenFolders.firstIndex(where: {
+                unreadable.contains(OverviewSizedItem.normalized($0.path))
+            }) {
+                self.closeEverythingElseFolders(keeping: index)
+            } else if self.everythingElsePendingFolders.contains(where: {
+                unreadable.contains(OverviewSizedItem.normalized($0.path))
+            }) {
+                self.closeEverythingElseFolders(keeping: self.everythingElseOpenFolders.count)
+            }
+            if !unreadable.isEmpty {
+                self.everythingElseFolderContents = self.everythingElseFolderContents.filter { !unreadable.contains($0.key) }
+                self.everythingElseFolderContentsRevision &+= 1
+            }
+            guard !sized.isEmpty else { return }
             // Only folders still open: one closed meanwhile is sized again
             // when next opened.
             let stillOpen = Set((self.everythingElseOpenFolders + self.everythingElsePendingFolders)

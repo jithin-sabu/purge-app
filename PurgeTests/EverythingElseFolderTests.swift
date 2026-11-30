@@ -483,8 +483,17 @@ struct EverythingElseFolderStoreTests {
         // claimed against the new figures once they land.
         store.openEverythingElseFolder(try tile(store, "Work"))
         #expect(await eventually { store.everythingElseOpenLevel() != nil })
-        // Work changed on disk since it was opened: the new walk sizes it
-        // again, so its tiles add up to the new figures.
+        // Work shrank on disk since it was opened: the new walk measures it
+        // at 50 GB, and sizes it again, so its tiles add up to its new tile.
+        let root = EverythingElseMeasureRoot(group: .documents, url: URL(fileURLWithPath: base, isDirectory: true), kind: .children, isLockedWithoutAccess: false)
+        fake.everythingElseEvents = [
+            .planned([root]),
+            .measured(EverythingElseMeasuredRoot(root: root, folders: [
+                OverviewSizedItem(path: "\(base)/Work", bytes: 50 * gb),
+                OverviewSizedItem(path: "\(base)/Photos", bytes: 20 * gb)
+            ], looseFileBytes: 0)),
+            .macOS(14 * gb)
+        ]
         fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
             path: "\(base)/Work",
             folders: [
@@ -504,8 +513,24 @@ struct EverythingElseFolderStoreTests {
         #expect(store.everythingElsePhase == .ready)
         #expect(store.everythingElseOpenFolders.map(\.path) == ["\(base)/Work"])
         #expect(store.everythingElseFolderContents.keys.sorted() == ["\(base)/Work"])
-        #expect(store.everythingElseOpenLevel() != nil)
-        store.closeEverythingElseFolders(keeping: 0)
+        let level = try #require(store.everythingElseOpenLevel())
+        #expect(try tile(store, "Work").bytes == 50 * gb)
+        #expect(level.bytes == 50 * gb)
+
+        // Work can't be read when the next walk sizes it again: it closes
+        // rather than keep tiles that add up to the old figure.
+        fake.everythingElseFolders["\(base)/Work"] = nil
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseAccesses.count == 4 && isIdle(store) })
+        #expect(await eventually { store.everythingElseOpenFolders.isEmpty })
+        #expect(store.everythingElseFolderContents["\(base)/Work"] == nil)
+        #expect(store.everythingElseOpenLevel() == nil)
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [OverviewSizedItem(path: "\(base)/Work/Renders", bytes: 40 * gb)],
+            openablePaths: ["\(base)/Work/Renders"],
+            looseFileBytes: 10 * gb
+        )
 
         // Leaving the page and coming back also starts at the whole map.
         store.openEverythingElseFolder(try tile(store, "Work"))
