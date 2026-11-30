@@ -318,9 +318,16 @@ extension PurgeStore {
         if kept < everythingElseOpenFolders.count {
             everythingElseOpenFolders.removeSubrange(kept...)
         }
-        if everythingElseOpenFolders.isEmpty {
-            everythingElseResizeTask?.cancel()
+        if everythingElseOpenFolders.isEmpty, let resize = everythingElseResizeTask {
+            resize.cancel()
             everythingElseResizeTask = nil
+            // Their contents are from the walk before: reopening sizes them again.
+            if !everythingElseResizingPaths.isEmpty {
+                let stale = everythingElseResizingPaths
+                everythingElseFolderContents = everythingElseFolderContents.filter { !stale.contains($0.key) }
+                everythingElseFolderContentsRevision &+= 1
+            }
+            everythingElseResizingPaths = []
         }
         if let sizing = everythingElseFolderSizing,
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == sizing.path }) {
@@ -458,6 +465,7 @@ extension PurgeStore {
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         let sources = scanSources
         everythingElseResizeTask?.cancel()
+        everythingElseResizingPaths = Set(folders.map { OverviewSizedItem.normalized($0.path) })
         everythingElseResizeTask = Task { [weak self] in
             var sized: [String: EverythingElseFolderContents] = [:]
             var unreadable: Set<String> = []
@@ -471,6 +479,8 @@ extension PurgeStore {
                 }
             }
             guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
+            self.everythingElseResizingPaths = []
+            self.everythingElseResizeTask = nil
             if let index = self.everythingElseOpenFolders.firstIndex(where: {
                 unreadable.contains(OverviewSizedItem.normalized($0.path))
             }) {

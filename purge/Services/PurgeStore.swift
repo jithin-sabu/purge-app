@@ -625,6 +625,8 @@ final class PurgeStore: ObservableObject {
     /// Sizes the open folders again after a walk lands behind them. A new walk
     /// or closing every folder stops it.
     var everythingElseResizeTask: Task<Void, Never>?
+    /// The folders that task is sizing, whose contents are from the walk before.
+    var everythingElseResizingPaths: Set<String> = []
     /// Which page the Overview tab shows: the summary, or Everything else opened.
     @Published var overviewPage: OverviewPage = .summary
     var everythingElseMeasureGeneration = 0

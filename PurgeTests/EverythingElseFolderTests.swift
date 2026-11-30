@@ -517,11 +517,42 @@ struct EverythingElseFolderStoreTests {
         #expect(try tile(store, "Work").bytes == 50 * gb)
         #expect(level.bytes == 50 * gb)
 
+        // Closing Work while the next walk sizes it again stops that sizing,
+        // and its contents from the walk before go: reopening sizes it again.
+        fake.everythingElseEvents = [
+            .planned([root]),
+            .measured(EverythingElseMeasuredRoot(root: root, folders: [
+                OverviewSizedItem(path: "\(base)/Work", bytes: 45 * gb),
+                OverviewSizedItem(path: "\(base)/Photos", bytes: 20 * gb)
+            ], looseFileBytes: 0)),
+            .macOS(14 * gb)
+        ]
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [OverviewSizedItem(path: "\(base)/Work/Renders", bytes: 40 * gb)],
+            openablePaths: ["\(base)/Work/Renders"],
+            looseFileBytes: 5 * gb
+        )
+        fake.holdsEverythingElseFolders = true
+        let requestsBeforeHeld = fake.everythingElseFolderRequests.count
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requestsBeforeHeld + 1 })
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(store.everythingElseFolderContents["\(base)/Work"] == nil)
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        #expect(await eventually { isIdle(store) })
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        #expect(fake.everythingElseFolderRequests.count == requestsBeforeHeld + 2)
+        #expect(try tile(store, "Work").bytes == 45 * gb)
+        #expect(store.everythingElseOpenLevel()?.bytes == 45 * gb)
+
         // Work can't be read when the next walk sizes it again: it closes
         // rather than keep tiles that add up to the old figure.
         fake.everythingElseFolders["\(base)/Work"] = nil
         store.measureEverythingElseAgain()
-        #expect(await eventually { fake.everythingElseAccesses.count == 4 && isIdle(store) })
+        #expect(await eventually { fake.everythingElseAccesses.count == 5 && isIdle(store) })
         #expect(await eventually { store.everythingElseOpenFolders.isEmpty })
         #expect(store.everythingElseFolderContents["\(base)/Work"] == nil)
         #expect(store.everythingElseOpenLevel() == nil)
