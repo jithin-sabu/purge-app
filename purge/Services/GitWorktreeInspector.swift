@@ -325,7 +325,7 @@ nonisolated enum GitWorktreeInspector {
         // Quickest first. `status` reads the whole checkout, so it runs only
         // for a worktree whose work is already in the default branch.
         guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
-              hasNothingMissingFromUpstream(entry, repository: repository.path, deadline: deadline),
+              hasNothingMissingFromUpstream(entry, repository: entry.path, deadline: deadline),
               let finish = workIsInDefaultBranch(
                   head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion, deadline: deadline
               ),
@@ -458,7 +458,9 @@ nonisolated enum GitWorktreeInspector {
     /// A branch with an upstream that still exists must have every commit on
     /// it. An upstream that was deleted, as GitHub does after a merge, can't
     /// be compared, and then the default-branch check decides alone: removing
-    /// a worktree never removes its branch or commits.
+    /// a worktree never removes its branch or commits. `finish` passes the
+    /// worktree as `repository`, since config of its own
+    /// (`extensions.worktreeConfig`) can give the branch another upstream.
     static func hasNothingMissingFromUpstream(_ entry: Entry, repository: String, deadline: Date = .distantFuture) -> Bool {
         guard let branch = entry.branch else { return true }
         guard let result = git(repository, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),

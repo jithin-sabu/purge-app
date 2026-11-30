@@ -321,6 +321,23 @@ struct FinishedWorktreeInspectorTests {
         #expect(try finish(fixture, worktree) == nil)
     }
 
+    /// An upstream set only in the worktree's own config must still have
+    /// every commit on the branch.
+    @Test func aCommitMissingFromAnUpstreamInTheWorktreesOwnConfigKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("config", "extensions.worktreeConfig", "true")
+        try fixture.git("branch", "base")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
+        try fixture.git("merge", "-q", "--ff-only", "keep")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.remote", ".")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.merge", "refs/heads/base")
+        #expect(try fixture.git("for-each-ref", "--format=%(upstream)", "refs/heads/keep") == "")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
     /// In a fork, the default branch of the repository it came from counts too.
     @Test func aBranchThatTracksAForksUpstreamMainIsNot() throws {
         let fixture = try TemporaryGitRepository.make()
