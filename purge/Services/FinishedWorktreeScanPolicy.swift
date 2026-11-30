@@ -239,6 +239,31 @@ nonisolated enum FinishedWorktreeScanPolicy {
         }
     }
 
+    /// Whether no process but git's own file watcher works in the worktree or
+    /// has a file open there, from one `lsof` listing. `ps` runs only when
+    /// that listing names the worktree at all: leaving processes out can only
+    /// free a worktree, never make it busy (#498). When the listing can't be
+    /// read the worktree stays.
+    static func isFreeOfOtherProcesses(
+        _ worktree: URL,
+        lister: @escaping OpenFileCheck.Lister,
+        watchers: @escaping @Sendable () -> Set<String>? = gitFileWatcherPIDs
+    ) -> Bool {
+        guard let listing = lister() else { return false }
+        let readOnce: OpenFileCheck.Lister = { listing }
+        switch OpenFileCheck.check(folders: [worktree], lister: readOnce) {
+        case .free:
+            return true
+        case .unavailable:
+            return false
+        case .inUse:
+            return OpenFileCheck.check(
+                folders: [worktree],
+                lister: ignoringGitFileWatchers(readOnce, watchers: watchers)
+            ) == .free
+        }
+    }
+
     /// An `lsof -F` listing without the blocks of the processes in `pids`.
     static func withoutProcesses(_ pids: Set<String>, in listing: String) -> String {
         var skipping = false
@@ -496,7 +521,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let homeURL = URL(fileURLWithPath: home, isDirectory: true)
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: homeURL)
         guard live.processWorkingDirectories != nil, !AgentWorktreeScanPolicy.isLive(worktree, live: live),
-              OpenFileCheck.check(folders: [worktree], lister: ignoringGitFileWatchers(lister)) == .free,
+              isFreeOfOtherProcesses(worktree, lister: lister),
               !XcodeBuildFolderScanPolicy.launchAgentStartsProgram(from: worktree, home: homeURL) else { return false }
         // Git's checks come last, status last of all, so the clean answer is
         // the newest thing read before the move.
