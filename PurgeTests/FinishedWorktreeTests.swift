@@ -1146,6 +1146,44 @@ struct FinishedWorktreeGateTests {
         #expect(report.skippedItems.map(\.path) == [build.path])
     }
 
+    /// A simulator device is removed with `simctl delete`, permanently, and
+    /// never meets the check before the Trash. A worktree at a device path
+    /// still gets the check first, and its refusal keeps simctl away.
+    @Test func aWorktreeAtASimulatorDevicePathIsCheckedBeforeSimctl() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let worktree = try fixture.addDetachedWorktree("CoreSimulator/Devices/\(UUID().uuidString)")
+        try #require(!FileDeleter.reachesTheLastMoveCheck(worktree))
+        let trash = try MovingTrash(in: fixture.root)
+        let asked = Asked()
+        let simctl = Asked()
+        let deleter = FileDeleter(
+            simulatorDeviceRemover: { _, folder in simctl.add(folder); return .removed },
+            trash: trash.trash,
+            immediateMoveCheck: { asked.add($0); return false }
+        )
+
+        let report = try await deleter.deleteItems(at: [worktree])
+
+        #expect(asked.all == [worktree.standardizedFileURL.path])
+        #expect(simctl.all.isEmpty)
+        #expect(report.skippedItems.map(\.path) == [worktree.path])
+        #expect(FileManager.default.fileExists(atPath: worktree.path))
+    }
+
+    /// Only a removal that reaches the check before the Trash may skip the
+    /// early one: never a folder emptied entry by entry or a simulator device.
+    @Test func onlyAMoveThatReachesTheLastCheckMayWaitForIt() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let caches = home.appendingPathComponent("Library/Caches", isDirectory: true)
+        let device = home.appendingPathComponent("Library/Developer/CoreSimulator/Devices/\(UUID().uuidString)", isDirectory: true)
+        let project = home.appendingPathComponent("Developer/some-worktree", isDirectory: true)
+        #expect(!FileDeleter.reachesTheLastMoveCheck(caches))
+        #expect(!FileDeleter.reachesTheLastMoveCheck(device))
+        #expect(FileDeleter.reachesTheLastMoveCheck(project))
+    }
+
     /// `ps` runs only when lsof names the worktree, and leaving git's own
     /// file watcher out is the only thing it can change.
     @Test func gitsFileWatcherIsAskedForOnlyWhenTheWorktreeIsOpen() throws {
