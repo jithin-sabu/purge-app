@@ -40,8 +40,14 @@ struct SafeFirstSelectAll<Key: Hashable> {
     }
 
     var title: String {
-        isSafeFirst && state != .all ? String(localized: "Select All Safe") : String(localized: "Select All")
+        isSafeFirst && state != .all ? Self.selectAllSafeTitle : Self.selectAllTitle
     }
+
+    /// Every title the checkbox can show, so it can keep one width on every filter.
+    static var titles: [String] { [selectAllSafeTitle, selectAllTitle] }
+
+    private static var selectAllSafeTitle: String { String(localized: "Select All Safe") }
+    private static var selectAllTitle: String { String(localized: "Select All") }
 
     /// Off when a click could do nothing: an empty list, or a list with only Check
     /// First rows on the All filter and nothing selected yet.
