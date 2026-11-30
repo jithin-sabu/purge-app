@@ -157,7 +157,7 @@ struct XcodeBuildFolderCardChrome: ViewModifier {
 
 /// The chevron after a title, which opens and closes what is under it. Inline
 /// so the right column keeps the same size and badge edge as every other row.
-private struct XcodeBuildFolderChevron: View {
+struct XcodeBuildFolderChevron: View {
     let isExpanded: Bool
 
     var body: some View {

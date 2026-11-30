@@ -1606,6 +1606,7 @@
 "Detached" = "Отсоединённый HEAD";
 "already in %@" = "уже в %@";
 "merged into %@ in %@" = "влито в %@ коммитом %@";
+"merged in %@" = "влито коммитом %@";
 "Branch %@" = "Ветка %@";
 "Finished Worktree %@" = "Завершённое рабочее дерево %@";
 "Finished worktrees" = "Завершённые рабочие деревья";
