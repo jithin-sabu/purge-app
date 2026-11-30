@@ -33,16 +33,26 @@ struct EverythingElseSavedWalkTests {
             isLockedWithoutAccess: true
         )
         let missing = root(.otherApps, "/Users/Shared/Epic Games")
+        // A Steam library the user put in Documents: its path is not fixed.
+        let steam = root(.otherApps, "\(home)/Documents/SteamLibrary/steamapps/common")
         var measurement = EverythingElseMeasurement(access: .full)
-        measurement.apply(.planned([containers, library, dotFolders, photos, mail, missing]))
+        measurement.apply(.planned([containers, library, dotFolders, photos, mail, missing, steam]))
         measurement.apply(.measured(EverythingElseMeasuredRoot(root: containers, folders: [
             OverviewSizedItem(path: "\(home)/Library/Containers/com.example.secret", bytes: bytes),
             OverviewSizedItem(path: "\(home)/Library/Containers/com.example.small", bytes: 2 * gb)
         ], looseFileBytes: 1 * gb)))
         measurement.apply(.measured(EverythingElseMeasuredRoot(root: library, folders: [
             OverviewSizedItem(path: "\(home)/Library/Safari", bytes: 3 * gb),
-            OverviewSizedItem(path: "\(home)/Library/Fonts", bytes: 4 * gb)
+            OverviewSizedItem(path: "\(home)/Library/Fonts", bytes: 4 * gb),
+            OverviewSizedItem(path: "\(home)/Library/Mobile Documents", bytes: 10 * gb)
         ], looseFileBytes: 0)))
+        measurement.apply(.measured(EverythingElseMeasuredRoot(root: steam, folders: [
+            OverviewSizedItem(path: "\(home)/Documents/SteamLibrary/steamapps/common/Hades", bytes: 8 * gb)
+        ], looseFileBytes: 0)))
+        measurement.apply(.steamGames([
+            SteamGame(appID: "1145360", name: "Hades", installPath: "\(home)/Documents/SteamLibrary/steamapps/common/Hades")
+        ]))
+        measurement.apply(.commandLineTools(["\(home)/.hermes": "hermes"]))
         measurement.apply(.measured(EverythingElseMeasuredRoot(root: dotFolders, folders: [
             OverviewSizedItem(path: "\(home)/.cache", bytes: 5 * gb)
         ], looseFileBytes: 0)))
@@ -65,6 +75,8 @@ struct EverythingElseSavedWalkTests {
         var expected = measurement
         expected.isSaved = true
         #expect(decoded.measurement == expected)
+        #expect(decoded.measurement.steamGames.count == 1)
+        #expect(decoded.measurement.commandLineTools == ["/Users/alice/.hermes": "hermes"])
         #expect(!measurement.isSaved)
     }
 
@@ -90,7 +102,7 @@ struct EverythingElseSavedWalkTests {
         for group in EverythingElseGroup.measured {
             #expect(after[group]?.bytes == before[group]?.bytes, Comment(rawValue: group.rawValue))
         }
-        #expect(after[.appData]?.bytes == (30 + 2 + 1 - 7 + 3 + 4) * gb)
+        #expect(after[.appData]?.bytes == (30 + 2 + 1 - 7 + 3 + 4 + 10) * gb)
         #expect(after[.appData]?.folders.isEmpty == true)
     }
 
@@ -100,7 +112,10 @@ struct EverythingElseSavedWalkTests {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let home = folder.appendingPathComponent("home", isDirectory: true)
-        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        // The protected folders themselves are real folders here, as on a Mac.
+        for relative in ["Library/Safari", "Library/Mobile Documents", "Library/Containers", "Documents"] {
+            try FileManager.default.createDirectory(at: home.appendingPathComponent(relative), withIntermediateDirectories: true)
+        }
         let file = folder.appendingPathComponent(LastScanStore.fileName)
         let (measurement, _) = finishedWalk(home: home.path)
         let store = LastScanStore(fileURL: file, appBuild: build, home: home)
@@ -109,18 +124,54 @@ struct EverythingElseSavedWalkTests {
         store.flush()
 
         let text = try String(contentsOf: file, encoding: .utf8)
+        // Nothing inside a protected folder is named, and a root inside one
+        // goes with its hints.
         #expect(!text.contains("com.example.secret"))
         #expect(!text.contains("com.example.small"))
-        #expect(!text.contains("Safari"))
+        #expect(!text.contains("SteamLibrary"))
+        #expect(!text.contains("Hades"))
+        // The protected folders themselves keep their names, the same on every Mac.
+        #expect(text.contains("Library/Safari"))
+        #expect(text.contains("Library/Mobile Documents"))
         #expect(text.contains("Fonts"))
         #expect(text.contains(".cache"))
+        #expect(text.contains(".hermes"))
 
         let loaded = try #require(store.load()?.everythingElse?.measurement)
         #expect(loaded.isSaved)
+        #expect(loaded.commandLineTools == ["\(home.path)/.hermes": "hermes"])
         let shown = EverythingElseBreakdown(measurement: loaded, claimedFirst: [], everythingElseBytes: 500 * gb)
         let walked = EverythingElseBreakdown(measurement: measurement, claimedFirst: [], everythingElseBytes: 500 * gb)
         #expect(shown[.appData]?.bytes == walked[.appData]?.bytes)
         #expect(shown.macOSBytes == 14 * gb)
+
+        // A Large Files row in iCloud Drive is still taken out of App Data, as
+        // on a live walk: the folder holding it kept its name.
+        let iCloudFile = [OverviewSizedItem(path: "\(home.path)/Library/Mobile Documents/com~apple~CloudDocs/film.mov", bytes: 6 * gb)]
+        let shownClaimed = EverythingElseBreakdown(measurement: loaded, claimedFirst: iCloudFile, everythingElseBytes: 500 * gb)
+        let walkedClaimed = EverythingElseBreakdown(measurement: measurement, claimedFirst: iCloudFile, everythingElseBytes: 500 * gb)
+        #expect(shownClaimed[.appData]?.bytes == walkedClaimed[.appData]?.bytes)
+        #expect(shownClaimed[.appData]?.bytes == (walked[.appData]?.bytes ?? 0) - 6 * gb)
+    }
+
+    /// A clean forgets its folders: their bytes are in the Trash now, so the
+    /// saved walk drops them rather than keeping them unnamed.
+    @Test func aCleanedFolderLeavesTheSavedWalk() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(LastScanStore.fileName)
+        let home = "/Users/alice"
+        let (measurement, _) = finishedWalk(home: home)
+        let store = LastScanStore(fileURL: file, appBuild: build, home: URL(fileURLWithPath: home, isDirectory: true))
+        store.saveEverythingElse(try #require(SavedEverythingElse(measurement)))
+        store.forget(paths: ["\(home)/.cache", "\(home)/.hermes"])
+        store.flush()
+
+        let saved = try #require(store.load()?.everythingElse)
+        let dotFolders = try #require(saved.measuredRoots.first { $0.root.kind == .hiddenChildren })
+        #expect(dotFolders.folders.isEmpty)
+        #expect(dotFolders.unlistedBytes == 0)
+        #expect(saved.commandLineTools?.isEmpty == true)
     }
 
     // MARK: In the store
@@ -133,7 +184,10 @@ struct EverythingElseSavedWalkTests {
             fake.cleanUp()
             try? FileManager.default.removeItem(at: folder)
         }
-        let home = "/Users/alice"
+        // A real home folder on disk: the containers folder must exist for the
+        // file to name it, as it does on every Mac.
+        let home = folder.appendingPathComponent("home", isDirectory: true).path
+        try FileManager.default.createDirectory(atPath: home + "/Library/Containers", withIntermediateDirectories: true)
         let (old, roots) = finishedWalk(home: home)
         try writeSnapshot(old, to: file)
         fake.hasAccess = true

@@ -175,13 +175,17 @@ extension PurgeStore {
         everythingElseMeasurement = measurement
         everythingElseMeasurementRevision &+= 1
         if previous != nil {
-            // Folders opened while the walk ran stay open, claimed against the
-            // new figures; any other folder is sized again when next opened.
-            let openPaths = Set(everythingElseOpenFolders.map { OverviewSizedItem.normalized($0.path) })
+            // Folders opened while the walk ran, or waiting to open, stay open,
+            // claimed against the new figures, and are sized again so their
+            // tiles add up to the new ones. Any other folder is sized again when
+            // next opened.
+            let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
+            let openPaths = Set(openFolders.map { OverviewSizedItem.normalized($0.path) })
             everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
             everythingElseRefreshLandedCount &+= 1
+            resizeEverythingElseFolders(openFolders.filter { everythingElseFolderContents[OverviewSizedItem.normalized($0.path)] != nil })
         }
         if let saved = SavedEverythingElse(measurement) {
             lastScanStore?.saveEverythingElse(saved)
@@ -434,6 +438,36 @@ extension PurgeStore {
         }
         everythingElseOpenGeneration += 1
         showPendingEverythingElseFolders()
+    }
+
+    /// Sizes `folders` again after a new walk landed behind them, one after
+    /// another, with no glass: their old contents stay on screen until the new
+    /// ones are in, and then the map takes them as it takes the walk's figures.
+    /// A folder that can no longer be read keeps what it had.
+    private func resizeEverythingElseFolders(_ folders: [EverythingElseFolder]) {
+        guard !folders.isEmpty else { return }
+        let generation = everythingElseMeasureGeneration
+        let access: ScanAccess = hasFullDiskAccess ? .full : .limited
+        let sources = scanSources
+        Task { [weak self] in
+            var sized: [String: EverythingElseFolderContents] = [:]
+            for folder in folders {
+                if Task.isCancelled { return }
+                if let contents = await sources.everythingElseFolder(folder.url, folder.group, access, { _ in }) {
+                    sized[OverviewSizedItem.normalized(folder.path)] = contents
+                }
+            }
+            guard let self, self.everythingElseMeasureGeneration == generation, !sized.isEmpty else { return }
+            // Only folders still open: one closed meanwhile is sized again
+            // when next opened.
+            let stillOpen = Set((self.everythingElseOpenFolders + self.everythingElsePendingFolders)
+                .map { OverviewSizedItem.normalized($0.path) })
+            let landed = sized.filter { stillOpen.contains($0.key) }
+            guard !landed.isEmpty else { return }
+            self.everythingElseFolderContents.merge(landed) { _, new in new }
+            self.everythingElseFolderContentsRevision &+= 1
+            self.everythingElseRefreshLandedCount &+= 1
+        }
     }
 
     private func sizeEverythingElseFolder(_ folder: EverythingElseFolder) {

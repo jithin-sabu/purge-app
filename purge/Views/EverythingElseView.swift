@@ -1007,6 +1007,15 @@ private struct EverythingElseNestedMap: View {
                     adoptedRefreshCount = store.everythingElseRefreshLandedCount
                 }
                 .onChange(of: computed) { layoutDidChange(to: $0) }
+                // A walk whose figures left the map as it was changes no layout,
+                // so the count is caught up here, after any layout change in the
+                // same update has used it, or a later, unrelated change would
+                // move the map as if new figures had landed.
+                .onChange(of: store.everythingElseRefreshLandedCount) { _ in
+                    DispatchQueue.main.async {
+                        adoptedRefreshCount = store.everythingElseRefreshLandedCount
+                    }
+                }
                 .onChange(of: phase) { phaseDidChange(to: $0) }
                 .onChange(of: folderSizing) { if let sizing = $0 { lastFolderSizing = sizing } }
                 // One tracker for the whole map, hit-testing the tiles itself, so

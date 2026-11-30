@@ -154,6 +154,7 @@ extension PurgeStore {
         let forgotten = lastScanForgottenPaths
         if !forgotten.isEmpty {
             snapshot.removeRows { forgotten.contains($0.path) }
+            snapshot.everythingElse?.dropFolders { forgotten.contains($0.path) }
         }
         let sections = Set(LastScanSection.allCases.filter { !lastScanSavable.contains($0) })
         var rows = LastScanRows(snapshot, sections: sections)
@@ -162,8 +163,10 @@ extension PurgeStore {
         // The last Everything else walk, shown when the page opens while a new
         // one runs behind it. Only with the access it was made with, and only
         // if this session has no walk of its own yet.
+        // Access is read again here: it can change while the file is read.
+        refreshPermission()
         if everythingElseMeasurement == nil, !isMeasuringEverythingElse,
-           let saved = snapshot.everythingElse, saved.hadFullAccess == (access == .full) {
+           let saved = snapshot.everythingElse, saved.hadFullAccess == hasFullDiskAccess {
             everythingElseMeasurement = saved.measurement
             everythingElseMeasurementRevision &+= 1
         }
@@ -186,6 +189,9 @@ extension PurgeStore {
         snapshot.runtimes?.rows.removeAll {
             ExcludedSimulatorRuntimesStore.isExcluded(imageID: $0.id, build: $0.build)
         }
+        // Checked again in case, as the rows are; an excluded folder goes.
+        snapshot.everythingElse?.applyPrivacy(home: FileManager.default.homeDirectoryForCurrentUser)
+        snapshot.everythingElse?.dropFolders { ExcludedPathsStore.isExcluded($0) }
         return snapshot
     }
 

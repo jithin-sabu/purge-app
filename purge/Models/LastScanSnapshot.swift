@@ -92,8 +92,8 @@ nonisolated struct LastScanSnapshot: Codable, Equatable, Sendable {
         }
         apps?.rows.removeAll { isRemoved($0.bundleURL) }
         leftovers?.rows.removeAll { isRemoved($0.path) }
-        // Its folders keep their bytes and lose only their names.
-        everythingElse?.unnameFolders(where: isRemoved)
+        // The saved Everything else walk is not a list of rows: callers drop
+        // or unname its folders themselves (`SavedEverythingElse`).
     }
 }
 

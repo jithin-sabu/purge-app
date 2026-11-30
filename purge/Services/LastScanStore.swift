@@ -69,14 +69,15 @@ nonisolated final class LastScanStore: @unchecked Sendable {
         }
     }
 
-    /// Replaces the saved Everything else walk. Folders in a protected place,
-    /// by name or through a link, are saved without their names, here, off the
-    /// main thread, since following links reads the disk.
+    /// Replaces the saved Everything else walk. What sits in a protected place,
+    /// by name or through a link, is left out or saved without its name
+    /// (`SavedEverythingElse.applyPrivacy`), here, off the main thread, since
+    /// following links reads the disk.
     func saveEverythingElse(_ saved: SavedEverythingElse) {
         let home = home
         queue.async { [self] in
             var saved = saved
-            saved.unnameFolders { !LastScanSnapshot.isWritable($0, home: home) }
+            saved.applyPrivacy(home: home)
             var snapshot = current()
             snapshot.everythingElse = saved
             write(snapshot)
@@ -92,6 +93,8 @@ nonisolated final class LastScanStore: @unchecked Sendable {
             guard var snapshot = read(), snapshot.appBuild == appBuild else { return }
             let before = snapshot
             snapshot.removeRows { paths.contains($0.path) }
+            // A cleaned folder's bytes are in the Trash now, not here.
+            snapshot.everythingElse?.dropFolders { paths.contains($0.path) }
             if snapshot != before { write(snapshot) }
         }
     }

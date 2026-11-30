@@ -483,8 +483,24 @@ struct EverythingElseFolderStoreTests {
         // claimed against the new figures once they land.
         store.openEverythingElseFolder(try tile(store, "Work"))
         #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        // Work changed on disk since it was opened: the new walk sizes it
+        // again, so its tiles add up to the new figures.
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [
+                OverviewSizedItem(path: "\(base)/Work/Renders", bytes: 40 * gb),
+                OverviewSizedItem(path: "\(base)/Work/Source", bytes: 8 * gb)
+            ],
+            openablePaths: ["\(base)/Work/Renders"],
+            looseFileBytes: 2 * gb
+        )
+        let requestsBefore = fake.everythingElseFolderRequests.count
         store.measureEverythingElseAgain()
         #expect(await eventually { fake.everythingElseAccesses.count == 3 && isIdle(store) })
+        #expect(await eventually {
+            store.everythingElseFolderContents["\(base)/Work"]?.folders.first?.bytes == 40 * gb
+        })
+        #expect(fake.everythingElseFolderRequests.count == requestsBefore + 1)
         #expect(store.everythingElsePhase == .ready)
         #expect(store.everythingElseOpenFolders.map(\.path) == ["\(base)/Work"])
         #expect(store.everythingElseFolderContents.keys.sorted() == ["\(base)/Work"])
