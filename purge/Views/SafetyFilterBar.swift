@@ -104,12 +104,19 @@ enum SelectAllTriState {
 struct TriStateCheckbox: NSViewRepresentable {
     var title: String
     var state: SelectAllTriState
+    /// Every title this checkbox can show. It keeps the width of the widest one,
+    /// so a title change never resizes it. A resize under an animation shrinks
+    /// the AppKit button frame by frame, which truncates the title and then
+    /// spells it back out a letter at a time.
+    var reservedTitles: [String] = []
     var action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
 
     final class Coordinator: NSObject {
         var action: () -> Void
+        /// Measures the reserved titles without touching the visible button.
+        lazy var measuringButton = NSButton(checkboxWithTitle: "", target: nil, action: nil)
         init(action: @escaping () -> Void) { self.action = action }
 
         @objc func toggled(_ sender: NSButton) {
@@ -128,12 +135,27 @@ struct TriStateCheckbox: NSViewRepresentable {
         button.setContentHuggingPriority(.required, for: .vertical)
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .vertical)
+        button.wantsLayer = true
         return button
     }
 
     func updateNSView(_ button: NSButton, context: Context) {
         context.coordinator.action = action
-        button.title = NSLocalizedString(title, comment: "Select all checkbox")
+        let newTitle = NSLocalizedString(title, comment: "Select all checkbox")
+        if button.title != newTitle {
+            // Crossfade the title when the change is animated, such as a filter
+            // switch, instead of swapping it in one frame.
+            if context.transaction.animation != nil,
+               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+               let layer = button.layer {
+                let fade = CATransition()
+                fade.type = .fade
+                fade.duration = 0.25
+                fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                layer.add(fade, forKey: "titleFade")
+            }
+            button.title = newTitle
+        }
         button.isEnabled = isEnabled
         button.contentTintColor = AppColors.controlAccentNSColor
         switch state {
@@ -144,7 +166,15 @@ struct TriStateCheckbox: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSButton, context: Context) -> CGSize? {
-        nsView.intrinsicContentSize
+        var size = nsView.intrinsicContentSize
+        guard !reservedTitles.isEmpty else { return size }
+        let measure = context.coordinator.measuringButton
+        measure.font = nsView.font
+        for reserved in reservedTitles {
+            measure.title = NSLocalizedString(reserved, comment: "Select all checkbox")
+            size.width = max(size.width, measure.intrinsicContentSize.width)
+        }
+        return size
     }
 }
 
@@ -158,7 +188,11 @@ struct SafeFirstSelectAllControl<Key: Hashable>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: AppStyle.Spacing.xSmall) {
-            TriStateCheckbox(title: model.title, state: model.state) {
+            TriStateCheckbox(
+                title: model.title,
+                state: model.state,
+                reservedTitles: SafeFirstSelectAll<Key>.titles
+            ) {
                 apply(model.toggled())
             }
             .fixedSize()
