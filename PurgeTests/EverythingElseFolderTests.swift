@@ -664,10 +664,20 @@ struct EverythingElseFolderStoreTests {
         fake.finishHeldEverythingElseFolders()
         #expect(await eventually { isIdle(store) })
         #expect(store.everythingElseStaleContents.contains("\(base)/Work"))
+        // Reopened with a slow sizing, Work opens past the grace period with
+        // no level, so the map shows its placeholder under the glass, never
+        // the old tiles, and takes the new ones when the sizing lands.
+        fake.holdsEverythingElseFolders = true
         requests = fake.everythingElseFolderRequests.count
         store.openEverythingElseFolder(try tile(store, "Work"))
-        #expect(await eventually { store.everythingElseOpenLevel() != nil && !store.everythingElseStaleContents.contains("\(base)/Work") })
+        #expect(await eventually { store.everythingElseOpenFolders.count == 1 })
         #expect(fake.everythingElseFolderRequests.count == requests + 1)
+        #expect(store.everythingElseFolderContents["\(base)/Work"] == nil)
+        #expect(store.everythingElseOpenLevel() == nil)
+        #expect(store.everythingElseFolderSizing?.path == "\(base)/Work")
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
         #expect(store.everythingElseOpenLevel()?.bytes == 48 * gb)
         fake.cleanUp()
     }

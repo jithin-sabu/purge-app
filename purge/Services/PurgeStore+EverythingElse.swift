@@ -430,7 +430,16 @@ extension PurgeStore {
     /// Sizes `folder` unless this walk already did, then lands it.
     private func continueOpeningEverythingElseFolder(_ folder: EverythingElseFolder) {
         let path = OverviewSizedItem.normalized(folder.path)
-        if everythingElseFolderContents[path] != nil, !everythingElseStaleContents.contains(path) {
+        // Contents from the walk before are not opened onto: they go, and the
+        // folder opens as one never sized, its new tiles landing after the
+        // zoom, so the map never settles on the old ones.
+        if everythingElseStaleContents.contains(path) {
+            everythingElseStaleContents.remove(path)
+            if everythingElseFolderContents.removeValue(forKey: path) != nil {
+                everythingElseFolderContentsRevision &+= 1
+            }
+        }
+        if everythingElseFolderContents[path] != nil {
             cancelEverythingElseFolderSizing()
             everythingElseFolderLanded(folder)
         } else {
