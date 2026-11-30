@@ -139,9 +139,10 @@ struct ProcessRunnerTests {
     /// the open-file limit partway through such a clean and spun in `poll`.
     ///
     /// `/dev/fd` counts every open file in the test process, and other tests run at the
-    /// same time. Over 3,000 runs a leak of even one descriptor per three runs passes the
-    /// bound, while other tests hold a few dozen at most, so their pipes can't decide the
-    /// result. Every run must launch and succeed, or the count would measure nothing.
+    /// same time. Over 3,000 runs a leak of even one descriptor per three runs reaches the
+    /// bound and fails, while other tests hold a few dozen at most, so their pipes can't
+    /// decide the result. Every run must launch and succeed, or the count would measure
+    /// nothing.
     @Test("Many runs from one task give their pipes back")
     func runsGiveTheirPipesBack() async throws {
         func openFileCount() throws -> Int {
