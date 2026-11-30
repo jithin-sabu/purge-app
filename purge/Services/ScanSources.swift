@@ -21,7 +21,9 @@ struct ScanSources {
     /// Runs a Large Files, apps or leftovers step for the queue. Nil runs the real scan.
     var fullAccessStep: ((ScanStep, _ forced: Bool) async -> Void)?
     /// The Everything else walk (#220), with the access it may read with.
-    var everythingElse: (ScanAccess) -> AsyncStream<EverythingElseMeasureEvent>
+    /// The walk, given the access and the folders the other tabs already sized
+    /// (path to bytes), which it counts without reading.
+    var everythingElse: (ScanAccess, [String: Int64]) -> AsyncStream<EverythingElseMeasureEvent>
     /// One folder opened on the Everything else map (#437): the folders inside
     /// it, sized. Nil when it can't be read or the caller was cancelled.
     var everythingElseFolder: (URL, EverythingElseGroup, ScanAccess, @escaping @Sendable (Double) -> Void) async -> EverythingElseFolderContents?
@@ -53,7 +55,7 @@ struct ScanSources {
             largeFiles: { largeFileScanner.scanEvents(minBytes: $0, staleDays: $1) },
             aiModels: { aiModelScanner.scanStream(minBytes: $0, staleDays: $1, access: $2, pass: $3) },
             fullAccessStep: nil,
-            everythingElse: { everythingElseMeasurer.measureStream(access: $0) },
+            everythingElse: { everythingElseMeasurer.measureStream(access: $0, knownSizes: $1) },
             everythingElseFolder: { url, group, access, progress in
                 let home = FileManager.default.homeDirectoryForCurrentUser
                 let task = Task.detached(priority: .userInitiated) {

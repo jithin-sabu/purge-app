@@ -69,6 +69,20 @@ nonisolated final class LastScanStore: @unchecked Sendable {
         }
     }
 
+    /// Replaces the saved Everything else walk. Folders in a protected place,
+    /// by name or through a link, are saved without their names, here, off the
+    /// main thread, since following links reads the disk.
+    func saveEverythingElse(_ saved: SavedEverythingElse) {
+        let home = home
+        queue.async { [self] in
+            var saved = saved
+            saved.unnameFolders { !LastScanSnapshot.isWritable($0, home: home) }
+            var snapshot = current()
+            snapshot.everythingElse = saved
+            write(snapshot)
+        }
+    }
+
     /// Drops every saved row at one of `paths` (as `URL.path` spells them), from
     /// every section. A clean calls it so a row it removed never comes back at the
     /// next launch, even from a section this session has not scanned again.

@@ -164,7 +164,8 @@ extension EverythingElseMeasurement {
                     if rootPath == target { return claims }
                     if isAncestorOrSelf(rootPath) { continue }
                     _ = claims.claim(OverviewSizedItem(path: rootPath, bytes: measured.totalBytes))
-                } else if measured.looseFileBytes > 0, !isAncestorOrSelf(rootPath) {
+                } else if measured.root.kind == .children, measured.looseFileBytes + measured.unlistedBytes > 0,
+                          !isAncestorOrSelf(rootPath) {
                     _ = claims.claim(OverviewSizedItem(path: rootPath, bytes: measured.totalBytes))
                 }
             }

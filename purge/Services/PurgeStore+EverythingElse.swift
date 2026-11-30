@@ -14,7 +14,17 @@ nonisolated enum EverythingElsePhase: Equatable, Sendable {
     /// Waiting in the scan queue behind another step.
     case waiting
     case measuring
+    /// A finished walk is on screen, the last session's or this one's, and a
+    /// new one is waiting or running behind it. The map stays usable and takes
+    /// the new figures when the walk is done.
+    case refreshing
     case ready
+}
+
+/// How far a walk running behind the one on screen has got, in groups.
+nonisolated struct EverythingElseRefreshProgress: Equatable, Sendable {
+    var finishedGroups: Int
+    var plannedGroups: Int
 }
 
 /// Everything the Everything else breakdown is computed from, so it is rebuilt
@@ -50,13 +60,14 @@ struct EverythingElseLevelKey: Equatable {
 /// from scans.
 extension PurgeStore {
     var everythingElsePhase: EverythingElsePhase {
+        let showsFinishedWalk = everythingElseMeasurement?.isComplete == true
         if scanQueue.active == .everythingElse || isMeasuringEverythingElse {
-            return .measuring
+            return showsFinishedWalk ? .refreshing : .measuring
         }
         if scanQueue.isQueued(.everythingElse) {
-            return .waiting
+            return showsFinishedWalk ? .refreshing : .waiting
         }
-        return everythingElseMeasurement?.isComplete == true ? .ready : .notMeasured
+        return showsFinishedWalk ? .ready : .notMeasured
     }
 
     /// The Overview row was clicked: Everything else as its own page, measured
@@ -90,47 +101,91 @@ extension PurgeStore {
     /// The scan queue's Everything else step. Groups fill in as their roots
     /// finish. A walk that is stopped leaves nothing half-measured behind: the
     /// last finished walk comes back, or none.
+    ///
+    /// With a finished walk on screen (the last session's, read at launch, or
+    /// this one's), the new walk runs behind it: the page keeps showing it and
+    /// stays usable, and the new figures replace it in one step when the walk
+    /// is done. A walk of a big home folder reads millions of entries and takes
+    /// longer than anyone should wait for a page to open.
     func measureEverythingElse() async {
         refreshPermission()
         everythingElseMeasureGeneration += 1
         let generation = everythingElseMeasureGeneration
-        let previous = everythingElseMeasurement?.isComplete == true ? everythingElseMeasurement : nil
-        isMeasuringEverythingElse = true
-        // Opened folders were claimed against the last walk's figures.
-        closeEverythingElseFolders(keeping: 0)
-        everythingElseFolderContents = [:]
-        everythingElseOpenableCache = [:]
-        everythingElseFolderContentsRevision &+= 1
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
+        // A walk made without Full Disk Access is not shown behind one with it:
+        // the groups it could not read would land as new tiles all at once.
+        let previous = everythingElseMeasurement.flatMap { shown in
+            shown.isComplete && !(shown.access == .limited && access == .full) ? shown : nil
+        }
+        isMeasuringEverythingElse = true
+        if previous == nil {
+            // Opened folders were claimed against the last walk's figures.
+            closeEverythingElseFolders(keeping: 0)
+            everythingElseFolderContents = [:]
+            everythingElseOpenableCache = [:]
+            everythingElseFolderContentsRevision &+= 1
+        }
         var measurement = EverythingElseMeasurement(access: access)
-        everythingElseMeasurement = measurement
-        everythingElseMeasurementRevision &+= 1
+        if previous == nil {
+            everythingElseMeasurement = measurement
+            everythingElseMeasurementRevision &+= 1
+        } else {
+            everythingElseRefreshProgress = EverythingElseRefreshProgress(finishedGroups: 0, plannedGroups: 0)
+        }
         defer {
             if everythingElseMeasureGeneration == generation {
                 isMeasuringEverythingElse = false
+                everythingElseRefreshProgress = nil
             }
         }
 
-        for await event in scanSources.everythingElse(access) {
+        // What the other tabs measured this session: the walk counts it without
+        // reading it again, and the breakdown takes it back out as before.
+        for await event in scanSources.everythingElse(access, sizesMeasuredByOtherTabs()) {
             guard everythingElseMeasureGeneration == generation else { return }
             guard !Task.isCancelled else { break }
             measurement.apply(event)
-            everythingElseMeasurement = measurement
             // Progress inside a root changes no figure, so the breakdown and
             // the map stay cached; only the ring moves.
-            if case .progress = event { continue }
-            everythingElseMeasurementRevision &+= 1
+            if case .progress = event {
+                if previous == nil { everythingElseMeasurement = measurement }
+                continue
+            }
+            if previous == nil {
+                everythingElseMeasurement = measurement
+                everythingElseMeasurementRevision &+= 1
+            } else {
+                let progress = EverythingElseRefreshProgress(
+                    finishedGroups: measurement.finishedGroupCount,
+                    plannedGroups: measurement.plannedGroups.count
+                )
+                if progress != everythingElseRefreshProgress { everythingElseRefreshProgress = progress }
+            }
         }
         guard everythingElseMeasureGeneration == generation else { return }
         if Task.isCancelled {
-            everythingElseMeasurement = previous
-            everythingElseMeasurementRevision &+= 1
+            if everythingElseMeasurement != previous {
+                everythingElseMeasurement = previous
+                everythingElseMeasurementRevision &+= 1
+            }
             return
         }
         measurement.isComplete = true
         measurement.completedAt = Date()
         everythingElseMeasurement = measurement
         everythingElseMeasurementRevision &+= 1
+        if previous != nil {
+            // Folders opened while the walk ran stay open, claimed against the
+            // new figures; any other folder is sized again when next opened.
+            let openPaths = Set(everythingElseOpenFolders.map { OverviewSizedItem.normalized($0.path) })
+            everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
+            everythingElseOpenableCache = [:]
+            everythingElseFolderContentsRevision &+= 1
+            everythingElseRefreshLandedCount &+= 1
+        }
+        if let saved = SavedEverythingElse(measurement) {
+            lastScanStore?.saveEverythingElse(saved)
+        }
     }
 
     /// The unsorted space split into groups, or nil before the first measure.
@@ -223,7 +278,13 @@ extension PurgeStore {
     /// `everythingElseOpenGrace` for the sizing before it moves, and a folder
     /// whose only content is one folder that opens is passed through.
     func openEverythingElseFolder(_ folder: EverythingElseFolder) {
-        guard everythingElsePhase == .ready, everythingElseCanOpen(folder) else { return }
+        switch everythingElsePhase {
+        case .ready, .refreshing:
+            break
+        case .notMeasured, .waiting, .measuring:
+            return
+        }
+        guard everythingElseCanOpen(folder) else { return }
         everythingElseOpenGeneration += 1
         let generation = everythingElseOpenGeneration
         everythingElsePendingFolders = [folder]
@@ -479,7 +540,12 @@ extension EverythingElseMeasurement {
             if isHidden(measured.root.path) { return nil }
             let kept = measured.folders.filter { !isHidden($0.path) }
             guard kept.count != measured.folders.count else { return measured }
-            return EverythingElseMeasuredRoot(root: measured.root, folders: kept, looseFileBytes: measured.looseFileBytes)
+            return EverythingElseMeasuredRoot(
+                root: measured.root,
+                folders: kept,
+                looseFileBytes: measured.looseFileBytes,
+                unlistedBytes: measured.unlistedBytes
+            )
         }
         return copy
     }

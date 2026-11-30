@@ -23,6 +23,9 @@ nonisolated struct LastScanSnapshot: Codable, Equatable, Sendable {
     var projects: Section<SavedProjectGroup>?
     var apps: Section<SavedInstalledApp>?
     var leftovers: Section<SavedLeftover>?
+    /// The last finished Everything else walk. Not a section: no live list
+    /// replaces it row by row, and the page walks again whenever it opens.
+    var everythingElse: SavedEverythingElse?
 
     struct Section<Row: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
         var savedAt: Date
@@ -89,6 +92,8 @@ nonisolated struct LastScanSnapshot: Codable, Equatable, Sendable {
         }
         apps?.rows.removeAll { isRemoved($0.bundleURL) }
         leftovers?.rows.removeAll { isRemoved($0.path) }
+        // Its folders keep their bytes and lose only their names.
+        everythingElse?.unnameFolders(where: isRemoved)
     }
 }
 

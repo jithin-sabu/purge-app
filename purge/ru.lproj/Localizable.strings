@@ -104,6 +104,8 @@
 "%lld not opened in 90 days" = "%lld не открывались 90 дней";
 "%lld not removed" = "%lld не удалено";
 "%lld of %lld groups" = "%lld из %lld групп";
+"Updating, %lld of %lld groups" = "Обновление: %lld из %lld групп";
+"Updating…" = "Обновление…";
 "%lld of %lld items cleaned" = "Очищено %lld из %lld элементов";
 "%lld of these files sync with iCloud, so they also leave your other devices." = "%lld из этих файлов синхронизируются с iCloud, поэтому исчезнут и с других ваших устройств.";
 "%lld on this Mac, the oldest from %@" = "%lld на этом Mac, самый старый — от %@";

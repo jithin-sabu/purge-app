@@ -264,15 +264,20 @@ nonisolated struct EverythingElseMeasuredRoot: Equatable, Sendable {
     let folders: [OverviewSizedItem]
     /// Files directly inside the root, not in any folder.
     let looseFileBytes: Int64
+    /// Folders inside the root counted without their names. Only a walk read
+    /// back from disk has them: a folder in a protected place is saved as its
+    /// bytes alone (`SavedEverythingElse`), so the file names nothing in it.
+    let unlistedBytes: Int64
     /// Everything under the root as counted.
     var totalBytes: Int64 {
-        folders.reduce(looseFileBytes) { $0 + $1.bytes }
+        folders.reduce(looseFileBytes + unlistedBytes) { $0 + $1.bytes }
     }
 
-    init(root: EverythingElseMeasureRoot, folders: [OverviewSizedItem], looseFileBytes: Int64) {
+    init(root: EverythingElseMeasureRoot, folders: [OverviewSizedItem], looseFileBytes: Int64, unlistedBytes: Int64 = 0) {
         self.root = root
         self.folders = folders
         self.looseFileBytes = max(0, looseFileBytes)
+        self.unlistedBytes = max(0, unlistedBytes)
     }
 
     /// A whole-folder root: one figure, nothing listed inside.
@@ -319,6 +324,9 @@ nonisolated struct EverythingElseMeasurement: Equatable, Sendable {
     var commandLineTools: [String: String] = [:]
     var isComplete = false
     var completedAt: Date?
+    /// Read back from the last walk's file at launch, not walked this session.
+    /// Shown at once when the page opens, while a new walk runs behind it.
+    var isSaved = false
 
     init(access: ScanAccess) {
         self.access = access
@@ -600,13 +608,20 @@ nonisolated struct EverythingElseBreakdown: Equatable, Sendable {
                         smallerBytes += added
                         smallerFolders.append(item)
                     }
-                } else if measured.looseFileBytes > 0 {
+                } else if measured.root.kind == .children, measured.looseFileBytes + measured.unlistedBytes > 0 {
                     // Loose files are not a folder anyone can open, so they join
                     // the smaller line rather than getting a row of their own.
+                    // Unnamed folders join them, claimed the same way.
                     let loose = OverviewSizedItem(path: measured.root.path, bytes: measured.totalBytes)
                     let added = claims.claim(loose)
                     total += added
                     smallerBytes += added
+                } else if measured.unlistedBytes > 0 {
+                    // Claiming the root here would take everything already
+                    // counted inside it, so unnamed folders join the smaller
+                    // line as they are. Only a saved walk has them.
+                    total += measured.unlistedBytes
+                    smallerBytes += measured.unlistedBytes
                 }
             }
             folders.sort { $0.bytes > $1.bytes }

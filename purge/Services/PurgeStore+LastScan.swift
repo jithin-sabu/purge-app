@@ -159,6 +159,14 @@ extension PurgeStore {
         var rows = LastScanRows(snapshot, sections: sections)
         rows.savedAt = rows.savedAt.filter { !rows.isEmpty($0.key) }
         lastScanRows = rows
+        // The last Everything else walk, shown when the page opens while a new
+        // one runs behind it. Only with the access it was made with, and only
+        // if this session has no walk of its own yet.
+        if everythingElseMeasurement == nil, !isMeasuringEverythingElse,
+           let saved = snapshot.everythingElse, saved.hadFullAccess == (access == .full) {
+            everythingElseMeasurement = saved.measurement
+            everythingElseMeasurementRevision &+= 1
+        }
         // A scan that started first may have found some of them already.
         for section in LastScanSection.allCases {
             confirmLastScanRows(section)

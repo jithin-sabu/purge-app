@@ -25,7 +25,8 @@ struct EverythingElseNoDeleteTests {
         "purge/Models/EverythingElseFolderHint.swift",
         "purge/Models/EverythingElseFolderContents.swift",
         "purge/Services/EverythingElseFolderSizer.swift",
-        "purge/Models/TreemapLayout.swift"
+        "purge/Models/TreemapLayout.swift",
+        "purge/Models/SavedEverythingElse.swift"
     ]
 
     /// Anything that moves a file, opens a delete sheet, or feeds a Clean button.

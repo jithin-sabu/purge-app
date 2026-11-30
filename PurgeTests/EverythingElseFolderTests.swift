@@ -361,10 +361,13 @@ struct EverythingElseFolderStoreTests {
         #expect(await eventually { store.everythingElseOpenFolders.count == 2 })
         #expect(fake.everythingElseFolderRequests.count == 2)
 
-        // A new walk forgets it with the sizes.
+        // A new walk runs behind the open folders: they stay open, and the
+        // first still passes through, claimed against the new figures.
         store.measureEverythingElseAgain()
-        #expect(await eventually { store.everythingElsePhase == .ready })
-        #expect(store.everythingElsePassedThroughFolders().isEmpty)
+        #expect(await eventually { fake.everythingElseAccesses.count == 2 && isIdle(store) })
+        #expect(store.everythingElsePhase == .ready)
+        #expect(store.everythingElseOpenFolders.map(\.path) == ["\(base)/Photos", "\(base)/Photos/Library"])
+        #expect(store.everythingElsePassedThroughFolders() == ["\(base)/Photos"])
         fake.cleanUp()
     }
 
@@ -464,16 +467,29 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
-    @Test func aNewWalkClosesEveryFolderAndForgetsTheirSizes() async throws {
+    @Test func aNewWalkKeepsTheOpenFolderAndForgetsTheOthers() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
+        // A folder opened and closed again keeps its sizes for this walk only.
         store.openEverythingElseFolder(try tile(store, "Work"))
         #expect(await eventually { store.everythingElseOpenLevel() != nil })
-
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(store.everythingElseFolderContents.keys.sorted() == ["\(base)/Work"])
         store.measureEverythingElseAgain()
-        #expect(await eventually { store.everythingElsePhase == .ready })
-        #expect(store.everythingElseOpenFolders.isEmpty)
+        #expect(await eventually { fake.everythingElseAccesses.count == 2 && isIdle(store) })
         #expect(store.everythingElseFolderContents.isEmpty)
+
+        // The walk runs behind an open folder, which stays open and is
+        // claimed against the new figures once they land.
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseAccesses.count == 3 && isIdle(store) })
+        #expect(store.everythingElsePhase == .ready)
+        #expect(store.everythingElseOpenFolders.map(\.path) == ["\(base)/Work"])
+        #expect(store.everythingElseFolderContents.keys.sorted() == ["\(base)/Work"])
+        #expect(store.everythingElseOpenLevel() != nil)
+        store.closeEverythingElseFolders(keeping: 0)
 
         // Leaving the page and coming back also starts at the whole map.
         store.openEverythingElseFolder(try tile(store, "Work"))
@@ -484,10 +500,13 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
-    @Test func nothingOpensWhileTheWalkRuns() async throws {
+    /// The first walk has no map to open folders on: they open once it lands.
+    @Test func nothingOpensWhileTheFirstWalkRuns() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
         let work = try tile(store, "Work")
+        store.stopEverythingElse()
+        store.everythingElseMeasurement = nil
         fake.holdsEverythingElse = true
         store.measureEverythingElseAgain()
         #expect(await eventually { store.everythingElsePhase == .measuring })
@@ -495,5 +514,23 @@ struct EverythingElseFolderStoreTests {
         #expect(store.everythingElseOpenFolders.isEmpty)
         #expect(fake.everythingElseFolderRequests.isEmpty)
         fake.cleanUp()
+    }
+
+    /// A new walk behind a finished map leaves the map usable.
+    @Test func aFolderOpensWhileANewWalkRunsBehindTheMap() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = try tile(store, "Work")
+        fake.holdsEverythingElse = true
+        store.measureEverythingElseAgain()
+        #expect(await eventually { store.everythingElsePhase == .refreshing && store.scanQueue.active == .everythingElse })
+        store.openEverythingElseFolder(work)
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        #expect(fake.everythingElseFolderRequests.map(\.path) == ["\(base)/Work"])
+        fake.cleanUp()
+    }
+
+    private func isIdle(_ store: PurgeStore) -> Bool {
+        store.scanQueueTask == nil && !store.scanQueue.isRunning && !store.isScanningAll && !store.isMeasuringEverythingElse
     }
 }
