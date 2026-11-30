@@ -333,9 +333,11 @@ nonisolated enum GitWorktreeInspector {
         // Status read the checkout as it is now. If HEAD moved since the
         // listing, or the worktree switched branch at the same commit, the
         // other checks were about something else. A stash made since the
-        // repository was read counts too.
+        // repository was read counts too, and so does an upstream changed to
+        // the default branch.
         guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head,
               let branchNow = currentBranch(of: entry.path, deadline: deadline), branchNow == entry.branch,
+              !checksOutDefaultBranch(entry.branch, repository: repository, deadline: deadline),
               let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded,
               hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
         else { return nil }
@@ -355,10 +357,14 @@ nonisolated enum GitWorktreeInspector {
         guard let branch else { return false }
         guard let defaultBranch = localName(ofDefaultRef: repository.defaultRef) else { return true }
         if branch == defaultBranch { return true }
-        guard let result = git(repository.path, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),
-              result.succeeded else { return true }
-        let upstream = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !upstream.isEmpty && localName(ofDefaultRef: upstream) == defaultBranch
+        // The tracking ref, and the branch it fetches on the remote: a fetch
+        // refspec can give the two different names.
+        guard let result = git(repository.path, [
+            "for-each-ref", "--format=%(upstream)%0a%(upstream:remoteref)", "refs/heads/" + branch,
+        ], deadline: deadline), result.succeeded else { return true }
+        return result.stdoutText.split(whereSeparator: \.isNewline).contains {
+            localName(ofDefaultRef: $0.trimmingCharacters(in: .whitespaces)) == defaultBranch
+        }
     }
 
     /// The branch name a ref stands for: `main` for `refs/heads/main` and

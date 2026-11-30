@@ -291,6 +291,22 @@ struct FinishedWorktreeInspectorTests {
         #expect(try finish(fixture, worktree) == nil)
     }
 
+    /// A fetch refspec can store the remote's `main` under another name. The
+    /// branch the upstream fetches on the remote is what counts.
+    @Test func aBranchThatTracksMainUnderARenamedTrackingRefIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        try fixture.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/trunk")
+        try fixture.git("fetch", "-q", "origin")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("config", "branch.keep.remote", "origin")
+        try fixture.git("config", "branch.keep.merge", "refs/heads/main")
+        #expect(try fixture.git("for-each-ref", "--format=%(upstream)", "refs/heads/keep") == "refs/remotes/origin/trunk")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
     /// In a fork, the default branch of the repository it came from counts too.
     @Test func aBranchThatTracksAForksUpstreamMainIsNot() throws {
         let fixture = try TemporaryGitRepository.make()
