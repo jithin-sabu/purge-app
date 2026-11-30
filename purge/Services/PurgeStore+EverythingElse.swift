@@ -124,6 +124,7 @@ extension PurgeStore {
             // Opened folders were claimed against the last walk's figures.
             closeEverythingElseFolders(keeping: 0)
             everythingElseFolderContents = [:]
+            everythingElseStaleContents = []
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
         }
@@ -184,6 +185,8 @@ extension PurgeStore {
             let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
             let openPaths = Set(openFolders.map { OverviewSizedItem.normalized($0.path) })
             everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
+            // What is kept was sized against the walk before.
+            everythingElseStaleContents = Set(everythingElseFolderContents.keys)
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
             everythingElseRefreshLandedCount &+= 1
@@ -318,16 +321,11 @@ extension PurgeStore {
         if kept < everythingElseOpenFolders.count {
             everythingElseOpenFolders.removeSubrange(kept...)
         }
-        if everythingElseOpenFolders.isEmpty, let resize = everythingElseResizeTask {
-            resize.cancel()
+        // A stopped sizing leaves its folders marked stale, so reopening one
+        // sizes it again.
+        if everythingElseOpenFolders.isEmpty {
+            everythingElseResizeTask?.cancel()
             everythingElseResizeTask = nil
-            // Their contents are from the walk before: reopening sizes them again.
-            if !everythingElseResizingPaths.isEmpty {
-                let stale = everythingElseResizingPaths
-                everythingElseFolderContents = everythingElseFolderContents.filter { !stale.contains($0.key) }
-                everythingElseFolderContentsRevision &+= 1
-            }
-            everythingElseResizingPaths = []
         }
         if let sizing = everythingElseFolderSizing,
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == sizing.path }) {
@@ -424,7 +422,8 @@ extension PurgeStore {
 
     /// Sizes `folder` unless this walk already did, then lands it.
     private func continueOpeningEverythingElseFolder(_ folder: EverythingElseFolder) {
-        if everythingElseFolderContents[OverviewSizedItem.normalized(folder.path)] != nil {
+        let path = OverviewSizedItem.normalized(folder.path)
+        if everythingElseFolderContents[path] != nil, !everythingElseStaleContents.contains(path) {
             cancelEverythingElseFolderSizing()
             everythingElseFolderLanded(folder)
         } else {
@@ -465,7 +464,6 @@ extension PurgeStore {
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         let sources = scanSources
         everythingElseResizeTask?.cancel()
-        everythingElseResizingPaths = Set(folders.map { OverviewSizedItem.normalized($0.path) })
         everythingElseResizeTask = Task { [weak self] in
             var sized: [String: EverythingElseFolderContents] = [:]
             var unreadable: Set<String> = []
@@ -479,7 +477,6 @@ extension PurgeStore {
                 }
             }
             guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
-            self.everythingElseResizingPaths = []
             self.everythingElseResizeTask = nil
             if let index = self.everythingElseOpenFolders.firstIndex(where: {
                 unreadable.contains(OverviewSizedItem.normalized($0.path))
@@ -496,6 +493,7 @@ extension PurgeStore {
                 self.everythingElseFolderContents = self.everythingElseFolderContents.filter { key, _ in
                     !unreadable.contains { key == $0 || key.hasPrefix($0 + "/") }
                 }
+                self.everythingElseStaleContents.subtract(unreadable)
                 self.everythingElseFolderContentsRevision &+= 1
             }
             guard !sized.isEmpty else { return }
@@ -506,6 +504,7 @@ extension PurgeStore {
             let landed = sized.filter { stillOpen.contains($0.key) }
             guard !landed.isEmpty else { return }
             self.everythingElseFolderContents.merge(landed) { _, new in new }
+            self.everythingElseStaleContents.subtract(landed.keys)
             self.everythingElseFolderContentsRevision &+= 1
             self.everythingElseRefreshLandedCount &+= 1
         }
@@ -550,6 +549,7 @@ extension PurgeStore {
                 return
             }
             self.everythingElseFolderContents[path] = contents
+            self.everythingElseStaleContents.remove(path)
             self.everythingElseFolderContentsRevision &+= 1
             self.everythingElseFolderLanded(folder)
         }
