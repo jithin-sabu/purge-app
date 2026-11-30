@@ -139,19 +139,24 @@ struct ProcessRunnerTests {
     /// the open-file limit partway through such a clean and spun in `poll`.
     ///
     /// `/dev/fd` counts every open file in the test process, and other tests run at the
-    /// same time. A leak of two descriptors per run adds 3,000 here; other tests hold a
-    /// few dozen at most, so the margin keeps their pipes from deciding the result.
+    /// same time. Over 3,000 runs a leak of even one descriptor per three runs passes the
+    /// bound, while other tests hold a few dozen at most, so their pipes can't decide the
+    /// result. Every run must launch and succeed, or the count would measure nothing.
     @Test("Many runs from one task give their pipes back")
     func runsGiveTheirPipesBack() async throws {
         func openFileCount() throws -> Int {
             try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
         }
-        let runs = 1_500
+        let runs = 3_000
         let before = try openFileCount()
+        var succeeded = 0
         for _ in 0..<runs {
-            _ = ProcessRunner.run(executablePath: "/usr/bin/true", arguments: [], timeout: 10)
+            if ProcessRunner.run(executablePath: "/usr/bin/true", arguments: [], timeout: 10)?.succeeded == true {
+                succeeded += 1
+            }
         }
         let after = try openFileCount()
+        #expect(succeeded == runs)
         #expect(after - before < 1_000, "open files grew from \(before) to \(after) over \(runs) runs")
     }
 
