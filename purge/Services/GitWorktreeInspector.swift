@@ -297,7 +297,8 @@ nonisolated enum GitWorktreeInspector {
     // MARK: - Finished
 
     /// Whether `entry` is finished, and why. Checks, in turn: the entry is a
-    /// linked worktree that is not locked, bare or missing; no git lock is
+    /// linked worktree that is not locked, bare or missing; it is not on the
+    /// default branch or a branch that tracks it; no git lock is
     /// held in it and no rebase, merge, bisect, cherry-pick or revert is
     /// under way; no stash entry was made on its branch; no commit is
     /// missing from its upstream; its work is in the default branch; nothing
@@ -312,7 +313,8 @@ nonisolated enum GitWorktreeInspector {
         deadline: Date = .distantFuture
     ) -> Finish? {
         guard !entry.isBare, !entry.isLocked, !entry.isPrunable, entry.path != repository.path,
-              let head = entry.head, isObjectName(head) else { return nil }
+              let head = entry.head, isObjectName(head),
+              !checksOutDefaultBranch(entry.branch, repository: repository, deadline: deadline) else { return nil }
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
               !hasOperationInProgress(at: worktree),
@@ -338,6 +340,28 @@ nonisolated enum GitWorktreeInspector {
               hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
         else { return nil }
         return finish
+    }
+
+    /// Whether `branch` is the default branch, or a branch whose upstream is
+    /// the default branch. A worktree on one is a checkout someone keeps to
+    /// work on that branch, not a task that ended, and its work always reads
+    /// as in the default branch. A detached worktree is never one. When the
+    /// upstream can't be read, the branch counts as one and the worktree stays.
+    static func checksOutDefaultBranch(_ branch: String?, repository: Repository, deadline: Date = .distantFuture) -> Bool {
+        guard let branch else { return false }
+        if branch == repository.defaultName || branch == localName(ofDefaultRef: repository.defaultRef) { return true }
+        guard let result = git(repository.path, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),
+              result.succeeded else { return true }
+        return result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines) == repository.defaultRef
+    }
+
+    /// The branch name a default ref stands for: `main` for `refs/heads/main`
+    /// and for `refs/remotes/origin/main`, `release/2` for `refs/remotes/origin/release/2`.
+    static func localName(ofDefaultRef ref: String) -> String? {
+        if ref.hasPrefix("refs/heads/") { return String(ref.dropFirst("refs/heads/".count)) }
+        guard ref.hasPrefix("refs/remotes/") else { return nil }
+        let parts = ref.dropFirst("refs/remotes/".count).split(separator: "/", maxSplits: 1)
+        return parts.count == 2 ? String(parts[1]) : nil
     }
 
     /// The branch checked out in the worktree, as the listing names it:

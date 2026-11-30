@@ -227,6 +227,35 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.finish(of: main, in: asListed) == nil)
     }
 
+    /// A worktree kept on `main`, such as one to open main in Xcode, always
+    /// reads as in main. It is a checkout someone works in, not a task that ended.
+    @Test func aWorktreeOnTheDefaultBranchIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("checkout", "-q", "-b", "elsewhere")
+        let worktree = fixture.root.appendingPathComponent("main-checkout", isDirectory: true)
+        try fixture.git("worktree", "add", "-q", worktree.path, "main")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// The same checkout under another name: its upstream is the default branch.
+    @Test func aBranchThatTracksTheDefaultBranchIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addWorktree("wt", branch: "trunk")
+        try fixture.git("branch", "-q", "--set-upstream-to=main", "trunk")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    @Test func aDefaultRefNamesItsLocalBranch() {
+        #expect(Inspector.localName(ofDefaultRef: "refs/heads/main") == "main")
+        #expect(Inspector.localName(ofDefaultRef: "refs/remotes/origin/main") == "main")
+        #expect(Inspector.localName(ofDefaultRef: "refs/remotes/origin/release/2") == "release/2")
+        #expect(Inspector.localName(ofDefaultRef: "refs/tags/v1") == nil)
+    }
+
     /// A merge driver in the repository's own config can start a program
     /// when merge-tree runs, so git isn't run there at all.
     @Test func aRepositoryMergeDriverStopsEverything() throws {
