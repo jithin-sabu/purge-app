@@ -297,7 +297,8 @@ nonisolated enum GitWorktreeInspector {
     // MARK: - Finished
 
     /// Whether `entry` is finished, and why. Checks, in turn: the entry is a
-    /// linked worktree that is not locked, bare or missing; no git lock is
+    /// linked worktree that is not locked, bare or missing; it is not on the
+    /// default branch or a branch that tracks it; no git lock is
     /// held in it and no rebase, merge, bisect, cherry-pick or revert is
     /// under way; no stash entry was made on its branch; no commit is
     /// missing from its upstream; its work is in the default branch; nothing
@@ -316,14 +317,15 @@ nonisolated enum GitWorktreeInspector {
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
               !hasOperationInProgress(at: worktree),
-              mayRunGit(in: entry.path, deadline: deadline) else { return nil }
+              mayRunGit(in: entry.path, deadline: deadline),
+              !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline) else { return nil }
         // Every command below stops at the deadline, status included.
         let isClean = { (path: String) in Self.isClean(path, deadline: deadline) }
 
         // Quickest first. `status` reads the whole checkout, so it runs only
         // for a worktree whose work is already in the default branch.
         guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
-              hasNothingMissingFromUpstream(entry, repository: repository.path, deadline: deadline),
+              hasNothingMissingFromUpstream(entry, repository: entry.path, deadline: deadline),
               let finish = workIsInDefaultBranch(
                   head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion, deadline: deadline
               ),
@@ -331,13 +333,54 @@ nonisolated enum GitWorktreeInspector {
         // Status read the checkout as it is now. If HEAD moved since the
         // listing, or the worktree switched branch at the same commit, the
         // other checks were about something else. A stash made since the
-        // repository was read counts too.
+        // repository was read counts too, and so does an upstream changed to
+        // the default branch.
         guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head,
               let branchNow = currentBranch(of: entry.path, deadline: deadline), branchNow == entry.branch,
+              !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline),
               let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded,
               hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
         else { return nil }
         return finish
+    }
+
+    /// Whether `branch` is the default branch, or a branch whose upstream is
+    /// the default branch. A worktree on one is a checkout someone keeps to
+    /// work on that branch, not a task that ended, and its work always reads
+    /// as in the default branch. A detached worktree is never one.
+    ///
+    /// Compared by name, so `main`, `origin/main` and a fork's `upstream/main`
+    /// all count as the default branch `main`, whichever of them `defaultRef`
+    /// names. The upstream is read in the worktree, where config of its own
+    /// (`extensions.worktreeConfig`) can set it. When it can't be read, the
+    /// branch counts as one and the worktree stays.
+    static func checksOutDefaultBranch(
+        _ branch: String?,
+        in worktree: String,
+        repository: Repository,
+        deadline: Date = .distantFuture
+    ) -> Bool {
+        guard let branch else { return false }
+        guard let defaultBranch = localName(ofDefaultRef: repository.defaultRef) else { return true }
+        if branch == defaultBranch { return true }
+        // The tracking ref, and the branch it fetches on the remote: a fetch
+        // refspec can give the two different names.
+        guard let result = git(worktree, [
+            "for-each-ref", "--format=%(upstream)%0a%(upstream:remoteref)", "refs/heads/" + branch,
+        ], deadline: deadline), result.succeeded else { return true }
+        return result.stdoutText.split(whereSeparator: \.isNewline).contains {
+            localName(ofDefaultRef: $0.trimmingCharacters(in: .whitespaces)) == defaultBranch
+        }
+    }
+
+    /// The branch name a ref stands for: `main` for `refs/heads/main` and
+    /// for `refs/remotes/origin/main`, `release/2` for `refs/remotes/origin/release/2`.
+    /// Nil for any other ref.
+    static func localName(ofDefaultRef ref: String) -> String? {
+        if ref.hasPrefix("refs/heads/") { return String(ref.dropFirst("refs/heads/".count)) }
+        guard ref.hasPrefix("refs/remotes/") else { return nil }
+        let parts = ref.dropFirst("refs/remotes/".count).split(separator: "/", maxSplits: 1)
+        return parts.count == 2 ? String(parts[1]) : nil
     }
 
     /// The branch checked out in the worktree, as the listing names it:
@@ -415,7 +458,9 @@ nonisolated enum GitWorktreeInspector {
     /// A branch with an upstream that still exists must have every commit on
     /// it. An upstream that was deleted, as GitHub does after a merge, can't
     /// be compared, and then the default-branch check decides alone: removing
-    /// a worktree never removes its branch or commits.
+    /// a worktree never removes its branch or commits. `finish` passes the
+    /// worktree as `repository`, since config of its own
+    /// (`extensions.worktreeConfig`) can give the branch another upstream.
     static func hasNothingMissingFromUpstream(_ entry: Entry, repository: String, deadline: Date = .distantFuture) -> Bool {
         guard let branch = entry.branch else { return true }
         guard let result = git(repository, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),

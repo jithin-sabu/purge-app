@@ -227,6 +227,159 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.finish(of: main, in: asListed) == nil)
     }
 
+    /// A worktree kept on `main`, such as one to open main in Xcode, always
+    /// reads as in main. It is a checkout someone works in, not a task that ended.
+    @Test func aWorktreeOnTheDefaultBranchIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("checkout", "-q", "-b", "elsewhere")
+        let worktree = fixture.root.appendingPathComponent("main-checkout", isDirectory: true)
+        try fixture.git("worktree", "add", "-q", worktree.path, "main")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// The same checkout under another name: its upstream is the default branch.
+    @Test func aBranchThatTracksTheDefaultBranchIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addWorktree("wt", branch: "trunk")
+        try fixture.git("branch", "-q", "--set-upstream-to=main", "trunk")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    @Test func aDefaultRefNamesItsLocalBranch() {
+        #expect(Inspector.localName(ofDefaultRef: "refs/heads/main") == "main")
+        #expect(Inspector.localName(ofDefaultRef: "refs/remotes/origin/main") == "main")
+        #expect(Inspector.localName(ofDefaultRef: "refs/remotes/origin/release/2") == "release/2")
+        #expect(Inspector.localName(ofDefaultRef: "refs/tags/v1") == nil)
+    }
+
+    /// A bare remote named `name` holding `main`, fetched into the fixture.
+    private func addRemote(_ name: String, to fixture: TemporaryGitRepository) throws {
+        let remote = fixture.root.appendingPathComponent("\(name).git", isDirectory: true)
+        try fixture.git("init", "-q", "--bare", remote.path)
+        try fixture.git("remote", "add", name, remote.path)
+        try fixture.git("push", "-q", name, "main")
+    }
+
+    /// In a clone `defaultRef` is `origin/main`, and a branch that tracks
+    /// local `main` is the same checkout under another name.
+    @Test func aBranchThatTracksLocalMainInACloneIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        try fixture.git("remote", "set-head", "origin", "main")
+        #expect(try #require(Inspector.repository(at: fixture.repo.path)).defaultRef == "refs/remotes/origin/main")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("branch", "-q", "--set-upstream-to=main", "keep")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// With no `origin/HEAD`, `defaultRef` is local `main`, and a branch that
+    /// tracks `origin/main` still counts.
+    @Test func aBranchThatTracksOriginMainWithoutOriginHeadIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        #expect(try #require(Inspector.repository(at: fixture.repo.path)).defaultRef == "refs/heads/main")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("branch", "-q", "--set-upstream-to=origin/main", "keep")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// A fetch refspec can store the remote's `main` under another name. The
+    /// branch the upstream fetches on the remote is what counts.
+    @Test func aBranchThatTracksMainUnderARenamedTrackingRefIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        try fixture.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/trunk")
+        try fixture.git("fetch", "-q", "origin")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("config", "branch.keep.remote", "origin")
+        try fixture.git("config", "branch.keep.merge", "refs/heads/main")
+        #expect(try fixture.git("for-each-ref", "--format=%(upstream)", "refs/heads/keep") == "refs/remotes/origin/trunk")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// With `extensions.worktreeConfig`, a worktree can set its upstream in
+    /// config the main checkout never reads.
+    @Test func anUpstreamSetInTheWorktreesOwnConfigCounts() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("config", "extensions.worktreeConfig", "true")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.remote", ".")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.merge", "refs/heads/main")
+        #expect(try fixture.git("for-each-ref", "--format=%(upstream)", "refs/heads/keep") == "")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// An upstream set only in the worktree's own config must still have
+    /// every commit on the branch.
+    @Test func aCommitMissingFromAnUpstreamInTheWorktreesOwnConfigKeepsIt() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("config", "extensions.worktreeConfig", "true")
+        try fixture.git("branch", "base")
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
+        try fixture.git("merge", "-q", "--ff-only", "keep")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.remote", ".")
+        try fixture.git(in: worktree, "config", "--worktree", "branch.keep.merge", "refs/heads/base")
+        #expect(try fixture.git("for-each-ref", "--format=%(upstream)", "refs/heads/keep") == "")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// In a fork, the default branch of the repository it came from counts too.
+    @Test func aBranchThatTracksAForksUpstreamMainIsNot() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("upstream", to: fixture)
+        let worktree = try fixture.addWorktree("wt", branch: "keep")
+        try fixture.git("branch", "-q", "--set-upstream-to=upstream/main", "keep")
+
+        #expect(try finish(fixture, worktree) == nil)
+    }
+
+    /// A finished branch that tracks its own remote branch is still offered.
+    @Test func aBranchThatTracksItsOwnRemoteBranchIsStillFinished() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try addRemote("origin", to: fixture)
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
+        try fixture.git(in: worktree, "push", "-q", "-u", "origin", "feature")
+        try fixture.git("merge", "-q", "--ff-only", "feature")
+
+        #expect(try finish(fixture, worktree) == .contained)
+    }
+
+    /// The default branch `release/2` is known by its whole name, so a local
+    /// branch called `2` with no upstream is not taken for it.
+    @Test func aBranchNamedLikeTheDefaultsLastPartIsNotTheDefault() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("branch", "2")
+        let repository = Inspector.Repository(
+            path: fixture.repo.path,
+            defaultRef: "refs/remotes/origin/release/2",
+            defaultName: "2",
+            defaultHead: try fixture.git("rev-parse", "HEAD"),
+            stashSubjects: []
+        )
+
+        #expect(!Inspector.checksOutDefaultBranch("2", in: fixture.repo.path, repository: repository))
+        #expect(Inspector.checksOutDefaultBranch("release/2", in: fixture.repo.path, repository: repository))
+    }
+
     /// A merge driver in the repository's own config can start a program
     /// when merge-tree runs, so git isn't run there at all.
     @Test func aRepositoryMergeDriverStopsEverything() throws {
