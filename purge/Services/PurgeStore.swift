@@ -616,6 +616,20 @@ final class PurgeStore: ObservableObject {
     /// Bumped on every change to the measurement; keys the breakdown cache.
     var everythingElseMeasurementRevision = 0
     @Published var isMeasuringEverythingElse = false
+    /// While a new walk runs behind a finished one still on screen: how many
+    /// of its groups are done, out of how many. Nil otherwise.
+    @Published var everythingElseRefreshProgress: EverythingElseRefreshProgress?
+    /// Bumped when a new walk replaces the one on screen, so the map takes the
+    /// new figures at once instead of holding them until it is next shown.
+    @Published var everythingElseRefreshLandedCount = 0
+    /// Sizes the open folders again after a walk lands behind them. A new walk
+    /// or closing every folder stops it.
+    var everythingElseResizeTask: Task<Void, Never>?
+    /// Folders whose contents in `everythingElseFolderContents` are from the
+    /// walk before the one on screen, by normalized path. Opening one sizes it
+    /// again; sizing it takes it off. However a sizing was stopped (a folder
+    /// closed, a new walk started, Stop), its folder is still here.
+    var everythingElseStaleContents: Set<String> = []
     /// Which page the Overview tab shows: the summary, or Everything else opened.
     @Published var overviewPage: OverviewPage = .summary
     var everythingElseMeasureGeneration = 0
@@ -4945,7 +4959,8 @@ final class PurgeStore: ObservableObject {
         case .everythingElse:
             // A walk made without Full Disk Access is out of date once access
             // lands: the locked groups can be read now.
-            guard let measurement = everythingElseMeasurement, measurement.isComplete else { return false }
+            // A walk read back from disk is shown, but still walked again.
+            guard let measurement = everythingElseMeasurement, measurement.isComplete, !measurement.isSaved else { return false }
             return !(measurement.access == .limited && hasFullDiskAccess)
         case .commandLineTools:
             return hasCompletedCommandLineToolScan

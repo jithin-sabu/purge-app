@@ -24,7 +24,8 @@ import Foundation
 ///   asked about that cannot be read or is missing;
 /// - a link or a file asked about as itself;
 /// - with `staysOnVolume`, a file system mounted inside a folder as the
-///   mount's own folder only, as `du -x` does.
+///   mount's own folder only, as `du -x` does;
+/// - a folder in `known` as the bytes given for it, without opening it.
 nonisolated final class FolderWalker: @unchecked Sendable {
     /// Shared by every scan, so scans running side by side share these threads
     /// rather than each starting their own.
@@ -57,14 +58,25 @@ nonisolated final class FolderWalker: @unchecked Sendable {
     /// walker thread, and has returned for every folder before this does.
     /// Blocks until every folder is done, `isCancelled` turns true, or the
     /// timeout passes: then folders not finished yet come back nil.
+    ///
+    /// `known` holds folders already sized elsewhere, by path spelled as the
+    /// walk spells it (a root's path, then `/name` per level): a folder inside
+    /// a root found there is not opened, and its bytes count in its place.
     func sizes(
         of roots: [String],
         staysOnVolume: Bool,
+        known: [String: Int64] = [:],
         isCancelled: @escaping () -> Bool = { Task.isCancelled },
         onRootDone: ((_ index: Int, _ bytes: Int64?) -> Void)? = nil
     ) -> [Int64?] {
         guard !roots.isEmpty else { return [] }
-        let request = Request(rootCount: roots.count, counting: .du, staysOnVolume: staysOnVolume, onRootDone: onRootDone)
+        let request = Request(
+            rootCount: roots.count,
+            counting: .du,
+            staysOnVolume: staysOnVolume,
+            known: known,
+            onRootDone: onRootDone
+        )
         walk(roots, request: request, isCancelled: isCancelled)
         return request.results().map { $0?.bytes }
     }
@@ -80,7 +92,7 @@ nonisolated final class FolderWalker: @unchecked Sendable {
         staysOnVolume: Bool = false,
         isCancelled: () -> Bool = { Task.isCancelled }
     ) -> (bytes: Int64, lastUsed: Date) {
-        let request = Request(rootCount: 1, counting: .regularFiles, staysOnVolume: staysOnVolume, onRootDone: nil)
+        let request = Request(rootCount: 1, counting: .regularFiles, staysOnVolume: staysOnVolume, known: [:], onRootDone: nil)
         walk([root], request: request, isCancelled: isCancelled)
         guard let totals = request.results().first ?? nil else { return (0, .distantPast) }
         return (totals.bytes, totals.lastUsed)
@@ -216,6 +228,8 @@ nonisolated final class FolderWalker: @unchecked Sendable {
         let done = DispatchSemaphore(value: 0)
         let counting: Counting
         let staysOnVolume: Bool
+        /// Folders sized elsewhere, in bytes: counted, never opened.
+        let known: [String: Int64]
         let onRootDone: ((Int, Int64?) -> Void)?
         var pending: [Int]
         /// 512-byte blocks for `.du`, bytes for `.regularFiles`.
@@ -239,9 +253,16 @@ nonisolated final class FolderWalker: @unchecked Sendable {
             return "\(roots) roots, \(entryCount) entries, \(directoryCount) folders"
         }
 
-        init(rootCount: Int, counting: Counting, staysOnVolume: Bool, onRootDone: ((Int, Int64?) -> Void)?) {
+        init(
+            rootCount: Int,
+            counting: Counting,
+            staysOnVolume: Bool,
+            known: [String: Int64],
+            onRootDone: ((Int, Int64?) -> Void)?
+        ) {
             self.counting = counting
             self.staysOnVolume = staysOnVolume
+            self.known = known
             self.onRootDone = onRootDone
             pending = Array(repeating: 0, count: rootCount)
             blocks = Array(repeating: 0, count: rootCount)
@@ -322,7 +343,17 @@ nonisolated final class FolderWalker: @unchecked Sendable {
                 for file in read.linkedFiles where linked[root].insert(file.key).inserted {
                     blocks[root] += file.blocks
                 }
-                children = read.folders
+                if known.isEmpty {
+                    children = read.folders
+                } else {
+                    for folder in read.folders {
+                        if let bytes = known[folder] {
+                            blocks[root] += counting == .du ? (max(0, bytes) + 511) / 512 : max(0, bytes)
+                        } else {
+                            children.append(folder)
+                        }
+                    }
+                }
                 pending[root] += children.count
             } else if isRoot {
                 unreadable[root] = true

@@ -660,10 +660,16 @@ struct EverythingElseGroupTests {
 /// leaves alone, and that a limited scan never reads a protected root.
 @Suite("Everything else measurer")
 struct EverythingElseMeasurerTests {
-    private func walk(access: ScanAccess, home: URL, users: URL) async -> [EverythingElseMeasureEvent] {
+    private func walk(
+        access: ScanAccess,
+        home: URL,
+        users: URL,
+        knownSizes: [String: Int64] = [:]
+    ) async -> [EverythingElseMeasureEvent] {
         var events: [EverythingElseMeasureEvent] = []
         let stream = EverythingElseMeasurer().measureStream(
             access: access,
+            knownSizes: knownSizes,
             home: home,
             steamLibraries: [],
             otherUserHomes: [],
@@ -681,6 +687,57 @@ struct EverythingElseMeasurerTests {
             if case .measured(let root) = event { return root }
             return nil
         }
+    }
+
+    /// A folder another tab already sized counts as that size and is never
+    /// opened, whether it sits deep inside a root or is one of its folders.
+    /// Both are locked here, so reading either would leave it out.
+    @Test func aFolderAnotherTabSizedCountsItsSizeUnread() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("purge-ee-\(UUID().uuidString)", isDirectory: true)
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let users = base.appendingPathComponent("Users", isDirectory: true)
+        let developer = home.appendingPathComponent("Developer", isDirectory: true)
+        let project = developer.appendingPathComponent("app", isDirectory: true)
+        let build = project.appendingPathComponent("build.noindex", isDirectory: true)
+        let other = developer.appendingPathComponent("dd-1.noindex", isDirectory: true)
+        for folder in [build, other, users] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data(count: 90_000).write(to: project.appendingPathComponent("main.swift"))
+        try Data(count: 400_000).write(to: build.appendingPathComponent("big.o"))
+        try Data(count: 400_000).write(to: other.appendingPathComponent("big.o"))
+        for locked in [build, other] {
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        }
+        defer {
+            for locked in [build, other] {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            }
+            try? FileManager.default.removeItem(at: base)
+        }
+
+        let knownBuild: Int64 = 7_000_000_000
+        let knownOther: Int64 = 3_000_000_000
+        let plain = measured(await walk(access: .full, home: home, users: users))
+        let skipping = measured(await walk(access: .full, home: home, users: users, knownSizes: [
+            // Spelled with a trailing slash, as a URL's path can be.
+            build.path + "/": knownBuild,
+            other.path: knownOther
+        ]))
+
+        func developerRoot(_ roots: [EverythingElseMeasuredRoot]) -> EverythingElseMeasuredRoot? {
+            roots.first { $0.root.url.standardizedFileURL.path == developer.standardizedFileURL.path }
+        }
+        let before = try #require(developerRoot(plain))
+        let after = try #require(developerRoot(skipping))
+        func size(_ root: EverythingElseMeasuredRoot, _ name: String) -> Int64? {
+            root.folders.first { URL(fileURLWithPath: $0.path).lastPathComponent == name }?.bytes
+        }
+        let appBefore = try #require(size(before, "app"))
+        let appAfter = try #require(size(after, "app"))
+        // Totals round up to a whole kilobyte, as `du` does.
+        #expect(abs(appAfter - (appBefore + knownBuild)) < 1024)
+        #expect(size(after, "dd-1.noindex") == knownOther)
     }
 
     @Test func measuresTheFoldersInsideARootAndTheLooseFilesBesideThem() async throws {

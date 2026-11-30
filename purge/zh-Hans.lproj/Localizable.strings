@@ -1180,6 +1180,8 @@
 "Measuring %@" = "正在测量“%@”";
 "Finishing up" = "即将完成";
 "%lld of %lld groups" = "已完成 %lld / %lld 组";
+"Updating, %lld of %lld groups" = "正在更新，已完成 %lld / %lld 组";
+"Updating…" = "正在更新…";
 "Purge walks your home folder and Library. It can take a few minutes, and nothing is changed." = "Purge 会遍历你的个人文件夹和“资源库”。这可能需要几分钟，且不会更改任何内容。";
 "Needs Full Disk Access to measure: %@" = "需要完全磁盘访问权限才能测量：%@";
 "Shows what this is and what you can do about it" = "显示这是什么，以及你可以怎么处理";

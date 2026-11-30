@@ -123,6 +123,29 @@ extension PurgeStore {
         return items
     }
 
+    /// Folders the tabs have sized this session, by path, in bytes, for the
+    /// Everything else walk to count without reading them again. Read from the
+    /// live lists whatever each category's phase: a Dev Tools row is sized
+    /// before its git check runs, and that check decides how safe a row is,
+    /// not how big. Only a size measured for that very folder is given: a tool
+    /// whose total is not split by folder puts all of it on its first folder,
+    /// so its folders are left for the walk to read.
+    func sizesMeasuredByOtherTabs() -> [String: Int64] {
+        var sizes: [String: Int64] = [:]
+        var unsplit: Set<String> = []
+        for tool in devTools where tool.paths.count > 1 {
+            let split = tool.standardizedPaths.allSatisfy { tool.pathSizeBytesByPath[$0] != nil }
+            if !split { unsplit.formUnion(tool.paths.map(\.path)) }
+        }
+        for category in OverviewCategory.allCases {
+            if category.step.needsFullDiskAccess, !hasFullDiskAccess { continue }
+            for item in overviewItems(for: category) where item.bytes > 0 && !unsplit.contains(item.path) {
+                sizes[item.path] = max(sizes[item.path] ?? 0, item.bytes)
+            }
+        }
+        return sizes
+    }
+
     /// True when any category shows a total saved by an earlier session. Its
     /// paths are unknown, so the Everything else groups can't take it out.
     func overviewShowsRecordedFigures() -> Bool {

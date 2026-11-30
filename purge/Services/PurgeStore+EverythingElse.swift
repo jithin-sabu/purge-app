@@ -14,7 +14,17 @@ nonisolated enum EverythingElsePhase: Equatable, Sendable {
     /// Waiting in the scan queue behind another step.
     case waiting
     case measuring
+    /// A finished walk is on screen, the last session's or this one's, and a
+    /// new one is waiting or running behind it. The map stays usable and takes
+    /// the new figures when the walk is done.
+    case refreshing
     case ready
+}
+
+/// How far a walk running behind the one on screen has got, in groups.
+nonisolated struct EverythingElseRefreshProgress: Equatable, Sendable {
+    var finishedGroups: Int
+    var plannedGroups: Int
 }
 
 /// Everything the Everything else breakdown is computed from, so it is rebuilt
@@ -50,13 +60,14 @@ struct EverythingElseLevelKey: Equatable {
 /// from scans.
 extension PurgeStore {
     var everythingElsePhase: EverythingElsePhase {
+        let showsFinishedWalk = everythingElseMeasurement?.isComplete == true
         if scanQueue.active == .everythingElse || isMeasuringEverythingElse {
-            return .measuring
+            return showsFinishedWalk ? .refreshing : .measuring
         }
         if scanQueue.isQueued(.everythingElse) {
-            return .waiting
+            return showsFinishedWalk ? .refreshing : .waiting
         }
-        return everythingElseMeasurement?.isComplete == true ? .ready : .notMeasured
+        return showsFinishedWalk ? .ready : .notMeasured
     }
 
     /// The Overview row was clicked: Everything else as its own page, measured
@@ -90,47 +101,107 @@ extension PurgeStore {
     /// The scan queue's Everything else step. Groups fill in as their roots
     /// finish. A walk that is stopped leaves nothing half-measured behind: the
     /// last finished walk comes back, or none.
+    ///
+    /// With a finished walk on screen (the last session's, read at launch, or
+    /// this one's), the new walk runs behind it: the page keeps showing it and
+    /// stays usable, and the new figures replace it in one step when the walk
+    /// is done. A walk of a big home folder reads millions of entries and takes
+    /// longer than anyone should wait for a page to open.
     func measureEverythingElse() async {
         refreshPermission()
         everythingElseMeasureGeneration += 1
         let generation = everythingElseMeasureGeneration
-        let previous = everythingElseMeasurement?.isComplete == true ? everythingElseMeasurement : nil
-        isMeasuringEverythingElse = true
-        // Opened folders were claimed against the last walk's figures.
-        closeEverythingElseFolders(keeping: 0)
-        everythingElseFolderContents = [:]
-        everythingElseOpenableCache = [:]
-        everythingElseFolderContentsRevision &+= 1
+        everythingElseResizeTask?.cancel()
+        everythingElseResizeTask = nil
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
+        // A walk made without Full Disk Access is not shown behind one with it:
+        // the groups it could not read would land as new tiles all at once.
+        let previous = everythingElseMeasurement.flatMap { shown in
+            shown.isComplete && !(shown.access == .limited && access == .full) ? shown : nil
+        }
+        isMeasuringEverythingElse = true
+        if previous == nil {
+            // Opened folders were claimed against the last walk's figures.
+            closeEverythingElseFolders(keeping: 0)
+            everythingElseFolderContents = [:]
+            everythingElseStaleContents = []
+            everythingElseOpenableCache = [:]
+            everythingElseFolderContentsRevision &+= 1
+        }
         var measurement = EverythingElseMeasurement(access: access)
-        everythingElseMeasurement = measurement
-        everythingElseMeasurementRevision &+= 1
+        if previous == nil {
+            everythingElseMeasurement = measurement
+            everythingElseMeasurementRevision &+= 1
+        } else {
+            everythingElseRefreshProgress = EverythingElseRefreshProgress(finishedGroups: 0, plannedGroups: 0)
+        }
         defer {
             if everythingElseMeasureGeneration == generation {
                 isMeasuringEverythingElse = false
+                everythingElseRefreshProgress = nil
             }
         }
 
-        for await event in scanSources.everythingElse(access) {
+        // What the other tabs measured this session: the walk counts it without
+        // reading it again, and the breakdown takes it back out as before.
+        for await event in scanSources.everythingElse(access, sizesMeasuredByOtherTabs()) {
             guard everythingElseMeasureGeneration == generation else { return }
             guard !Task.isCancelled else { break }
             measurement.apply(event)
-            everythingElseMeasurement = measurement
             // Progress inside a root changes no figure, so the breakdown and
             // the map stay cached; only the ring moves.
-            if case .progress = event { continue }
-            everythingElseMeasurementRevision &+= 1
+            if case .progress = event {
+                if previous == nil { everythingElseMeasurement = measurement }
+                continue
+            }
+            if previous == nil {
+                everythingElseMeasurement = measurement
+                everythingElseMeasurementRevision &+= 1
+            } else {
+                let progress = EverythingElseRefreshProgress(
+                    finishedGroups: measurement.finishedGroupCount,
+                    plannedGroups: measurement.plannedGroups.count
+                )
+                if progress != everythingElseRefreshProgress { everythingElseRefreshProgress = progress }
+            }
         }
         guard everythingElseMeasureGeneration == generation else { return }
         if Task.isCancelled {
-            everythingElseMeasurement = previous
-            everythingElseMeasurementRevision &+= 1
+            if everythingElseMeasurement != previous {
+                everythingElseMeasurement = previous
+                everythingElseMeasurementRevision &+= 1
+            }
+            // A stopped walk may have stopped the sizing of open folders that
+            // were still from the walk before: they are sized again against
+            // the figures back on screen.
+            let stale = (everythingElseOpenFolders + everythingElsePendingFolders).filter {
+                everythingElseStaleContents.contains(OverviewSizedItem.normalized($0.path))
+            }
+            resizeEverythingElseFolders(stale)
             return
         }
         measurement.isComplete = true
         measurement.completedAt = Date()
         everythingElseMeasurement = measurement
         everythingElseMeasurementRevision &+= 1
+        if previous != nil {
+            // Folders opened while the walk ran, or waiting to open, stay open,
+            // claimed against the new figures, and are sized again so their
+            // tiles add up to the new ones. Any other folder is sized again when
+            // next opened.
+            let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
+            let openPaths = Set(openFolders.map { OverviewSizedItem.normalized($0.path) })
+            everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
+            // What is kept was sized against the walk before.
+            everythingElseStaleContents = Set(everythingElseFolderContents.keys)
+            everythingElseOpenableCache = [:]
+            everythingElseFolderContentsRevision &+= 1
+            everythingElseRefreshLandedCount &+= 1
+            resizeEverythingElseFolders(openFolders.filter { everythingElseFolderContents[OverviewSizedItem.normalized($0.path)] != nil })
+        }
+        if let saved = SavedEverythingElse(measurement) {
+            lastScanStore?.saveEverythingElse(saved)
+        }
     }
 
     /// The unsorted space split into groups, or nil before the first measure.
@@ -223,7 +294,13 @@ extension PurgeStore {
     /// `everythingElseOpenGrace` for the sizing before it moves, and a folder
     /// whose only content is one folder that opens is passed through.
     func openEverythingElseFolder(_ folder: EverythingElseFolder) {
-        guard everythingElsePhase == .ready, everythingElseCanOpen(folder) else { return }
+        switch everythingElsePhase {
+        case .ready, .refreshing:
+            break
+        case .notMeasured, .waiting, .measuring:
+            return
+        }
+        guard everythingElseCanOpen(folder) else { return }
         everythingElseOpenGeneration += 1
         let generation = everythingElseOpenGeneration
         everythingElsePendingFolders = [folder]
@@ -250,6 +327,12 @@ extension PurgeStore {
         }
         if kept < everythingElseOpenFolders.count {
             everythingElseOpenFolders.removeSubrange(kept...)
+        }
+        // A stopped sizing leaves its folders marked stale, so reopening one
+        // sizes it again.
+        if everythingElseOpenFolders.isEmpty {
+            everythingElseResizeTask?.cancel()
+            everythingElseResizeTask = nil
         }
         if let sizing = everythingElseFolderSizing,
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == sizing.path }) {
@@ -346,7 +429,17 @@ extension PurgeStore {
 
     /// Sizes `folder` unless this walk already did, then lands it.
     private func continueOpeningEverythingElseFolder(_ folder: EverythingElseFolder) {
-        if everythingElseFolderContents[OverviewSizedItem.normalized(folder.path)] != nil {
+        let path = OverviewSizedItem.normalized(folder.path)
+        // Contents from the walk before are not opened onto: they go, and the
+        // folder opens as one never sized, its new tiles landing after the
+        // zoom, so the map never settles on the old ones.
+        if everythingElseStaleContents.contains(path) {
+            everythingElseStaleContents.remove(path)
+            if everythingElseFolderContents.removeValue(forKey: path) != nil {
+                everythingElseFolderContentsRevision &+= 1
+            }
+        }
+        if everythingElseFolderContents[path] != nil {
             cancelEverythingElseFolderSizing()
             everythingElseFolderLanded(folder)
         } else {
@@ -373,6 +466,64 @@ extension PurgeStore {
         }
         everythingElseOpenGeneration += 1
         showPendingEverythingElseFolders()
+    }
+
+    /// Sizes `folders` again after a new walk landed behind them, one after
+    /// another, with no glass: their old contents stay on screen until the new
+    /// ones are in, and then the map takes them as it takes the walk's figures.
+    /// A folder that can no longer be read closes, with the folders under it,
+    /// as an open that can't be read does: its old tiles would not add up to
+    /// the new figures.
+    private func resizeEverythingElseFolders(_ folders: [EverythingElseFolder]) {
+        guard !folders.isEmpty else { return }
+        let generation = everythingElseMeasureGeneration
+        let access: ScanAccess = hasFullDiskAccess ? .full : .limited
+        let sources = scanSources
+        everythingElseResizeTask?.cancel()
+        everythingElseResizeTask = Task { [weak self] in
+            var sized: [String: EverythingElseFolderContents] = [:]
+            var unreadable: Set<String> = []
+            for folder in folders {
+                if Task.isCancelled { return }
+                let path = OverviewSizedItem.normalized(folder.path)
+                if let contents = await sources.everythingElseFolder(folder.url, folder.group, access, { _ in }) {
+                    sized[path] = contents
+                } else {
+                    unreadable.insert(path)
+                }
+            }
+            guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
+            self.everythingElseResizeTask = nil
+            if let index = self.everythingElseOpenFolders.firstIndex(where: {
+                unreadable.contains(OverviewSizedItem.normalized($0.path))
+            }) {
+                self.closeEverythingElseFolders(keeping: index)
+            } else if self.everythingElsePendingFolders.contains(where: {
+                unreadable.contains(OverviewSizedItem.normalized($0.path))
+            }) {
+                self.closeEverythingElseFolders(keeping: self.everythingElseOpenFolders.count)
+            }
+            if !unreadable.isEmpty {
+                // The folders under one closed with it, and their contents are
+                // from the walk before as well: reopening sizes them again.
+                self.everythingElseFolderContents = self.everythingElseFolderContents.filter { key, _ in
+                    !unreadable.contains { key == $0 || key.hasPrefix($0 + "/") }
+                }
+                self.everythingElseStaleContents.subtract(unreadable)
+                self.everythingElseFolderContentsRevision &+= 1
+            }
+            guard !sized.isEmpty else { return }
+            // Only folders still open: one closed meanwhile is sized again
+            // when next opened.
+            let stillOpen = Set((self.everythingElseOpenFolders + self.everythingElsePendingFolders)
+                .map { OverviewSizedItem.normalized($0.path) })
+            let landed = sized.filter { stillOpen.contains($0.key) }
+            guard !landed.isEmpty else { return }
+            self.everythingElseFolderContents.merge(landed) { _, new in new }
+            self.everythingElseStaleContents.subtract(landed.keys)
+            self.everythingElseFolderContentsRevision &+= 1
+            self.everythingElseRefreshLandedCount &+= 1
+        }
     }
 
     private func sizeEverythingElseFolder(_ folder: EverythingElseFolder) {
@@ -414,6 +565,7 @@ extension PurgeStore {
                 return
             }
             self.everythingElseFolderContents[path] = contents
+            self.everythingElseStaleContents.remove(path)
             self.everythingElseFolderContentsRevision &+= 1
             self.everythingElseFolderLanded(folder)
         }
@@ -479,7 +631,12 @@ extension EverythingElseMeasurement {
             if isHidden(measured.root.path) { return nil }
             let kept = measured.folders.filter { !isHidden($0.path) }
             guard kept.count != measured.folders.count else { return measured }
-            return EverythingElseMeasuredRoot(root: measured.root, folders: kept, looseFileBytes: measured.looseFileBytes)
+            return EverythingElseMeasuredRoot(
+                root: measured.root,
+                folders: kept,
+                looseFileBytes: measured.looseFileBytes,
+                unlistedBytes: measured.unlistedBytes
+            )
         }
         return copy
     }

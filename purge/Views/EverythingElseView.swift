@@ -157,7 +157,7 @@ struct OverviewEverythingElseRow: View {
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .lineLimit(1)
-                    .shimmeringText(phase == .measuring)
+                    .shimmeringText(isWalking)
             }
             Spacer(minLength: AppStyle.Spacing.small)
             Text(OverviewCategoryStyle.shareText(breakdown.share(of: breakdown.everythingElseBytes)))
@@ -196,9 +196,16 @@ struct OverviewEverythingElseRow: View {
         }
     }
 
+    /// A walk is running now, behind a finished map or not.
+    private var isWalking: Bool {
+        store.scanQueue.active == .everythingElse || store.isMeasuringEverythingElse
+    }
+
+    /// The row reads the same while a walk runs behind a finished map as it
+    /// does on a first walk: the page still shows the last map meanwhile.
     private var detail: String {
         switch phase {
-        case .waiting, .measuring:
+        case .waiting, .measuring, .refreshing:
             return String(localized: "Measuring what it holds…")
         case .notMeasured, .ready:
             return String(localized: "macOS, your documents and photos, and files Purge doesn't sort")
@@ -289,7 +296,11 @@ struct EverythingElseView: View {
                         .monospacedDigit()
                         .fixedSize()
                 } else {
-                    EverythingElseStatusLine(phase: phase, measurement: store.everythingElseMeasurement)
+                    EverythingElseStatusLine(
+                        phase: phase,
+                        measurement: store.everythingElseMeasurement,
+                        refresh: store.everythingElseRefreshProgress
+                    )
                 }
             }
             bucketFigures(shown)
@@ -622,18 +633,38 @@ enum EverythingElseMotion {
 // MARK: - Status line
 
 /// "4 of 8 groups" at the right of the heading while the walk runs. Plain
-/// text that changes in place; the capsule on the map says which group.
+/// text that changes in place; the capsule on the map says which group. While
+/// a new walk runs behind a finished map there is no capsule, so the line says
+/// the map is being updated, and how far the new walk is.
 private struct EverythingElseStatusLine: View {
     let phase: EverythingElsePhase
     let measurement: EverythingElseMeasurement?
+    let refresh: EverythingElseRefreshProgress?
 
     var body: some View {
-        if phase == .measuring, let measurement, !measurement.plannedGroups.isEmpty {
-            Text("\(measurement.finishedGroupCount) of \(measurement.plannedGroups.count) groups")
-                .font(AppStyle.Typography.callout.numbers)
-                .foregroundStyle(AppColors.textSecondary)
-                .monospacedDigit()
+        switch phase {
+        case .measuring:
+            if let measurement, !measurement.plannedGroups.isEmpty {
+                line(Text("\(measurement.finishedGroupCount) of \(measurement.plannedGroups.count) groups"))
+            }
+        case .refreshing:
+            if let refresh, refresh.plannedGroups > 0 {
+                line(Text("Updating, \(refresh.finishedGroups) of \(refresh.plannedGroups) groups"))
+                    .shimmeringText(true)
+            } else {
+                line(Text("Updating…"))
+                    .shimmeringText(true)
+            }
+        case .notMeasured, .waiting, .ready:
+            EmptyView()
         }
+    }
+
+    private func line(_ text: Text) -> some View {
+        text
+            .font(AppStyle.Typography.callout.numbers)
+            .foregroundStyle(AppColors.textSecondary)
+            .monospacedDigit()
     }
 }
 
@@ -842,6 +873,8 @@ private struct EverythingElseNestedMap: View {
     /// for `driftDelay`, so the map is still when it comes into view.
     @State private var holdsGlass = false
     @State private var liftWork: DispatchWorkItem?
+    /// The last new walk whose figures the map took (`everythingElseRefreshLandedCount`).
+    @State private var adoptedRefreshCount = 0
     /// When the zoom into or out of a folder settles, so a folder's tiles that
     /// land mid-zoom wait for it rather than jump in under a moving tile.
     @State private var zoomEndsAt = Date.distantPast
@@ -971,8 +1004,18 @@ private struct EverythingElseNestedMap: View {
                     pendingLayout = nil
                     drawn = Self.targets(computed)
                     holdsGlass = phase == .waiting || phase == .measuring
+                    adoptedRefreshCount = store.everythingElseRefreshLandedCount
                 }
                 .onChange(of: computed) { layoutDidChange(to: $0) }
+                // A walk whose figures left the map as it was changes no layout,
+                // so the count is caught up here, after any layout change in the
+                // same update has used it, or a later, unrelated change would
+                // move the map as if new figures had landed.
+                .onChange(of: store.everythingElseRefreshLandedCount) { _ in
+                    DispatchQueue.main.async {
+                        adoptedRefreshCount = store.everythingElseRefreshLandedCount
+                    }
+                }
                 .onChange(of: phase) { phaseDidChange(to: $0) }
                 .onChange(of: folderSizing) { if let sizing = $0 { lastFolderSizing = sizing } }
                 // One tracker for the whole map, hit-testing the tiles itself, so
@@ -1014,6 +1057,9 @@ private struct EverythingElseNestedMap: View {
             liftWork?.cancel()
             liftWork = nil
             holdsGlass = true
+        case .refreshing:
+            // A finished map stays up while a new walk runs behind it.
+            break
         case .ready:
             scheduleLift()
         case .notMeasured:
@@ -1072,7 +1118,15 @@ private struct EverythingElseNestedMap: View {
         // `breakdown` in this handler are the ones it was made with.
         let phase = store.everythingElsePhase
         let isComplete = store.everythingElseMeasurement?.isComplete == true
-        guard let current = shown, isComplete, phase == .ready, !holdsGlass, current.size == layout.size else {
+        // A new walk replaced the finished one on screen: its figures are what
+        // the page was waiting for, so they move the map now.
+        if store.everythingElseRefreshLandedCount != adoptedRefreshCount {
+            adoptedRefreshCount = store.everythingElseRefreshLandedCount
+            adopt(layout, animated: true)
+            return
+        }
+        let showsFinishedMap = phase == .ready || phase == .refreshing
+        guard let current = shown, isComplete, showsFinishedMap, !holdsGlass, current.size == layout.size else {
             adopt(layout, animated: true)
             if phase == .ready, holdsGlass {
                 scheduleLift()
@@ -1696,7 +1750,7 @@ private struct EverythingElseGlass: View {
         case .ready:
             // The glass is holding for the last tiles to settle.
             return String(localized: "Done")
-        case .notMeasured:
+        case .notMeasured, .refreshing:
             return ""
         }
     }
@@ -1716,7 +1770,7 @@ private struct EverythingElseGlass: View {
         case .measuring:
             guard let current = measurement?.currentRoot else { return String(localized: "Finishing up") }
             return displayDirectoryPath(for: current.url)
-        case .notMeasured, .ready:
+        case .notMeasured, .refreshing, .ready:
             return ""
         }
     }
@@ -2097,7 +2151,10 @@ struct EverythingElseHeaderBar: View {
     @EnvironmentObject private var store: PurgeStore
 
     private var isBusy: Bool {
-        store.everythingElsePhase == .measuring || store.everythingElsePhase == .waiting
+        switch store.everythingElsePhase {
+        case .waiting, .measuring, .refreshing: return true
+        case .notMeasured, .ready: return false
+        }
     }
 
     private var measuredHelp: String {

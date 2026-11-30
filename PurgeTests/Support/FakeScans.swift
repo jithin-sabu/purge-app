@@ -24,6 +24,8 @@ final class FakeScans {
     /// What the Command-line tools scan returns (#225).
     var commandLineTools = CommandLineToolScanResult()
     private(set) var everythingElseAccesses: [ScanAccess] = []
+    /// The sizes each walk was handed as already measured, in call order.
+    private(set) var everythingElseKnownSizes: [[String: Int64]] = []
     /// What opening a folder on the Everything else map finds (#437), by
     /// normalized path. A path with no entry can't be read.
     var everythingElseFolders: [String: EverythingElseFolderContents] = [:]
@@ -257,8 +259,9 @@ final class FakeScans {
                     await withCheckedContinuation { self.heldSteps.append($0) }
                 }
             },
-            everythingElse: { access in
+            everythingElse: { access, knownSizes in
                 self.everythingElseAccesses.append(access)
+                self.everythingElseKnownSizes.append(knownSizes)
                 self.events.append("everythingElse \(access)")
                 let (stream, continuation) = AsyncStream<EverythingElseMeasureEvent>.makeStream()
                 self.everythingElseEvents.forEach { continuation.yield($0) }

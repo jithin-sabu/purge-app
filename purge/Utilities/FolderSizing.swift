@@ -145,6 +145,7 @@ nonisolated enum FolderSizing {
         at urls: [URL],
         split: Split = .fewest,
         staysOnVolume: Bool = false,
+        known: [String: Int64] = [:],
         onChunkSizes: (@Sendable ([String: Int64]) -> Void)? = nil,
         onChunkDone: (@Sendable (_ done: Int, _ total: Int) -> Void)? = nil
     ) -> [String: Int64] {
@@ -153,7 +154,7 @@ nonisolated enum FolderSizing {
             let done = Counter()
             // Each folder is measured once, however often it is listed.
             let total = Set(urls.map { $0.standardizedFileURL.path }).count
-            return walkedSizes(at: urls, staysOnVolume: staysOnVolume) { path, bytes in
+            return walkedSizes(at: urls, staysOnVolume: staysOnVolume, known: known) { path, bytes in
                 onChunkSizes?(bytes.map { [path: $0] } ?? [:])
                 onChunkDone?(done.increment(), total)
             }
@@ -220,18 +221,32 @@ nonisolated enum FolderSizing {
     /// `onSize` hears each folder as it finishes, on a walker thread, with nil
     /// for one that could not be read. A cancelled call stops early and returns
     /// what finished.
+    ///
+    /// `known` holds folders another scan already sized, in bytes, keyed by
+    /// standardized path. A folder in it, asked about or met inside one, is not
+    /// read: its bytes count as they are (`FolderWalker`).
     nonisolated static func walkedSizes(
         at urls: [URL],
         staysOnVolume: Bool = false,
+        known: [String: Int64] = [:],
         onSize: ((_ path: String, _ bytes: Int64?) -> Void)? = nil
     ) -> [String: Int64] {
         var seen = Set<String>()
-        let paths = urls.map { $0.standardizedFileURL.path }.filter { seen.insert($0).inserted }
-        let sizes = FolderWalker.shared.sizes(of: paths, staysOnVolume: staysOnVolume) { index, bytes in
+        let all = urls.map { $0.standardizedFileURL.path }.filter { seen.insert($0).inserted }
+        var result: [String: Int64] = [:]
+        result.reserveCapacity(all.count)
+        var paths: [String] = []
+        for path in all {
+            if let bytes = known[path] {
+                result[path] = max(0, bytes)
+                onSize?(path, max(0, bytes))
+            } else {
+                paths.append(path)
+            }
+        }
+        let sizes = FolderWalker.shared.sizes(of: paths, staysOnVolume: staysOnVolume, known: known) { index, bytes in
             onSize?(paths[index], bytes)
         }
-        var result: [String: Int64] = [:]
-        result.reserveCapacity(paths.count)
         for (path, size) in zip(paths, sizes) {
             if let size { result[path] = size }
         }
@@ -239,8 +254,8 @@ nonisolated enum FolderSizing {
     }
 
     /// One folder through `walkedSizes`: nil when it could not be read.
-    nonisolated static func measuredSize(at url: URL, staysOnVolume: Bool = false) -> Int64? {
-        walkedSizes(at: [url], staysOnVolume: staysOnVolume)[url.standardizedFileURL.path]
+    nonisolated static func measuredSize(at url: URL, staysOnVolume: Bool = false, known: [String: Int64] = [:]) -> Int64? {
+        walkedSizes(at: [url], staysOnVolume: staysOnVolume, known: known)[url.standardizedFileURL.path]
     }
 
     nonisolated static func directoryByteSize(at url: URL) -> Int64 {

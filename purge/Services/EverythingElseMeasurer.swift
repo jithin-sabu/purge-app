@@ -15,8 +15,15 @@ nonisolated final class EverythingElseMeasurer {
     /// `home`, `steamLibraries`, `otherUserHomes` and `usersFolder` default to
     /// this Mac's; tests pass their own so nothing here reads the real home
     /// folder or `/Users`.
+    ///
+    /// `knownSizes` are folders the other tabs already sized this session, in
+    /// bytes, by path. The walk does not read them again: each counts its known
+    /// size where it sits, and the breakdown takes that same size back out when
+    /// it claims the item, so the figures come out as if it had been walked.
+    /// On a Mac full of Xcode build folders that is over a third of the walk.
     func measureStream(
         access: ScanAccess,
+        knownSizes: [String: Int64] = [:],
         home: URL? = nil,
         steamLibraries: [URL]? = nil,
         otherUserHomes: [URL]? = nil,
@@ -25,6 +32,7 @@ nonisolated final class EverythingElseMeasurer {
     ) -> AsyncStream<EverythingElseMeasureEvent> {
         AsyncStream { continuation in
             let task = Task.detached(priority: .utility) {
+                let known = Self.walkSpelling(of: knownSizes)
                 let home = (home ?? FileManager.default.homeDirectoryForCurrentUser).standardizedFileURL
                 let usersFolder = usersFolder ?? URL(fileURLWithPath: "/Users", isDirectory: true)
                 let homeNames = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
@@ -36,7 +44,14 @@ nonisolated final class EverythingElseMeasurer {
                     homeFolderNames: homeNames,
                     usersFolder: usersFolder
                 )
-                await Self.run(roots: roots, access: access, home: home, readsSystemVolume: readsSystemVolume, continuation: continuation)
+                await Self.run(
+                    roots: roots,
+                    access: access,
+                    home: home,
+                    known: known,
+                    readsSystemVolume: readsSystemVolume,
+                    continuation: continuation
+                )
             }
             continuation.onTermination = { _ in task.cancel() }
         }
@@ -47,10 +62,24 @@ nonisolated final class EverythingElseMeasurer {
     /// `du` still counts against `FolderSizing`'s process-wide cap.
     static let rootsMeasuredAtOnce = 3
 
+    /// The known sizes keyed the way the walk spells paths: standardized, no
+    /// trailing slash. Empty and negative figures are left out, so a folder
+    /// whose size is not known yet is walked.
+    static func walkSpelling(of sizes: [String: Int64]) -> [String: Int64] {
+        var spelled: [String: Int64] = [:]
+        for (path, bytes) in sizes where bytes > 0 {
+            var key = URL(fileURLWithPath: path).standardizedFileURL.path
+            while key.count > 1, key.hasSuffix("/") { key.removeLast() }
+            spelled[key] = max(spelled[key] ?? 0, bytes)
+        }
+        return spelled
+    }
+
     private static func run(
         roots: [EverythingElseMeasureRoot],
         access: ScanAccess,
         home: URL,
+        known: [String: Int64],
         readsSystemVolume: Bool,
         continuation: AsyncStream<EverythingElseMeasureEvent>.Continuation
     ) async {
@@ -87,7 +116,7 @@ nonisolated final class EverythingElseMeasurer {
                 nextToStart += 1
                 let root = roots[index]
                 group.addTask {
-                    (index, measure(root, access: access, home: home, continuation: continuation))
+                    (index, measure(root, access: access, home: home, known: known, continuation: continuation))
                 }
             }
 
@@ -115,6 +144,7 @@ nonisolated final class EverythingElseMeasurer {
         _ root: EverythingElseMeasureRoot,
         access: ScanAccess,
         home: URL,
+        known: [String: Int64],
         continuation: AsyncStream<EverythingElseMeasureEvent>.Continuation
     ) -> [EverythingElseMeasureEvent] {
         if Task.isCancelled { return [] }
@@ -126,12 +156,12 @@ nonisolated final class EverythingElseMeasurer {
         }
         switch root.kind {
         case .whole:
-            guard let bytes = FolderSizing.measuredSize(at: root.url, staysOnVolume: true) else {
+            guard let bytes = FolderSizing.measuredSize(at: root.url, staysOnVolume: true, known: known) else {
                 return [.skipped(root, locked: false)]
             }
             return [.measured(EverythingElseMeasuredRoot(root: root, totalBytes: bytes))]
         case .children, .hiddenChildren, .childrenExcept:
-            let measured = measureChildren(of: root, access: access, home: home) { fraction in
+            let measured = measureChildren(of: root, access: access, home: home, known: known) { fraction in
                 continuation.yield(.progress(root, fraction))
             }
             guard let measured else {
@@ -156,6 +186,7 @@ nonisolated final class EverythingElseMeasurer {
         of root: EverythingElseMeasureRoot,
         access: ScanAccess,
         home: URL,
+        known: [String: Int64],
         progress: @escaping @Sendable (Double) -> Void
     ) -> EverythingElseMeasuredRoot? {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileSizeKey]
@@ -208,7 +239,7 @@ nonisolated final class EverythingElseMeasurer {
         // Only this disk: a file system mounted inside a folder, such as the
         // FSKit view of a paired iPhone under `~/Library/Developer/CoreDevice`,
         // holds nothing on it, and walking that one took most of the measure.
-        let sizes = FolderSizing.directorySizes(at: folders, split: .spread, staysOnVolume: true) { done, total in
+        let sizes = FolderSizing.directorySizes(at: folders, split: .spread, staysOnVolume: true, known: known) { done, total in
             progress(Double(done) / Double(max(1, total)))
         }
         var items: [OverviewSizedItem] = []

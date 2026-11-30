@@ -104,6 +104,8 @@
 "%lld not opened in 90 days" = "لم يُفتح منذ 90 يومًا: %lld";
 "%lld not removed" = "لم تُزل: %lld";
 "%lld of %lld groups" = "%lld من %lld مجموعة";
+"Updating, %lld of %lld groups" = "جارٍ التحديث، %lld من %lld مجموعة";
+"Updating…" = "جارٍ التحديث…";
 "%lld of %lld items cleaned" = "تم تنظيف %lld من %lld عنصر";
 "%lld of these files sync with iCloud, so they also leave your other devices." = "يتزامن %lld من هذه الملفات مع iCloud، لذا ستُزال من أجهزتك الأخرى أيضًا.";
 "%lld on this Mac, the oldest from %@" = "%lld على هذا الـ Mac، أقدمها من %@";

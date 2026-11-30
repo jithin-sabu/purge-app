@@ -1164,6 +1164,8 @@
 "Measuring %@" = "%@ ölçülüyor";
 "Finishing up" = "Bitiriliyor";
 "%lld of %lld groups" = "%lld / %lld grup";
+"Updating, %lld of %lld groups" = "Güncelleniyor, %lld / %lld grup";
+"Updating…" = "Güncelleniyor…";
 "Purge walks your home folder and Library. It can take a few minutes, and nothing is changed." = "Purge ana klasörünüzü ve Library'yi dolaşır. Birkaç dakika sürebilir ve hiçbir şey değiştirilmez.";
 "Needs Full Disk Access to measure: %@" = "Ölçmek için Tam Disk Erişimi gerekiyor: %@";
 "Shows what this is and what you can do about it" = "Bunun ne olduğunu ve ne yapabileceğinizi gösterir";
