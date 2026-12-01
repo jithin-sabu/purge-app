@@ -788,8 +788,10 @@ struct SafeCleanupCelebrationOverlay: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
 
+                // "of 13.1 MB" is mostly a figure, so it takes SF Rounded as a
+                // whole; the wording that replaces it stays in Onest (#504).
                 Text(subtitleText)
-                    .font(AppStyle.Typography.sectionTitle)
+                    .font(subtitleShowsComplete ? AppStyle.Typography.sectionTitle : AppStyle.Typography.sectionTitle.numbers)
                     .foregroundStyle(AppColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
@@ -1484,8 +1486,9 @@ private struct CompletionTimeTagline: View {
                 Text("done in ")
                     .fontWeight(.regular)
                     .foregroundStyle(AppColors.textSecondary)
+                // The time is a figure and its unit, so it is SF Rounded (#504).
                 Text(timeText)
-                    .fontWeight(.semibold)
+                    .font(AppStyle.Typography.body.weight(.semibold).numbers)
                     .foregroundStyle(AppColors.textSecondary)
             }
             .font(AppStyle.Typography.body.weight(.medium))

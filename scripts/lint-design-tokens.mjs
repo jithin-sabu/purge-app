@@ -2,7 +2,8 @@
 // Fails when a view steps around the design system: raw colours, SwiftUI's
 // hierarchical greys, point sizes or tracking on text, literal corner radii, or
 // raw gaps (padding, stack spacing, spacers), including radii and gaps kept in
-// a named constant. The tokens live in purge/Theme/AppColors.swift and
+// a named constant, and a size from formatBytes set in Onest instead of SF
+// Rounded. The tokens live in purge/Theme/AppColors.swift and
 // purge/Views/AppStyle.swift; see docs/design-system.md. Add
 // `design-lint: allow` to a line to exempt it.
 //
@@ -225,6 +226,55 @@ function gapProblems(lines, index, cornerNames) {
   return [...found];
 }
 
+// A size from formatBytes or formatStorageBytes is SF Rounded: the Text that
+// shows it takes a `.numbers` style, or is a `Text(figures:)` (#504). The rule
+// reads the Text's own argument and modifier chain, so a size kept in a
+// variable first is not checked. An accessibility label is read aloud, not drawn.
+const sizeCall = /\b(formatBytes|formatStorageBytes)\(/;
+const sizeMessage = "size in Onest; add .numbers to the font, or use Text(figures:)";
+
+function sizeTextProblems(lines, index) {
+  const line = lines[index];
+  const found = [];
+  for (const match of line.matchAll(/\bText\((?!figures:|verbatim:)/g)) {
+    if (/accessibility\w*\($/.test(line.slice(0, match.index))) continue;
+    // Read the raw argument, strings and all, to the closing parenthesis. A
+    // parenthesis inside a string doesn't count; one in an interpolation does.
+    const stack = ["("];
+    let argument = "";
+    let end = null;
+    for (let i = index; i < lines.length && i < index + 8 && end === null; i += 1) {
+      const text = lines[i];
+      for (let column = i === index ? match.index + match[0].length : 0; column < text.length; column += 1) {
+        const char = text[column];
+        if (stack.at(-1) === '"') {
+          if (char === "\\" && text[column + 1] === "(") {
+            stack.push("\\(");
+            column += 1;
+          } else if (char === "\\") column += 1;
+          else if (char === '"') stack.pop();
+        } else if (char === '"') stack.push('"');
+        else if (char === "(") stack.push("(");
+        else if (char === ")") {
+          stack.pop();
+          if (stack.length === 0) {
+            end = { line: i, rest: text.slice(column + 1) };
+            break;
+          }
+        } else if (char === "/" && text[column + 1] === "/") break;
+        argument += char;
+      }
+    }
+    if (end === null || !sizeCall.test(argument)) continue;
+    // The chain: the rest of the closing line, then lines that start with a
+    // modifier or join another Text with `+`.
+    let chain = end.rest;
+    for (let i = end.line + 1; i < lines.length && /^\s*[.+]/.test(lines[i]); i += 1) chain += lines[i];
+    if (!/\.numbers\b/.test(chain)) found.push(sizeMessage);
+  }
+  return found;
+}
+
 const problems = [];
 for (const file of swiftFiles(sourceRoot)) {
   const rel = relative(root, file);
@@ -240,6 +290,7 @@ for (const file of swiftFiles(sourceRoot)) {
       report(rule.message);
     }
     gapProblems(lines, index, cornerNames).forEach(report);
+    sizeTextProblems(lines, index).forEach(report);
   });
 }
 

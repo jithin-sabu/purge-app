@@ -89,7 +89,7 @@ Text is set in [Onest](https://github.com/googlefonts/onest), bundled as `purge/
 
 Tracking is letter spacing in points, and each style carries its own. Onest has no optical sizes, so small text gets a little air and text from 20 pt up gets none. SF Rounded adjusts itself at every size and takes none. `.font(style)` sets the font and the tracking together; never add `.tracking` or `.kerning` to a view, the design lint fails on it.
 
-Sizes, units and percentages are set in SF Rounded: add `.numbers` to the style, as in `.font(AppStyle.Typography.metadata.numbers)`, and keep `.monospacedDigit()` so figures don't shift as they change. When a line is mostly a figure, such as "285.9 GB used of 494.4 GB", the whole line takes `.numbers`. Paths and commands take `.monospaced()`, the system monospaced font at the style's size.
+Sizes, units and percentages are set in SF Rounded: add `.numbers` to the style, as in `.font(AppStyle.Typography.metadata.numbers)`, and keep `.monospacedDigit()` so figures don't shift as they change. When a line is mostly a figure, such as "285.9 GB used of 494.4 GB", the whole line takes `.numbers`. A sentence with a figure in it, such as "Freed 4.2 GB. It's still in its folder.", uses `Text(figures:style:)`, which sets each figure and its unit in SF Rounded and the words in Onest. The design lint fails a `Text` that shows `formatBytes(...)` or `formatStorageBytes(...)` without either. It can't see a size built into a string first, so check those by hand. Paths and commands take `.monospaced()`, the system monospaced font at the style's size.
 
 ## Shape and spacing
 

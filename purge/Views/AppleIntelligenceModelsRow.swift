@@ -35,8 +35,7 @@ struct OverviewAppleIntelligenceRow: View {
                         .font(AppStyle.Typography.headline)
                     infoButton
                 }
-                Text(detail)
-                    .font(AppStyle.Typography.callout)
+                Text(figures: detail, style: AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     // A failure gets a second line: its reason is the one thing
                     // the row must not cut off (#343).
@@ -336,8 +335,7 @@ struct OverviewAppleIntelligenceConfirmation: View {
                 Text("Remove the Apple Intelligence models?")
                     .font(AppStyle.Typography.sectionTitle)
                     .foregroundStyle(AppColors.textPrimary)
-                Text(sizeLine)
-                    .font(AppStyle.Typography.callout)
+                Text(figures: sizeLine, style: AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
