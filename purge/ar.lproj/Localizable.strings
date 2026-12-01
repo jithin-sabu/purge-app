@@ -549,7 +549,7 @@
 "Large Files and the uninstaller are ready. Nothing big was hiding in the locked folders." = "الملفات الكبيرة وأداة إلغاء التثبيت جاهزتان. لم يكن هناك شيء كبير مخفي في المجلدات المقفلة.";
 "Large Files and the uninstaller are ready. Purge is still checking your projects, so more may turn up." = "الملفات الكبيرة وأداة إلغاء التثبيت جاهزتان. لا يزال Purge يفحص مشاريعك، لذا قد يظهر المزيد.";
 "What you pick yourself can include your own files and apps that need an admin password." = "قد يشمل ما تختاره بنفسك ملفاتك الشخصية وتطبيقات تتطلب كلمة سر المسؤول.";
-"Large files, AI models, apps and their leftovers, and command-line tools" = "الملفات الكبيرة ونماذج الذكاء الاصطناعي والتطبيقات وبقاياها وأدوات سطر الأوامر";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "الملفات الكبيرة والتطبيقات وأدوات سطر الأوامر. ما يزيله مدير الحزم يُحذف نهائيًا";
 "Files and apps you pick" = "الملفات والتطبيقات التي تختارها";
 "Large Files needs a look inside your folders" = "تحتاج الملفات الكبيرة إلى الاطلاع على محتوى مجلداتك";
 "Large files not scanned yet" = "لم تُفحص الملفات الكبيرة بعد";
@@ -1223,7 +1223,8 @@
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "يحتوي هذا المجلد على نصوص برمجية أُضيفت لـ %@، وقد تكون من كتابتك. افحصه قبل إزالته.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "يحفظ Time Machine لقطة كل ساعة لتتمكن من استعادة الملفات دون قرص النسخ الاحتياطي. تُبقي اللقطات القديمة الملفات المحذوفة موجودة وتُحسب ضمن بيانات النظام. يحتفظ «إزالة» بأحدث لقطة وباللقطة الخاصة بآخر نسخة احتياطية، والتي قد يظل Time Machine بحاجة إليها.";
 "Time Machine snapshots" = "لقطات Time Machine";
-"Time Machine snapshots, Apple Intelligence models, and simulators" = "لقطات Time Machine ونماذج Apple Intelligence وأجهزة المحاكاة";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "لقطات Time Machine ونماذج Apple Intelligence وأجهزة المحاكاة ومكوّنات Xcode";
+"Permanent deletion" = "حذف نهائي";
 "To remove Purge, drag it from the Applications folder to the Trash." = "لإزالة Purge، اسحبه من مجلد التطبيقات إلى سلة المهملات.";
 "Today" = "اليوم";
 "Tomorrow" = "غدًا";

@@ -549,7 +549,7 @@
 "Large Files and the uninstaller are ready. Nothing big was hiding in the locked folders." = "«Большие файлы» и удаление приложений готовы. В закрытых папках ничего крупного не пряталось.";
 "Large Files and the uninstaller are ready. Purge is still checking your projects, so more may turn up." = "Большие файлы и программа удаления готовы. Purge всё ещё проверяет ваши проекты, поэтому может найтись больше.";
 "What you pick yourself can include your own files and apps that need an admin password." = "То, что вы выбираете сами, может включать ваши собственные файлы и приложения, для которых нужен пароль администратора.";
-"Large files, AI models, apps and their leftovers, and command-line tools" = "Большие файлы, модели ИИ, приложения с их остатками и инструменты командной строки";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "Большие файлы, приложения и инструменты командной строки. Менеджеры пакетов удаляют навсегда";
 "Files and apps you pick" = "Файлы и приложения, которые вы выбираете";
 "Large Files needs a look inside your folders" = "«Большим файлам» нужно заглянуть внутрь ваших папок";
 "Large files not scanned yet" = "Большие файлы ещё не сканировались";
@@ -1226,7 +1226,8 @@
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "В этой папке лежат скрипты, добавленные для %@. Возможно, вы написали их сами. Проверьте её перед удалением.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine сохраняет снимок каждый час, чтобы вы могли вернуть файлы без резервного диска. Старые снимки хранят удалённые файлы и учитываются как системные данные. «Удалить» оставит самый новый снимок и снимок последней резервной копии — они могут понадобиться Time Machine.";
 "Time Machine snapshots" = "Снимки Time Machine";
-"Time Machine snapshots, Apple Intelligence models, and simulators" = "Снимки Time Machine, модели Apple Intelligence и симуляторы";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Снимки Time Machine, модели Apple Intelligence, симуляторы и компоненты Xcode";
+"Permanent deletion" = "Удаление навсегда";
 "To remove Purge, drag it from the Applications folder to the Trash." = "Чтобы удалить Purge, перетащите его из папки «Программы» в Корзину.";
 "Today" = "Сегодня";
 "Tomorrow" = "Завтра";

@@ -221,7 +221,7 @@
 "From the last scan. Purge is checking it again." = "Son taramadan. Purge yeniden denetliyor.";
 "Keeping %lld, moving %@ to Trash" = "%lld tane korunuyor, %@ Çöp Sepeti'ne taşınıyor";
 "What you pick yourself can include your own files and apps that need an admin password." = "Kendi seçtikleriniz, kendi dosyalarınızı ve yönetici parolası gerektiren uygulamaları içerebilir.";
-"Large files, AI models, apps and their leftovers, and command-line tools" = "Büyük dosyalar, yapay zekâ modelleri, uygulamalar ve artıkları ile komut satırı araçları";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "Büyük dosyalar, uygulamalar ve komut satırı araçları. Paket yöneticileri kalıcı olarak kaldırır";
 "Files and apps you pick" = "Seçtiğiniz dosyalar ve uygulamalar";
 "Last scan found %lld files, %@, %@" = "Son tarama %lld dosya buldu, %@, %@";
 "Last scan found 1 file, %@, %@" = "Son tarama 1 dosya buldu, %@, %@";
@@ -672,7 +672,8 @@
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Bu işlem bu Mac'teki tüm kayıtlı temizlik kayıtlarını siler. Geri alınamaz.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine, yedekleme diskiniz olmadan dosyaları geri alabilmeniz için her saat bir anlık görüntü kaydeder. Eskileri silinmiş dosyaları ortada tutar ve Sistem Verileri olarak sayılır. Kaldır, en yenisini ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir.";
 "Time Machine snapshots" = "Time Machine anlık görüntüleri";
-"Time Machine snapshots, Apple Intelligence models, and simulators" = "Time Machine anlık görüntüleri, Apple Intelligence modelleri ve simülatörler";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Time Machine anlık görüntüleri, Apple Intelligence modelleri, simülatörler ve Xcode bileşenleri";
+"Permanent deletion" = "Kalıcı silme";
 "Today" = "Bugün";
 "Tomorrow" = "Yarın";
 "Trash" = "Çöp Sepeti";

@@ -42,17 +42,19 @@ enum SafetyAllowlistSummary {
             Category(
                 id: "deleted-permanently",
                 icon: "trash.slash",
-                title: String(localized: "Deleted permanently"),
-                description: String(localized: "Time Machine snapshots, Apple Intelligence models, and simulators")
+                title: String(localized: "Permanent deletion"),
+                description: String(localized: "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components")
             ),
             // Removed only after the user picks and confirms them, through their
             // own gates in FileDeleter.deleteUserSelectedFiles and the package
             // manager runner. Never part of Clean Safe Items or scheduled cleans.
+            // A package manager's uninstall, Homebrew casks included, skips the
+            // Trash, so the line says so.
             Category(
                 id: "user-picked",
                 icon: "hand.tap",
                 title: String(localized: "Files and apps you pick"),
-                description: String(localized: "Large files, AI models, apps and their leftovers, and command-line tools")
+                description: String(localized: "Large files, apps, and command-line tools. Package manager removals are permanent")
             )
         ]
     }

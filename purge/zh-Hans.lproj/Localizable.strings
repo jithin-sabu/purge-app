@@ -170,7 +170,7 @@
 "Checking the places that were locked." = "正在检查之前无法访问的位置。";
 "Checking..." = "正在检查…";
 "Choose a light or dark look, or match your system setting." = "选择浅色、深色外观，或跟随系统设置。";
-"Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile" = "Safari、Firefox，以及 Chrome、Edge、Brave、Arc 或 Vivaldi 的每个配置";
+"Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile" = "Safari、Firefox，以及 Chrome、Edge、Brave、Arc 或 Vivaldi 的每个用户配置";
 "Clean" = "清理";
 "Clean Safe Files" = "清理安全文件";
 "Clean Safe Items" = "清理安全项目";
@@ -221,7 +221,7 @@
 "From the last scan. Purge is checking it again." = "来自上次扫描。Purge 正在重新检查。";
 "Keeping %lld, moving %@ to Trash" = "保留 %lld 项，将 %@ 移到废纸篓";
 "What you pick yourself can include your own files and apps that need an admin password." = "你自己选择的内容可能包括你自己的文件，以及需要管理员密码才能移除的应用。";
-"Large files, AI models, apps and their leftovers, and command-line tools" = "大文件、AI 模型、应用及其残留文件，以及命令行工具";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "大文件、应用和命令行工具。通过软件包管理器移除的内容会被永久删除";
 "Files and apps you pick" = "你选择的文件和应用";
 "Last scan found %lld files, %@, %@" = "上次扫描找到 %lld 个文件，%@，%@";
 "Last scan found 1 file, %@, %@" = "上次扫描找到 1 个文件，%@，%@";
@@ -673,7 +673,8 @@
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "这会移除本机保存的所有清理记录，且无法撤销。";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新快照，以及上次备份时的快照，因为时间机器可能仍需要它们。";
 "Time Machine snapshots" = "时间机器快照";
-"Time Machine snapshots, Apple Intelligence models, and simulators" = "时间机器快照、Apple 智能模型和模拟器";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "时间机器快照、Apple 智能模型、模拟器和 Xcode 组件";
+"Permanent deletion" = "永久删除";
 "Today" = "今天";
 "Tomorrow" = "明天";
 "Trash" = "废纸篓";
