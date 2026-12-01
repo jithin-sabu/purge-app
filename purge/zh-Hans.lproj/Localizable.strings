@@ -1656,3 +1656,4 @@
 "Xcode build folder" = "Xcode 构建文件夹";
 "Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "每个工作树会连同它在仓库 .git 文件夹中的记录一起移到废纸篓，Git 就不再记得它。要恢复，请把两者都放回原处。";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git 仍列出此工作树。请在其仓库中运行 git worktree prune 将其移除。";
+"Back to Cleaning history" = "返回清理历史记录";

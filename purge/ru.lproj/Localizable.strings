@@ -1615,3 +1615,4 @@
 "Xcode build folder" = "Папка сборки Xcode";
 "Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "Каждое рабочее дерево отправляется в Корзину вместе со своей записью в папке .git репозитория, и Git о нём забывает. Чтобы вернуть его, восстановите оба объекта.";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git всё ещё показывает это рабочее дерево. Выполните git worktree prune в его репозитории, чтобы убрать его.";
+"Back to Cleaning history" = "Назад к истории очистки";

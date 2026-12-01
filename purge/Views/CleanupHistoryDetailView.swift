@@ -1,71 +1,45 @@
 import SwiftUI
 
+/// A clean's items, shown inside the Cleaning history sheet in place of the list
+/// (#507). The sheet draws the title, the way back and Done.
 struct CleanupHistoryDetailView: View {
-    @Environment(\.dismiss) private var dismiss
-
     let entry: CleanupHistoryEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sheetHeader
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-                    summarySection
-                    switch entry.kind {
-                    case .appleIntelligenceModels?:
-                        itemsSection(String(localized: "Released"), items: entry.deletedItems)
-                    case .iCloudDownloadsRemoved?:
-                        // Not "Moved to Trash": the files are where they were, as
-                        // cloud placeholders, and the Trash has nothing of them (#106).
-                        itemsSection(String(localized: "Removed from this Mac, still in iCloud Drive"), items: entry.deletedItems)
-                    case nil:
-                        // Simulators and runtimes never reach the Trash, so they get
-                        // their own list instead of sitting under "Moved to Trash" (#170).
-                        let permanent = entry.permanentlyDeletedItems
-                        let trashed = entry.trashedItems
-                        if !permanent.isEmpty {
-                            itemsSection(String(localized: "Deleted permanently"), items: permanent)
-                        }
-                        // A clean where everything failed lists only what failed,
-                        // not an empty "Moved to Trash" card (#303).
-                        if !trashed.isEmpty || (permanent.isEmpty && entry.failedItems.isEmpty) {
-                            itemsSection(String(localized: "Moved to Trash"), items: trashed)
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
+                summarySection
+                switch entry.kind {
+                case .appleIntelligenceModels?:
+                    itemsSection(String(localized: "Released"), items: entry.deletedItems)
+                case .iCloudDownloadsRemoved?:
+                    // Not "Moved to Trash": the files are where they were, as
+                    // cloud placeholders, and the Trash has nothing of them (#106).
+                    itemsSection(String(localized: "Removed from this Mac, still in iCloud Drive"), items: entry.deletedItems)
+                case nil:
+                    // Simulators and runtimes never reach the Trash, so they get
+                    // their own list instead of sitting under "Moved to Trash" (#170).
+                    let permanent = entry.permanentlyDeletedItems
+                    let trashed = entry.trashedItems
+                    if !permanent.isEmpty {
+                        itemsSection(String(localized: "Deleted permanently"), items: permanent)
                     }
-                    if !entry.failedItems.isEmpty {
-                        failedSection
-                    }
-                    if !entry.skippedItems.isEmpty {
-                        skippedSection
+                    // A clean where everything failed lists only what failed,
+                    // not an empty "Moved to Trash" card (#303).
+                    if !trashed.isEmpty || (permanent.isEmpty && entry.failedItems.isEmpty) {
+                        itemsSection(String(localized: "Moved to Trash"), items: trashed)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, AppDetailPageLayout.horizontalInset)
-                .padding(.top, AppStyle.Spacing.medium)
-                .padding(.bottom, AppDetailPageLayout.verticalPadding)
+                if !entry.failedItems.isEmpty {
+                    failedSection
+                }
+                if !entry.skippedItems.isEmpty {
+                    skippedSection
+                }
             }
-            .scrollContentBackground(.hidden)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(AppColors.surfaceBase)
-        .frame(minWidth: 480, minHeight: 320, maxHeight: 560)
-    }
-
-    private var sheetHeader: some View {
-        HStack(alignment: .center, spacing: AppStyle.Spacing.small) {
-            Text(CleanupHistorySummaryRow.title(for: entry))
-                .font(AppStyle.Typography.headline)
-
-            Spacer(minLength: AppStyle.Spacing.small)
-
-            Button("Done") {
-                dismiss()
-            }
-            .keyboardShortcut(.cancelAction)
-        }
-        .padding(.horizontal, AppDetailPageLayout.horizontalInset)
-        .padding(.top, AppStyle.Spacing.large)
-        .padding(.bottom, AppStyle.Spacing.small)
+        .scrollContentBackground(.hidden)
     }
 
     private var summarySection: some View {

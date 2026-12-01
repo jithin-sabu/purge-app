@@ -1590,3 +1590,4 @@
 "Xcode build folder" = "مجلد بناء Xcode";
 "Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "يُنقل كل مسار عمل إلى سلة المهملات مع سجله في مجلد ‎.git الخاص بالمستودع، فينساه Git. لاستعادته، أعد الاثنين معًا.";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "لا يزال Git يُدرج مسار العمل هذا. شغّل git worktree prune في مستودعه لإزالته.";
+"Back to Cleaning history" = "العودة إلى سجل التنظيف";
