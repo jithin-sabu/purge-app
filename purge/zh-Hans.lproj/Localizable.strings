@@ -771,7 +771,7 @@
 "delete junk" = "删除垃圾文件";
 "disk full" = "磁盘已满";
 "disk space" = "磁盘空间";
-"done in " = "耗时 ";
+"done in %@" = "耗时 %@";
 "empty caches" = "清空缓存";
 "find junk" = "查找垃圾文件";
 "free space" = "释放空间";

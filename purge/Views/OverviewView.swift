@@ -243,14 +243,19 @@ struct OverviewView: View {
 
     @ViewBuilder
     private func footnotes(now: Date) -> some View {
-        let lines = footnoteLines(now: now)
-        if !lines.isEmpty {
+        let trashNote = trashNote
+        let scheduleNote = scheduleNote(now: now)
+        if trashNote != nil || scheduleNote != nil {
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
-                ForEach(lines, id: \.self) { line in
-                    Text(line)
+                // The Trash size is SF Rounded; the clock time is not a size (#504).
+                if let trashNote {
+                    Text(figures: trashNote, style: AppStyle.Typography.metadata)
+                }
+                if let scheduleNote {
+                    Text(scheduleNote)
+                        .font(AppStyle.Typography.metadata)
                 }
             }
-            .font(AppStyle.Typography.metadata)
             .foregroundStyle(AppColors.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -258,23 +263,20 @@ struct OverviewView: View {
 
     static let trashNoteThresholdBytes: Int64 = 1_000_000_000
 
-    private func footnoteLines(now: Date) -> [String] {
-        var lines: [String] = []
-        // Trash is plural (iCloud Drive keeps its own), and emptying it is the user's
-        // call in Finder, so this only says where the space is. Below a gigabyte,
-        // emptying it would not change anything the page shows.
-        if trashStore.access == .readable, trashStore.trashBytes >= Self.trashNoteThresholdBytes {
-            lines.append(
-                String(localized: "\(formatBytes(trashStore.trashBytes)) of the used space is already in the Trash, including iCloud Drive. Emptying it in Finder frees it.")
-            )
-        }
-        if schedule.isEnabled {
-            let next = ScheduledCleaningRegistrar.shared.nextCleanDate(referenceDate: now)
-            let day = relativeDateText(for: next, referenceDate: now)
-            let time = next.formatted(date: .omitted, time: .shortened)
-            lines.append(String(localized: "Next scheduled clean: \(day) at \(time)"))
-        }
-        return lines
+    /// Trash is plural (iCloud Drive keeps its own), and emptying it is the user's
+    /// call in Finder, so this only says where the space is. Below a gigabyte,
+    /// emptying it would not change anything the page shows.
+    private var trashNote: String? {
+        guard trashStore.access == .readable, trashStore.trashBytes >= Self.trashNoteThresholdBytes else { return nil }
+        return String(localized: "\(formatBytes(trashStore.trashBytes)) of the used space is already in the Trash, including iCloud Drive. Emptying it in Finder frees it.")
+    }
+
+    private func scheduleNote(now: Date) -> String? {
+        guard schedule.isEnabled else { return nil }
+        let next = ScheduledCleaningRegistrar.shared.nextCleanDate(referenceDate: now)
+        let day = relativeDateText(for: next, referenceDate: now)
+        let time = next.formatted(date: .omitted, time: .shortened)
+        return String(localized: "Next scheduled clean: \(day) at \(time)")
     }
 }
 

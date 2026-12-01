@@ -120,8 +120,7 @@ struct ScanStatusPlaceholder: View {
                 .foregroundStyle(AppColors.textSecondary)
                 .multilineTextAlignment(.center)
             if let lastScanLine {
-                Text(lastScanLine)
-                    .font(AppStyle.Typography.callout)
+                Text(figures: lastScanLine, style: AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .multilineTextAlignment(.center)
             }

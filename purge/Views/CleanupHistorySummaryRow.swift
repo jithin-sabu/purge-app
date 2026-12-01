@@ -18,14 +18,14 @@ struct CleanupHistorySummaryRow: View {
             Spacer(minLength: AppStyle.Spacing.small)
 
             VStack(alignment: .trailing, spacing: AppStyle.Spacing.xxxSmall) {
-                Text(primaryFigure)
-                    .font(AppStyle.Typography.rowTitle)
+                // Sizes are SF Rounded; "Not measured" and the words around a
+                // figure stay in Onest (#504).
+                Text(figures: primaryFigure, style: AppStyle.Typography.rowTitle)
                     .foregroundStyle(AppColors.textPrimary)
 
                 // Should a translation still wrap, its lines line up on the
                 // trailing edge with the figure (#506).
-                Text(styledDetail)
-                    .font(scheduleStatusTertiaryFont)
+                styledDetail
                     .foregroundStyle(AppColors.textTertiary)
                     .multilineTextAlignment(.trailing)
             }
@@ -88,14 +88,17 @@ struct CleanupHistorySummaryRow: View {
         return failed == 0 ? nil : String(localized: "\(failed) not removed")
     }
 
-    /// The detail with what failed in the Check First colour, so it stands out
-    /// from the count beside it.
-    private var styledDetail: AttributedString {
-        var styled = AttributedString(detailText)
-        if let failures = failureCount, let range = styled.range(of: failures) {
-            styled[range].foregroundColor = AppColors.statusCheckText
+    /// The detail with its counts in SF Rounded (#504), and what failed in the
+    /// Check First colour so it stands out from the count beside it.
+    private var styledDetail: Text {
+        let detail = detailText
+        let style = scheduleStatusTertiaryFont
+        guard let failures = failureCount, let range = detail.range(of: failures) else {
+            return Text(figures: detail, style: style)
         }
-        return styled
+        return Text(figures: String(detail[..<range.lowerBound]), style: style)
+            + Text(figures: failures, style: style).foregroundColor(AppColors.statusCheckText)
+            + Text(figures: String(detail[range.upperBound...]), style: style)
     }
 
     static let historyDateFormatter: DateFormatter = {

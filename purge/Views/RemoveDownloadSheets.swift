@@ -152,8 +152,7 @@ struct RemoveDownloadResultSheet: View {
                     .font(AppStyle.Typography.pageTitle)
                     .foregroundStyle(AppColors.textPrimary)
 
-                Text(explanation)
-                    .font(AppStyle.Typography.callout)
+                Text(figures: explanation, style: AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
