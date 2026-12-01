@@ -144,4 +144,72 @@ struct DeletionConfirmationWordingTests {
 
         #expect(points.isEmpty)
     }
+
+    /// Two locations of one grouped cache row share a title. The note names it
+    /// once, so it takes the singular wording (#508 review).
+    @Test func aRepeatedNameTakesTheSingular() throws {
+        let picks = try [candidate(try unusedPath("Library/Caches"), title: "Chrome"), candidate(try unusedPath("Library/Caches"), title: "Chrome")]
+
+        let points = DeletionConfirmSheet.cautionPoints(trash: picks)
+
+        #expect(points.map(\.sentence) == ["Chrome may hold something you'd miss. If you're unsure, cancel and untick it."])
+    }
+
+    /// Return confirms only a plain clean: never with a permanent pick, and not
+    /// with a pick that has changes not committed to git or no lockfile, which
+    /// took a second click in an alert before (#508).
+    @Test func returnConfirmsOnlyAPlainClean() throws {
+        let plain = candidate(try unusedPath("Library/Caches"), level: .safe, gitStatus: .clean)
+        let dirty = candidate(try unusedPath("Developer"), level: .safe, gitStatus: .dirty)
+        let noLockfile = candidate(try unusedPath("Developer"), level: .safe, reinstallSafety: .missingLockfile, gitStatus: .clean)
+        let device = candidate(try unusedDevicePath())
+
+        #expect(DeletionConfirmSheet.returnConfirms(permanent: [], trash: [plain]))
+        #expect(!DeletionConfirmSheet.returnConfirms(permanent: [device], trash: [plain]))
+        #expect(!DeletionConfirmSheet.returnConfirms(permanent: [], trash: [plain, dirty]))
+        #expect(!DeletionConfirmSheet.returnConfirms(permanent: [], trash: [noLockfile]))
+    }
+
+    /// A package manager deletes permanently, so Return doesn't confirm that sheet.
+    @Test func returnDoesNotConfirmAPackageManagerRemoval() {
+        let folder = home.appendingPathComponent(".local/share/PurgeConfirmWordingTests-\(UUID().uuidString)", isDirectory: true)
+        let managed = PackageManagerTool(
+            manager: .npm, name: "eslint", locations: [folder], context: nil,
+            executable: URL(fileURLWithPath: "/opt/homebrew/bin/npm"), arguments: ["uninstall", "-g", "eslint"], environment: [:]
+        )
+
+        #expect(CommandLineToolReviewSheet.returnConfirms(for: CommandLineToolRemovalPlan(tools: [], managed: [])))
+        #expect(!CommandLineToolReviewSheet.returnConfirms(for: CommandLineToolRemovalPlan(tools: [], managed: [managed])))
+    }
+
+    /// A cache row keeps the worst git answer of its locations, but each sheet
+    /// candidate reads its own location's answer, so a clean location under a
+    /// dirty row gets no git note and names no project (#508 review).
+    @Test func eachCacheLocationKeepsItsOwnGitStatus() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        let root = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
+            .appendingPathComponent("Library/Caches/com.purge.test.gitlocations-\(UUID().uuidString).ShipIt", isDirectory: true)
+        let dirty = root.appendingPathComponent("Dirty", isDirectory: true)
+        let clean = root.appendingPathComponent("Clean", isDirectory: true)
+        let locations = [dirty, clean].map {
+            CacheLocation(path: $0, sizeBytes: 1_000, lastModified: .distantPast, folderName: root.lastPathComponent)
+        }
+        store.cacheItems = [CacheItem(
+            definitionKey: root.lastPathComponent, locations: locations, appName: "Test",
+            safetyInfo: SafetyInfo(level: .safe, headline: "Test", explanation: "", recoverySteps: "", reinstallCommand: nil),
+            gitStatus: .clean
+        )]
+        scans.gitAnswers[dirty.standardizedFileURL.path] = .dirty
+        scans.gitAnswers[clean.standardizedFileURL.path] = .clean
+
+        _ = await store.rescanBeforeSafeCleanup()
+        let item = try #require(store.cacheItems.first)
+        let byPath = Dictionary(uniqueKeysWithValues: store.cacheDeletionCandidates(item).map { ($0.path.standardizedFileURL.path, $0.gitStatus) })
+
+        #expect(item.gitStatus == .dirty)
+        #expect(byPath[dirty.standardizedFileURL.path] == .dirty)
+        #expect(byPath[clean.standardizedFileURL.path] == .clean)
+    }
 }

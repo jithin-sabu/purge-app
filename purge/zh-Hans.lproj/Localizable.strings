@@ -1650,7 +1650,7 @@
 "Purge quits %@ first." = "Purge 会先退出 %@。";
 "Remove with Homebrew deletes %@ permanently" = "“通过 Homebrew 移除”会永久删除 %@";
 "Removed snapshots can't be put back" = "快照删除后无法恢复";
-"The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead." = "这些副本内容完全相同，保留其中一份即可。Purge 会保留普通文件夹中使用原始名称的那份，其余移到废纸篓。你也可以点按另一份来保留。";
+"The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead." = "这些副本内容完全相同，保留其中一份即可。Purge 会选一份保留，优先选择普通文件夹中使用原始名称的那份，其余移到废纸篓。你也可以点按另一份来保留。";
 "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "管理器会按自己的检查运行它自己的卸载流程，不会有任何内容移到废纸篓。";
 "Their package managers delete %@ permanently" = "各自的软件包管理器会永久删除 %@";
 "These are your own files. You can put them back if you change your mind." = "这些是你的个人文件。改变主意时可以恢复。";

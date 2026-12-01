@@ -298,6 +298,11 @@ struct CommandLineToolReviewSheet: View {
         }
     }
 
+    /// No Return when a package manager deletes anything permanently (#508).
+    static func returnConfirms(for plan: CommandLineToolRemovalPlan) -> Bool {
+        plan.managed.isEmpty
+    }
+
     /// The permanent note's lead when a package manager removes anything (#508),
     /// naming the tools and, when there is only one, the manager.
     static func permanentLead(for plan: CommandLineToolRemovalPlan) -> String? {
@@ -500,8 +505,7 @@ struct CommandLineToolReviewSheet: View {
                     )
                 }
                 .buttonStyle(.purge(.destructive))
-                // No Return when a package manager deletes anything permanently (#508).
-                .keyboardShortcut(plan.managed.isEmpty ? .defaultAction : nil)
+                .keyboardShortcut(Self.returnConfirms(for: plan) ? .defaultAction : nil)
                 .disabled(isBusy)
             case .working:
                 Text("Removing…")

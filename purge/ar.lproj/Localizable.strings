@@ -1584,7 +1584,7 @@
 "Purge quits %@ first." = "يُنهي Purge التطبيق %@ أولًا.";
 "Remove with Homebrew deletes %@ permanently" = "يحذف خيار «إزالة باستخدام Homebrew» %@ نهائيًا";
 "Removed snapshots can't be put back" = "لا يمكن استعادة اللقطات بعد إزالتها";
-"The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead." = "النسخ متطابقة، لذا فالإبقاء على واحدة منها آمن. يُبقي Purge النسخة الموجودة في مجلد فعلي وتحمل الاسم الأصلي، وينقل البقية إلى سلة المهملات. انقر على نسخة للإبقاء عليها بدلًا من ذلك.";
+"The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead." = "النسخ متطابقة، لذا فالإبقاء على واحدة منها آمن. يختار Purge نسخة للإبقاء عليها، ويفضّل النسخة الموجودة في مجلد فعلي وتحمل الاسم الأصلي، وينقل البقية إلى سلة المهملات. انقر على نسخة للإبقاء عليها بدلًا من ذلك.";
 "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "يشغّل المدير أداة إلغاء التثبيت الخاصة به، بعمليات التحقق الخاصة به. لا يُنقل شيء إلى سلة المهملات.";
 "Their package managers delete %@ permanently" = "تحذف مديرات الحزم الخاصة بها %@ نهائيًا";
 "These are your own files. You can put them back if you change your mind." = "هذه ملفاتك الخاصة. يمكنك إعادتها إذا غيّرت رأيك.";

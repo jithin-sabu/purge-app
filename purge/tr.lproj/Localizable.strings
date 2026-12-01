@@ -1650,7 +1650,7 @@
 "Purge quits %@ first." = "Purge önce %@ uygulamasından çıkar.";
 "Remove with Homebrew deletes %@ permanently" = "Homebrew ile Kaldır şunu kalıcı olarak siler: %@";
 "Removed snapshots can't be put back" = "Kaldırılan anlık görüntüler geri konamaz";
-"The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead." = "Kopyalar birebir aynı olduğundan birini saklamak güvenlidir. Purge gerçek bir klasördeki ve özgün adı taşıyan kopyayı saklar, geri kalanları Çöp Sepeti'ne taşır. Onun yerine saklamak için bir kopyaya tıklayın.";
+"The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead." = "Kopyalar birebir aynı olduğundan birini saklamak güvenlidir. Purge saklanacak birini seçer, gerçek bir klasördeki ve özgün adı taşıyan kopyayı tercih eder, geri kalanları Çöp Sepeti'ne taşır. Onun yerine saklamak için bir kopyaya tıklayın.";
 "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "Yönetici kendi kaldırma işlemini kendi denetimleriyle çalıştırır. Çöp Sepeti'ne hiçbir şey gitmez.";
 "Their package managers delete %@ permanently" = "Paket yöneticileri şunları kalıcı olarak siler: %@";
 "These are your own files. You can put them back if you change your mind." = "Bunlar sizin kendi dosyalarınız. Fikrinizi değiştirirseniz geri koyabilirsiniz.";

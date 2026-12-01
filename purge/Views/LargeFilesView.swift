@@ -1603,7 +1603,7 @@ struct LargeFileDeletionConfirmSheet: View {
             ))
         }
         if let iCloudWarning {
-            let synced = sortedFiles.filter(\.syncsWithICloud).map(\.displayName)
+            let synced = RemovalNoteNames.unique(sortedFiles.filter(\.syncsWithICloud).map(\.displayName))
             points.append(RemovalNotePoint(
                 names: RemovalNoteNames.list(synced),
                 outcome: synced.count == 1
@@ -1689,7 +1689,7 @@ struct DuplicateCleanupSheet: View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
             RemovalSheetHeader(
                 title: String(localized: "Delete extra copies"),
-                intro: String(localized: "The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead.")
+                intro: String(localized: "The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead.")
             )
 
             if let iCloudWarning {

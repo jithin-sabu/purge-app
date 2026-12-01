@@ -72,7 +72,7 @@ struct DeletionConfirmSheet: View {
     /// Xcode components Xcode can download again. Always rows, even with one
     /// point, under the "Deleted permanently" heading.
     static func permanentPoints(_ permanent: [PurgeStore.DeletionCandidate]) -> [RemovalNotePoint] {
-        let components = permanent.filter { $0.xcodeComponent != nil }.map(\.title)
+        let components = RemovalNoteNames.unique(permanent.filter { $0.xcodeComponent != nil }.map(\.title))
         let others = permanent.filter { $0.xcodeComponent == nil }.map(\.title)
         var points: [RemovalNotePoint] = []
         if !others.isEmpty {
@@ -98,7 +98,7 @@ struct DeletionConfirmSheet: View {
         includesCheckFirst: Bool = true
     ) -> [RemovalNotePoint] {
         var points: [RemovalNotePoint] = []
-        let checkFirst = trash.filter { $0.safetyInfo.level == .medium }.map(\.title)
+        let checkFirst = RemovalNoteNames.unique(trash.filter { $0.safetyInfo.level == .medium }.map(\.title))
         if includesCheckFirst, !checkFirst.isEmpty {
             let names = RemovalNoteNames.list(checkFirst)
             points.append(checkFirst.count == 1
@@ -355,12 +355,20 @@ struct DeletionConfirmSheet: View {
         return notes
     }
 
+    /// Return confirms only a plain clean. Not when anything is deleted
+    /// permanently (#508), and not when a pick has changes not committed to git
+    /// or no lockfile: those took a second click in an alert before, so they
+    /// keep a deliberate click on the button (#508 review).
+    static func returnConfirms(permanent: [PurgeStore.DeletionCandidate], trash: [PurgeStore.DeletionCandidate]) -> Bool {
+        permanent.isEmpty && !trash.contains { $0.needsUncommittedGitFriction || $0.needsReinstallFriction }
+    }
+
     private func footer(primaryTitle: String) -> some View {
         RemovalSheetFooter(
             sizeLine: sizeLine,
             confirmTitle: primaryTitle,
             itemCount: candidates.count,
-            returnConfirms: permanentCandidates.isEmpty,
+            returnConfirms: Self.returnConfirms(permanent: permanentCandidates, trash: trashCandidates),
             onCancel: onCancel,
             onConfirm: onConfirm
         )

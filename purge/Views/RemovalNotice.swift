@@ -48,7 +48,9 @@ struct RemovalNotice<Accessory: View>: View {
 
                 if !points.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(points.enumerated()), id: \.element) { index, point in
+                        // By position: two points can read the same, such as two
+                        // duplicate sets whose first files share a name.
+                        ForEach(Array(points.enumerated()), id: \.offset) { index, point in
                             if index > 0 {
                                 Rectangle()
                                     .fill(Self.divider(for: tone))
@@ -258,8 +260,14 @@ struct RemovalSheetHeader: View {
 enum RemovalNoteNames {
     static let shown = 2
 
+    /// Names in order, each once. Choose singular or plural wording from this
+    /// count, not from the items: a grouped row gives several with one name.
+    static func unique(_ names: [String]) -> [String] {
+        names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+
     static func list(_ names: [String]) -> String {
-        let unique = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let unique = unique(names)
         guard unique.count > shown else { return ListFormatter.localizedString(byJoining: unique) }
         let first = unique[0]
         let second = unique[1]

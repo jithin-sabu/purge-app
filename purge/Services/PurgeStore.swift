@@ -452,6 +452,11 @@ final class PurgeStore: ObservableObject {
     @Published var commandLineToolSelectedIDs: Set<String> = []
     /// The ticked tools, both kinds, from review to done. Drives one sheet.
     @Published var commandLineToolRemovalPlan: CommandLineToolRemovalPlan?
+    /// Each cache location's own git answer, by standardized path. A cache row
+    /// keeps the worst of its locations for Clean Safe Items, but the confirm
+    /// sheet names the project per location, so a clean location under a dirty
+    /// row must not read dirty there (#508 review). Written with `cacheItems`.
+    private var cacheLocationGitStatus: [String: GitWorktreeStatus] = [:]
     /// Best-effort git status keyed by standardized tool path (`URL.path`).
     @Published private(set) var devToolRepoStatusByPath: [String: GitWorktreeStatus] = [:] {
         didSet { invalidateSafeCleanupSummary() }
@@ -1295,7 +1300,7 @@ final class PurgeStore: ObservableObject {
 
     var deletionCandidates: [DeletionCandidate] {
         let caches = cacheItems.filter { scanSelection.cacheIDs.contains($0.id) }
-            .flatMap { DeletionCandidate.deletionCandidates(forCache: $0) }
+            .flatMap(cacheDeletionCandidates)
 
         let tools = devTools.filter { scanSelection.devToolIDs.contains($0.id) }.filter(\.isDetected)
             .flatMap { tool in tool.paths.map { devToolDeletionCandidate(tool, path: $0) } }
@@ -1312,6 +1317,19 @@ final class PurgeStore: ObservableObject {
 
         let unique = Dictionary(grouping: caches + tools + sims + runtimes + components + artifacts, by: { $0.path }).compactMap { $0.value.first }
         return unique.sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    /// A cache row's candidates, one per location, each with that location's own
+    /// git answer when the check gave one. The row's worst-of status stays the
+    /// fallback.
+    func cacheDeletionCandidates(_ item: CacheItem) -> [DeletionCandidate] {
+        DeletionCandidate.deletionCandidates(forCache: item).map { candidate in
+            var candidate = candidate
+            if let own = cacheLocationGitStatus[candidate.path.standardizedFileURL.path] {
+                candidate.gitStatus = own
+            }
+            return candidate
+        }
     }
 
     var deletionCandidatesForSheet: [DeletionCandidate] {
@@ -1346,7 +1364,7 @@ final class PurgeStore: ObservableObject {
         switch target {
         case .cache(let id):
             guard let item = cacheItems.first(where: { $0.id == id }) else { return false }
-            candidates = DeletionCandidate.deletionCandidates(forCache: item)
+            candidates = cacheDeletionCandidates(item)
         case .devTool(let id):
             guard let tool = devTools.first(where: { $0.id == id }), tool.isDetected else { return false }
             candidates = tool.paths.map { devToolDeletionCandidate(tool, path: $0) }
@@ -6062,6 +6080,7 @@ final class PurgeStore: ObservableObject {
         guard scanGeneration == generation, !Task.isCancelled else { return }
 
         var updated = cacheItems
+        var locationStatuses: [String: GitWorktreeStatus] = [:]
         for index in updated.indices {
             var reinstall = ReinstallSafetyStatus.notApplicable
             var git = GitWorktreeStatus.clean
@@ -6069,11 +6088,14 @@ final class PurgeStore: ObservableObject {
                 let url = location.path.standardizedFileURL
                 reinstall = Self.worstReinstall(reinstall, Self.cacheReinstallStatus(forPath: url))
                 // A path the check was not asked about has no answer, which is not clean.
-                git = Self.worstGit(git, statusesByPath[url.path] ?? .unknown)
+                let own = statusesByPath[url.path] ?? .unknown
+                locationStatuses[url.path] = own
+                git = Self.worstGit(git, own)
             }
             updated[index].reinstallSafety = reinstall
             updated[index].gitStatus = git
         }
+        cacheLocationGitStatus = locationStatuses
         withAnimation(.easeInOut(duration: 0.2)) {
             cacheItems = updated
         }

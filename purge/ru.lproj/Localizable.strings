@@ -1591,7 +1591,7 @@
 "%@ selected" = "Выбрано: %@";
 "%@, %@ and %lld more" = "%1$@, %2$@ и ещё %3$lld";
 "Apple's figure. You'll likely get back less, because macOS already counts some of it as free space. Purge shows what you actually got back." = "Это данные Apple. Вернуть, скорее всего, удастся меньше: macOS уже считает часть этого свободным местом. Purge покажет, сколько вы получили на самом деле.";
-"Changes in %@ aren't committed to git. Back up your work first." = "Изменения в %@ не закоммичены в git. Сначала сохраните свою работу.";
+"Changes in %@ aren't committed to git. Back up your work first." = "Изменения в %@ не закоммичены в git. Сначала сделайте резервную копию своей работы.";
 "Changes not committed to git" = "Есть изменения, не закоммиченные в git";
 "Check these before you clean" = "Проверьте перед очисткой";
 "Check these before you move them" = "Проверьте перед перемещением";
@@ -1609,7 +1609,7 @@
 "Purge quits %@ first." = "Сначала Purge завершит %@.";
 "Remove with Homebrew deletes %@ permanently" = "«Удалить через Homebrew» удалит %@ безвозвратно";
 "Removed snapshots can't be put back" = "Удалённые снимки вернуть нельзя";
-"The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead." = "Копии одинаковы, поэтому одну из них безопасно сохранить. Purge оставляет копию в обычной папке с исходным именем, а остальные перемещает в Корзину. Нажмите на копию, чтобы сохранить её вместо этого.";
+"The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead." = "Копии одинаковы, поэтому одну из них безопасно сохранить. Purge выбирает копию для сохранения, предпочитая копию в обычной папке с исходным именем, а остальные перемещает в Корзину. Нажмите на копию, чтобы сохранить её вместо этого.";
 "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "Менеджер выполняет собственное удаление со своими проверками. В Корзину ничего не попадает.";
 "Their package managers delete %@ permanently" = "Их менеджеры пакетов удалят %@ безвозвратно";
 "These are your own files. You can put them back if you change your mind." = "Это ваши собственные файлы. Вы можете вернуть их, если передумаете.";
@@ -1622,7 +1622,7 @@
 "%lld more sets" = "Другие наборы: %lld";
 "All %lld copies are picked. No copy will remain." = "Выбраны все копии (%lld). Ни одной копии не останется.";
 "Can't be put back" = "Вернуть нельзя";
-"Changes aren't committed to git. Back up your work first." = "Изменения не закоммичены в git. Сначала сохраните свою работу.";
+"Changes aren't committed to git. Back up your work first." = "Изменения не закоммичены в git. Сначала сделайте резервную копию своей работы.";
 "Every copy is picked" = "Выбраны все копии";
 "Keeps %@ recoverable, but Homebrew still lists it." = "Позволит восстановить %@, но Homebrew продолжит его показывать.";
 "Keeps them recoverable, but Homebrew still lists them." = "Позволит их восстановить, но Homebrew продолжит их показывать.";
