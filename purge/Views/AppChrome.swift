@@ -1470,8 +1470,19 @@ private struct CompletionTimeTagline: View {
         TimeTagline.timeText(for: elapsedSeconds)
     }
 
+    /// One string with the time as its argument, so a translation can put the
+    /// time where its language needs it. It is one run of text, so the space
+    /// before the time is an ordinary word space (#505).
+    private var taglineText: Text {
+        let time = Text(verbatim: timeText)
+            .font(AppStyle.Typography.body.numbers.weight(.semibold))
+        return Text("done in \(time)")
+            .font(AppStyle.Typography.body)
+    }
+
     var body: some View {
-        HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
+        // The icon sits a little more than a word space from the words (#505).
+        HStack(spacing: AppStyle.Spacing.xxSmall) {
             if isFastClean {
                 CompletionBoltAnchor(flashToken: boltFlashToken)
             } else {
@@ -1480,17 +1491,10 @@ private struct CompletionTimeTagline: View {
                     .foregroundStyle(AppColors.textTertiary)
             }
 
-            HStack(spacing: 0) {
-                Text("done in ")
-                    .fontWeight(.regular)
-                    .foregroundStyle(AppColors.textSecondary)
-                Text(timeText)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(AppColors.textSecondary)
-            }
-            .font(AppStyle.Typography.body.weight(.medium))
-            .lineLimit(1)
-            .truncationMode(.tail)
+            taglineText
+                .foregroundStyle(AppColors.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .multilineTextAlignment(.center)
