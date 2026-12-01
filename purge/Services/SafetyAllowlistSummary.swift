@@ -1,6 +1,7 @@
 import Foundation
 
-/// Read-only summary of what Purge may clean, derived from the live safety definitions.
+/// Read-only summary of what Purge can clean, for the About window. Each row is
+/// a title and one short line, so the list stays easy to scan.
 /// Presentation only: no changes to deletion behavior.
 enum SafetyAllowlistSummary {
 
@@ -9,61 +10,49 @@ enum SafetyAllowlistSummary {
         let icon: String
         let title: String
         let description: String
-        let backingCount: Int
-    }
-
-    private enum CategoryID {
-        static let appCaches = "app-caches"
-        static let browserCaches = "browser-caches"
-        static let devCaches = "dev-caches"
-        static let systemJunk = "system-junk"
     }
 
     static var allowedCategories: [Category] {
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-        let whitelistedPrefixes = DeletionSafetyPolicy.whitelistedAbsolutePrefixes(home: home)
-
-        let appSupportCacheCount = CacheDiscoveryPaths.applicationSupportDirectCacheNames.count
-        let libraryCachesIncluded = whitelistedPrefixes.contains { $0.hasSuffix("/Library/Caches") } ? 1 : 0
-
-        let browserCacheCount = CacheDiscoveryPaths.chromiumProfileCacheNames.count
-
-        let devCacheCount = DeletionSafetyPolicy.whitelistedFolderNames.count
-
-        let logsPrefix = "\(home)/Library/Logs"
-        // Plus the one rule for leftover macOS update files (#127).
-        let systemJunkCount = whitelistedPrefixes.filter {
-            PathContainment.isSameOrInside($0, logsPrefix)
-        }.count + 1
-
-        return [
+        [
             Category(
-                id: CategoryID.appCaches,
+                id: "app-caches",
                 icon: "app.badge",
                 title: String(localized: "App caches"),
-                description: String(localized: "Regenerable cache folders under ~/Library/Caches and Application Support"),
-                backingCount: appSupportCacheCount + libraryCachesIncluded
+                description: String(localized: "Caches in ~/Library/Caches, app containers, and Application Support")
             ),
             Category(
-                id: CategoryID.browserCaches,
+                id: "browser-caches",
                 icon: "globe",
-                title: String(localized: "Browser caches per profile"),
-                description: String(localized: "Chromium profile caches, per browser profile"),
-                backingCount: browserCacheCount
+                title: String(localized: "Browser caches"),
+                description: String(localized: "Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile")
             ),
             Category(
-                id: CategoryID.devCaches,
+                id: "dev-caches",
                 icon: "hammer",
-                title: String(localized: "Common dev caches"),
-                description: String(localized: "Rebuildable project artifacts like node_modules, DerivedData, and build output"),
-                backingCount: devCacheCount
+                title: String(localized: "Developer caches"),
+                description: String(localized: "Package caches, Xcode data, node_modules, and build folders")
             ),
             Category(
-                id: CategoryID.systemJunk,
+                id: "system-junk",
                 icon: "doc.text",
-                title: String(localized: "Logs, crash reports, and update leftovers"),
-                description: String(localized: "User logs and diagnostic reports under ~/Library/Logs, and files a finished macOS update left behind"),
-                backingCount: systemJunkCount
+                title: String(localized: "Logs and update leftovers"),
+                description: String(localized: "App logs, crash reports, and files a finished macOS update left behind")
+            ),
+            // These skip the Trash, so the row says so (#136).
+            Category(
+                id: "deleted-permanently",
+                icon: "trash.slash",
+                title: String(localized: "Deleted permanently"),
+                description: String(localized: "Time Machine snapshots, Apple Intelligence models, and simulators")
+            ),
+            // Removed only after the user picks and confirms them, through their
+            // own gates in FileDeleter.deleteUserSelectedFiles and the package
+            // manager runner. Never part of Clean Safe Items or scheduled cleans.
+            Category(
+                id: "user-picked",
+                icon: "hand.tap",
+                title: String(localized: "Files and apps you pick"),
+                description: String(localized: "Large files, AI models, apps and their leftovers, and command-line tools")
             )
         ]
     }
@@ -88,7 +77,7 @@ enum SafetyAllowlistSummary {
             parts.append(String(localized: "system folders that need an admin password, except leftover macOS update files"))
         }
 
-        let userPicked = String(localized: "Large Files and the uninstaller remove only what you confirm, which can include your own files and apps that need an admin password.")
+        let userPicked = String(localized: "What you pick yourself can include your own files and apps that need an admin password.")
         guard !parts.isEmpty else { return userPicked }
         let list = ListFormatter.localizedString(byJoining: parts)
         return String(localized: "Cleaning never touches \(list).") + " " + userPicked

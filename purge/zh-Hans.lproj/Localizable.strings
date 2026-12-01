@@ -148,7 +148,6 @@
 "Big files tend to live in Downloads, Documents and Desktop, and macOS keeps those locked until you say Purge can look. Purge only ever shows them to you. It never cleans them on its own." = "大文件通常位于下载、文稿和桌面文件夹中。只有你允许后，Purge 才能访问这些位置。Purge 只会向你显示这些文件，不会自行清理。";
 "Big forgotten files" = "被遗忘的大文件";
 "Browser caches" = "浏览器缓存";
-"Browser caches per profile" = "各用户配置的浏览器缓存";
 "Buy me a coffee" = "请我喝杯咖啡";
 "CMake build" = "CMake 构建";
 "Cabal build" = "Cabal 构建";
@@ -171,7 +170,7 @@
 "Checking the places that were locked." = "正在检查之前无法访问的位置。";
 "Checking..." = "正在检查…";
 "Choose a light or dark look, or match your system setting." = "选择浅色、深色外观，或跟随系统设置。";
-"Chromium profile caches, per browser profile" = "各浏览器配置的 Chromium 缓存";
+"Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile" = "Safari、Firefox，以及 Chrome、Edge、Brave、Arc 或 Vivaldi 的每个配置";
 "Clean" = "清理";
 "Clean Safe Files" = "清理安全文件";
 "Clean Safe Items" = "清理安全项目";
@@ -190,7 +189,7 @@
 "Clear history" = "清除历史记录";
 "Clear search" = "清除搜索";
 "Collapse project" = "折叠项目";
-"Common dev caches" = "常见开发工具缓存";
+"Developer caches" = "开发者缓存";
 "Consider stale after" = "超过此时间视为未使用";
 "Containers" = "容器";
 "Continue" = "继续";
@@ -221,7 +220,9 @@
 "From the last scan, %@ · Checking again…" = "来自上次扫描（%@）· 正在重新检查…";
 "From the last scan. Purge is checking it again." = "来自上次扫描。Purge 正在重新检查。";
 "Keeping %lld, moving %@ to Trash" = "保留 %lld 项，将 %@ 移到废纸篓";
-"Large Files and the uninstaller remove only what you confirm, which can include your own files and apps that need an admin password." = "大文件和应用卸载只会移除你确认过的内容，其中可能包括你自己的文件，以及需要管理员密码才能移除的应用。";
+"What you pick yourself can include your own files and apps that need an admin password." = "你自己选择的内容可能包括你自己的文件，以及需要管理员密码才能移除的应用。";
+"Large files, AI models, apps and their leftovers, and command-line tools" = "大文件、AI 模型、应用及其残留文件，以及命令行工具";
+"Files and apps you pick" = "你选择的文件和应用";
 "Last scan found %lld files, %@, %@" = "上次扫描找到 %lld 个文件，%@，%@";
 "Last scan found 1 file, %@, %@" = "上次扫描找到 1 个文件，%@，%@";
 "Last scan: %lld files, %@, %@" = "上次扫描：%lld 个文件，%@，%@";
@@ -342,7 +343,7 @@
 "Logic Pro and every sound pack" = "Logic Pro 及全部音色包";
 "Logs" = "日志";
 "Leftover macOS update files" = "残留的 macOS 更新文件";
-"Logs, crash reports, and update leftovers" = "日志、崩溃报告和更新残留";
+"Logs and update leftovers" = "日志和更新残留";
 "Look deeper" = "深入扫描";
 "Looking deeper" = "正在深入查看";
 "Named like this app's Preferences or Caches identifier" = "名称与此应用的偏好设置或缓存标识符相符";
@@ -502,14 +503,14 @@
 "Quit and relaunch %@. If it still fails to open, reinstall it from the vendor." = "退出并重新打开 %@。若仍无法打开，请从官方来源重新安装。";
 "Re-run your usual CMake configure and build steps." = "重新执行你常用的 CMake 配置和构建步骤。";
 "Ready to clean" = "可清理";
-"Rebuildable project artifacts like node_modules, DerivedData, and build output" = "node_modules、DerivedData 和构建输出等可重建的项目产物";
+"Package caches, Xcode data, node_modules, and build folders" = "软件包缓存、Xcode 数据、node_modules 和构建文件夹";
 "Rebuilt automatically the next time you open the project in Godot." = "下次在 Godot 中打开项目时会自动重新生成。";
 "Recently used" = "最近使用";
 "Recreated automatically the next time you open the project in Unity." = "下次在 Unity 中打开项目时会自动重新创建。";
 "Recreated automatically the next time you run mypy." = "下次运行 mypy 时会自动重新创建。";
 "Recreated automatically the next time you run ruff." = "下次运行 ruff 时会自动重新创建。";
 "Recreated automatically the next time you run your tests." = "下次运行测试时会自动重新创建。";
-"Regenerable cache folders under ~/Library/Caches and Application Support" = "~/Library/Caches 和 Application Support 下可重新生成的缓存文件夹";
+"Caches in ~/Library/Caches, app containers, and Application Support" = "~/Library/Caches、应用容器和 Application Support 中的缓存";
 "Regenerated the next time you build the project in Unreal." = "下次在 Unreal 中构建项目时会重新生成。";
 "Reinstall %@ from its original source if you need it again." = "再次需要时，请从原始来源重新安装 %@。";
 "Remove" = "移除";
@@ -672,6 +673,7 @@
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "这会移除本机保存的所有清理记录，且无法撤销。";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新快照，以及上次备份时的快照，因为时间机器可能仍需要它们。";
 "Time Machine snapshots" = "时间机器快照";
+"Time Machine snapshots, Apple Intelligence models, and simulators" = "时间机器快照、Apple 智能模型和模拟器";
 "Today" = "今天";
 "Tomorrow" = "明天";
 "Trash" = "废纸篓";
@@ -708,7 +710,7 @@
 "Use your usual steps to recreate the Python environment for this folder." = "请按你常用的步骤为此文件夹重新创建 Python 环境。";
 "Used" = "最近使用";
 "Used in the last month. %@" = "最近一个月内使用过。%@";
-"User logs and diagnostic reports under ~/Library/Logs, and files a finished macOS update left behind" = "~/Library/Logs 下的用户日志和诊断报告，以及 macOS 更新完成后留下的文件";
+"App logs, crash reports, and files a finished macOS update left behind" = "应用日志、崩溃报告，以及 macOS 更新完成后留下的文件";
 "Version %@" = "版本 %@";
 "Version %@ · %@" = "版本 %@ · %@";
 "Videos" = "视频";
