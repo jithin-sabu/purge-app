@@ -25,7 +25,6 @@ struct SettingsView: View {
     @State private var loginItemFailure: LoginItemFailure?
     @State private var isRunningScheduledCleanNow = false
     @State private var scheduledCleanNowMessage: String?
-    @State private var showClearHistoryConfirmation = false
     @State private var showExcludedFoldersSheet = false
     @State private var showAppFoldersSheet = false
     /// Read off the main thread when Settings appears and after each change.
@@ -43,7 +42,6 @@ struct SettingsView: View {
     /// Uninstall… turns red under the pointer.
     @State private var isHoveringUninstall = false
     @State private var showCustomIntervalSheet = false
-    @State private var selectedHistoryEntry: CleanupHistoryEntry?
     /// Session cache of on-disk sizes for excluded paths, keyed by path. No entry
     /// means the size is still loading.
     @State private var excludedPathSizes: [String: ExcludedPathSize] = [:]
@@ -755,64 +753,19 @@ struct SettingsView: View {
     }
 
     /// Recent cleanup activity, so scheduled cleans are visible in the app instead
-    /// of only in a passing notification.
+    /// of only in a passing notification. A clean's details open inside the same
+    /// sheet (#507).
     var cleaningHistorySheet: some View {
-        settingsSheet(
-            title: String(localized: "Cleaning history"),
-            caption: nil,
-            onDone: { showCleaningHistorySheet = false }
-        ) {
-            // Quiet: it asks for confirmation before anything happens, so it
-            // shouldn't pull the eye from Done.
-            Button("Clear history") {
-                showClearHistoryConfirmation = true
-            }
-            .buttonStyle(.purge(.quiet, size: .small))
-            .disabled(history.archive.entries.isEmpty)
-        } content: {
-            InsetCard {
-                if history.archive.entries.isEmpty {
-                    Text("No cleans recorded yet. Automatic and manual cleans will show up here.")
-                        .font(scheduleStatusSecondaryFont)
-                        .foregroundStyle(AppColors.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(AppStyle.Spacing.medium)
-                } else {
-                    ForEach(Array(history.archive.entries.enumerated()), id: \.element.id) { index, entry in
-                        if index > 0 {
-                            settingsSectionDivider
-                        }
-                        Button {
-                            selectedHistoryEntry = entry
-                        } label: {
-                            CleanupHistorySummaryRow(entry: entry)
-                                .padding(.horizontal, AppStyle.Spacing.medium)
-                                .padding(.vertical, AppStyle.Spacing.small)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-        .sheet(item: $selectedHistoryEntry) { entry in
-            CleanupHistoryDetailView(entry: entry)
-        }
-        .confirmationDialog(
-            "Clear cleaning history?",
-            isPresented: $showClearHistoryConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Clear history", role: .destructive) {
+        CleanupHistorySheet(
+            onDone: { showCleaningHistorySheet = false },
+            onClear: {
                 history.clear()
                 CleanupLedgerStore.shared.clear(
                     keepingTotal: store.totalMovedToTrashBytes,
                     firstSeenAt: UserDefaults.standard.object(forKey: FirstRunGate.firstSeenAtKey) as? Date
                 )
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes all saved cleanup records from this Mac. It cannot be undone.")
-        }
+        )
     }
 
     /// A titled sheet with a scrolling list, an action at the top, and Done.

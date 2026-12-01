@@ -1660,3 +1660,4 @@
 "Xcode build folder" = "Xcode derleme klasörü";
 "Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "Her çalışma ağacı, deponun .git klasöründeki kaydıyla birlikte Çöp Sepeti'ne gider ve Git onu unutur. Geri almak için ikisini de geri koyun.";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git bu çalışma ağacını hâlâ listeliyor. Kaldırmak için deposunda git worktree prune komutunu çalıştırın.";
+"Back to Cleaning history" = "Temizlik geçmişine dön";
