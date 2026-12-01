@@ -71,7 +71,7 @@ struct SafetyAllowlistSummaryTests {
             #expect(line.contains(label), "\(label)")
         }
         #expect(line.contains(String(localized: "system folders that need an admin password, except leftover macOS update files")))
-        #expect(line.hasSuffix(String(localized: "Large Files and the uninstaller remove only what you confirm, which can include your own files and apps that need an admin password.")))
+        #expect(line.hasSuffix(String(localized: "What you pick yourself can include your own files and apps that need an admin password.")))
     }
 
     @Test

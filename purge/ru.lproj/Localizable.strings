@@ -270,7 +270,6 @@
 "Big forgotten files" = "Забытые большие файлы";
 "Block Apple Intelligence model downloads" = "Заблокировать загрузку моделей Apple Intelligence";
 "Browser caches" = "Кэши браузеров";
-"Browser caches per profile" = "Кэши браузеров по профилям";
 "Build %@" = "Сборка %@";
 "Build %@. The size leaves out %@ of cache." = "Сборка %@. Размер не включает %@ кэша.";
 "Built in" = "Встроено";
@@ -306,7 +305,7 @@
 "Choose an app to uninstall" = "Выберите приложение для удаления";
 "Choose one app" = "Выберите одно приложение";
 "Choose the folder that holds your apps, not your home folder or a whole drive." = "Выберите папку с приложениями, а не домашнюю папку и не весь диск.";
-"Chromium profile caches, per browser profile" = "Кэши профилей Chromium, для каждого профиля браузера";
+"Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile" = "Safari, Firefox и каждый профиль Chrome, Edge, Brave, Arc или Vivaldi";
 "Clean" = "Очистить";
 "Clean %lld Items" = "Очистить %lld элементов";
 "Clean Safe Files" = "Очистить безопасные файлы";
@@ -344,7 +343,7 @@
 "Collapsed" = "Свёрнуто";
 "Command-Line Tools" = "Инструменты командной строки";
 "Command-line tools removed" = "Инструменты командной строки удалены";
-"Common dev caches" = "Распространённые кэши разработчика";
+"Developer caches" = "Кэши разработчика";
 "Consider stale after" = "Срок устаревания";
 "Containers" = "Containers";
 "Continue" = "Продолжить";
@@ -549,7 +548,9 @@
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "«Большие файлы» и удаление приложений готовы, и Purge нашёл ещё кое-что для очистки.";
 "Large Files and the uninstaller are ready. Nothing big was hiding in the locked folders." = "«Большие файлы» и удаление приложений готовы. В закрытых папках ничего крупного не пряталось.";
 "Large Files and the uninstaller are ready. Purge is still checking your projects, so more may turn up." = "Большие файлы и программа удаления готовы. Purge всё ещё проверяет ваши проекты, поэтому может найтись больше.";
-"Large Files and the uninstaller remove only what you confirm, which can include your own files and apps that need an admin password." = "«Большие файлы» и программа удаления убирают только то, что вы подтвердите, — в том числе ваши собственные файлы и приложения, для которых нужен пароль администратора.";
+"What you pick yourself can include your own files and apps that need an admin password." = "То, что вы выбираете сами, может включать ваши собственные файлы и приложения, для которых нужен пароль администратора.";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "Большие файлы, приложения и инструменты командной строки. Менеджеры пакетов удаляют навсегда";
+"Files and apps you pick" = "Файлы и приложения, которые вы выбираете";
 "Large Files needs a look inside your folders" = "«Большим файлам» нужно заглянуть внутрь ваших папок";
 "Large files not scanned yet" = "Большие файлы ещё не сканировались";
 "Larger than %@" = "Больше %@";
@@ -591,7 +592,7 @@
 "Local changes nearby" = "Рядом есть локальные изменения";
 "Logic Pro and every sound pack" = "Logic Pro и все наборы звуков";
 "Logs" = "Журналы";
-"Logs, crash reports, and update leftovers" = "Журналы, отчёты о сбоях и остатки обновлений";
+"Logs and update leftovers" = "Журналы и остатки обновлений";
 "Look deeper" = "Копнуть глубже";
 "Looking deeper" = "Копаем глубже";
 "Looking for developer folders" = "Поиск папок разработчика";
@@ -927,14 +928,14 @@
 "Quits when you close the window." = "Завершается при закрытии окна.";
 "Re-run your usual CMake configure and build steps." = "Повторите обычные шаги настройки и сборки CMake.";
 "Ready to clean" = "Готово к очистке";
-"Rebuildable project artifacts like node_modules, DerivedData, and build output" = "Артефакты проекта, которые можно собрать заново: node_modules, DerivedData и результаты сборки";
+"Package caches, Xcode data, node_modules, and build folders" = "Кэши пакетов, данные Xcode, node_modules и папки сборки";
 "Rebuilt automatically the next time you open the project in Godot." = "Пересоздастся автоматически при следующем открытии проекта в Godot.";
 "Recently used" = "Недавно использованные";
 "Recreated automatically the next time you open the project in Unity." = "Создастся заново автоматически при следующем открытии проекта в Unity.";
 "Recreated automatically the next time you run mypy." = "Будет создан заново при следующем запуске mypy.";
 "Recreated automatically the next time you run ruff." = "Будет создан заново при следующем запуске ruff.";
 "Recreated automatically the next time you run your tests." = "Создаётся заново автоматически при следующем запуске тестов.";
-"Regenerable cache folders under ~/Library/Caches and Application Support" = "Папки кэша в ~/Library/Caches и Application Support, которые можно создать заново";
+"Caches in ~/Library/Caches, app containers, and Application Support" = "Кэши в ~/Library/Caches, контейнерах приложений и Application Support";
 "Regenerated the next time you build the project in Unreal." = "Будет создано заново при следующей сборке проекта в Unreal.";
 "Reinstall %@ from its original source if you need it again." = "Если %@ понадобится снова, установите его из исходного источника.";
 "Released" = "Освобождено";
@@ -1225,6 +1226,8 @@
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "В этой папке лежат скрипты, добавленные для %@. Возможно, вы написали их сами. Проверьте её перед удалением.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine сохраняет снимок каждый час, чтобы вы могли вернуть файлы без резервного диска. Старые снимки хранят удалённые файлы и учитываются как системные данные. «Удалить» оставит самый новый снимок и снимок последней резервной копии — они могут понадобиться Time Machine.";
 "Time Machine snapshots" = "Снимки Time Machine";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Снимки Time Machine, модели Apple Intelligence, симуляторы и компоненты Xcode";
+"Permanent deletion" = "Удаление навсегда";
 "To remove Purge, drag it from the Applications folder to the Trash." = "Чтобы удалить Purge, перетащите его из папки «Программы» в Корзину.";
 "Today" = "Сегодня";
 "Tomorrow" = "Завтра";
@@ -1294,7 +1297,7 @@
 "Used" = "Занято";
 "Used in the last month. %@" = "Использовалось за последний месяц. %@";
 "Used space the walk didn't reach" = "Занятое место, не охваченное обходом";
-"User logs and diagnostic reports under ~/Library/Logs, and files a finished macOS update left behind" = "Пользовательские логи и диагностические отчёты в ~/Library/Logs, а также файлы, оставшиеся после завершения обновления macOS";
+"App logs, crash reports, and files a finished macOS update left behind" = "Журналы приложений, отчёты о сбоях и файлы, оставшиеся после обновления macOS";
 "Version %@" = "Версия %@";
 "Version %@ · %@" = "Версия %@ · %@";
 "Videos" = "Видео";

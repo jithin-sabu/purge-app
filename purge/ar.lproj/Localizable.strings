@@ -270,7 +270,6 @@
 "Big forgotten files" = "ملفات كبيرة منسية";
 "Block Apple Intelligence model downloads" = "حظر تنزيلات نماذج Apple Intelligence";
 "Browser caches" = "ذاكرة المتصفحات المؤقتة";
-"Browser caches per profile" = "ذاكرة المتصفحات المؤقتة لكل ملف تعريف";
 "Build %@" = "الإصدار %@";
 "Build %@. The size leaves out %@ of cache." = "الإصدار %@. لا يشمل الحجم %@ من ذاكرة التخزين المؤقت.";
 "Built in" = "مدمج";
@@ -306,7 +305,7 @@
 "Choose an app to uninstall" = "اختر تطبيقًا لإلغاء تثبيته";
 "Choose one app" = "اختر تطبيقًا واحدًا";
 "Choose the folder that holds your apps, not your home folder or a whole drive." = "اختر المجلد الذي يحتوي على تطبيقاتك، لا مجلد المنزل ولا قرصًا كاملًا.";
-"Chromium profile caches, per browser profile" = "ذاكرة Chromium المؤقتة لكل ملف تعريف في المتصفح";
+"Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile" = "Safari وFirefox وكل ملف تعريف في Chrome أو Edge أو Brave أو Arc أو Vivaldi";
 "Clean" = "تنظيف";
 "Clean %lld Items" = "تنظيف %lld عنصر";
 "Clean Safe Files" = "تنظيف الملفات الآمنة";
@@ -344,7 +343,7 @@
 "Collapsed" = "مطوي";
 "Command-Line Tools" = "أدوات سطر الأوامر";
 "Command-line tools removed" = "تمت إزالة أدوات سطر الأوامر";
-"Common dev caches" = "ذاكرة التطوير المؤقتة الشائعة";
+"Developer caches" = "ذاكرة المطوّرين المؤقتة";
 "Consider stale after" = "اعتباره قديمًا بعد";
 "Containers" = "الحاويات";
 "Continue" = "متابعة";
@@ -549,7 +548,9 @@
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "الملفات الكبيرة وأداة إلغاء التثبيت جاهزتان، وعثر Purge أيضًا على المزيد مما يمكن تنظيفه.";
 "Large Files and the uninstaller are ready. Nothing big was hiding in the locked folders." = "الملفات الكبيرة وأداة إلغاء التثبيت جاهزتان. لم يكن هناك شيء كبير مخفي في المجلدات المقفلة.";
 "Large Files and the uninstaller are ready. Purge is still checking your projects, so more may turn up." = "الملفات الكبيرة وأداة إلغاء التثبيت جاهزتان. لا يزال Purge يفحص مشاريعك، لذا قد يظهر المزيد.";
-"Large Files and the uninstaller remove only what you confirm, which can include your own files and apps that need an admin password." = "لا تزيل الملفات الكبيرة وأداة إلغاء التثبيت إلا ما تؤكده، وقد يشمل ذلك ملفاتك الشخصية وتطبيقات تتطلب كلمة سر المسؤول.";
+"What you pick yourself can include your own files and apps that need an admin password." = "قد يشمل ما تختاره بنفسك ملفاتك الشخصية وتطبيقات تتطلب كلمة سر المسؤول.";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "الملفات الكبيرة والتطبيقات وأدوات سطر الأوامر. ما يزيله مدير الحزم يُحذف نهائيًا";
+"Files and apps you pick" = "الملفات والتطبيقات التي تختارها";
 "Large Files needs a look inside your folders" = "تحتاج الملفات الكبيرة إلى الاطلاع على محتوى مجلداتك";
 "Large files not scanned yet" = "لم تُفحص الملفات الكبيرة بعد";
 "Larger than %@" = "أكبر من %@";
@@ -591,7 +592,7 @@
 "Local changes nearby" = "تغييرات محلية قريبة";
 "Logic Pro and every sound pack" = "Logic Pro وكل حزم الأصوات";
 "Logs" = "السجلات";
-"Logs, crash reports, and update leftovers" = "السجلات وتقارير الأعطال وبقايا التحديثات";
+"Logs and update leftovers" = "السجلات وبقايا التحديثات";
 "Look deeper" = "البحث بعمق أكبر";
 "Looking deeper" = "جارٍ البحث بعمق أكبر";
 "Looking for developer folders" = "جارٍ البحث عن مجلدات المطوّرين";
@@ -924,14 +925,14 @@
 "Quits when you close the window." = "يُنهى عند إغلاق النافذة.";
 "Re-run your usual CMake configure and build steps." = "أعد تشغيل خطوات التهيئة والبناء المعتادة في CMake.";
 "Ready to clean" = "جاهز للتنظيف";
-"Rebuildable project artifacts like node_modules, DerivedData, and build output" = "مخرجات المشاريع القابلة لإعادة البناء مثل node_modules وDerivedData ومخرجات البناء";
+"Package caches, Xcode data, node_modules, and build folders" = "ذاكرة الحزم المؤقتة وبيانات Xcode وnode_modules ومجلدات البناء";
 "Rebuilt automatically the next time you open the project in Godot." = "يُعاد بناؤه تلقائيًا في المرة التالية التي تفتح فيها المشروع في Godot.";
 "Recently used" = "المستخدمة مؤخرًا";
 "Recreated automatically the next time you open the project in Unity." = "يُعاد إنشاؤه تلقائيًا في المرة التالية التي تفتح فيها المشروع في Unity.";
 "Recreated automatically the next time you run mypy." = "يُعاد إنشاؤه تلقائيًا في المرة التالية التي تشغّل فيها mypy.";
 "Recreated automatically the next time you run ruff." = "يُعاد إنشاؤه تلقائيًا في المرة التالية التي تشغّل فيها ruff.";
 "Recreated automatically the next time you run your tests." = "يُعاد إنشاؤه تلقائيًا في المرة التالية التي تشغّل فيها اختباراتك.";
-"Regenerable cache folders under ~/Library/Caches and Application Support" = "مجلدات ذاكرة التخزين المؤقت القابلة لإعادة الإنشاء ضمن ‎~/Library/Caches وApplication Support";
+"Caches in ~/Library/Caches, app containers, and Application Support" = "الذاكرة المؤقتة في ‎~/Library/Caches وحاويات التطبيقات وApplication Support";
 "Regenerated the next time you build the project in Unreal." = "يُعاد إنشاؤه في المرة التالية التي تبني فيها المشروع في Unreal.";
 "Reinstall %@ from its original source if you need it again." = "أعد تثبيت %@ من مصدره الأصلي إذا احتجت إليه مجددًا.";
 "Released" = "المُزالة";
@@ -1222,6 +1223,8 @@
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "يحتوي هذا المجلد على نصوص برمجية أُضيفت لـ %@، وقد تكون من كتابتك. افحصه قبل إزالته.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "يحفظ Time Machine لقطة كل ساعة لتتمكن من استعادة الملفات دون قرص النسخ الاحتياطي. تُبقي اللقطات القديمة الملفات المحذوفة موجودة وتُحسب ضمن بيانات النظام. يحتفظ «إزالة» بأحدث لقطة وباللقطة الخاصة بآخر نسخة احتياطية، والتي قد يظل Time Machine بحاجة إليها.";
 "Time Machine snapshots" = "لقطات Time Machine";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "لقطات Time Machine ونماذج Apple Intelligence وأجهزة المحاكاة ومكوّنات Xcode";
+"Permanent deletion" = "حذف نهائي";
 "To remove Purge, drag it from the Applications folder to the Trash." = "لإزالة Purge، اسحبه من مجلد التطبيقات إلى سلة المهملات.";
 "Today" = "اليوم";
 "Tomorrow" = "غدًا";
@@ -1291,7 +1294,7 @@
 "Used" = "آخر استخدام";
 "Used in the last month. %@" = "استُخدم خلال الشهر الماضي. %@";
 "Used space the walk didn't reach" = "مساحة مستخدمة لم يصل إليها الفحص";
-"User logs and diagnostic reports under ~/Library/Logs, and files a finished macOS update left behind" = "سجلات المستخدم وتقارير التشخيص ضمن ‎~/Library/Logs، والملفات التي تركها تحديث macOS بعد اكتماله";
+"App logs, crash reports, and files a finished macOS update left behind" = "سجلات التطبيقات وتقارير الأعطال والملفات التي تركها تحديث macOS بعد اكتماله";
 "Version %@" = "الإصدار %@";
 "Version %@ · %@" = "الإصدار %@ · %@";
 "Videos" = "مقاطع الفيديو";

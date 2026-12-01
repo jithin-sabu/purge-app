@@ -148,7 +148,6 @@
 "Big files tend to live in Downloads, Documents and Desktop, and macOS keeps those locked until you say Purge can look. Purge only ever shows them to you. It never cleans them on its own." = "Büyük dosyalar çoğunlukla İndirilenler, Belgeler ve Masaüstü'nde durur ve macOS, Purge'ün bakmasına izin verene kadar bunları kilitli tutar. Purge bunları yalnızca size gösterir; kendi başına asla temizlemez.";
 "Big forgotten files" = "Unutulmuş büyük dosyalar";
 "Browser caches" = "Tarayıcı önbellekleri";
-"Browser caches per profile" = "Profil başına tarayıcı önbellekleri";
 "Buy me a coffee" = "Bana bir kahve ısmarla";
 "CMake build" = "CMake derlemesi";
 "Cabal build" = "Cabal derlemesi";
@@ -171,7 +170,7 @@
 "Checking the places that were locked." = "Kilitli olan yerler denetleniyor.";
 "Checking..." = "Denetleniyor...";
 "Choose a light or dark look, or match your system setting." = "Açık veya koyu görünüm seçin ya da sistem ayarınıza uyun.";
-"Chromium profile caches, per browser profile" = "Chromium profil önbellekleri, tarayıcı profili başına";
+"Safari, Firefox, and each Chrome, Edge, Brave, Arc, or Vivaldi profile" = "Safari, Firefox ve her Chrome, Edge, Brave, Arc veya Vivaldi profili";
 "Clean" = "Temizle";
 "Clean Safe Files" = "Güvenli Dosyaları Temizle";
 "Clean Safe Items" = "Güvenli Öğeleri Temizle";
@@ -190,7 +189,7 @@
 "Clear history" = "Geçmişi sil";
 "Clear search" = "Aramayı temizle";
 "Collapse project" = "Projeyi daralt";
-"Common dev caches" = "Yaygın geliştirici önbellekleri";
+"Developer caches" = "Geliştirici önbellekleri";
 "Consider stale after" = "Şu süreden sonra eski say";
 "Containers" = "Kapsayıcılar";
 "Continue" = "Devam";
@@ -221,7 +220,9 @@
 "From the last scan, %@ · Checking again…" = "Son taramadan, %@ · Yeniden denetleniyor…";
 "From the last scan. Purge is checking it again." = "Son taramadan. Purge yeniden denetliyor.";
 "Keeping %lld, moving %@ to Trash" = "%lld tane korunuyor, %@ Çöp Sepeti'ne taşınıyor";
-"Large Files and the uninstaller remove only what you confirm, which can include your own files and apps that need an admin password." = "Büyük Dosyalar ve kaldırıcı yalnızca onayladığınızı kaldırır; bu, kendi dosyalarınızı ve yönetici parolası gerektiren uygulamaları içerebilir.";
+"What you pick yourself can include your own files and apps that need an admin password." = "Kendi seçtikleriniz, kendi dosyalarınızı ve yönetici parolası gerektiren uygulamaları içerebilir.";
+"Large files, apps, and command-line tools. Package manager removals are permanent" = "Büyük dosyalar, uygulamalar ve komut satırı araçları. Paket yöneticileri kalıcı olarak kaldırır";
+"Files and apps you pick" = "Seçtiğiniz dosyalar ve uygulamalar";
 "Last scan found %lld files, %@, %@" = "Son tarama %lld dosya buldu, %@, %@";
 "Last scan found 1 file, %@, %@" = "Son tarama 1 dosya buldu, %@, %@";
 "Last scan: %lld files, %@, %@" = "Son tarama: %lld dosya, %@, %@";
@@ -342,7 +343,7 @@
 "Logic Pro and every sound pack" = "Logic Pro ve tüm ses paketleri";
 "Logs" = "Günlükler";
 "Leftover macOS update files" = "Artık macOS güncelleme dosyaları";
-"Logs, crash reports, and update leftovers" = "Günlükler, çökme raporları ve güncelleme artıkları";
+"Logs and update leftovers" = "Günlükler ve güncelleme artıkları";
 "Look deeper" = "Daha derine bak";
 "Looking deeper" = "Daha derine bakılıyor";
 "Named like this app's Preferences or Caches identifier" = "Bu uygulamanın Tercihler veya Önbellek tanımlayıcısı gibi adlandırılmış";
@@ -502,14 +503,14 @@
 "Quit and relaunch %@. If it still fails to open, reinstall it from the vendor." = "%@ uygulamasından çıkıp yeniden başlatın. Hâlâ açılmıyorsa üreticisinden yeniden yükleyin.";
 "Re-run your usual CMake configure and build steps." = "Her zamanki CMake yapılandırma ve derleme adımlarınızı yeniden çalıştırın.";
 "Ready to clean" = "Temizlemeye hazır";
-"Rebuildable project artifacts like node_modules, DerivedData, and build output" = "node_modules, DerivedData ve derleme çıktısı gibi yeniden oluşturulabilir proje çıktıları";
+"Package caches, Xcode data, node_modules, and build folders" = "Paket önbellekleri, Xcode verileri, node_modules ve derleme klasörleri";
 "Rebuilt automatically the next time you open the project in Godot." = "Projeyi Godot'ta bir sonraki açışınızda otomatik olarak yeniden oluşturulur.";
 "Recently used" = "Yakın zamanda kullanılan";
 "Recreated automatically the next time you open the project in Unity." = "Projeyi Unity'de bir sonraki açışınızda otomatik olarak yeniden oluşturulur.";
 "Recreated automatically the next time you run mypy." = "mypy'ı bir sonraki çalıştırışınızda otomatik olarak yeniden oluşturulur.";
 "Recreated automatically the next time you run ruff." = "ruff'ı bir sonraki çalıştırışınızda otomatik olarak yeniden oluşturulur.";
 "Recreated automatically the next time you run your tests." = "Testlerinizi bir sonraki çalıştırışınızda otomatik olarak yeniden oluşturulur.";
-"Regenerable cache folders under ~/Library/Caches and Application Support" = "~/Library/Caches ve Application Support altındaki yeniden üretilebilir önbellek klasörleri";
+"Caches in ~/Library/Caches, app containers, and Application Support" = "~/Library/Caches, uygulama kapsayıcıları ve Application Support içindeki önbellekler";
 "Regenerated the next time you build the project in Unreal." = "Projeyi Unreal'da bir sonraki derleyişinizde yeniden üretilir.";
 "Reinstall %@ from its original source if you need it again." = "Tekrar ihtiyacınız olursa %@ uygulamasını özgün kaynağından yeniden yükleyin.";
 "Remove" = "Kaldır";
@@ -671,6 +672,8 @@
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Bu işlem bu Mac'teki tüm kayıtlı temizlik kayıtlarını siler. Geri alınamaz.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine, yedekleme diskiniz olmadan dosyaları geri alabilmeniz için her saat bir anlık görüntü kaydeder. Eskileri silinmiş dosyaları ortada tutar ve Sistem Verileri olarak sayılır. Kaldır, en yenisini ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir.";
 "Time Machine snapshots" = "Time Machine anlık görüntüleri";
+"Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Time Machine anlık görüntüleri, Apple Intelligence modelleri, simülatörler ve Xcode bileşenleri";
+"Permanent deletion" = "Kalıcı silme";
 "Today" = "Bugün";
 "Tomorrow" = "Yarın";
 "Trash" = "Çöp Sepeti";
@@ -707,7 +710,7 @@
 "Use your usual steps to recreate the Python environment for this folder." = "Bu klasör için Python ortamını yeniden oluşturmak üzere her zamanki adımlarınızı kullanın.";
 "Used" = "Kullanılan";
 "Used in the last month. %@" = "Son bir ayda kullanıldı. %@";
-"User logs and diagnostic reports under ~/Library/Logs, and files a finished macOS update left behind" = "~/Library/Logs altındaki kullanıcı günlükleri ve tanılama raporları ile tamamlanmış bir macOS güncellemesinin geride bıraktığı dosyalar";
+"App logs, crash reports, and files a finished macOS update left behind" = "Uygulama günlükleri, çökme raporları ve tamamlanan bir macOS güncellemesinin bıraktığı dosyalar";
 "Version %@" = "Sürüm %@";
 "Version %@ · %@" = "Sürüm %@ · %@";
 "Videos" = "Videolar";
