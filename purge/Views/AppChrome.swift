@@ -788,8 +788,11 @@ struct SafeCleanupCelebrationOverlay: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
 
+                // "of 13.1 MB" is mostly a figure, so it takes SF Rounded as a
+                // whole; the wording that replaces it stays in Onest (#504).
                 Text(subtitleText)
-                    .font(AppStyle.Typography.sectionTitle)
+                    .font(subtitleShowsComplete ? AppStyle.Typography.sectionTitle : AppStyle.Typography.sectionTitle.numbers)
+                    .monospacedDigit()
                     .foregroundStyle(AppColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .contentTransition(.opacity)

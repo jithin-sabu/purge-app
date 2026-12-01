@@ -18,12 +18,12 @@ struct CleanupHistorySummaryRow: View {
             Spacer(minLength: AppStyle.Spacing.small)
 
             VStack(alignment: .trailing, spacing: AppStyle.Spacing.xxxSmall) {
-                Text(primaryFigure)
-                    .font(AppStyle.Typography.rowTitle)
+                // Sizes are SF Rounded; "Not measured" and the words around a
+                // figure stay in Onest (#504).
+                Text(figures: primaryFigure, style: AppStyle.Typography.rowTitle)
                     .foregroundStyle(AppColors.textPrimary)
 
-                Text(detailText)
-                    .font(scheduleStatusTertiaryFont)
+                Text(figures: detailText, style: scheduleStatusTertiaryFont)
                     .foregroundStyle(AppColors.textTertiary)
             }
         }

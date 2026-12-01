@@ -155,7 +155,8 @@ struct MenuBarContentView: View {
                         tint: AppColors.actionPrimary
                     )
                     Text("Moved \(menuBytes(cleaned)) of \(menuBytes(total)) to trash")
-                        .font(AppStyle.Typography.metadata)
+                        .font(AppStyle.Typography.metadata.numbers)
+                        .monospacedDigit()
                         .foregroundStyle(AppColors.textSecondary)
                 }
                 .transition(Self.heroTransition)
@@ -166,7 +167,8 @@ struct MenuBarContentView: View {
                         .font(.system(size: 16))
                         .foregroundStyle(AppColors.statusSafeText)
                     Text("Moved \(menuBytes(bytes)) to trash")
-                        .font(AppStyle.Typography.headline)
+                        .font(AppStyle.Typography.headline.numbers)
+                        .monospacedDigit()
                         .foregroundStyle(AppColors.textPrimary)
                     Spacer(minLength: 0)
                 }
