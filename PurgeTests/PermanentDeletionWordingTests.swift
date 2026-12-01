@@ -169,7 +169,8 @@ struct CleanupHistoryPermanentTests {
     }
 
     /// The summary used to show "Zero KB · 1 item to trash" for a clean that only
-    /// deleted a simulator.
+    /// deleted a simulator. The row now gives a plain count, which promises no
+    /// Trash (#506); the detail sheet lists it under "Deleted permanently".
     @Test func simulatorOnlyCleanIsNotDescribedAsTrash() {
         let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report([
             DeletedItem(path: devicePath, sizeBytes: 6_000_000_000, movedToTrash: false),
@@ -177,20 +178,19 @@ struct CleanupHistoryPermanentTests {
         let row = CleanupHistorySummaryRow(entry: entry)
 
         #expect(row.primaryFigure == formatBytes(6_000_000_000))
-        #expect(row.detailText == String(localized: "\(1) deleted permanently"))
+        #expect(row.detailText == String(localized: "\(1) items"))
+        #expect(!row.detailText.localizedCaseInsensitiveContains("trash"))
     }
 
-    @Test func mixedCleanNamesBoth() {
+    @Test func mixedCleanCountsBoth() {
         let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report([
             DeletedItem(path: cachePath, sizeBytes: 2_000),
             DeletedItem(path: devicePath, sizeBytes: 3_000, movedToTrash: false),
         ]))
         let row = CleanupHistorySummaryRow(entry: entry)
-        let toTrash = String(localized: "\(1) \(String(localized: "item")) to trash")
-        let deleted = String(localized: "\(1) deleted permanently")
 
         #expect(row.primaryFigure == formatBytes(5_000))
-        #expect(row.detailText == String(localized: "\(toTrash), \(deleted)"))
+        #expect(row.detailText == String(localized: "\(2) items"))
     }
 
     @Test func theFlagSurvivesSavingAndLoading() throws {

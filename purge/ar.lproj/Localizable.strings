@@ -53,7 +53,6 @@
 "%@ ready to clean" = "%@ جاهزة للتنظيف";
 "%@ ready to clean." = "%@ جاهزة للتنظيف.";
 "%@ recreates what it needs the next time it runs." = "يعيد %@ إنشاء ما يحتاجه بنفسه في المرة التالية التي يعمل فيها.";
-"%@ released, Apple counted %@" = "تحرّر %@، وحسبت Apple %@";
 "%@ safe to clean" = "%@ آمنة للتنظيف";
 "%@ stopped with an error." = "توقف %@ بسبب خطأ.";
 "%@ used" = "%@ مستخدمة";
@@ -61,7 +60,6 @@
 "%@ · Installed by Homebrew" = "%@ · ثبّته Homebrew";
 "%@ · On %@" = "%@ · على %@";
 "%@, %@" = "%@، %@";
-"%@, %@ reclaimed" = "%@، استُعيد %@";
 "%@, %@ selected" = "%@، %@ محددة";
 "%@, %@ times over" = "%@، %@ مرات";
 "%@, %@%@" = "%@، %@%@";
@@ -82,7 +80,6 @@
 "%lld apps · %lld selected" = "التطبيقات: %lld · المحدد: %lld";
 "%lld bytes" = "%lld بايت";
 "%lld commands" = "الأوامر: %lld";
-"%lld deleted permanently" = "حُذف نهائيًا: %lld";
 "%lld files" = "الملفات: %lld";
 "%lld files in this scan have identical contents, including this one." = "في هذا الفحص %lld ملف بمحتوى متطابق، منها هذا الملف.";
 "%lld files kept only in iCloud" = "ملفات أُبقيت في iCloud فقط: %lld";
@@ -90,16 +87,16 @@
 "%lld files over %@ not used in %@" = "الملفات الأكبر من %2$@ غير المستخدمة منذ %3$@: %1$lld";
 "%lld files · %@" = "الملفات: %lld · %@";
 "%lld files · %@ to review" = "الملفات: %lld · %@ للمراجعة";
-"%lld files, still in iCloud Drive" = "الملفات: %lld، لا تزال في iCloud Drive";
 "%lld folders" = "المجلدات: %lld";
 "%lld found, still looking…" = "عُثر على %lld، والبحث مستمر…";
 "%lld identical copies" = "النسخ المتطابقة: %lld";
 "%lld items" = "العناصر: %lld";
 "%lld items couldn't be cleaned" = "تعذّر تنظيف %lld عنصر";
 "%lld items couldn't be removed" = "تعذّرت إزالة %lld عنصر";
-"%lld items to trash" = "عناصر ستُنقل إلى سلة المهملات: %lld";
 "%lld items · %@ recoverable" = "العناصر: %lld · %@ قابلة للاستعادة";
 "%lld model sets" = "مجموعات النماذج: %lld";
+"Apple counted" = "حسب Apple";
+"Reclaimed on disk" = "المساحة المستعادة على القرص";
 "%lld moved to trash, %lld deleted permanently" = "نُقل إلى سلة المهملات: %lld، حُذف نهائيًا: %lld";
 "%lld not opened in 90 days" = "لم يُفتح منذ 90 يومًا: %lld";
 "%lld not removed" = "لم تُزل: %lld";
@@ -143,7 +140,6 @@
 "1 command" = "أمر واحد";
 "1 file" = "ملف واحد";
 "1 file · %@" = "ملف واحد · %@";
-"1 file, still in iCloud Drive" = "ملف واحد، لا يزال في iCloud Drive";
 "1 folder" = "مجلد واحد";
 "1 item couldn't be cleaned" = "تعذّر تنظيف عنصر واحد";
 "1 model set" = "مجموعة نماذج واحدة";

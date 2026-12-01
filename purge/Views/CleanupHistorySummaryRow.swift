@@ -22,9 +22,12 @@ struct CleanupHistorySummaryRow: View {
                     .font(AppStyle.Typography.rowTitle)
                     .foregroundStyle(AppColors.textPrimary)
 
-                Text(detailText)
+                // Should a translation still wrap, its lines line up on the
+                // trailing edge with the figure (#506).
+                Text(styledDetail)
                     .font(scheduleStatusTertiaryFont)
                     .foregroundStyle(AppColors.textTertiary)
+                    .multilineTextAlignment(.trailing)
             }
         }
         .accessibilityElement(children: .combine)
@@ -56,48 +59,43 @@ struct CleanupHistorySummaryRow: View {
         }
     }
 
-    /// Reclaimed is shown only for entries where it was measured. Older entries and
-    /// cleans that only trashed files have nothing measured to show, so they stay
-    /// described as moved. Simulators and runtimes are counted as deleted, never as
-    /// moved to the Trash (#170). Removed iCloud downloads say the files stay in
-    /// iCloud, so nobody looks for them in the Trash (#106). Failed items are
-    /// counted, so a clean where everything failed doesn't read "0 items to
-    /// trash" (#303).
+    /// One short count, so the row reads like a list and not a sentence (#506).
+    /// What the count leaves out is in the detail sheet: which items went to the
+    /// Trash and which were deleted permanently (#170), each failure and why
+    /// (#303), the space reclaimed, and what Apple counted for the model sets.
+    /// The title says removed iCloud downloads are still in iCloud (#106).
     var detailText: String {
         switch entry.kind {
         case .appleIntelligenceModels?:
-            let apple = entry.deletedItems.reduce(Int64(0)) { $0 + $1.sizeBytes }
-            let sets = entry.deletedItems.count == 1 ? String(localized: "1 model set") : String(localized: "\(entry.deletedItems.count) model sets")
-            return String(localized: "\(sets) released, Apple counted \(formatBytes(apple))")
+            let count = entry.deletedItems.count
+            return count == 1 ? String(localized: "1 model set") : String(localized: "\(count) model sets")
         case .iCloudDownloadsRemoved?:
             let count = entry.deletedItems.count
-            return count == 1
-                ? String(localized: "1 file, still in iCloud Drive")
-                : String(localized: "\(count) files, still in iCloud Drive")
+            return count == 1 ? String(localized: "1 file") : String(localized: "\(count) files")
         case nil:
             break
         }
-        let trashed = entry.trashedItems.count
-        let deleted = entry.permanentlyDeletedItems.count
-        let toTrash = String(localized: "\(trashed) items to trash")
-        let permanent = String(localized: "\(deleted) deleted permanently")
+        let removed = String(localized: "\(entry.trashedItems.count + entry.permanentlyDeletedItems.count) items")
+        guard let failures = failureCount else { return removed }
+        // A clean where everything failed doesn't read "0 items" (#303).
+        if entry.trashedItems.isEmpty && entry.permanentlyDeletedItems.isEmpty { return failures }
+        return String(localized: "\(removed), \(failures)")
+    }
+
+    /// "2 not removed", or nil when nothing failed.
+    private var failureCount: String? {
         let failed = entry.failedItems.count
-        let failures = failed == 1
-            ? String(localized: "1 item couldn't be cleaned")
-            : String(localized: "\(failed) items couldn't be cleaned")
-        var items: String
-        if deleted == 0 {
-            items = toTrash
-        } else if trashed == 0 {
-            items = permanent
-        } else {
-            items = String(localized: "\(toTrash), \(permanent)")
+        return failed == 0 ? nil : String(localized: "\(failed) not removed")
+    }
+
+    /// The detail with what failed in the Check First colour, so it stands out
+    /// from the count beside it.
+    private var styledDetail: AttributedString {
+        var styled = AttributedString(detailText)
+        if let failures = failureCount, let range = styled.range(of: failures) {
+            styled[range].foregroundColor = AppColors.statusCheckText
         }
-        if failed > 0 {
-            items = trashed + deleted == 0 ? failures : String(localized: "\(items), \(failures)")
-        }
-        guard let reclaimed = entry.bytesReclaimedOnVolume else { return items }
-        return String(localized: "\(items), \(formatBytes(reclaimed)) reclaimed")
+        return styled
     }
 
     static let historyDateFormatter: DateFormatter = {

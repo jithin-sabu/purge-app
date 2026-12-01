@@ -37,7 +37,6 @@
 "Blocked in Login Items" = "已在登录项中被阻止";
 "Measuring space…" = "正在统计空间…";
 "%@, %@" = "%@，%@";
-"%@, %@ reclaimed" = "%@，已释放 %@";
 "%@, %@ selected" = "%@，已选择 %@";
 "%@, %@%@" = "%@，%@%@";
 "%@, %@, and %@" = "%@、%@ 和 %@";
@@ -989,7 +988,8 @@
 "Not measured" = "未测量";
 "1 model set" = "1 组模型";
 "%lld model sets" = "%lld 组模型";
-"%@ released, Apple counted %@" = "已释放 %@，Apple 计为 %@";
+"Apple counted" = "Apple 统计";
+"Reclaimed on disk" = "磁盘已释放";
 "Released" = "已释放";
 "Models on disk" = "磁盘上的模型";
 "None" = "无";
@@ -1018,7 +1018,6 @@
 "Delete %lld Permanently" = "永久删除 %lld 项";
 "Deleted permanently" = "永久删除";
 "Xcode deletes these itself. They skip the Trash, so you can't put them back." = "这些项目由 Xcode 直接删除，不会经过废纸篓，因此无法恢复。";
-"%lld deleted permanently" = "%lld 项已永久删除";
 "Deleted permanently, not moved to the Trash" = "永久删除，不会移到废纸篓";
 
 "Purge is already cleaning, or a review is open. Wait for it to finish, then try again." = "Purge 正在清理，或有审核窗口打开。请等待其完成后再试。";
@@ -1356,8 +1355,6 @@
 "Left on this Mac" = "保留在这台 Mac 上";
 "In iCloud Drive" = "在 iCloud 云盘中";
 "Free the space on this Mac and keep the selected files in iCloud Drive" = "释放这台 Mac 上的空间，并将所选文件保留在 iCloud 云盘中";
-"1 file, still in iCloud Drive" = "1 个文件，仍在 iCloud 云盘中";
-"%lld files, still in iCloud Drive" = "%lld 个文件，仍在 iCloud 云盘中";
 "Removed from this Mac, still in iCloud Drive" = "已从这台 Mac 移除，仍在 iCloud 云盘中";
 "iCloud Drive" = "iCloud 云盘";
 "This file is open in an app. Quit the app, then try again." = "此文件正在某个应用中打开。请退出该应用，然后再试一次。";
@@ -1419,7 +1416,6 @@
 "%lld apps" = "%lld 个应用";
 "%lld tools" = "%lld 个工具";
 "%lld other copies" = "另有 %lld 份副本";
-"%lld items to trash" = "%lld 项移到废纸篓";
 "%lld items · %@ recoverable" = "%lld 项 · %@ 可释放";
 "%lld files · %@ to review" = "%lld 个文件 · %@ 待检查";
 "%lld files over %@" = "%lld 个超过 %@ 的文件";

@@ -50,14 +50,14 @@ struct CleanupHistoryFailureTests {
         #expect(entry.failedItems.map(\.sizeBytes) == [600_000_000, 500_000_000, 0])
     }
 
-    @Test func aCleanWhereEverythingFailedSaysSoInsteadOfZeroToTrash() {
+    @Test func aCleanWhereEverythingFailedSaysSoInsteadOfZeroItems() {
         let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report(failed: [
             FailedDeletionItem(path: "/Applications/Pages.app", displayName: "Pages", reason: .needsAdministrator),
             FailedDeletionItem(path: "/Applications/Numbers.app", displayName: "Numbers", reason: .needsAdministrator),
         ]))
         let row = CleanupHistorySummaryRow(entry: entry)
 
-        #expect(row.detailText == String(localized: "\(2) items couldn't be cleaned"))
+        #expect(row.detailText == String(localized: "\(2) not removed"))
     }
 
     @Test func oneFailureUsesTheSingular() {
@@ -65,7 +65,7 @@ struct CleanupHistoryFailureTests {
             FailedDeletionItem(path: cachePath, displayName: nil, reason: .unknown),
         ]))
 
-        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "1 item couldn't be cleaned"))
+        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(1) not removed"))
     }
 
     @Test func aPartlyFailedCleanNamesBoth() {
@@ -73,10 +73,10 @@ struct CleanupHistoryFailureTests {
             deleted: [DeletedItem(path: cachePath, sizeBytes: 2_000)],
             failed: [FailedDeletionItem(path: "/Applications/Pages.app", displayName: "Pages", reason: .inUse)]
         ))
-        let toTrash = String(localized: "\(1) \(String(localized: "item")) to trash")
-        let failures = String(localized: "1 item couldn't be cleaned")
+        let removed = String(localized: "\(1) items")
+        let failures = String(localized: "\(1) not removed")
 
-        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(toTrash), \(failures)"))
+        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(removed), \(failures)"))
     }
 
     @Test func aCleanWithNoFailuresReadsAsBefore() {
@@ -85,7 +85,7 @@ struct CleanupHistoryFailureTests {
             failed: []
         ))
 
-        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(1) \(String(localized: "item")) to trash"))
+        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(1) items"))
     }
 
     @Test func failedItemsSurviveSavingAndLoading() throws {

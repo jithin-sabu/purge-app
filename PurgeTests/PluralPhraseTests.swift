@@ -22,7 +22,6 @@ struct PluralPhraseTests {
         #expect(text("\(1) apps") == "1 app")
         #expect(text("\(2) tools") == "2 tools")
         #expect(text("\(1) other copies") == "1 other copy")
-        #expect(text("\(1) items to trash") == "1 item to trash")
         #expect(text("\(1) other identical copies found") == "1 other identical copy found")
     }
 
