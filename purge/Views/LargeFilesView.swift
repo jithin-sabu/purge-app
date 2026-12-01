@@ -1697,6 +1697,7 @@ struct DuplicateCleanupSheet: View {
             HStack(spacing: AppStyle.Spacing.small) {
                 Text("Keeping \(request.sets.count), moving \(formatBytes(reclaimedBytes)) to Trash")
                     .font(AppStyle.Typography.metadataEmphasis.numbers)
+                    .monospacedDigit()
                     .foregroundStyle(AppColors.textSecondary)
 
                 Spacer()

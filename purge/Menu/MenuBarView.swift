@@ -168,6 +168,7 @@ struct MenuBarContentView: View {
                         .foregroundStyle(AppColors.statusSafeText)
                     Text("Moved \(menuBytes(bytes)) to trash")
                         .font(AppStyle.Typography.headline.numbers)
+                        .monospacedDigit()
                         .foregroundStyle(AppColors.textPrimary)
                     Spacer(minLength: 0)
                 }

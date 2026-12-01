@@ -236,8 +236,11 @@ const sizeMessage = "size in Onest; add .numbers to the font, or use Text(figure
 function sizeTextProblems(lines, index) {
   const line = lines[index];
   const found = [];
-  for (const match of line.matchAll(/\bText\((?!figures:|verbatim:)/g)) {
-    if (/accessibility\w*\($/.test(line.slice(0, match.index))) continue;
+  for (const match of line.matchAll(/\bText\((?!figures:)/g)) {
+    // A Text that opens its line may be the argument of a call on the line before.
+    let before = line.slice(0, match.index);
+    for (let i = index - 1; before.trim() === "" && i >= 0; i -= 1) before = lines[i];
+    if (/accessibility\w*\(\s*$/.test(code(before))) continue;
     // Read the raw argument, strings and all, to the closing parenthesis. A
     // parenthesis inside a string doesn't count; one in an interpolation does.
     const stack = ["("];
@@ -267,9 +270,16 @@ function sizeTextProblems(lines, index) {
     }
     if (end === null || !sizeCall.test(argument)) continue;
     // The chain: the rest of the closing line, then lines that start with a
-    // modifier or join another Text with `+`.
-    let chain = end.rest;
-    for (let i = end.line + 1; i < lines.length && /^\s*[.+]/.test(lines[i]); i += 1) chain += lines[i];
+    // modifier or join another Text with `+`, and the rest of any modifier
+    // whose argument runs on. Strings and comments don't count.
+    let chain = code(end.rest);
+    let depth = parenBalance(chain);
+    for (let i = end.line + 1; i < lines.length && i < end.line + 20; i += 1) {
+      if (depth <= 0 && !/^\s*[.+]/.test(lines[i])) break;
+      const text = code(lines[i]);
+      chain += text;
+      depth += parenBalance(text);
+    }
     if (!/\.numbers\b/.test(chain)) found.push(sizeMessage);
   }
   return found;

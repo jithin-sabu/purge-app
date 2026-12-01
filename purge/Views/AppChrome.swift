@@ -792,6 +792,7 @@ struct SafeCleanupCelebrationOverlay: View {
                 // whole; the wording that replaces it stays in Onest (#504).
                 Text(subtitleText)
                     .font(subtitleShowsComplete ? AppStyle.Typography.sectionTitle : AppStyle.Typography.sectionTitle.numbers)
+                    .monospacedDigit()
                     .foregroundStyle(AppColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
