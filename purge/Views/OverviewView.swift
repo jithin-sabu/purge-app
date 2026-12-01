@@ -853,11 +853,17 @@ private struct OverviewSnapshotConfirmation: View {
                 Text(count == 1 ? LocalizedStringKey("Remove 1 Time Machine snapshot?") : LocalizedStringKey("Remove \(count) Time Machine snapshots?"))
                     .font(AppStyle.Typography.sectionTitle)
                     .foregroundStyle(AppColors.textPrimary)
-                Text("Snapshots may hold the only copy of files you changed or deleted since your last backup. Removed snapshots can't be put back. Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched.")
+                Text("Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched.")
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            RemovalNotice(
+                tone: .permanent,
+                lead: String(localized: "Removed snapshots can't be put back"),
+                detail: String(localized: "They may hold the only copy of files you changed or deleted since your last backup.")
+            )
 
             snapshotList
 

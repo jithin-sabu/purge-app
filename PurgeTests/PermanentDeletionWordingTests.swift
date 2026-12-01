@@ -85,7 +85,8 @@ struct DeletionConfirmSheetPermanentTests {
         #expect(confirm.permanentCandidates.map(\.id) == [device.id])
         #expect(confirm.title == String(localized: "Clean selected items?"))
         #expect(confirm.primaryButtonTitle == String(localized: "Clean \(2) Items"))
-        #expect(confirm.message != String(localized: "Purge moves these to Trash. You can put anything back if you change your mind."))
+        // The permanent note says where things go, so there is no intro (#508).
+        #expect(confirm.message == nil)
         #expect(confirm.sizeLine == String(localized: "Moving \(formatBytes(1)) to Trash, freeing \(formatBytes(1))"))
     }
 

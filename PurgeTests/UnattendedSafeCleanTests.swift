@@ -109,6 +109,31 @@ struct UnattendedSafeCleanTests {
         #expect(!summary.failed)
     }
 
+    /// A missing lockfile used to stop a manual clean with an alert after the
+    /// sheet. That alert is a line in the sheet now (#508), so the one-click
+    /// cleans must keep leaving such a row alone on their own: nobody reads a
+    /// sheet there. Overview's Clean Safe Items hands over this list as is.
+    /// (The menu bar's clean reads the status again from disk first, in
+    /// `hydrateCacheSafetyMetadataParallel`, so a fake flag on a folder that
+    /// isn't on disk can't stand there.)
+    @Test func theOneClickCleanLeavesARowWithNoLockfile() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash)
+        let clean = Self.row(.safe)
+        var noLockfile = Self.row(.safe)
+        noLockfile.reinstallSafety = .missingLockfile
+        store.cacheItems = [clean, noLockfile]
+
+        let candidates = store.manualSafeCleanupCandidates()
+        #expect(candidates.map(\.path.standardizedFileURL.path) == [Self.path(clean)])
+        let summary = await store.performManualSafeCleanNow(pinnedCandidates: candidates)
+
+        #expect(trash.trashedPaths == [Self.path(clean)])
+        #expect(summary.deletedCount == 1)
+    }
+
     // MARK: The scheduled clean
 
     @Test func aScheduledCleanThatIsOffMovesNothing() async {

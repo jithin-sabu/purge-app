@@ -275,7 +275,7 @@ struct CommandLineToolReviewSheet: View {
             .frame(minHeight: 240)
 
             if let refusal = plan.refusal {
-                note(refusal)
+                RemovalNotice(tone: .error, lead: refusal)
             }
 
             footer
@@ -286,16 +286,28 @@ struct CommandLineToolReviewSheet: View {
         .interactiveDismissDisabled(isBusy)
     }
 
+    @ViewBuilder
     private var header: some View {
-        VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-            Text(titleText)
-                .font(AppStyle.Typography.pageTitle)
-                .foregroundStyle(AppColors.textPrimary)
-            Text(introText)
-                .font(AppStyle.Typography.callout)
-                .foregroundStyle(AppColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+        RemovalSheetHeader(title: titleText, intro: introText)
+        if let lead = Self.permanentLead(for: plan), plan.phase == .review || plan.phase == .checking {
+            RemovalNotice(
+                tone: .permanent,
+                lead: lead,
+                detail: String(localized: "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash.")
+            )
         }
+    }
+
+    /// The permanent note's lead when a package manager removes anything (#508),
+    /// naming the tools and, when there is only one, the manager.
+    static func permanentLead(for plan: CommandLineToolRemovalPlan) -> String? {
+        guard !plan.managed.isEmpty else { return nil }
+        let names = RemovalNoteNames.list(plan.managed.map(\.name))
+        let managers = plan.managed.map(\.manager.displayName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        if managers.count == 1 {
+            return String(localized: "\(managers[0]) deletes \(names) permanently")
+        }
+        return String(localized: "Their package managers delete \(names) permanently")
     }
 
     private var titleText: String {
@@ -311,15 +323,12 @@ struct CommandLineToolReviewSheet: View {
         return String(localized: "Remove \(plan.itemCount) command-line tools?")
     }
 
-    private var introText: String {
-        var parts: [String] = []
-        if !plan.tools.isEmpty {
-            parts.append(String(localized: "Each tool's folder and the commands that start it move to the Trash, so you can put them back until you empty it. Settings, keys and history inside the folder go with it. Purge first checks that nothing is using these files."))
-        }
-        if !plan.managed.isEmpty {
-            parts.append(String(localized: "Tools a package manager installed are removed by that manager, with its own checks. It deletes them permanently. They aren't moved to the Trash."))
-        }
-        return parts.joined(separator: " ")
+    /// What happens to the tools that go to the Trash. What a package manager
+    /// removes is in the permanent note instead (#508).
+    private var introText: String? {
+        plan.tools.isEmpty
+            ? nil
+            : String(localized: "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first.")
     }
 
     private func groupTitle(_ text: String) -> some View {
@@ -403,10 +412,10 @@ struct CommandLineToolReviewSheet: View {
                     .truncationMode(.middle)
             }
             if !tool.settingsFiles.isEmpty {
-                detailLine(settingsLine(tool.settingsFiles), color: AppColors.statusCheckText)
+                RemovalRowNote(settingsLine(tool.settingsFiles))
             }
             ForEach(tool.install.launchAgents, id: \.label) { job in
-                detailLine(String(localized: "Purge stops the background job \(job.label) first."), color: AppColors.statusCheckText)
+                RemovalRowNote(String(localized: "Purge stops the background job \(job.label) first."))
             }
             if !tool.install.kept.isEmpty {
                 let kept = ListFormatter.localizedString(byJoining: tool.install.kept.map { displayDirectoryPath(for: $0) })
@@ -440,10 +449,7 @@ struct CommandLineToolReviewSheet: View {
                 }
             }
             if !tool.canRun {
-                detailLine(
-                    String(localized: "Purge couldn't find \(tool.manager.displayName) on this Mac. Copy the command and run it in Terminal."),
-                    color: AppColors.statusCheckText
-                )
+                RemovalRowNote(String(localized: "Purge couldn't find \(tool.manager.displayName) on this Mac. Copy the command and run it in Terminal."))
             }
             if case .failed(let message) = plan.state(of: tool.id) {
                 Text(message)
@@ -470,24 +476,6 @@ struct CommandLineToolReviewSheet: View {
             : String(localized: "Your settings go too: \(list)")
     }
 
-    private func note(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: AppStyle.Spacing.xSmall) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(AppColors.statusDangerText)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(AppStyle.Typography.callout)
-                .foregroundStyle(AppColors.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(AppStyle.Spacing.small)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: AppStyle.Radius.md, style: .continuous)
-                .fill(AppColors.statusDangerFill)
-        )
-    }
-
     private var footer: some View {
         HStack(spacing: AppStyle.Spacing.small) {
             switch plan.phase {
@@ -512,7 +500,8 @@ struct CommandLineToolReviewSheet: View {
                     )
                 }
                 .buttonStyle(.purge(.destructive))
-                .keyboardShortcut(.defaultAction)
+                // No Return when a package manager deletes anything permanently (#508).
+                .keyboardShortcut(plan.managed.isEmpty ? .defaultAction : nil)
                 .disabled(isBusy)
             case .working:
                 Text("Removing…")

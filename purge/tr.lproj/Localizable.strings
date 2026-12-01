@@ -211,7 +211,6 @@
 "Date modified (oldest first)" = "Değiştirilme tarihi (en eski önce)";
 "Days" = "Gün";
 "Delete Selected" = "Seçilenleri Sil";
-"Delete anyway" = "Yine de sil";
 "Delete extra copies" = "Fazla kopyaları sil";
 "Deleted Apps" = "Silinen Uygulamalar";
 "Deleted apps' leftovers" = "Silinen uygulamaların artıkları";
@@ -259,7 +258,6 @@
 "Every %lld weeks" = "Her %lld hafta";
 "Every …" = "Her …";
 "Every 3 months" = "3 ayda bir";
-"Every copy is identical, so keeping any one is safe. Purge keeps the copy in a real folder over one in Downloads, a cache, or a build folder, and prefers the original name. The rest go to Trash. Tap a copy to keep it instead." = "Her kopya birebir aynı olduğundan herhangi birini saklamak güvenlidir. Purge; İndirilenler, bir önbellek veya bir derleme klasöründeki kopya yerine gerçek bir klasördeki kopyayı saklar ve özgün adı tercih eder. Geri kalanlar Çöp Sepeti'ne gider. Onun yerine saklamak istediğiniz kopyaya dokunun.";
 "Every day" = "Her gün";
 "Every month" = "Her ay";
 "Every week" = "Her hafta";
@@ -360,7 +358,6 @@
 "Maven build" = "Maven derlemesi";
 "Measuring each app and its files…" = "Her uygulama ve dosyaları ölçülüyor…";
 "Measuring the Trash" = "Çöp Sepeti ölçülüyor";
-"Missing reinstall instructions" = "Yeniden kurulum yönergeleri eksik";
 "Monthly" = "Aylık";
 "Months" = "Ay";
 "Move %@ to Trash" = "%@ Çöp Sepeti'ne taşı";
@@ -425,8 +422,6 @@
 "On" = "Açık";
 "On. Admin-locked apps can be moved to the Trash without a password." = "Açık. Yönetici kilitli uygulamalar parola olmadan Çöp Sepeti'ne taşınabilir.";
 "On. Purge is watching for deleted apps." = "Açık. Purge silinen uygulamaları izliyor.";
-"One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash, so you can put them back." = "Projelerinizden birinde henüz git'e kaydedilmemiş değişiklikler var. Temizlemeden önce çalışmanızın yedeklendiğinden emin olun. Dosyalar ve klasörler Çöp Sepeti'ne gider, böylece geri koyabilirsiniz.";
-"One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash." = "Projelerinizden birinde henüz git'e kaydedilmemiş değişiklikler var. Temizlemeden önce çalışmanızın yedeklendiğinden emin olun. Dosyalar ve klasörler Çöp Sepeti'ne gider.";
 "Only cleans when you say" = "Yalnızca siz söylediğinizde temizler";
 "Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash." = "Yalnızca Güvenli olarak işaretlenen öğeler. Gerektiğinde yeniden oluşurlar ve her şeyi Çöp Sepeti'nden geri koyabilirsiniz.";
 "Open Disk Utility" = "Disk İzlencesi'ni Aç";
@@ -448,7 +443,6 @@
 "PDFs" = "PDF'ler";
 "PHP packages" = "PHP paketleri";
 "Parcel cache" = "Parcel önbelleği";
-"Pause" = "Duraklat";
 "Peeking in caches…" = "Önbelleklere göz atılıyor…";
 "Pick your own interval. Purge will quietly clean the same safe items on that rhythm." = "Kendi aralığınızı seçin. Purge aynı güvenli öğeleri bu düzende sessizce temizler.";
 "Pods" = "Pod'lar";
@@ -469,10 +463,8 @@
 "Protected location — not eligible for deletion." = "Korumalı konum — silinemez.";
 "Purge" = "Purge";
 "Purge can see everything now" = "Purge artık her şeyi görebiliyor";
-"Purge couldn't identify every folder you picked. Only continue if you know it's safe to remove. You'll confirm once more before anything moves." = "Purge seçtiğiniz her klasörü tanıyamadı. Yalnızca kaldırmanın güvenli olduğunu biliyorsanız devam edin. Bir şey taşınmadan önce bir kez daha onaylayacaksınız.";
 "Purge couldn't move the junk to the Trash. Open Purge to see why." = "Purge gereksiz dosyaları Çöp Sepeti'ne taşıyamadı. Nedenini görmek için Purge'ü açın.";
 "Purge couldn't start its background watcher, so deleted apps go unnoticed." = "Purge arka plan izleyicisini başlatamadı, bu yüzden silinen uygulamalar fark edilmez.";
-"Purge couldn't work out what these folders are. Only continue if you know what they hold." = "Purge bu klasörlerin ne olduğunu çözemedi. Yalnızca ne içerdiklerini biliyorsanız devam edin.";
 "Purge couldn’t read this folder to measure it. It’s still excluded." = "Purge bu klasörü ölçmek için okuyamadı. Yine de hariç tutuluyor.";
 "Purge is already cleaning." = "Purge zaten temizlik yapıyor.";
 "Purge is already cleaning. Wait for it to finish, then try again." = "Purge zaten temizlik yapıyor. Bitmesini bekleyin, sonra tekrar deneyin.";
@@ -486,7 +478,6 @@
 "Purge left this one alone to stay on the safe side." = "Purge güvenli tarafta kalmak için bunu olduğu gibi bıraktı.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge; Uygulamalar'a, ana klasörünüzdeki Uygulamalar klasörüne, her sürücüdeki Uygulamalar klasörüne ve Ayarlar'da eklediğiniz klasörlere bakar.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge her uygulamayı ve işaretli bıraktığınız öğeleri Çöp Sepeti'ne taşır. Hiçbir şey kalıcı olarak silinmez, fikrinizi değiştirirseniz her şeyi geri koyabilirsiniz.";
-"Purge moves these to Trash. You can put anything back if you change your mind." = "Purge bunları Çöp Sepeti'ne taşır. Fikrinizi değiştirirseniz her şeyi geri koyabilirsiniz.";
 "Purge needs Full Disk Access to remove this." = "Purge'ün bunu kaldırması için Tam Disk Erişimi gerekiyor.";
 "Purge opens when you need it and quits when you close the window." = "Purge ihtiyaç duyduğunuzda açılır ve pencereyi kapattığınızda çıkar.";
 "Purge runs from the menu bar only. Click the menu bar icon to open this window again. The app menu is gone while the Dock icon is hidden, so ⌘Q won't quit. Use Quit in the menu bar dropdown." = "Purge yalnızca menü çubuğundan çalışır. Bu pencereyi yeniden açmak için menü çubuğu simgesine tıklayın. Dock simgesi gizliyken uygulama menüsü yoktur, bu yüzden ⌘Q çıkış yapmaz. Menü çubuğu açılır menüsündeki Çık'ı kullanın.";
@@ -619,7 +610,6 @@
 "Skipped for safety" = "Güvenlik için atlandı";
 "Smallest" = "En küçük";
 "Snapshots to remove" = "Kaldırılacak anlık görüntüler";
-"Snapshots may hold the only copy of files you changed or deleted since your last backup. Removed snapshots can't be put back. Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "Anlık görüntüler, son yedeklemenizden beri değiştirdiğiniz veya sildiğiniz dosyaların tek kopyasını barındırıyor olabilir. Kaldırılan anlık görüntüler geri konamaz. Purge en yeni anlık görüntüyü ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir. Yedekleme diskinizdeki yedeklere dokunulmaz.";
 "Snooping around…" = "Etrafa göz atılıyor…";
 "Some apps are installed under an administrator and can't be moved to the Trash on their own, and neither can the files a finished macOS update leaves behind. Purge asks you to enable its secure removal helper only when something needs it. Items still go to the Trash, and you can turn it off here at any time." = "Bazı uygulamalar bir yönetici hesabı altında yüklüdür ve kendi başlarına Çöp Sepeti'ne taşınamaz; tamamlanmış bir macOS güncellemesinin geride bıraktığı dosyalar da öyle. Purge, güvenli kaldırma yardımcısını yalnızca bir şeyin buna ihtiyacı olduğunda etkinleştirmenizi ister. Öğeler yine Çöp Sepeti'ne gider ve bunu burada istediğiniz zaman kapatabilirsiniz.";
 "Some clutter hides in folders macOS keeps locked." = "Bazı dağınıklık macOS'in kilitli tuttuğu klasörlerde gizlenir.";
@@ -653,11 +643,8 @@
 "The uninstaller needs full access" = "Kaldırıcının tam erişime ihtiyacı var";
 "Theme" = "Tema";
 "These apps are still open, so they were left installed: %@. Quit them and try again." = "Bu uygulamalar hâlâ açık olduğu için yüklü bırakıldı: %@. Çıkıp tekrar deneyin.";
-"These are your own files. Purge moves only the ones you picked to Trash, and you can put them back if you change your mind." = "Bunlar sizin kendi dosyalarınız. Purge yalnızca seçtiklerinizi Çöp Sepeti'ne taşır ve fikrinizi değiştirirseniz geri koyabilirsiniz.";
 "These couldn't be removed. Try again, or use Disk Utility." = "Bunlar kaldırılamadı. Tekrar deneyin veya Disk İzlencesi'ni kullanın.";
 "These files belong to macOS, so moving them to the Trash needs secure removal." = "Bu dosyalar macOS'e ait, bu yüzden Çöp Sepeti'ne taşımak için güvenli kaldırma gerekir.";
-"These folders belong to apps you no longer have installed. This is app data, not a rebuildable cache, so it will not come back on its own. Everything moves to the Trash, so you can put it back until you empty it." = "Bu klasörler artık yüklü olmayan uygulamalara ait. Bu uygulama verisidir, yeniden oluşturulabilir bir önbellek değildir; kendi kendine geri gelmez. Her şey Çöp Sepeti'ne taşınır, böylece boşaltana kadar geri koyabilirsiniz.";
-"These may hold something you'd miss. If you're not sure about one, cancel and untick it." = "Bunlar özlem duyacağınız bir şey içerebilir. Birinden emin değilseniz iptal edin ve işaretini kaldırın.";
 "This %@ folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app." = "Bu %@ klasörü artık yüklü olmayan bir uygulamaya ait. Bu uygulama verisidir, yeniden oluşturulabilir bir önbellek değildir; kendi kendine geri gelmez. Yalnızca bu uygulamayı yeniden yüklemeyeceğinizden eminseniz kaldırın.";
 "This %@ folder is named after %@, but was matched by name rather than identifier. Check it belongs to this app before removing." = "Bu %@ klasörü %@ adını taşıyor, ancak tanımlayıcıyla değil adla eşleşti. Kaldırmadan önce bu uygulamaya ait olduğunu kontrol edin.";
 "This app was installed by an administrator, so macOS won't let it be moved on its own. Set up secure removal once and Purge can finish it." = "Bu uygulama bir yönetici tarafından yüklendi, bu yüzden macOS kendi başına taşınmasına izin vermez. Güvenli kaldırmayı bir kez kurun, Purge işi bitirebilir.";
@@ -667,7 +654,6 @@
 "This folder may involve synced or user-facing app data. Deleting it can be safe, but it may cause inconvenience." = "Bu klasör eşitlenen veya kullanıcıya dönük uygulama verisi içerebilir. Silmek güvenli olabilir ancak sorun yaratabilir.";
 "This is a known cache folder that apps or developer tools recreate automatically." = "Bu, uygulamaların veya geliştirici araçlarının otomatik olarak yeniden oluşturduğu bilinen bir önbellek klasörüdür.";
 "This one couldn't be removed. Try again." = "Bu kaldırılamadı. Tekrar deneyin.";
-"This one may hold something you'd miss. If you're not sure about it, cancel and untick it." = "Bu, özlem duyacağınız bir şey içerebilir. Emin değilseniz iptal edin ve işaretini kaldırın.";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Bu işlem bu Mac'teki tüm kayıtlı temizlik kayıtlarını siler. Geri alınamaz.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine, yedekleme diskiniz olmadan dosyaları geri alabilmeniz için her saat bir anlık görüntü kaydeder. Eskileri silinmiş dosyaları ortada tutar ve Sistem Verileri olarak sayılır. Kaldır, en yenisini ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir.";
 "Time Machine snapshots" = "Time Machine anlık görüntüleri";
@@ -724,7 +710,6 @@
 "Waiting for App Caches and Dev Tools to finish scanning" = "Uygulama Önbellekleri ve Geliştirici Araçları'nın taramayı bitirmesi bekleniyor";
 "Want Purge to look deeper?" = "Purge daha derine baksın mı?";
 "We are not sure what this is. We recommend leaving it alone." = "Bunun ne olduğundan emin değiliz. Dokunmamanızı öneririz.";
-"We could not find the file that tells us how to reinstall this folder. Deleting is probably fine, but when you reinstall later it might download slightly different versions than before." = "Bu klasörün nasıl yeniden kurulacağını söyleyen dosyayı bulamadık. Silmek muhtemelen sorun değil, ancak daha sonra yeniden kurduğunuzda öncekinden biraz farklı sürümler indirilebilir.";
 "We could not identify this folder. We recommend leaving it alone." = "Bu klasörü tanıyamadık. Dokunmamanızı öneririz.";
 "Website Data" = "Web Sitesi Verileri";
 "Weekly" = "Haftalık";
@@ -735,7 +720,6 @@
 "When an app leaves one of its folders, like dragging it to the Trash in Finder, Purge opens with the files it left behind, even if Purge was quit. Nothing moves until you confirm. A small background watcher stays on while this is enabled; you can turn it off here at any time." = "Bir uygulama klasörlerinden birinden ayrıldığında (örneğin Finder'da Çöp Sepeti'ne sürüklendiğinde), Purge çıkılmış olsa bile geride bıraktığı dosyalarla açılır. Onaylamadan hiçbir şey taşınmaz. Bu etkinken küçük bir arka plan izleyicisi açık kalır; bunu burada istediğiniz zaman kapatabilirsiniz.";
 "Xcode can no longer run this device. %@" = "Xcode artık bu aygıtı çalıştıramıyor. %@";
 "Yesterday" = "Dün";
-"You have unsaved code changes nearby" = "Yakında kaydedilmemiş kod değişiklikleriniz var";
 "You're all clear" = "Her şey temiz";
 "You're all clear." = "Her şey temiz.";
 "You're all set" = "Her şey hazır";
@@ -834,7 +818,6 @@
 "week" = "hafta";
 "what purge can clean" = "purge neleri temizleyebilir";
 "what's taking space" = "yeri ne kaplıyor";
-"will be quit first" = "önce kapatılacak";
 "yesterday" = "dün";
 "·" = "·";
 "…and %lld more sets where every copy is selected." = "…ve her kopyanın seçili olduğu %lld küme daha.";
@@ -887,8 +870,6 @@
 "No simulator uses it. Last used over a month ago. %@" = "Kullanan simülatör yok. Son kullanım bir aydan eski. %@";
 "Purge cannot uninstall itself" = "Purge kendini kaldıramaz";
 "Purge checks once a day. When automatic installs are off, a new version opens the update window. Every download is signature-checked." = "Purge günde bir kez denetler. Otomatik yüklemeler kapalıyken yeni bir sürüm güncelleme penceresini açar. Her indirmenin imzası denetlenir.";
-"Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check that nothing depends on them before you clean." = "Purge bu klasörlerin ne işe yaradığını bilmiyor. Çöp Sepeti'ne giderler, böylece geri koyabilirsiniz; ancak temizlemeden önce hiçbir şeyin bunlara bağlı olmadığından emin olun.";
-"iOS simulators and simulator runtimes in this cleanup are deleted permanently through simctl and can't be put back." = "Bu temizlikteki iOS simülatörleri ve simülatör çalışma zamanları simctl aracılığıyla kalıcı olarak silinir ve geri konamaz.";
 "Purge never removes Apple's built-in apps." = "Purge, Apple'ın yerleşik uygulamalarını asla kaldırmaz.";
 "Purge uninstalls apps. Select an app in Finder and try again." = "Purge uygulamaları kaldırır. Finder'da bir uygulama seçin ve tekrar deneyin.";
 "Purge uninstalls one app at a time from Finder. To remove several at once, tick them in Purge's App Uninstaller." = "Purge, Finder'dan her seferinde bir uygulama kaldırır. Birden fazlasını aynı anda kaldırmak için Purge'ün Uygulama Kaldırıcı'sında işaretleyin.";
@@ -941,14 +922,10 @@
 "Visual Intelligence, Photos Clean Up and Spatial Photos" = "Görsel Zekâ, Fotoğraflar Temizleme ve Mekânsal Fotoğraflar";
 "Xcode's predictive code completion" = "Xcode'un tahminli kod tamamlaması";
 "Apps that use Apple's on-device models, such as Lightroom's AI Denoise" = "Lightroom'un AI Denoise'u gibi Apple'ın aygıt üstü modellerini kullanan uygulamalar";
-"The models don't go to the Trash. macOS deletes them permanently, and Download Again fetches them from Apple." = "Modeller Çöp Sepeti'ne gitmez. macOS bunları kalıcı olarak siler ve Yeniden İndir bunları Apple'dan getirir.";
-"macOS will ask you to install a profile. It stops the models from downloading again. To get them back, click Download Again. The profile is listed in System Settings > General > Device Management." = "macOS sizden bir profil yüklemenizi isteyecek. Bu, modellerin yeniden indirilmesini engeller. Geri almak için Yeniden İndir'e tıklayın. Profil, Sistem Ayarları > Genel > Aygıt Yönetimi'nde listelenir.";
 "Remove Models" = "Modelleri Kaldır";
 "Apple doesn't say how much space these take. Purge will show what you got back after removing them." = "Apple bunların ne kadar yer kapladığını söylemiyor. Purge, kaldırdıktan sonra geri kazandığınız yeri gösterecek.";
-"Apple says these take %@. You'll likely get back less, because macOS already counts some of it as free space. Purge will show what you actually got back." = "Apple bunların %@ yer kapladığını söylüyor. Muhtemelen daha azını geri kazanırsınız çünkü macOS bir kısmını zaten boş alan sayıyor. Purge gerçekte geri kazandığınızı gösterecek.";
 "%@ (uses Apple Intelligence)" = "%@ (Apple Intelligence kullanır)";
 "%@ (can't tell)" = "%@ (belirlenemiyor)";
-"The models are shared by every account on this Mac: %@." = "Modeller bu Mac'teki tüm hesaplar tarafından paylaşılır: %@.";
 "Core Apple Intelligence models" = "Temel Apple Intelligence modelleri";
 "Image generation models" = "Görsel oluşturma modelleri";
 "Code generation models" = "Kod oluşturma modelleri";
@@ -996,12 +973,9 @@
 /* Çöp Sepeti yerine kalıcı olarak silinen öğeler (#170) */
 "Clean selected items?" = "Seçilen öğeler temizlensin mi?";
 "Delete selected items permanently?" = "Seçilen öğeler kalıcı olarak silinsin mi?";
-"None of these go to the Trash. Once they're deleted, you can't put them back." = "Bunların hiçbiri Çöp Sepeti'ne gitmez. Silindiklerinde geri koyamazsınız.";
-"Purge moves most of these to Trash, where you can put them back. The ones under Deleted Permanently can't be put back." = "Purge bunların çoğunu geri koyabileceğiniz Çöp Sepeti'ne taşır. Kalıcı Olarak Silinenler altındakiler geri konamaz.";
 "Clean %lld Items" = "%lld Öğeyi Temizle";
 "Delete %lld Permanently" = "%lld Öğeyi Kalıcı Olarak Sil";
 "Deleted permanently" = "Kalıcı olarak silindi";
-"Xcode deletes these itself. They skip the Trash, so you can't put them back." = "Xcode bunları kendisi siler. Çöp Sepeti'ni atlarlar, bu yüzden geri koyamazsınız.";
 "Deleted permanently, not moved to the Trash" = "Kalıcı olarak silindi, Çöp Sepeti'ne taşınmadı";
 
 "Purge is already cleaning, or a review is open. Wait for it to finish, then try again." = "Purge zaten temizlik yapıyor veya bir inceleme açık. Bitmesini bekleyin, sonra tekrar deneyin.";
@@ -1238,7 +1212,6 @@
 "No commands" = "Komut yok";
 "All removed" = "Hepsi kaldırıldı";
 "Command-line tools removed" = "Komut satırı araçları kaldırıldı";
-"Each tool's folder and the commands that start it move to the Trash, so you can put them back until you empty it. Settings, keys and history inside the folder go with it. Purge first checks that nothing is using these files." = "Her aracın klasörü ve onu başlatan komutlar Çöp Sepeti'ne taşınır, böylece boşaltana kadar geri koyabilirsiniz. Klasörün içindeki ayarlar, anahtarlar ve geçmiş de onunla gider. Purge önce bu dosyaları hiçbir şeyin kullanmadığını denetler.";
 "Moves to the Trash" = "Çöp Sepeti'ne taşınır";
 "Not removed" = "Kaldırılmadı";
 "Not run" = "Çalıştırılmadı";
@@ -1248,7 +1221,6 @@
 "Removing…" = "Kaldırılıyor…";
 "Runs in background" = "Arka planda çalışır";
 "Some tools weren't removed" = "Bazı araçlar kaldırılmadı";
-"Tools a package manager installed are removed by that manager, with its own checks. It deletes them permanently. They aren't moved to the Trash." = "Bir paket yöneticisinin yüklediği araçlar, o yöneticinin kendi denetimleriyle kaldırılır. Yönetici onları kalıcı olarak siler. Çöp Sepeti'ne taşınmazlar.";
 "%lld · %@" = "%lld · %@";
 "%lld not removed" = "%lld kaldırılmadı";
 "Quit %@ first. It is using files Purge is about to remove." = "Önce %@ uygulamasından çıkın. Purge'ün kaldırmak üzere olduğu dosyaları kullanıyor.";
@@ -1300,8 +1272,6 @@
 "More about %@" = "%@ hakkında daha fazlası";
 
 /* Kaldırıcıdaki Homebrew cask uygulamaları (#254) */
-"Homebrew installed %@. Remove with Homebrew runs the cask's own uninstall: it deletes the app permanently, may stop its background services and delete its helper tools and installer files permanently too, and Homebrew forgets it. Move All to Trash keeps the app recoverable, but Homebrew still lists it. Ticked leftovers that are still there afterwards move to the Trash." = "%@ uygulamasını Homebrew yükledi. Homebrew ile Kaldır, cask'in kendi kaldırıcısını çalıştırır: uygulamayı kalıcı olarak siler, arka plan servislerini durdurabilir, yardımcı araçlarını ve yükleyici dosyalarını da kalıcı olarak silebilir ve Homebrew onu unutur. Tümünü Çöp Sepeti'ne Taşı uygulamayı kurtarılabilir tutar ancak Homebrew onu hâlâ listeler. Sonrasında hâlâ duran işaretli artıklar Çöp Sepeti'ne taşınır.";
-"Homebrew installed %@. Remove with Homebrew runs each cask's own uninstall: it deletes those apps permanently, may stop their background services and delete their helper tools and installer files permanently too, and Homebrew forgets them. Move All to Trash keeps them recoverable, but Homebrew still lists them. Ticked leftovers that are still there afterwards move to the Trash." = "%@ uygulamalarını Homebrew yükledi. Homebrew ile Kaldır, her cask'in kendi kaldırıcısını çalıştırır: bu uygulamaları kalıcı olarak siler, arka plan servislerini durdurabilir, yardımcı araçlarını ve yükleyici dosyalarını da kalıcı olarak silebilir ve Homebrew onları unutur. Tümünü Çöp Sepeti'ne Taşı onları kurtarılabilir tutar ancak Homebrew onları hâlâ listeler. Sonrasında hâlâ duran işaretli artıklar Çöp Sepeti'ne taşınır.";
 "Remove with Homebrew" = "Homebrew ile Kaldır";
 "Homebrew no longer lists %@." = "Homebrew artık %@ öğesini listelemiyor.";
 "Homebrew couldn't remove %@. Homebrew said: %@" = "Homebrew %@ öğesini kaldıramadı. Homebrew şunu söyledi: %@";
@@ -1461,7 +1431,6 @@
 "Collapse group" = "Grubu daralt";
 "Close" = "Kapat";
 "%@ comes with its own uninstaller." = "%@ kendi kaldırıcısıyla gelir.";
-"You picked %lld of %lld apps in %@. Removing only some of them can stop its own uninstaller from removing the rest." = "%3$@ içindeki %2$lld uygulamadan %1$lld tanesini seçtiniz. Yalnızca bazılarını kaldırmak, kendi kaldırıcısının geri kalanı kaldırmasını engelleyebilir.";
 "%@ is the uninstaller that came with %@. Open it first, so it can remove the parts it installed outside this folder." = "%@, %@ ile birlikte gelen kaldırıcıdır. Bu klasörün dışına yüklediği parçaları kaldırabilmesi için önce onu açın.";
 
 /* Purge'ü Kaldır (#330) */
@@ -1514,7 +1483,6 @@
 "Xcode Components" = "Xcode Bileşenleri";
 "Metal Toolchain" = "Metal Araç Zinciri";
 "Xcode's shader compiler for every account on this Mac. Xcode downloads it again (%@) if needed, or run %@." = "Bu Mac'teki tüm hesapların Xcode gölgelendirici derleyicisi. Gerekince yeniden iner (%@) ya da %@ çalıştırın.";
-"The Metal Toolchain in this cleanup is deleted permanently through xcodebuild, not moved to the Trash. Xcode can download it again." = "Bu temizlikteki Metal Araç Zinciri Çöp Sepeti'ne taşınmaz, xcodebuild aracılığıyla kalıcı olarak silinir. Xcode bunu yeniden indirebilir.";
 
 /* Ru ile birlikte gelen yeni metinler: birimler ve Apple Intelligence ayrıntıları */
 "TB" = "TB";
@@ -1601,7 +1569,6 @@
 "Moves Safe items to the Trash on a schedule. The first time, Purge lists them and waits for you." = "Güvenli öğeleri zamanlamaya göre Çöp Sepeti'ne taşır. İlk seferde Purge bunları listeler ve sizi bekler.";
 "Moves Safe items to the Trash. Next: %@. The first time, Purge lists them and waits for you." = "Güvenli öğeleri Çöp Sepeti'ne taşır. Sonraki: %@. İlk seferde Purge bunları listeler ve sizi bekler.";
 "Your first scheduled clean" = "İlk zamanlanmış temizliğiniz";
-"Purge is about to clean on a schedule for the first time. These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "Purge ilk kez zamanlamaya göre temizlik yapmak üzere. Bu güvenli öğeler Çöp Sepeti'ne taşınır ve oradan geri koyabilirsiniz. Çöp Sepeti'ne Taşı'yı seçene kadar hiçbir şey taşınmaz.";
 "After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings." = "Bundan sonra zamanlanmış temizlikler güvenli öğeleri kendiliğinden Çöp Sepeti'ne taşır. Bunları Ayarlar'dan kapatabilirsiniz.";
 "Automatic cleaning was turned off, so nothing moved." = "Otomatik temizlik kapatıldı, bu yüzden hiçbir şey taşınmadı.";
 
@@ -1654,6 +1621,57 @@
 "Select all finished worktrees" = "Tüm tamamlanmış çalışma ağaçlarını seç";
 "Last built %@" = "Son derleme: %@";
 "Xcode build folder" = "Xcode derleme klasörü";
-"Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "Her çalışma ağacı, deponun .git klasöründeki kaydıyla birlikte Çöp Sepeti'ne gider ve Git onu unutur. Geri almak için ikisini de geri koyun.";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git bu çalışma ağacını hâlâ listeliyor. Kaldırmak için deposunda git worktree prune komutunu çalıştırın.";
 "Back to Cleaning history" = "Temizlik geçmişine dön";
+
+/* Removal sheet warnings (#508) */
+"%@ deletes %@ permanently" = "%1$@ şunları kalıcı olarak siler: %2$@";
+"%@ matched by name only. Check each belongs to the app." = "%@ yalnızca adla eşleşti. Her birinin uygulamaya ait olduğunu kontrol edin.";
+"%@ may hold something you'd miss. If you're unsure about one, cancel and untick it." = "%@ özlem duyacağınız bir şey içerebilir. Birinden emin değilseniz iptal edin ve işaretini kaldırın.";
+"%@ may hold something you'd miss. If you're unsure, cancel and untick it." = "%@ özlem duyacağınız bir şey içerebilir. Emin değilseniz iptal edin ve işaretini kaldırın.";
+"%@ selected" = "%@ seçildi";
+"%@, %@ and %lld more" = "%1$@, %2$@ ve %3$lld tane daha";
+"Apple's figure. You'll likely get back less, because macOS already counts some of it as free space. Purge shows what you actually got back." = "Bu Apple'ın rakamı. Muhtemelen daha azını geri kazanırsınız çünkü macOS bir kısmını zaten boş alan sayıyor. Purge gerçekte geri kazandığınızı gösterir.";
+"Changes in %@ aren't committed to git. Back up your work first." = "%@ içindeki değişiklikler git'e kaydedilmedi. Önce çalışmanızı yedekleyin.";
+"Changes not committed to git" = "Git'e kaydedilmemiş değişiklikler";
+"Check these before you clean" = "Temizlemeden önce bunları kontrol edin";
+"Check these before you move them" = "Taşımadan önce bunları kontrol edin";
+"Check these before you uninstall" = "Kaldırmadan önce bunları kontrol edin";
+"Download Again gets them back from Apple." = "Yeniden İndir onları Apple'dan geri getirir.";
+"Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "Her aracın klasörü ve onu başlatan komutlar, içindeki ayarlar, anahtarlar ve geçmişle birlikte Çöp Sepeti'ne gider. Purge önce bunları hiçbir şeyin kullanmadığını denetler.";
+"Every account on this Mac shares them: %@." = "Bu Mac'teki tüm hesaplar bunları paylaşır: %@.";
+"macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS, bunların yeniden indirilmesini engelleyen bir profil yüklemenizi ister. Profil, Sistem Ayarları > Genel > Aygıt Yönetimi'ndedir.";
+"macOS deletes the models permanently. They don't go to the Trash." = "macOS modelleri kalıcı olarak siler. Çöp Sepeti'ne gitmezler.";
+"No lockfile" = "Kilit dosyası yok";
+"No lockfile found for %@, so reinstalling may get slightly different versions." = "%@ için kilit dosyası bulunamadı, bu yüzden yeniden kurulumda biraz farklı sürümler gelebilir.";
+"Only continue if you know what they hold. You'll confirm once more before anything moves." = "Yalnızca içlerinde ne olduğunu biliyorsanız devam edin. Bir şey taşınmadan önce bir kez daha onaylayacaksınız.";
+"Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first." = "Purge bu klasörlerin ne işe yaradığını bilmiyor. Çöp Sepeti'ne giderler, böylece geri koyabilirsiniz; ancak önce hiçbir şeyin bunlara bağlı olmadığından emin olun.";
+"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "Purge en yeni anlık görüntüyü ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir. Yedekleme diskinizdeki yedeklere dokunulmaz.";
+"Purge quits %@ first." = "Purge önce %@ uygulamasından çıkar.";
+"Remove with Homebrew deletes %@ permanently" = "Homebrew ile Kaldır şunu kalıcı olarak siler: %@";
+"Removed snapshots can't be put back" = "Kaldırılan anlık görüntüler geri konamaz";
+"The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead." = "Kopyalar birebir aynı olduğundan birini saklamak güvenlidir. Purge gerçek bir klasördeki ve özgün adı taşıyan kopyayı saklar, geri kalanları Çöp Sepeti'ne taşır. Onun yerine saklamak için bir kopyaya tıklayın.";
+"The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "Yönetici kendi kaldırma işlemini kendi denetimleriyle çalıştırır. Çöp Sepeti'ne hiçbir şey gitmez.";
+"Their package managers delete %@ permanently" = "Paket yöneticileri şunları kalıcı olarak siler: %@";
+"These are your own files. You can put them back if you change your mind." = "Bunlar sizin kendi dosyalarınız. Fikrinizi değiştirirseniz geri koyabilirsiniz.";
+"These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "Bu güvenli öğeler Çöp Sepeti'ne taşınır ve oradan geri koyabilirsiniz. Çöp Sepeti'ne Taşı'yı seçene kadar hiçbir şey taşınmaz.";
+"They may hold the only copy of files you changed or deleted since your last backup." = "Son yedeklemenizden beri değiştirdiğiniz veya sildiğiniz dosyaların tek kopyasını barındırıyor olabilirler.";
+"This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it." = "Bu uygulama verisidir, önbellek değildir; kendi kendine geri gelmez. Boşaltana kadar Çöp Sepeti'nden geri koyabilirsiniz.";
+"Ticked leftovers that are still there afterwards go to the Trash either way." = "Sonrasında hâlâ duran işaretli artıklar her iki durumda da Çöp Sepeti'ne taşınır.";
+"You can put anything back if you change your mind." = "Fikrinizi değiştirirseniz her şeyi geri koyabilirsiniz.";
+"You picked %lld of %lld apps in %@. Removing only some can stop its uninstaller from removing the rest." = "%3$@ içindeki %2$lld uygulamadan %1$lld tanesini seçtiniz. Yalnızca bazılarını kaldırmak, kaldırıcısının geri kalanı kaldırmasını engelleyebilir.";
+"%lld more sets" = "%lld set daha";
+"All %lld copies are picked. No copy will remain." = "%lld kopyanın tümü seçildi. Hiç kopya kalmayacak.";
+"Can't be put back" = "Geri konamaz";
+"Changes aren't committed to git. Back up your work first." = "Değişiklikler git'e kaydedilmedi. Önce çalışmanızı yedekleyin.";
+"Every copy is picked" = "Her kopya seçildi";
+"Keeps %@ recoverable, but Homebrew still lists it." = "%@ uygulamasını kurtarılabilir tutar ancak Homebrew onu hâlâ listeler.";
+"Keeps them recoverable, but Homebrew still lists them." = "Onları kurtarılabilir tutar ancak Homebrew onları hâlâ listeler.";
+"May hold something you'd miss. If you're unsure about one, cancel and untick it." = "Özlem duyacağınız bir şey içerebilir. Birinden emin değilseniz iptal edin ve işaretini kaldırın.";
+"May hold something you'd miss. If you're unsure, cancel and untick it." = "Özlem duyacağınız bir şey içerebilir. Emin değilseniz iptal edin ve işaretini kaldırın.";
+"No lockfile, so reinstalling may get slightly different versions." = "Kilit dosyası yok, bu yüzden yeniden kurulumda biraz farklı sürümler gelebilir.";
+"Runs each cask's own uninstall and Homebrew forgets those apps. It can also stop background services and permanently delete helper tools and installer files." = "Her cask'in kendi kaldırıcısını çalıştırır ve Homebrew bu uygulamaları unutur. Ayrıca arka plan servislerini durdurabilir, yardımcı araçları ve yükleyici dosyalarını kalıcı olarak silebilir.";
+"Runs the cask's own uninstall and Homebrew forgets the app. It can also stop background services and permanently delete helper tools and installer files." = "Cask'in kendi kaldırıcısını çalıştırır ve Homebrew uygulamayı unutur. Ayrıca arka plan servislerini durdurabilir, yardımcı araçları ve yükleyici dosyalarını kalıcı olarak silebilir.";
+"Sync with iCloud. Trashing them also removes them from your other devices." = "iCloud ile eşitlenir. Çöp Sepeti'ne atmak onları diğer aygıtlarınızdan da kaldırır.";
+"Xcode can download it again" = "Xcode onu yeniden indirebilir";
+"Xcode can download them again" = "Xcode onları yeniden indirebilir";

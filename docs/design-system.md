@@ -117,3 +117,23 @@ gap. Dev Tools headings use `medium` above later sections, no extra space above
 the first section, and `xxSmall` below, followed by the card's `xxSmall` top inset.
 
 Cards use a 0.5pt `borderSubtle` hairline instead of a shadow.
+
+## Warnings on removal sheets
+
+Every removal sheet and popover draws its warnings with the parts in `purge/Views/RemovalNotice.swift` (#508). Each kind of warning has one look and one place, so warnings never stack.
+
+| Part | Tone | Place | For |
+| --- | --- | --- | --- |
+| `RemovalNotice(.permanent)` | `statusDanger`, `trash.slash.fill` | Under the header, first, once | Anything deleted permanently. A bold lead, then how to get each kind back |
+| `RemovalNotice(.caution)` | `statusCheck`, triangle | Under the permanent note, once | Every point to check before confirming. Several points join this one note |
+| `RemovalRowNote` | `statusCheckText` or `textTertiary` icon, `metadata` text | On the row | A fact about one row: what else goes with it, what Purge does first, why it stays |
+| `RemovalNotice(.error)` | `statusDanger`, octagon | Above the buttons | Only after Purge tried and stopped |
+| `RemovalNotice(.info)` | `fillSecondary`, info circle | Above the buttons | Plain facts with no risk |
+
+Rules:
+
+- A note sits above the list, often rows away from what it is about, so it names the items (`RemovalNoteNames`: two names, then "and N more"). It never says "this one".
+- One point is one sentence. Several points are a heading over a row each: the names in `callout` medium, then what happens to them in `callout` secondary, with a hairline between rows (`RemovalNotePoint`). No bullets.
+- No sentence repeats the title, the permanent note or the size line. Most intros are one sentence.
+- Return never confirms a removal that deletes anything permanently. Pass `returnConfirms: false` to `RemovalSheetFooter`.
+- `RemovalSheetHeader` opens every removal sheet: a `pageTitle` and a `callout` intro.

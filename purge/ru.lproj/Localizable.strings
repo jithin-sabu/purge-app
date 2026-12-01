@@ -222,7 +222,6 @@
 "Apple Intelligence models" = "Модели Apple Intelligence";
 "Apple Intelligence models removed" = "Модели Apple Intelligence удалены";
 "Apple doesn't say how much space these take. Purge will show what you got back after removing them." = "Apple не сообщает, сколько места они занимают. После их удаления Purge покажет, сколько удалось вернуть.";
-"Apple says these take %@. You'll likely get back less, because macOS already counts some of it as free space. Purge will show what you actually got back." = "Apple указывает, что они занимают %@. Вернуть, скорее всего, удастся меньше: macOS уже считает часть этого свободным местом. Purge покажет, сколько вы получили на самом деле.";
 "Apple's simulator service is out of date. Restart your Mac, then clean again." = "Служба симуляторов Apple устарела. Перезагрузите Mac и очистите снова.";
 "Apple's simulator tools aren't working on this Mac, so Purge can't remove simulators. Reinstalling Xcode fixes this." = "Инструменты симулятора Apple не работают на этом Mac, поэтому Purge не может удалять симуляторы. Переустановка Xcode это исправит.";
 "Application" = "Приложение";
@@ -377,7 +376,6 @@
 "Days" = "Дни";
 "Delete %lld Permanently" = "Удалить %lld навсегда";
 "Delete Selected" = "Удалить выбранное";
-"Delete anyway" = "Всё равно удалить";
 "Delete extra copies" = "Удалить лишние копии";
 "Delete selected items permanently?" = "Удалить выбранные элементы навсегда?";
 "Deleted Apps" = "Удалённые приложения";
@@ -417,7 +415,6 @@
 "Dusting shelves…" = "Смахиваю пыль с полок…";
 "Each is too small to show on the map by itself." = "Каждый слишком мал, чтобы отображаться на карте отдельно.";
 "Each is too small to show on the map by itself. These are the biggest." = "Каждый слишком мал, чтобы отображаться на карте отдельно. Вот самые крупные.";
-"Each tool's folder and the commands that start it move to the Trash, so you can put them back until you empty it. Settings, keys and history inside the folder go with it. Purge first checks that nothing is using these files." = "Папка каждого инструмента и команды, которые его запускают, перемещаются в Корзину, так что вы сможете вернуть их, пока не очистите её. Настройки, ключи и история внутри папки уйдут вместе с ней. Сначала Purge проверит, что эти файлы никто не использует.";
 "Elixir build" = "Сборка Elixir";
 "Elixir deps" = "Зависимости Elixir";
 "Empty the trash to reclaim the space." = "Очистите Корзину, чтобы освободить место.";
@@ -432,7 +429,6 @@
 "Every %lld months" = "Каждые %lld месяцев";
 "Every %lld weeks" = "Каждые %lld недель";
 "Every 3 months" = "Каждые 3 месяца";
-"Every copy is identical, so keeping any one is safe. Purge keeps the copy in a real folder over one in Downloads, a cache, or a build folder, and prefers the original name. The rest go to Trash. Tap a copy to keep it instead." = "Все копии одинаковы, поэтому любую из них безопасно сохранить. Purge предпочитает копию в обычной папке копии в «Загрузках», кэше или папке сборки и выбирает вариант с исходным именем. Остальные копии отправляются в Корзину. Нажмите на копию, чтобы сохранить её вместо этого.";
 "Every day" = "Каждый день";
 "Every month" = "Каждый месяц";
 "Every week" = "Каждую неделю";
@@ -499,8 +495,6 @@
 "Homebrew couldn't remove %@. Homebrew said: %@" = "Homebrew не удалось удалить %@. Ответ Homebrew: %@";
 "Homebrew finished but %@ was still there, so Purge moved it to the Trash instead." = "Homebrew завершил работу, но %@ всё ещё на месте, поэтому Purge переместил его в Корзину.";
 "Homebrew finished but %@ was still there." = "Homebrew завершил работу, но %@ всё ещё был на месте.";
-"Homebrew installed %@. Remove with Homebrew runs each cask's own uninstall: it deletes those apps permanently, may stop their background services and delete their helper tools and installer files permanently too, and Homebrew forgets them. Move All to Trash keeps them recoverable, but Homebrew still lists them. Ticked leftovers that are still there afterwards move to the Trash." = "Homebrew установил %@. «Удалить через Homebrew» запускает собственное удаление каждого cask: приложения удаляются навсегда, их фоновые службы могут быть остановлены, а вспомогательные инструменты и файлы установщиков тоже удаляются навсегда, и Homebrew о них забывает. «Переместить всё в Корзину» оставляет их восстановимыми, но Homebrew по-прежнему их показывает. Отмеченные остатки, которые останутся после этого, отправятся в Корзину.";
-"Homebrew installed %@. Remove with Homebrew runs the cask's own uninstall: it deletes the app permanently, may stop its background services and delete its helper tools and installer files permanently too, and Homebrew forgets it. Move All to Trash keeps the app recoverable, but Homebrew still lists it. Ticked leftovers that are still there afterwards move to the Trash." = "Homebrew установил %@. «Удалить через Homebrew» запускает собственный деинсталлятор cask: приложение удаляется безвозвратно, его фоновые службы могут быть остановлены, а вспомогательные инструменты и установочные файлы — безвозвратно удалены; Homebrew забывает о нём. «Переместить всё в Корзину» позволяет восстановить приложение, но Homebrew продолжит его показывать. Отмеченные остатки, которые останутся после этого, перемещаются в Корзину.";
 "Homebrew no longer lists %@, so Purge moved it to the Trash instead." = "Homebrew больше не показывает %@, поэтому Purge переместил его в Корзину.";
 "Homebrew no longer lists %@." = "Homebrew больше не показывает %@.";
 "Homebrew removed %@ but reported a problem: %@" = "Homebrew удалил %@, но сообщил о проблеме: %@";
@@ -630,7 +624,6 @@
 "Media Libraries" = "Медиатеки";
 "Messages keeps the photos and videos from your conversations here. Messages > Settings > General > Keep messages sets how long they stay." = "«Сообщения» хранят здесь фото и видео из ваших бесед. «Сообщения» > «Настройки» > «Общие» > «Хранить сообщения» задаёт, как долго они хранятся.";
 "Metal Toolchain" = "Metal Toolchain";
-"Missing reinstall instructions" = "Нет инструкций по переустановке";
 "Model an app downloaded into its Hugging Face cache. Purge can't change the app's own list of installed models, so the app may still show it as installed until it checks." = "Модель, скачанная приложением в его кэш Hugging Face. Purge не может изменить собственный список установленных моделей приложения, поэтому оно может показывать модель как установленную, пока не проверит.";
 "Model an app downloaded through the Hugging Face Hub. The next use downloads it again." = "Модель, скачанная приложением через Hugging Face Hub. При следующем использовании она скачается снова.";
 "Model downloaded by OpenAI Whisper. The next use downloads it again." = "Модель скачана OpenAI Whisper. При следующем использовании она скачается снова.";
@@ -713,7 +706,6 @@
 "No simulator uses it. Last used over a month ago. %@" = "Симуляторы его не используют; не использовался уже месяц. %@";
 "Node %@" = "Node %@";
 "None" = "Нет";
-"None of these go to the Trash. Once they're deleted, you can't put them back." = "Ничто из этого не попадает в Корзину. После удаления вернуть это нельзя.";
 "None on this Mac right now" = "На этом Mac их сейчас нет";
 "None yet" = "Пока нет";
 "Not Sure" = "Неизвестно";
@@ -756,8 +748,6 @@
 "On this Mac, size unknown" = "На этом Mac размер неизвестен";
 "On. Admin-locked apps can be moved to the Trash without a password." = "Включено. Приложения с защитой администратора можно перемещать в Корзину без пароля.";
 "On. Purge is watching for deleted apps." = "Включено. Purge следит за удалёнными приложениями.";
-"One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash, so you can put them back." = "В одном из ваших проектов есть изменения, ещё не сохранённые в git. Перед очисткой убедитесь, что работа сохранена в резервной копии. Файлы и папки отправятся в Корзину, так что их можно вернуть.";
-"One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash." = "В одном из ваших проектов есть изменения, ещё не сохранённые в git. Перед очисткой убедитесь, что работа сохранена. Файлы и папки отправляются в Корзину.";
 "Only cleans when you say" = "Очищает только по вашей команде";
 "Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash." = "Только элементы с пометкой «Безопасно». Они создаются заново при необходимости, и всё можно вернуть из Корзины.";
 "Only runs %@ simulators. %@" = "Только для %@. %@";
@@ -807,7 +797,6 @@
 "Parcel cache" = "Кэш Parcel";
 "Part needs Full Disk Access" = "Часть требует полного доступа к диску";
 "Part of this needs Full Disk Access" = "Часть этого требует полного доступа к диску";
-"Pause" = "Пауза";
 "Peeking in caches…" = "Заглядываем в кэши…";
 "Photos Clean Up models" = "Модели «Очистки» в «Фото»";
 "Pick your own interval. Purge will quietly clean the same safe items on that rhythm." = "Выберите свой интервал. Purge будет незаметно очищать те же безопасные элементы с этой периодичностью.";
@@ -847,7 +836,6 @@
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "Purge не нашёл %@ на этом Mac. Скопируйте команду и выполните её в «Терминале».";
 "Purge couldn't find Homebrew to remove %@." = "Purge не удалось найти Homebrew, чтобы удалить %@.";
 "Purge couldn't find Homebrew, so it moved %@ to the Trash instead." = "Purge не нашёл Homebrew и вместо этого переместил %@ в Корзину.";
-"Purge couldn't identify every folder you picked. Only continue if you know it's safe to remove. You'll confirm once more before anything moves." = "Purge не смог распознать все выбранные папки. Продолжайте, только если уверены, что их безопасно удалять. Прежде чем что-либо переместится, вы подтвердите это ещё раз.";
 "Purge couldn't look up %@, so it left them alone: %@" = "Purge не удалось найти %@, поэтому он их не трогал: %@";
 "Purge couldn't move the junk to the Trash. Open Purge to see why." = "Purge не удалось переместить мусор в Корзину. Откройте Purge, чтобы узнать причину.";
 "Purge couldn't move this folder to the Trash." = "Purge не удалось переместить эту папку в Корзину.";
@@ -858,14 +846,12 @@
 "Purge couldn't start %@." = "Purge не удалось запустить %@.";
 "Purge couldn't start its background watcher, so deleted apps go unnoticed." = "Purge не удалось запустить фоновый монитор, поэтому удалённые приложения остаются незамеченными.";
 "Purge couldn't stop the background job %@: %@" = "Purge не удалось остановить фоновую задачу %@: %@";
-"Purge couldn't work out what these folders are. Only continue if you know what they hold." = "Purge не удалось определить, что это за папки. Продолжайте, только если знаете, что в них.";
 "Purge couldn't write the profile: %@" = "Purge не удалось записать профиль: %@";
 "Purge couldn’t confirm this copy is its own." = "Purge не удалось подтвердить, что эта копия принадлежит ему.";
 "Purge couldn’t read this folder to measure it. It’s still excluded." = "Purge не удалось прочитать эту папку для подсчёта размера. Она по-прежнему исключена.";
 "Purge couldn’t save the folder list. Try again." = "Purge не удалось сохранить список папок. Попробуйте ещё раз.";
 "Purge didn't measure this part of the disk, so it can't say what is in it." = "Purge не измерял эту часть диска и не может сказать, что в ней.";
 "Purge doesn't consider these safe to delete, so it never touches them." = "Purge не считает их безопасными для удаления, поэтому никогда их не трогает.";
-"Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check that nothing depends on them before you clean." = "Purge не знает, для чего эти папки. Они отправятся в Корзину, так что вы сможете вернуть их обратно, но перед очисткой проверьте, что от них ничего не зависит.";
 "Purge doesn't look for apps in Library, in hidden folders, or inside other apps." = "Purge не ищет приложения в «Библиотеке», скрытых папках и внутри других приложений.";
 "Purge is already cleaning, or a review is open. Wait for it to finish, then try again." = "Purge уже выполняет очистку или открыто окно проверки. Дождитесь завершения и повторите попытку.";
 "Purge is already cleaning." = "Purge уже выполняет очистку.";
@@ -891,8 +877,6 @@
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Put %@ in a folder, then add that folder, or drag it to the Trash yourself." = "Purge показывает приложения в «Программах», на подключаемых дисках и в добавленных вами папках. Поместите %@ в папку и добавьте её либо перетащите его в Корзину самостоятельно.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge ищет в папке «Программы», в папке «Программы» вашей домашней папки, в папке «Программы» на каждом диске и в папках, которые вы добавили в настройках.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge перемещает каждое приложение и отмеченные элементы в Корзину. Ничего не удаляется безвозвратно, поэтому всё можно вернуть, если передумаете.";
-"Purge moves most of these to Trash, where you can put them back. The ones under Deleted Permanently can't be put back." = "Purge перемещает большинство из них в Корзину, откуда их можно вернуть. Элементы в разделе «Удалено навсегда» вернуть нельзя.";
-"Purge moves these to Trash. You can put anything back if you change your mind." = "Purge переместит их в Корзину. Если передумаете, всё можно вернуть.";
 "Purge needs Full Disk Access to remove this." = "Чтобы удалить это, Purge нужен полный доступ к диску.";
 "Purge never removes Apple's built-in apps." = "Purge никогда не удаляет встроенные приложения Apple.";
 "Purge only lists apps on drives attached to this Mac that it can move files on, not network or read-only drives." = "Purge показывает приложения только на дисках, подключённых к этому Mac, где он может перемещать файлы, — без сетевых дисков и дисков только для чтения.";
@@ -1105,7 +1089,6 @@
 "Skipped for safety" = "Пропущено из соображений безопасности";
 "Smallest" = "Наименьшие";
 "Snapshots to remove" = "Снимки для удаления";
-"Snapshots may hold the only copy of files you changed or deleted since your last backup. Removed snapshots can't be put back. Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "Снимки могут быть единственной копией файлов, которые вы изменили или удалили после последней резервной копии. Удалённые снимки вернуть нельзя. Purge сохраняет самый новый снимок и снимок последней резервной копии — они могут понадобиться Time Machine. Резервные копии на вашем диске для копий не затрагиваются.";
 "Snapshots, virtual memory, logs and other space macOS manages itself, plus anything Purge couldn't read." = "Снимки, виртуальная память, логи и другое место, которым управляет сама macOS, а также всё, что Purge не удалось прочитать.";
 "Snooping around…" = "Осматриваемся…";
 "Some apps are installed under an administrator and can't be moved to the Trash on their own, and neither can the files a finished macOS update leaves behind. Purge asks you to enable its secure removal helper only when something needs it. Items still go to the Trash, and you can turn it off here at any time." = "Некоторые приложения установлены под администратором и не могут сами переместиться в Корзину — как и файлы, оставшиеся после завершённого обновления macOS. Purge просит включить его помощник безопасного удаления, только когда это нужно. Элементы всё равно попадают в Корзину, а отключить помощник можно здесь в любой момент.";
@@ -1168,15 +1151,12 @@
 "That's room for" = "Этого хватит на";
 "That's room for %@" = "Хватит на %@";
 "That's room for %@." = "Хватит на %@.";
-"The Metal Toolchain in this cleanup is deleted permanently through xcodebuild, not moved to the Trash. Xcode can download it again." = "Metal Toolchain в этой очистке удаляется безвозвратно через xcodebuild, а не перемещается в Корзину. Xcode может скачать его снова.";
 "The application bundle. Moving it to the Trash removes the app itself." = "Пакет приложения. Перемещение в Корзину удаляет само приложение.";
 "The application itself" = "Само приложение";
 "The asset service call stopped without an answer (status %lld)" = "Вызов службы ресурсов прервался без ответа (статус %lld)";
 "The clean couldn't finish, so nothing was moved. Try again in a moment." = "Очистка не завершилась, поэтому ничего не перемещено. Повторите через минуту.";
 "The libraries Photos, Music, TV, iMovie and GarageBand keep." = "Библиотеки, которые хранят «Фото», «Музыка», TV, iMovie и GarageBand.";
 "The map is on its way." = "Карта скоро появится.";
-"The models are shared by every account on this Mac: %@." = "Эти модели общие для всех учётных записей на этом Mac: %@.";
-"The models don't go to the Trash. macOS deletes them permanently, and Download Again fetches them from Apple." = "Эти модели не попадают в Корзину. macOS удаляет их безвозвратно, а «Загрузить снова» скачивает их у Apple.";
 "The models in here are listed one by one on the Large Files tab, where each can be removed." = "Модели отсюда перечислены по одной на вкладке «Большие файлы», где каждую можно удалить.";
 "The only %@ runtime here that runs most devices. %@" = "Единственный общий для %@. %@";
 "The operating system, on its own read-only volume. It can't be changed or removed." = "Операционная система на отдельном томе только для чтения. Её нельзя изменить или удалить.";
@@ -1190,13 +1170,10 @@
 "These apps are open or back on this Mac, so their files were kept: %@." = "Эти приложения открыты или снова на этом Mac, поэтому их файлы сохранены: %@.";
 "These apps are still open, so they were left installed: %@. Quit them and try again." = "Эти приложения всё ещё открыты, поэтому остались установленными: %@. Закройте их и повторите попытку.";
 "These are the on-device models Apple Intelligence uses. macOS counts them as System Data. Remove has you install a profile that stops them downloading again, then asks macOS to delete them. Download Again has you remove the profile, then asks macOS to download them again. The size is Apple's number. You'll usually get back less than that." = "Это локальные модели, которые использует Apple Intelligence. macOS относит их к «Системным данным». При выборе «Удалить» нужно установить профиль, который не даёт им скачаться снова, а затем Purge просит macOS удалить их. При выборе «Скачать снова» нужно удалить профиль, а затем Purge просит macOS скачать их заново. Размер указан Apple, и вернуть обычно удаётся меньше.";
-"These are your own files. Purge moves only the ones you picked to Trash, and you can put them back if you change your mind." = "Это ваши собственные файлы. Purge перемещает в Корзину только выбранные вами, и вы можете вернуть их, если передумаете.";
 "These are your own files. Purge never cleans them on its own; Large Files lists the biggest so you can decide one by one." = "Это ваши собственные файлы. Purge никогда не очищает их сам; «Большие файлы» показывает самые крупные, чтобы вы решили по каждому.";
 "These couldn't be removed. Try again, or use Disk Utility." = "Не удалось удалить эти элементы. Попробуйте ещё раз или воспользуйтесь «Дисковой утилитой».";
 "These files are still on this Mac." = "Эти файлы всё ещё на этом Mac.";
 "These files belong to macOS, so moving them to the Trash needs secure removal." = "Эти файлы принадлежат macOS, поэтому для перемещения в Корзину нужно безопасное удаление.";
-"These folders belong to apps you no longer have installed. This is app data, not a rebuildable cache, so it will not come back on its own. Everything moves to the Trash, so you can put it back until you empty it." = "Эти папки принадлежат приложениям, которых у вас больше нет. Это данные приложений, а не кэш, который можно восстановить, поэтому сами они не вернутся. Всё перемещается в Корзину, так что вы можете вернуть это обратно, пока не очистите её.";
-"These may hold something you'd miss. If you're not sure about one, cancel and untick it." = "Здесь может быть что-то важное для вас. Если сомневаетесь в каком-то пункте, отмените и снимите отметку.";
 "They stay in their folders and download again when you open them." = "Они остаются в своих папках и скачиваются заново при открытии.";
 "This %@ folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app." = "Эта папка %@ принадлежит приложению, которого больше нет. Это данные приложения, а не кэш, который можно восстановить, поэтому сама она не вернётся. Удаляйте её, только если уверены, что не будете переустанавливать это приложение.";
 "This %@ folder is named after %@, but was matched by name rather than identifier. Check it belongs to this app before removing." = "Эта папка %@ названа в честь %@, но совпадение определено по имени, а не по идентификатору. Прежде чем удалять её, проверьте, что она относится к этому приложению.";
@@ -1219,7 +1196,6 @@
 "This is everything macOS answered. If you report the problem, copy it into the report." = "Это полный ответ macOS. Если будете сообщать о проблеме, скопируйте его в сообщение.";
 "This is the operating system itself, on a sealed volume nothing can change." = "Это сама операционная система, на защищённом томе, который невозможно изменить.";
 "This one couldn't be removed. Try again." = "Не удалось удалить этот элемент. Попробуйте ещё раз.";
-"This one may hold something you'd miss. If you're not sure about it, cancel and untick it." = "Здесь может быть что-то важное для вас. Если не уверены, отмените и снимите отметку.";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Все сохранённые записи об очистке на этом Mac будут удалены. Отменить это нельзя.";
 "This version of macOS names %@ differently, so Purge left them alone." = "В этой версии macOS %@ называется иначе, поэтому Purge их не трогал.";
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "В этой папке лежат скрипты, добавленные для %@. Возможно, вы написали их сами. Проверьте её перед удалением.";
@@ -1231,7 +1207,6 @@
 "Too big to check for recent changes, so Purge won't clean it without asking." = "Слишком большой, чтобы проверять недавние изменения, поэтому Purge не станет очищать его без запроса.";
 "Tool folders mix caches with installed packages, keys and settings. Dev Tools lists the parts that are safe to clean; the rest stays." = "В папках инструментов кэши смешаны с установленными пакетами, ключами и настройками. «Инструменты разработчика» показывают то, что безопасно очистить, остальное остаётся.";
 "Toolbox keeps every version of each IDE it installed. Remove old versions in Toolbox under Settings." = "Toolbox хранит каждую версию каждого установленного IDE. Удалите старые версии в Toolbox в разделе «Настройки».";
-"Tools a package manager installed are removed by that manager, with its own checks. It deletes them permanently. They aren't moved to the Trash." = "Инструменты, установленные менеджером пакетов, удаляет сам менеджер по своим правилам. Он удаляет их навсегда. В Корзину они не попадают.";
 "Total" = "Всего";
 "Trash" = "Корзина";
 "Trash is empty" = "Корзина пуста";
@@ -1319,7 +1294,6 @@
 "Walk the unsorted folders again" = "Снова пройти по неразобранным папкам";
 "Want Purge to look deeper?" = "Хотите, чтобы Purge копнул глубже?";
 "We are not sure what this is. We recommend leaving it alone." = "Мы не уверены, что это. Рекомендуем не трогать.";
-"We could not find the file that tells us how to reinstall this folder. Deleting is probably fine, but when you reinstall later it might download slightly different versions than before." = "Не удалось найти файл с инструкциями по переустановке этой папки. Удалять, скорее всего, можно, но при переустановке могут скачаться немного другие версии, чем раньше.";
 "We could not identify this folder. We recommend leaving it alone." = "Не удалось определить эту папку. Рекомендуем её не трогать.";
 "Website Data" = "Данные веб-сайтов";
 "Weekly" = "Раз в неделю";
@@ -1338,15 +1312,12 @@
 "Xcode can no longer run this device. %@" = "Xcode больше не запустит устройство. %@";
 "Xcode can no longer use this runtime. %@" = "Xcode больше не может его использовать. %@";
 "Xcode creates new simulators on this runtime. %@" = "Xcode создаёт на нём новые симуляторы. %@";
-"Xcode deletes these itself. They skip the Trash, so you can't put them back." = "Xcode удаляет их сам. Они минуют Корзину, поэтому вернуть их нельзя.";
 "Xcode downloads it again (%@) if a simulator needs it." = "Xcode скачает его (%@), если нужно.";
 "Xcode lists it as %@. %@" = "В Xcode он указан как %@. %@";
 "Xcode's caches, simulators and archives are on the Dev Tools tab." = "Кэши, симуляторы и архивы Xcode — на вкладке «Инструменты».";
 "Xcode's shader compiler for every account on this Mac. Xcode downloads it again (%@) if needed, or run %@." = "Компилятор шейдеров Xcode для всех. Xcode скачает его (%@), если нужно, или выполните %@.";
 "Xcode's predictive code completion" = "Предиктивное автодополнение кода в Xcode";
 "Yesterday" = "Вчера";
-"You have unsaved code changes nearby" = "Рядом есть несохранённые изменения кода";
-"You picked %lld of %lld apps in %@. Removing only some of them can stop its own uninstaller from removing the rest." = "Вы выбрали %lld из %lld приложений в %@. Если удалить только часть, его собственный деинсталлятор может не удалить остальные.";
 "You're all clear" = "Всё чисто";
 "You're all clear." = "Всё чисто.";
 "You're all set" = "Всё готово";
@@ -1413,7 +1384,6 @@
 "iCloud Drive" = "iCloud Drive";
 "iMovie keeps its libraries and rendered projects here. Delete old projects and events in iMovie." = "iMovie хранит здесь свои библиотеки и отрендеренные проекты. Удаляйте старые проекты и события в iMovie.";
 "iOS Simulators" = "Симуляторы iOS";
-"iOS simulators and simulator runtimes in this cleanup are deleted permanently through simctl and can't be put back." = "Симуляторы iOS и среды выполнения симулятора в этой очистке удаляются навсегда через simctl и не подлежат восстановлению.";
 "in Trash" = "в Корзине";
 "installed apps" = "установленные приложения";
 "itch installs games here. Uninstall one from its page in the itch app." = "itch устанавливает игры здесь. Удалить игру можно на её странице в приложении itch.";
@@ -1441,7 +1411,6 @@
 "macOS restore image. Only needed to set up a Mac, device or virtual machine. Safe to remove once setup is done." = "Образ восстановления macOS. Нужен только для настройки Mac, устройства или виртуальной машины. После настройки его можно безопасно удалить.";
 "macOS says these are still in use" = "macOS сообщает, что они ещё используются";
 "macOS updates" = "обновления macOS";
-"macOS will ask you to install a profile. It stops the models from downloading again. To get them back, click Download Again. The profile is listed in System Settings > General > Device Management." = "macOS предложит установить профиль. Он не даст моделям скачиваться снова. Чтобы вернуть их, нажмите «Скачать снова». Профиль указан в «Системных настройках» > «Основные» > «Управление устройством».";
 "macOS won't let Purge move this app from where it is. Drag it to the Trash in Finder, then retry to remove what it left behind." = "macOS не позволяет Purge переместить это приложение с текущего места. Перетащите его в Корзину в Finder, а затем повторите попытку, чтобы удалить то, что осталось.";
 "macOS's asset service couldn't be reached" = "Не удалось связаться со службой ресурсов macOS";
 "macOS's asset service sent an answer Purge couldn't read" = "Служба ресурсов macOS прислала ответ, который Purge не смог прочитать";
@@ -1491,7 +1460,6 @@
 "week" = "неделя";
 "what purge can clean" = "что Purge умеет очищать";
 "what's taking space" = "что занимает место";
-"will be quit first" = "сначала будет закрыто";
 "yesterday" = "вчера";
 "you stopped the removal" = "вы остановили удаление";
 "·" = "·";
@@ -1560,7 +1528,6 @@
 "Moves Safe items to the Trash on a schedule. The first time, Purge lists them and waits for you." = "По расписанию перемещает безопасные элементы в Корзину. В первый раз Purge покажет их список и подождёт вашего решения.";
 "Moves Safe items to the Trash. Next: %@. The first time, Purge lists them and waits for you." = "Перемещает безопасные элементы в Корзину. Далее: %@. В первый раз Purge покажет их список и подождёт вашего решения.";
 "Your first scheduled clean" = "Первая очистка по расписанию";
-"Purge is about to clean on a schedule for the first time. These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "Purge впервые выполняет очистку по расписанию. Эти безопасные элементы будут перемещены в Корзину, откуда их можно вернуть. Ничего не переместится, пока вы не нажмёте «Переместить в Корзину».";
 "After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings." = "Дальше очистка по расписанию будет сама перемещать безопасные элементы в Корзину. Её можно выключить в Настройках.";
 "Automatic cleaning was turned off, so nothing moved." = "Автоматическая очистка выключена, поэтому ничего не перемещено.";
 
@@ -1613,6 +1580,57 @@
 "Select all finished worktrees" = "Выбрать все завершённые рабочие деревья";
 "Last built %@" = "Последняя сборка: %@";
 "Xcode build folder" = "Папка сборки Xcode";
-"Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "Каждое рабочее дерево отправляется в Корзину вместе со своей записью в папке .git репозитория, и Git о нём забывает. Чтобы вернуть его, восстановите оба объекта.";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git всё ещё показывает это рабочее дерево. Выполните git worktree prune в его репозитории, чтобы убрать его.";
 "Back to Cleaning history" = "Назад к истории очистки";
+
+/* Removal sheet warnings (#508) */
+"%@ deletes %@ permanently" = "%1$@ удалит %2$@ безвозвратно";
+"%@ matched by name only. Check each belongs to the app." = "%@: совпадение только по имени. Проверьте, что всё это принадлежит приложению.";
+"%@ may hold something you'd miss. If you're unsure about one, cancel and untick it." = "%@ могут содержать что-то важное для вас. Если сомневаетесь в каком-то пункте, отмените и снимите отметку.";
+"%@ may hold something you'd miss. If you're unsure, cancel and untick it." = "%@ может содержать что-то важное для вас. Если сомневаетесь, отмените и снимите отметку.";
+"%@ selected" = "Выбрано: %@";
+"%@, %@ and %lld more" = "%1$@, %2$@ и ещё %3$lld";
+"Apple's figure. You'll likely get back less, because macOS already counts some of it as free space. Purge shows what you actually got back." = "Это данные Apple. Вернуть, скорее всего, удастся меньше: macOS уже считает часть этого свободным местом. Purge покажет, сколько вы получили на самом деле.";
+"Changes in %@ aren't committed to git. Back up your work first." = "Изменения в %@ не закоммичены в git. Сначала сохраните свою работу.";
+"Changes not committed to git" = "Есть изменения, не закоммиченные в git";
+"Check these before you clean" = "Проверьте перед очисткой";
+"Check these before you move them" = "Проверьте перед перемещением";
+"Check these before you uninstall" = "Проверьте перед удалением";
+"Download Again gets them back from Apple." = "«Скачать снова» вернёт их с серверов Apple.";
+"Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "Папка каждого инструмента и команды, которые его запускают, перемещаются в Корзину вместе с настройками, ключами и историей внутри. Сначала Purge проверит, что их никто не использует.";
+"Every account on this Mac shares them: %@." = "Их используют все учётные записи на этом Mac: %@.";
+"macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS предложит установить профиль, который не даст им скачиваться снова. Он находится в «Системных настройках» > «Основные» > «Управление устройством».";
+"macOS deletes the models permanently. They don't go to the Trash." = "macOS удаляет модели безвозвратно. В Корзину они не попадают.";
+"No lockfile" = "Нет lock-файла";
+"No lockfile found for %@, so reinstalling may get slightly different versions." = "Для %@ не найден lock-файл, поэтому при переустановке могут скачаться немного другие версии.";
+"Only continue if you know what they hold. You'll confirm once more before anything moves." = "Продолжайте, только если знаете, что в них. Прежде чем что-либо переместится, вы подтвердите это ещё раз.";
+"Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first." = "Purge не знает, для чего эти папки. Они отправятся в Корзину, так что вы сможете вернуть их, но сначала проверьте, что от них ничего не зависит.";
+"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "Purge сохраняет самый новый снимок и снимок последней резервной копии: они могут понадобиться Time Machine. Резервные копии на вашем диске для копий не затрагиваются.";
+"Purge quits %@ first." = "Сначала Purge завершит %@.";
+"Remove with Homebrew deletes %@ permanently" = "«Удалить через Homebrew» удалит %@ безвозвратно";
+"Removed snapshots can't be put back" = "Удалённые снимки вернуть нельзя";
+"The copies are identical, so keeping one is safe. Purge keeps the one in a real folder with the original name and moves the rest to the Trash. Click a copy to keep it instead." = "Копии одинаковы, поэтому одну из них безопасно сохранить. Purge оставляет копию в обычной папке с исходным именем, а остальные перемещает в Корзину. Нажмите на копию, чтобы сохранить её вместо этого.";
+"The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "Менеджер выполняет собственное удаление со своими проверками. В Корзину ничего не попадает.";
+"Their package managers delete %@ permanently" = "Их менеджеры пакетов удалят %@ безвозвратно";
+"These are your own files. You can put them back if you change your mind." = "Это ваши собственные файлы. Вы можете вернуть их, если передумаете.";
+"These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "Эти безопасные элементы будут перемещены в Корзину, откуда их можно вернуть. Ничего не переместится, пока вы не нажмёте «Переместить в Корзину».";
+"They may hold the only copy of files you changed or deleted since your last backup." = "Они могут быть единственной копией файлов, которые вы изменили или удалили после последней резервной копии.";
+"This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it." = "Это данные приложений, а не кэш, поэтому сами они не вернутся. Вы можете вернуть их из Корзины, пока не очистите её.";
+"Ticked leftovers that are still there afterwards go to the Trash either way." = "Отмеченные остатки, которые останутся после этого, в любом случае перемещаются в Корзину.";
+"You can put anything back if you change your mind." = "Вы можете вернуть что угодно, если передумаете.";
+"You picked %lld of %lld apps in %@. Removing only some can stop its uninstaller from removing the rest." = "Вы выбрали %lld из %lld приложений в %@. Если удалить только часть, его деинсталлятор может не удалить остальные.";
+"%lld more sets" = "Другие наборы: %lld";
+"All %lld copies are picked. No copy will remain." = "Выбраны все копии (%lld). Ни одной копии не останется.";
+"Can't be put back" = "Вернуть нельзя";
+"Changes aren't committed to git. Back up your work first." = "Изменения не закоммичены в git. Сначала сохраните свою работу.";
+"Every copy is picked" = "Выбраны все копии";
+"Keeps %@ recoverable, but Homebrew still lists it." = "Позволит восстановить %@, но Homebrew продолжит его показывать.";
+"Keeps them recoverable, but Homebrew still lists them." = "Позволит их восстановить, но Homebrew продолжит их показывать.";
+"May hold something you'd miss. If you're unsure about one, cancel and untick it." = "Могут содержать что-то важное для вас. Если сомневаетесь в каком-то пункте, отмените и снимите отметку.";
+"May hold something you'd miss. If you're unsure, cancel and untick it." = "Может содержать что-то важное для вас. Если сомневаетесь, отмените и снимите отметку.";
+"No lockfile, so reinstalling may get slightly different versions." = "Нет lock-файла, поэтому при переустановке могут скачаться немного другие версии.";
+"Runs each cask's own uninstall and Homebrew forgets those apps. It can also stop background services and permanently delete helper tools and installer files." = "Запускает собственный деинсталлятор каждого cask, и Homebrew забывает об этих приложениях. Также может остановить фоновые службы и безвозвратно удалить вспомогательные инструменты и установочные файлы.";
+"Runs the cask's own uninstall and Homebrew forgets the app. It can also stop background services and permanently delete helper tools and installer files." = "Запускает собственный деинсталлятор cask, и Homebrew забывает о приложении. Также может остановить фоновые службы и безвозвратно удалить вспомогательные инструменты и установочные файлы.";
+"Sync with iCloud. Trashing them also removes them from your other devices." = "Синхронизируются с iCloud. При перемещении в Корзину удаляются и с других ваших устройств.";
+"Xcode can download it again" = "Xcode может скачать его снова";
+"Xcode can download them again" = "Xcode может скачать их снова";

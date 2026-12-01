@@ -535,8 +535,6 @@ final class PurgeStore: ObservableObject {
     @Published private(set) var lastScanCompletedAt: Date?
     @Published private(set) var lastScanSafeRecoverableBytes: Int64?
 
-    @Published var showMissingLockfileFriction = false
-    @Published var showUncommittedGitFriction = false
     /// Second-step confirmation after the primary deletion sheet when the batch includes Not Sure items.
     @Published var showHighRiskDeletionSecondConfirm = false
 
@@ -759,9 +757,8 @@ final class PurgeStore: ObservableObject {
     private var interactiveSafeCleanupProgressPoller: Task<Void, Never>?
     private var interactiveCleanupStartedAt: Date?
 
-    /// After the primary confirm sheet runs, extra warnings may enqueue here.
+    /// The picks between the confirm (or the Not Sure alert) and the engine.
     private var stagedDeletionCandidates: [DeletionCandidate]?
-    private var stagedDeletionTrigger: CleanupTrigger = .manual
     /// Set when the staged clean came from a ⌘⌫ sheet for one row (#96).
     private var stagedDeletionKeepsOtherSelections = false
     /// Holds candidates between the primary sheet and the second high-risk alert.
@@ -1089,8 +1086,6 @@ final class PurgeStore: ObservableObject {
             || showLargeFileDeletionSheet
             || pendingDuplicateCleanup != nil
             || pendingRemoveDownload != nil
-            || showMissingLockfileFriction
-            || showUncommittedGitFriction
             || showHighRiskDeletionSecondConfirm
             || isDeleting
             || isManualCleaningInProgress
@@ -1337,7 +1332,7 @@ final class PurgeStore: ObservableObject {
 
     /// ⌘⌫ on one row (#96). Opens the same confirm sheet Clean Selected opens,
     /// built from the same candidates, for this row alone, so it goes the same way:
-    /// the sheet, the friction alerts, then `FileDeleter.deleteItems` and
+    /// the sheet (and the Not Sure alert), then `FileDeleter.deleteItems` and
     /// `DeletionSafetyPolicy.evaluate`. Its clean unticks only what it removed.
     ///
     /// False, and nothing opens, when the row is no longer listed (a saved row
@@ -1455,20 +1450,11 @@ final class PurgeStore: ObservableObject {
         stagedDeletionKeepsOtherSelections = false
     }
 
-    /// The Not Sure alert. Those folders go to the Trash. A simulator, runtime or
-    /// Xcode component selected in the same cleanup is deleted permanently, so the
-    /// alert says so.
+    /// The Not Sure alert. It is about the Not Sure folders, and those always go
+    /// to the Trash. Anything in the cleanup that is deleted permanently was named
+    /// in the sheet's permanent note, so the alert doesn't repeat it (#508).
     var highRiskDeletionSecondConfirmMessage: String {
-        let base = String(localized: "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check that nothing depends on them before you clean.")
-        guard let note = permanentRemovalNote(highRiskDeletionStagingCandidates ?? []) else { return base }
-        return base + " " + note
-    }
-
-    /// The unsaved-git alert. The projects go to the Trash. Same permanent note.
-    var uncommittedGitFrictionMessage: String {
-        let base = String(localized: "One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash, so you can put them back.")
-        guard let note = permanentRemovalNote(stagedDeletionCandidates ?? []) else { return base }
-        return String(localized: "One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash.") + " " + note
+        String(localized: "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first.")
     }
 
     /// The ids of the picks `FileDeleter.deleteItems` deletes permanently instead of
@@ -1486,66 +1472,12 @@ final class PurgeStore: ObservableObject {
             .map(\.id))
     }
 
-    /// What the alerts add when part of the cleanup skips the Trash: `simctl` for
-    /// simulators and runtimes, `xcodebuild` for Xcode components. `nil` when
-    /// everything goes to the Trash.
-    private func permanentRemovalNote(_ candidates: [DeletionCandidate]) -> String? {
-        let permanentIDs = permanentlyDeletedCandidateIDs(in: candidates)
-        guard !permanentIDs.isEmpty else { return nil }
-        let componentPaths = Set(xcodeComponentsByPath().keys)
-        let permanent = candidates.filter { permanentIDs.contains($0.id) }
-        let isComponent = { (candidate: DeletionCandidate) in
-            componentPaths.contains(candidate.path.standardizedFileURL.path)
-        }
-        var notes: [String] = []
-        if permanent.contains(where: { !isComponent($0) }) {
-            notes.append(String(localized: "iOS simulators and simulator runtimes in this cleanup are deleted permanently through simctl and can't be put back."))
-        }
-        if permanent.contains(where: isComponent) {
-            notes.append(String(localized: "The Metal Toolchain in this cleanup is deleted permanently through xcodebuild, not moved to the Trash. Xcode can download it again."))
-        }
-        return notes.joined(separator: " ")
-    }
-
+    /// The sheet already showed every warning: changes not committed to git and
+    /// missing lockfiles are lines in its caution note now, not alerts after it
+    /// (#508). So a confirmed clean goes straight to the engine.
     private func beginManualDeletionPipeline(with picks: [DeletionCandidate]) {
         stagedDeletionCandidates = picks
-        stagedDeletionTrigger = .manual
-        runPostConfirmationFrictionPipeline()
-    }
-
-    func cancelDeletionFrictionFlow() {
-        stagedDeletionCandidates = nil
-        stagedDeletionKeepsOtherSelections = false
-        showMissingLockfileFriction = false
-        showUncommittedGitFriction = false
-    }
-
-    func acknowledgeMissingLockfileRisk() {
-        showMissingLockfileFriction = false
-        continueAfterLockfileFriction()
-    }
-
-    func acknowledgeUncommittedGitRisk() {
-        showUncommittedGitFriction = false
-        Task { await executeStagedDeletion(trigger: stagedDeletionTrigger) }
-    }
-
-    private func runPostConfirmationFrictionPipeline() {
-        guard let staged = stagedDeletionCandidates else { return }
-        if staged.contains(where: \.needsReinstallFriction) {
-            showMissingLockfileFriction = true
-            return
-        }
-        continueAfterLockfileFriction()
-    }
-
-    private func continueAfterLockfileFriction() {
-        guard let staged = stagedDeletionCandidates else { return }
-        if staged.contains(where: \.needsUncommittedGitFriction) {
-            showUncommittedGitFriction = true
-            return
-        }
-        Task { await executeStagedDeletion(trigger: stagedDeletionTrigger) }
+        Task { await executeStagedDeletion(trigger: .manual) }
     }
 
     private func executeStagedDeletion(trigger: CleanupTrigger) async {

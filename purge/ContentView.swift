@@ -197,29 +197,6 @@ struct ContentView: View {
             value: store.manualDeletionSession != nil
         )
         .alert(
-            "Missing reinstall instructions",
-            isPresented: $store.showMissingLockfileFriction
-        ) {
-            Button("Cancel", role: .cancel) { store.cancelDeletionFrictionFlow() }
-            Button("Delete anyway", role: .destructive) { store.acknowledgeMissingLockfileRisk() }
-        } message: {
-            Text(
-                """
-                We could not find the file that tells us how to reinstall this folder. Deleting is probably fine, but \
-                when you reinstall later it might download slightly different versions than before.
-                """
-            )
-        }
-        .alert(
-            "You have unsaved code changes nearby",
-            isPresented: $store.showUncommittedGitFriction
-        ) {
-            Button("Pause", role: .cancel) { store.cancelDeletionFrictionFlow() }
-            Button("Clean anyway", role: .destructive) { store.acknowledgeUncommittedGitRisk() }
-        } message: {
-            Text(store.uncommittedGitFrictionMessage)
-        }
-        .alert(
             "Clean items marked Not Sure?",
             isPresented: $store.showHighRiskDeletionSecondConfirm
         ) {

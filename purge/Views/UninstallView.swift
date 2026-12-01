@@ -1443,6 +1443,8 @@ private struct UninstallItemRow: View {
     /// Leftovers rows (#224). The uninstaller's own rows leave it out: there the
     /// user picked the app, so the link is not in question.
     var evidenceNote: String? = nil
+    /// The review sheet marks a name-only match as the one to check (#508).
+    var evidenceIsCaution = false
     /// Leftovers rows name only the folder the item sits in; the full path is
     /// in the tooltip and Reveal in Finder.
     var showsShortLocation = false
@@ -1485,18 +1487,20 @@ private struct UninstallItemRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let keptForApp = item.keptForApp {
-                    Text("Kept, still used by \(keptForApp)")
-                        .font(AppStyle.Typography.metadata)
-                        .foregroundStyle(AppColors.statusCheckText)
+                    RemovalRowNote(String(localized: "Kept, still used by \(keptForApp)"), tone: .info)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 if let evidenceNote {
-                    Text(evidenceNote)
-                        .font(AppStyle.Typography.metadata)
-                        .foregroundStyle(AppColors.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    if evidenceIsCaution {
+                        RemovalRowNote(evidenceNote)
+                    } else {
+                        Text(evidenceNote)
+                            .font(AppStyle.Typography.metadata)
+                            .foregroundStyle(AppColors.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
                 }
             }
 
@@ -1907,21 +1911,43 @@ struct UninstallReviewSheet: View {
         .background(AppColors.surfaceBase)
     }
 
+    /// Header, then the permanent note when Homebrew would remove a cask app,
+    /// then one caution note for every partial suite (#508).
+    @ViewBuilder
     private var header: some View {
-        VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-            Text(titleText)
-                .font(AppStyle.Typography.pageTitle)
-                .foregroundStyle(AppColors.textPrimary)
+        RemovalSheetHeader(title: titleText, intro: Self.introText(for: plan))
 
-            Text(Self.introText(for: plan))
-                .font(AppStyle.Typography.callout)
-                .foregroundStyle(AppColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+        if let homebrew = Self.homebrewNotice(for: plan) {
+            RemovalNotice(tone: .permanent, lead: homebrew.lead, points: homebrew.points)
+        }
 
-            ForEach(plan.partialSuites, id: \.self) { suite in
-                PartialSuiteWarning(suite: suite) { onOpenUninstaller(suite.uninstallerURL) }
-                    .padding(.top, AppStyle.Spacing.xxSmall)
+        let suites = plan.partialSuites
+        if !suites.isEmpty {
+            RemovalNotice(
+                tone: .caution,
+                lead: suites.count == 1 ? Self.suiteText(suites[0]) : String(localized: "Check these before you uninstall"),
+                points: suites.count == 1 ? [] : suites.map {
+                    RemovalNotePoint(names: $0.groupName, outcome: Self.suiteText($0), sentence: Self.suiteText($0))
+                }
+            ) {
+                HStack(spacing: AppStyle.Spacing.xSmall) {
+                    ForEach(suites, id: \.self) { suite in
+                        Button(String(localized: "Open \(suite.uninstallerName)")) { onOpenUninstaller(suite.uninstallerURL) }
+                            .buttonStyle(.purge(.secondary, size: .small))
+                            .fixedSize()
+                    }
+                }
             }
+        }
+    }
+
+    /// Why taking only part of a suite matters (#155).
+    static func suiteText(_ suite: PartialSuite) -> String {
+        switch suite.kind {
+        case .uninstallerRemoved:
+            return String(localized: "\(suite.uninstallerName) is the uninstaller that came with \(suite.groupName). Open it first, so it can remove the parts it installed outside this folder.")
+        case .someParts:
+            return String(localized: "You picked \(suite.pickedCount) of \(suite.totalCount) apps in \(suite.groupName). Removing only some can stop its uninstaller from removing the rest.")
         }
     }
 
@@ -1937,19 +1963,35 @@ struct UninstallReviewSheet: View {
         plan.apps.filter { $0.app.homebrewCask != nil && $0.bundleItem?.isSelected == true }
     }
 
-    /// The intro follows where the ticked items go. With a cask app in the
-    /// plan it explains the two buttons, because that choice is the one place
-    /// the permanent removal is decided.
+    /// The intro follows where the ticked items go. With a cask app in the plan
+    /// the permanent note explains the two buttons, because that choice is the
+    /// one place the permanent removal is decided, so the intro only says what
+    /// both buttons share (#508).
     static func introText(for plan: UninstallPlan) -> String {
-        let candidates = homebrewCandidates(in: plan)
-        if candidates.isEmpty {
+        if homebrewCandidates(in: plan).isEmpty {
             return String(localized: "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind.")
         }
-        let names = ListFormatter.localizedString(byJoining: candidates.map(\.app.name))
-        if candidates.count == 1 {
-            return String(localized: "Homebrew installed \(names). Remove with Homebrew runs the cask's own uninstall: it deletes the app permanently, may stop its background services and delete its helper tools and installer files permanently too, and Homebrew forgets it. Move All to Trash keeps the app recoverable, but Homebrew still lists it. Ticked leftovers that are still there afterwards move to the Trash.")
-        }
-        return String(localized: "Homebrew installed \(names). Remove with Homebrew runs each cask's own uninstall: it deletes those apps permanently, may stop their background services and delete their helper tools and installer files permanently too, and Homebrew forgets them. Move All to Trash keeps them recoverable, but Homebrew still lists them. Ticked leftovers that are still there afterwards move to the Trash.")
+        return String(localized: "Ticked leftovers that are still there afterwards go to the Trash either way.")
+    }
+
+    /// The permanent note when a cask app's bundle is ticked (#254): what Remove
+    /// with Homebrew does that the Trash can't undo, and what Move All to Trash
+    /// keeps.
+    static func homebrewNotice(for plan: UninstallPlan) -> (lead: String, points: [RemovalNotePoint])? {
+        let candidates = homebrewCandidates(in: plan)
+        guard !candidates.isEmpty else { return nil }
+        let names = RemovalNoteNames.list(candidates.map(\.app.name))
+        let lead = String(localized: "Remove with Homebrew deletes \(names) permanently")
+        let homebrew = candidates.count == 1
+            ? String(localized: "Runs the cask's own uninstall and Homebrew forgets the app. It can also stop background services and permanently delete helper tools and installer files.")
+            : String(localized: "Runs each cask's own uninstall and Homebrew forgets those apps. It can also stop background services and permanently delete helper tools and installer files.")
+        let trash = candidates.count == 1
+            ? String(localized: "Keeps \(names) recoverable, but Homebrew still lists it.")
+            : String(localized: "Keeps them recoverable, but Homebrew still lists them.")
+        return (lead, [
+            RemovalNotePoint(names: String(localized: "Remove with Homebrew"), outcome: homebrew, sentence: homebrew),
+            RemovalNotePoint(names: String(localized: "Move All to Trash"), outcome: trash, sentence: trash),
+        ])
     }
 
     /// With no cask app there is one button, as before. With one, the choice
@@ -1993,11 +2035,6 @@ struct UninstallReviewSheet: View {
                         .font(AppStyle.Typography.metadata)
                         .foregroundStyle(AppColors.textSecondary)
                 }
-                if appPlan.wrappedValue.quitsAppFirst {
-                    Text("will be quit first")
-                        .font(AppStyle.Typography.metadata)
-                        .foregroundStyle(AppColors.statusCheckText)
-                }
                 Spacer()
                 Text(formatBytes(appPlan.wrappedValue.selectedBytes))
                     .font(AppStyle.Typography.metadataEmphasis.numbers)
@@ -2007,6 +2044,11 @@ struct UninstallReviewSheet: View {
             // The same inset as the cards' contents, so the header's checkbox
             // sits over the rows' checkboxes and its size over their sizes.
             .padding(.horizontal, AppStyle.Spacing.small)
+
+            if appPlan.wrappedValue.quitsAppFirst {
+                RemovalRowNote(String(localized: "Purge quits \(app.name) first."))
+                    .padding(.horizontal, AppStyle.Spacing.small)
+            }
 
             ForEach(appPlan.items) { $item in
                 UninstallItemRow(
@@ -2039,18 +2081,23 @@ struct UninstallReviewSheet: View {
 
     /// One button, or three when a cask app's bundle is ticked (#254). The
     /// choice is made here, not in a toggle, so each button hands back the
-    /// plan with every app set the way it says. With three, Cancel takes the
-    /// far left where the size line was, and the two real choices sit together
-    /// on the right.
+    /// plan with every app set the way it says. With three, the size line keeps
+    /// the left, and Cancel sits with the two real choices on the right.
     @ViewBuilder
     private var footer: some View {
         if let secondary = Self.secondaryButtonTitle(for: plan) {
             HStack(spacing: AppStyle.Spacing.small) {
+                // Not "Moving … to Trash" or "Freeing …": which one is true
+                // depends on the button (#191).
+                Text(String(localized: "\(formatBytes(plan.totalSelectedBytes)) selected"))
+                    .font(AppStyle.Typography.metadataEmphasis.numbers)
+                    .foregroundStyle(AppColors.textSecondary)
+
+                Spacer()
+
                 Button("Cancel", action: onCancel)
                     .buttonStyle(.purge(.secondary))
                     .keyboardShortcut(.cancelAction)
-
-                Spacer()
 
                 Button(secondary) {
                     onConfirm(Self.plan(plan, removingThroughHomebrew: false))
@@ -2058,11 +2105,11 @@ struct UninstallReviewSheet: View {
                 .buttonStyle(.purge(.secondary))
                 .disabled(plan.totalSelectedItems == 0)
 
+                // No Return: this one deletes permanently (#508).
                 Button(Self.primaryButtonTitle(for: plan)) {
                     onConfirm(Self.plan(plan, removingThroughHomebrew: true))
                 }
                 .buttonStyle(.purge(.destructive))
-                .keyboardShortcut(.defaultAction)
                 .disabled(plan.totalSelectedItems == 0)
             }
         } else {
@@ -2104,7 +2151,8 @@ struct OrphanReviewSheet: View {
                         UninstallItemRow(
                             item: item,
                             isSelected: $item.isSelected,
-                            evidenceNote: item.matchReason.rowNote
+                            evidenceNote: item.matchReason.rowNote,
+                            evidenceIsCaution: item.matchReason == .appName
                         )
                     }
                 }
@@ -2119,15 +2167,18 @@ struct OrphanReviewSheet: View {
         .background(AppColors.surfaceBase)
     }
 
+    @ViewBuilder
     private var header: some View {
-        VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-            Text("Remove leftovers from removed apps?")
-                .font(AppStyle.Typography.pageTitle)
-                .foregroundStyle(AppColors.textPrimary)
-            Text("These folders belong to apps you no longer have installed. This is app data, not a rebuildable cache, so it will not come back on its own. Everything moves to the Trash, so you can put it back until you empty it.")
-                .font(AppStyle.Typography.callout)
-                .foregroundStyle(AppColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+        RemovalSheetHeader(
+            title: String(localized: "Remove leftovers from removed apps?"),
+            intro: String(localized: "This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it.")
+        )
+        let nameOnly = plan.items.filter { $0.matchReason == .appName }.map(\.safetyInfo.headline)
+        if !nameOnly.isEmpty {
+            RemovalNotice(
+                tone: .caution,
+                lead: String(localized: "\(RemovalNoteNames.list(nameOnly)) matched by name only. Check each belongs to the app.")
+            )
         }
     }
 
