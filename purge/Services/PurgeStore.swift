@@ -5516,6 +5516,9 @@ final class PurgeStore: ObservableObject {
         lastScanListsStarted([.appCaches])
         pendingCacheSizePaths = []
         cacheItems = []
+        // Each location's git answer belongs to the scan that read it. A new
+        // scan's rows wait for their own check, not the last one's (#508).
+        cacheLocationGitStatus = [:]
         stagedGeneralCacheItems = []
         scanSelection.cacheIDs.removeAll()
         isEnrichingGeneral = false
