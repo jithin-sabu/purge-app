@@ -233,10 +233,37 @@ function gapProblems(lines, index, cornerNames) {
 const sizeCall = /\b(formatBytes|formatStorageBytes)\(/;
 const sizeMessage = "size in Onest; add .numbers to the font, or use Text(figures:)";
 
+// The part of a chain that styles the size's own Text. After a `+`, the
+// modifiers belong to the Text joined on, until a parenthesis closes a group
+// that holds both, as in `(Text(size) + Text(rest)).font(...)`; from there
+// they style the whole group again.
+function ownModifiers(chain) {
+  let own = "";
+  let depth = 0;
+  let joined = false;
+  for (const char of chain) {
+    if (char === "(") depth += 1;
+    else if (char === ")") {
+      depth -= 1;
+      if (depth < 0) {
+        depth = 0;
+        joined = false;
+        continue;
+      }
+    } else if (char === "+" && depth === 0) joined = true;
+    if (!joined) own += char;
+  }
+  return own;
+}
+
 function sizeTextProblems(lines, index) {
   const line = lines[index];
   const found = [];
-  for (const match of line.matchAll(/\bText\((?!figures:)/g)) {
+  for (const match of line.matchAll(/\bText\(/g)) {
+    // `Text(figures:)` sets its own figures, its label on this line or the next.
+    let label = line.slice(match.index + match[0].length);
+    for (let i = index + 1; label.trim() === "" && i < lines.length; i += 1) label = lines[i];
+    if (/^\s*figures:/.test(label)) continue;
     // A Text that opens its line may be the argument of a call on the line before.
     let before = line.slice(0, match.index);
     for (let i = index - 1; before.trim() === "" && i >= 0; i -= 1) before = lines[i];
@@ -280,7 +307,7 @@ function sizeTextProblems(lines, index) {
       chain += text;
       depth += parenBalance(text);
     }
-    if (!/\.numbers\b/.test(chain)) found.push(sizeMessage);
+    if (!/\.numbers\b/.test(ownModifiers(chain))) found.push(sizeMessage);
   }
   return found;
 }
