@@ -146,30 +146,6 @@
 			<string>%lld عنصر</string>
 		</dict>
 	</dict>
-	<key>%lld items to trash</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>zero</key>
-			<string>%lld عنصر إلى سلة المهملات</string>
-			<key>one</key>
-			<string>%lld عنصر إلى سلة المهملات</string>
-			<key>two</key>
-			<string>%lld عنصران إلى سلة المهملات</string>
-			<key>few</key>
-			<string>%lld عناصر إلى سلة المهملات</string>
-			<key>many</key>
-			<string>%lld عنصرًا إلى سلة المهملات</string>
-			<key>other</key>
-			<string>%lld عنصر إلى سلة المهملات</string>
-		</dict>
-	</dict>
 	<key>%lld items · %@ recoverable</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -384,30 +360,6 @@
 			<string>يتعذّر الآن إبقاء %lld ملفًا آخر محددًا في iCloud فقط، لذا ستبقى.</string>
 			<key>other</key>
 			<string>يتعذّر الآن إبقاء %lld ملف آخر محدد في iCloud فقط، لذا ستبقى.</string>
-		</dict>
-	</dict>
-	<key>%lld files, still in iCloud Drive</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>zero</key>
-			<string>%lld ملف، لا تزال في iCloud Drive</string>
-			<key>one</key>
-			<string>%lld ملف، لا يزال في iCloud Drive</string>
-			<key>two</key>
-			<string>%lld ملفان، لا يزالان في iCloud Drive</string>
-			<key>few</key>
-			<string>%lld ملفات، لا تزال في iCloud Drive</string>
-			<key>many</key>
-			<string>%lld ملفًا، لا تزال في iCloud Drive</string>
-			<key>other</key>
-			<string>%lld ملف، لا تزال في iCloud Drive</string>
 		</dict>
 	</dict>
 	<key>%lld identical copies</key>
@@ -1392,30 +1344,6 @@
 			<string>%lld عنصرًا لم يُزَل</string>
 			<key>other</key>
 			<string>%lld عنصر لم يُزَل</string>
-		</dict>
-	</dict>
-	<key>%lld deleted permanently</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>zero</key>
-			<string>%lld عنصر حُذف نهائيًا</string>
-			<key>one</key>
-			<string>%lld عنصر حُذف نهائيًا</string>
-			<key>two</key>
-			<string>%lld عنصران حُذفا نهائيًا</string>
-			<key>few</key>
-			<string>%lld عناصر حُذفت نهائيًا</string>
-			<key>many</key>
-			<string>%lld عنصرًا حُذف نهائيًا</string>
-			<key>other</key>
-			<string>%lld عنصر حُذف نهائيًا</string>
 		</dict>
 	</dict>
 	<key>%lld moved to trash, %lld deleted permanently</key>

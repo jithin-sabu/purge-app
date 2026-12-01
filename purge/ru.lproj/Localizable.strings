@@ -53,7 +53,6 @@
 "%@ ready to clean" = "%@ готово к очистке";
 "%@ ready to clean." = "%@ готово к очистке.";
 "%@ recreates what it needs the next time it runs." = "%@ создаст нужное заново при следующем запуске.";
-"%@ released, Apple counted %@" = "Освобождено %@, Apple насчитала %@";
 "%@ safe to clean" = "%@ можно безопасно очистить";
 "%@ stopped with an error." = "%@ остановлен с ошибкой.";
 "%@ used" = "Занято %@";
@@ -61,7 +60,6 @@
 "%@ · Installed by Homebrew" = "%@ · Установлено через Homebrew";
 "%@ · On %@" = "%@ · на %@";
 "%@, %@" = "%@, %@";
-"%@, %@ reclaimed" = "%@, освобождено %@";
 "%@, %@ selected" = "%@, выбрано %@";
 "%@, %@ times over" = "%@, копий: %@";
 "%@, %@%@" = "%@, %@%@";
@@ -82,7 +80,6 @@
 "%lld apps · %lld selected" = "%lld приложений · выбрано %lld";
 "%lld bytes" = "%lld байт";
 "%lld commands" = "%lld команд";
-"%lld deleted permanently" = "%lld удалено безвозвратно";
 "%lld files" = "%lld файлов";
 "%lld files in this scan have identical contents, including this one." = "В этом сканировании %lld файлов имеют одинаковое содержимое, включая этот.";
 "%lld files kept only in iCloud" = "%lld файлов оставлено только в iCloud";
@@ -90,16 +87,16 @@
 "%lld files over %@ not used in %@" = "%lld файлов крупнее %@, которыми не пользовались %@";
 "%lld files · %@" = "%lld файлов · %@";
 "%lld files · %@ to review" = "%lld файлов · %@ на проверку";
-"%lld files, still in iCloud Drive" = "%lld файлов, всё ещё в iCloud Drive";
 "%lld folders" = "%lld папок";
 "%lld found, still looking…" = "Найдено %lld, поиск продолжается…";
 "%lld identical copies" = "%lld одинаковых копий";
 "%lld items" = "%lld элементов";
 "%lld items couldn't be cleaned" = "%lld элементов не удалось очистить";
 "%lld items couldn't be removed" = "%lld элементов не удалось удалить";
-"%lld items to trash" = "%lld элементов в Корзину";
 "%lld items · %@ recoverable" = "%lld элементов · %@ можно вернуть";
 "%lld model sets" = "%lld наборов моделей";
+"Apple counted" = "По подсчёту Apple";
+"Reclaimed on disk" = "Освобождено на диске";
 "%lld moved to trash, %lld deleted permanently" = "%lld перемещено в Корзину, %lld удалено навсегда";
 "%lld not opened in 90 days" = "%lld не открывались 90 дней";
 "%lld not removed" = "%lld не удалено";
@@ -143,7 +140,6 @@
 "1 command" = "1 команда";
 "1 file" = "1 файл";
 "1 file · %@" = "1 файл · %@";
-"1 file, still in iCloud Drive" = "1 файл, всё ещё в iCloud Drive";
 "1 folder" = "1 папка";
 "1 item couldn't be cleaned" = "1 элемент не удалось очистить";
 "1 model set" = "1 набор моделей";

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Purge
 
@@ -741,7 +742,9 @@ struct RemoveDownloadStoreTests {
         )
         let row = CleanupHistorySummaryRow(entry: entry)
         #expect(row.primaryFigure == formatBytes(3_000_000_000))
-        #expect(row.detailText == "2 files, still in iCloud Drive")
+        // The title carries "still in iCloud"; the row's detail is a count (#506).
+        #expect(CleanupHistorySummaryRow.title(for: entry) == LocalizedStringKey("Kept only in iCloud"))
+        #expect(row.detailText == String(localized: "\(2) files"))
         #expect(!CleanupLedgerStore.HistorySnapshot.importsIntoLedger(.iCloudDownloadsRemoved))
 
         let data = try JSONEncoder().encode(entry)

@@ -168,7 +168,7 @@ struct LockedUninstallRetryTests {
         #expect(entry.deletedItems.isEmpty)
         #expect(entry.failedItems.map(\.failureReason) == [.needsAdministrator])
         #expect(entry.failedItems.map(\.sizeBytes) == [Int64(4096 + 512)])
-        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "1 item couldn't be cleaned"))
+        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(1) not removed"))
         let rows = store.manualDeletionSession?.failedItems ?? []
         #expect(rows.filter { $0.path == fixture.bundle.path }.count == 1)
     }

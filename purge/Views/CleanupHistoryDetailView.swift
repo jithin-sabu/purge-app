@@ -73,6 +73,50 @@ struct CleanupHistoryDetailView: View {
             CleanupHistorySummaryRow(entry: entry)
                 .padding(.horizontal, AppStyle.Spacing.medium)
                 .padding(.vertical, AppStyle.Spacing.small)
+
+            // The row shows only a count (#506), so the measured figures it
+            // used to carry are here.
+            ForEach(summaryFacts, id: \.label) { fact in
+                InsetCardDivider()
+                factRow(fact)
+                    .padding(.horizontal, AppStyle.Spacing.medium)
+                    .padding(.vertical, AppStyle.Spacing.small)
+            }
+        }
+    }
+
+    struct SummaryFact: Equatable {
+        let label: String
+        let value: String
+    }
+
+    /// Space a clean reclaimed, when it was measured, and the sizes Apple's
+    /// records gave the model sets. A model removal's measured gain is already
+    /// the row's figure, so it isn't repeated.
+    var summaryFacts: [SummaryFact] {
+        switch entry.kind {
+        case .appleIntelligenceModels?:
+            let apple = entry.deletedItems.reduce(Int64(0)) { $0 + $1.sizeBytes }
+            return [SummaryFact(label: String(localized: "Apple counted"), value: formatBytes(apple))]
+        case .iCloudDownloadsRemoved?:
+            return []
+        case nil:
+            guard let reclaimed = entry.bytesReclaimedOnVolume else { return [] }
+            return [SummaryFact(label: String(localized: "Reclaimed on disk"), value: formatBytes(reclaimed))]
+        }
+    }
+
+    private func factRow(_ fact: SummaryFact) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppStyle.Spacing.small) {
+            Text(fact.label)
+                .font(AppStyle.Typography.body)
+                .foregroundStyle(AppColors.textSecondary)
+
+            Spacer(minLength: AppStyle.Spacing.small)
+
+            Text(fact.value)
+                .font(AppStyle.Typography.rowTitle.numbers)
+                .foregroundStyle(AppColors.textSecondary)
         }
     }
 

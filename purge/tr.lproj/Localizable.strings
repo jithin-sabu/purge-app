@@ -37,7 +37,6 @@
 "Blocked in Login Items" = "Giriş Öğeleri'nde engellendi";
 "Measuring space…" = "Alan ölçülüyor…";
 "%@, %@" = "%@, %@";
-"%@, %@ reclaimed" = "%@, %@ geri kazanıldı";
 "%@, %@ selected" = "%@, %@ seçili";
 "%@, %@%@" = "%@, %@%@";
 "%@, %@, and %@" = "%@, %@ ve %@";
@@ -973,7 +972,8 @@
 "Not measured" = "Ölçülmedi";
 "1 model set" = "1 model kümesi";
 "%lld model sets" = "%lld model kümesi";
-"%@ released, Apple counted %@" = "%@ bırakıldı, Apple %@ saydı";
+"Apple counted" = "Apple'ın saydığı";
+"Reclaimed on disk" = "Diskte geri kazanılan";
 "Released" = "Bırakıldı";
 "Models on disk" = "Diskteki modeller";
 "None" = "Yok";
@@ -1002,7 +1002,6 @@
 "Delete %lld Permanently" = "%lld Öğeyi Kalıcı Olarak Sil";
 "Deleted permanently" = "Kalıcı olarak silindi";
 "Xcode deletes these itself. They skip the Trash, so you can't put them back." = "Xcode bunları kendisi siler. Çöp Sepeti'ni atlarlar, bu yüzden geri koyamazsınız.";
-"%lld deleted permanently" = "%lld kalıcı olarak silindi";
 "Deleted permanently, not moved to the Trash" = "Kalıcı olarak silindi, Çöp Sepeti'ne taşınmadı";
 
 "Purge is already cleaning, or a review is open. Wait for it to finish, then try again." = "Purge zaten temizlik yapıyor veya bir inceleme açık. Bitmesini bekleyin, sonra tekrar deneyin.";
@@ -1340,8 +1339,6 @@
 "Left on this Mac" = "Bu Mac'te bırakıldı";
 "In iCloud Drive" = "iCloud Drive'da";
 "Free the space on this Mac and keep the selected files in iCloud Drive" = "Bu Mac'te yer açın ve seçili dosyaları iCloud Drive'da tutun";
-"1 file, still in iCloud Drive" = "1 dosya, hâlâ iCloud Drive'da";
-"%lld files, still in iCloud Drive" = "%lld dosya, hâlâ iCloud Drive'da";
 "Removed from this Mac, still in iCloud Drive" = "Bu Mac'ten kaldırıldı, hâlâ iCloud Drive'da";
 "iCloud Drive" = "iCloud Drive";
 "This file is open in an app. Quit the app, then try again." = "Bu dosya bir uygulamada açık. Uygulamadan çıkın, sonra tekrar deneyin.";
@@ -1403,7 +1400,6 @@
 "%lld apps" = "%lld uygulama";
 "%lld tools" = "%lld araç";
 "%lld other copies" = "%lld diğer kopya";
-"%lld items to trash" = "Çöp Sepeti'ne gidecek %lld öğe";
 "%lld items · %@ recoverable" = "%lld öğe · %@ geri kazanılabilir";
 "%lld files · %@ to review" = "%lld dosya · %@ incelenecek";
 "%lld files over %@" = "%2$@ üzerinde %1$lld dosya";

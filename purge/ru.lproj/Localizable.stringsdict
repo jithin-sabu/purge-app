@@ -122,26 +122,6 @@
 			<string>%lld элемента</string>
 		</dict>
 	</dict>
-	<key>%lld items to trash</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>few</key>
-			<string>%lld элемента в Корзину</string>
-			<key>many</key>
-			<string>%lld элементов в Корзину</string>
-			<key>one</key>
-			<string>%lld элемент в Корзину</string>
-			<key>other</key>
-			<string>%lld элемента в Корзину</string>
-		</dict>
-	</dict>
 	<key>%lld items · %@ recoverable</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -320,26 +300,6 @@
 			<string>Ещё %lld выбранный файл сейчас нельзя оставить только в iCloud, поэтому он останется.</string>
 			<key>other</key>
 			<string>Ещё %lld выбранных файла сейчас нельзя оставить только в iCloud, поэтому они останутся.</string>
-		</dict>
-	</dict>
-	<key>%lld files, still in iCloud Drive</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@, всё ещё в iCloud Drive</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>few</key>
-			<string>%lld файла</string>
-			<key>many</key>
-			<string>%lld файлов</string>
-			<key>one</key>
-			<string>%lld файл</string>
-			<key>other</key>
-			<string>%lld файла</string>
 		</dict>
 	</dict>
 	<key>%lld identical copies</key>
@@ -1160,26 +1120,6 @@
 			<string>%lld не удалён</string>
 			<key>other</key>
 			<string>%lld не удалены</string>
-		</dict>
-	</dict>
-	<key>%lld deleted permanently</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@</string>
-		<key>n</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>few</key>
-			<string>%lld удалены безвозвратно</string>
-			<key>many</key>
-			<string>%lld удалено безвозвратно</string>
-			<key>one</key>
-			<string>%lld удалён безвозвратно</string>
-			<key>other</key>
-			<string>%lld удалены безвозвратно</string>
 		</dict>
 	</dict>
 	<key>%lld moved to trash, %lld deleted permanently</key>
