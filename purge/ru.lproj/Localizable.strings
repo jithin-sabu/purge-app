@@ -1402,7 +1402,7 @@
 "deleted permanently" = "удалено безвозвратно";
 "disk full" = "диск заполнен";
 "disk space" = "место на диске";
-"done in " = "готово за ";
+"done in %@" = "готово за %@";
 "empty caches" = "очистить кэши";
 "find junk" = "найти мусор";
 "free space" = "свободное место";

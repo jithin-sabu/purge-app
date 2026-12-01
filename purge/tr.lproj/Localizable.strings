@@ -772,7 +772,7 @@
 "delete junk" = "gereksizleri sil";
 "disk full" = "disk dolu";
 "disk space" = "disk alanı";
-"done in " = "tamamlanma süresi: ";
+"done in %@" = "tamamlanma süresi: %@";
 "empty caches" = "önbellekleri boşalt";
 "find junk" = "gereksizleri bul";
 "free space" = "boş alan";
