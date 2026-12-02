@@ -30,6 +30,7 @@ nonisolated final class DevScanner {
     private static let toolExplanationKeys: [String: String] = [
         "Xcode Derived Data": "DerivedData",
         "Xcode Device Support": "xcode-device-support",
+        "Xcode Device Logs": "xcode-device-logs",
         "Xcode Archives": "xcode-archives",
         "Xcode Caches": "xcode-app",
         "Homebrew Cache": "homebrew-cache",
@@ -884,6 +885,13 @@ nonisolated final class DevScanner {
                 home.appendingPathComponent("Library/Developer/Xcode/tvOS DeviceSupport", isDirectory: true),
                 home.appendingPathComponent("Library/Developer/Xcode/visionOS DeviceSupport", isDirectory: true),
                 home.appendingPathComponent("Library/Developer/Xcode/xrOS DeviceSupport", isDirectory: true)
+            ]),
+            // Check First: a device keeps its crash reports only for a while, so
+            // a copy here may be the only one left (#478). `iOS Device Logs` is
+            // where older Xcode versions put them.
+            ("Xcode Device Logs", [
+                home.appendingPathComponent("Library/Developer/Xcode/DeviceLogs", isDirectory: true),
+                home.appendingPathComponent("Library/Developer/Xcode/iOS Device Logs", isDirectory: true)
             ]),
             ("Simulator Caches", [
                 home.appendingPathComponent("Library/Developer/CoreSimulator/Caches", isDirectory: true)

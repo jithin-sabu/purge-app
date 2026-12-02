@@ -1750,6 +1750,15 @@
     "kind": "devices"
   },
   {
+    "key": "xcode-device-logs",
+    "display_name": "Xcode Device Logs",
+    "tag": "medium",
+    "explanation": "Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "logs"
+  },
+  {
     "key": "homebrew-cache",
     "display_name": "Homebrew Package Cache",
     "tag": "safe",

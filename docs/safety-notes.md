@@ -58,8 +58,85 @@ packs in Logic Pro.
 `PurgeTests/AppUninstallScanPolicyTests.swift`
 (`soundLibrariesAreNeverEligible`) pairs GarageBand with its folder by name and
 checks the gate refuses it. `PurgeTests/PrivilegedHelperPathPolicyTests.swift`
-(`refusesSoundLibraries`) checks the helper and the app refuse every path. A review of what each `/Library` leftover folder
-holds by an app's exact name would have found it when the root was added.
+(`refusesSoundLibraries`) checks the helper and the app refuse every path. A
+review of what each `/Library` leftover folder holds by an app's exact name
+would have found it when the root was added.
+
+## 2026-12-02: Removing a Time Machine snapshot reached every mounted disk
+
+**Found internally** in an audit of the snapshot removal ([#519](https://github.com/jithin-sabu/purge-app/issues/519)), no report. **Fixed:** [#520](https://github.com/jithin-sabu/purge-app/pull/520), not released yet. **Affected:** v1.8.2 to v1.19.0.
+
+### What happened
+
+Purge listed the startup disk's snapshots with `tmutil listlocalsnapshots /`
+and deleted each one with `tmutil deletelocalsnapshots <date>`. The manual for
+that command says it deletes the snapshots with that date "on all mounted
+disks". Time Machine gives the snapshots it takes in one pass the same date on
+every disk it backs up, so a date removed for the startup disk was removed on
+an external disk too.
+
+Purge never read that disk's list. Its rule is to keep the newest snapshot and
+the one from the last backup, and it applied that rule to the startup disk
+only. A disk that was unplugged for a few hours and plugged in again has a
+newest snapshot whose date is old on the startup disk, so Purge could delete
+the newest snapshot of that disk. The confirmation named only the startup
+disk's snapshots.
+
+Three smaller gaps were found in the same audit. The newest snapshot was
+picked by the date in its name, so after the clock went back, by hand or after
+a flight west, an older snapshot could be taken for the newest and the real
+newest removed. Only the newest `.backup` snapshot was kept, and Time Machine
+keeps one for each backup disk. And Remove ran while a backup was running.
+
+### Who was affected
+
+Nobody reported a loss. It took a second disk in the Time Machine backup,
+mounted when Remove was clicked. What could go was a local snapshot on that
+disk. The files on the disk and the backups on the backup disk were never
+touched. Without that snapshot Time Machine falls back to its own record of
+changes, or reads the whole disk for the next backup, and a file deleted since
+the last backup could no longer be put back from that snapshot.
+
+### What changed
+
+`LocalSnapshotReader` lists the startup disk's Data volume with
+`diskutil apfs listSnapshots -plist` and deletes with
+`diskutil apfs deleteSnapshot /System/Volumes/Data -uuid <UUID> -wait`: one snapshot, by
+APFS's own identifier, on one volume. `tmutil deletelocalsnapshots` is gone
+from the app.
+
+`diskutil` deletes any snapshot it is given, where `tmutil` only took Time
+Machine's. So the name must be `com.apple.TimeMachine.<date>` with nothing,
+`.local` or `.backup` after the date. `LocalSnapshotReader.delete` takes the
+fresh reading and works out the targets itself, and `isDeletable` checks each
+one again right before the call: the name, the identifier, and that it is not
+kept from a backup, mounted, or left unmarked as purgeable.
+
+`LocalSnapshots.kept` orders the snapshots by APFS transaction number, not by
+name, and keeps the newest, every `.backup` one, any that macOS does not mark
+purgeable and any that is mounted. `LocalSnapshotStore.remove` removes nothing
+while `tmutil currentphase` reports a backup, or when it can't be read. It asks
+again before each snapshot, so a backup that starts partway stops the rest.
+
+### What would have caught it earlier
+
+Reading the manual page for the delete command, and a test that pins the
+command. `LocalSnapshotDeleteGateTests` in
+[`PurgeTests/LocalSnapshotReaderTests.swift`](../PurgeTests/LocalSnapshotReaderTests.swift)
+has both now. `deleteRunsOneCommandForEachTarget` records what the reader's
+`delete` would run and pins the command. `deleteRunsNothingForAKeptSnapshot`
+and `deleteRunsNothingForAnotherToolsSnapshot` hand it kept snapshots and
+other tools' snapshots and see no command. `noOtherCodeDeletesSnapshots` reads
+the app's source without regard to case. It fails if `deletelocalsnapshots`,
+`thinlocalsnapshots` or `fs_snapshot_delete` appears, if `diskutil`'s delete
+verb appears anywhere but once in the reader, if anything but the store calls
+the reader's `delete`, or if anything but the Overview uses the store.
+`anyOtherNameIsRefused` covers the gate the new command needs. `theNewestIsTheLastTakenWhateverItsName` and
+`everySnapshotKeptFromABackupIsKept` cover the kept snapshots, and
+`deletesNothingWhileTimeMachineIsBackingUp` and `stopsWhenABackupStartsPartway`
+in
+[`PurgeTests/LocalSnapshotStoreTests.swift`](../PurgeTests/LocalSnapshotStoreTests.swift)
+cover the running backup.
 
 ## 2026-11-20: Shape-matched cache rows followed a link to another folder
 

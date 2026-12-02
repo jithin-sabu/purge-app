@@ -65,6 +65,7 @@
 ")" = ")";
 "+%lld more" = "+%lld tane daha";
 ", kept the newest" = ", en yenisi korundu";
+", then couldn't check Time Machine. Try again in a moment." = ", ardından Time Machine denetlenemedi. Biraz sonra tekrar deneyin.";
 ".%@" = ".%@";
 ".NET build" = ".NET derlemesi";
 ".NET intermediate" = ".NET ara dosyaları";
@@ -196,6 +197,7 @@
 "Copy Path" = "Yolu Kopyala";
 "Copy Paths" = "Yolları Kopyala";
 "Couldn't check right now" = "Şu anda denetlenemedi";
+"Couldn't check the snapshots, so nothing was removed." = "Anlık görüntüler denetlenemedi, bu yüzden hiçbir şey kaldırılmadı.";
 "Couldn't check what was removed. Try again in a moment." = "Nelerin kaldırıldığı denetlenemedi. Biraz sonra tekrar deneyin.";
 "Couldn't turn this off. Check Login Items in System Settings." = "Bu kapatılamadı. Sistem Ayarları'ndaki Giriş Öğeleri'ni kontrol edin.";
 "Couldn't turn this on. Check Login Items in System Settings." = "Bu açılamadı. Sistem Ayarları'ndaki Giriş Öğeleri'ni kontrol edin.";
@@ -475,7 +477,7 @@
 "Purge is still cleaning" = "Purge hâlâ temizlik yapıyor";
 "Purge is still cleaning. Quitting now may leave some items partially removed." = "Purge hâlâ temizlik yapıyor. Şimdi çıkarsanız bazı öğeler yarım kaldırılmış olabilir.";
 "Purge keeps running after you close the window, so you can scan and clean from the menu bar." = "Purge pencereyi kapattıktan sonra da çalışmaya devam eder, böylece menü çubuğundan tarayıp temizleyebilirsiniz.";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. To delete those too, choose View > Show APFS Snapshots in Disk Utility." = "Purge en yeni anlık görüntüyü ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir. Onları da silmek için Disk İzlencesi'nde Görünüm > APFS Anlık Görüntülerini Göster'i seçin.";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "Purge; en yeni anlık görüntüyü, bir yedeklemeden saklananların hepsini ve kullanımda olan ya da macOS'un koruduğu görüntüleri saklar. Time Machine'in bunlara hâlâ ihtiyacı olabilir. Onları da silmek için Disk İzlencesi'nde Görünüm > APFS Anlık Görüntülerini Göster'i seçin.";
 "Purge left this one alone to stay on the safe side." = "Purge güvenli tarafta kalmak için bunu olduğu gibi bıraktı.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge; Uygulamalar'a, ana klasörünüzdeki Uygulamalar klasörüne, her sürücüdeki Uygulamalar klasörüne ve Ayarlar'da eklediğiniz klasörlere bakar.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge her uygulamayı ve işaretli bıraktığınız öğeleri Çöp Sepeti'ne taşır. Hiçbir şey kalıcı olarak silinmez, fikrinizi değiştirirseniz her şeyi geri koyabilirsiniz.";
@@ -656,7 +658,8 @@
 "This is a known cache folder that apps or developer tools recreate automatically." = "Bu, uygulamaların veya geliştirici araçlarının otomatik olarak yeniden oluşturduğu bilinen bir önbellek klasörüdür.";
 "This one couldn't be removed. Try again." = "Bu kaldırılamadı. Tekrar deneyin.";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Bu işlem bu Mac'teki tüm kayıtlı temizlik kayıtlarını siler. Geri alınamaz.";
-"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine, yedekleme diskiniz olmadan dosyaları geri alabilmeniz için her saat bir anlık görüntü kaydeder. Eskileri silinmiş dosyaları ortada tutar ve Sistem Verileri olarak sayılır. Kaldır, en yenisini ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir.";
+"Time Machine is backing up. Try again when it's done." = "Time Machine yedekleme yapıyor. Bittiğinde tekrar deneyin.";
+"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those." = "Time Machine, yedekleme diskiniz olmadan dosyaları geri alabilmeniz için her saat bir anlık görüntü kaydeder. Eskileri silinmiş dosyaları ortada tutar ve Sistem Verileri olarak sayılır. Kaldır; en yenisini, bir yedeklemeden saklananların hepsini ve kullanımda olan ya da macOS'un koruduğu görüntüleri saklar. Time Machine'in bunlara hâlâ ihtiyacı olabilir.";
 "Time Machine snapshots" = "Time Machine anlık görüntüleri";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Time Machine anlık görüntüleri, Apple Intelligence modelleri, simülatörler ve Xcode bileşenleri";
 "Permanent deletion" = "Kalıcı silme";
@@ -1656,7 +1659,7 @@
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "%@ için kilit dosyası bulunamadı, bu yüzden yeniden kurulumda biraz farklı sürümler gelebilir.";
 "Only continue if you know what they hold. You'll confirm once more before anything moves." = "Yalnızca içlerinde ne olduğunu biliyorsanız devam edin. Bir şey taşınmadan önce bir kez daha onaylayacaksınız.";
 "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first." = "Purge bu klasörlerin ne işe yaradığını bilmiyor. Çöp Sepeti'ne giderler, böylece geri koyabilirsiniz; ancak önce hiçbir şeyin bunlara bağlı olmadığından emin olun.";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "Purge en yeni anlık görüntüyü ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir. Yedekleme diskinizdeki yedeklere dokunulmaz.";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. Backups on your backup disk aren't touched." = "Purge; en yeni anlık görüntüyü, bir yedeklemeden saklananların hepsini ve kullanımda olan ya da macOS'un koruduğu görüntüleri saklar. Time Machine'in bunlara hâlâ ihtiyacı olabilir. Yedekleme diskinizdeki yedeklere dokunulmaz.";
 "Purge quits %@ first." = "Purge önce %@ uygulamasından çıkar.";
 "Remove with Homebrew deletes %@ permanently" = "Homebrew ile Kaldır şunu kalıcı olarak siler: %@";
 "Removed snapshots can't be put back" = "Kaldırılan anlık görüntüler geri konamaz";

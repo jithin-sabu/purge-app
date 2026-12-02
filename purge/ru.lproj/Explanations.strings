@@ -147,6 +147,7 @@
 "Corepack Cache" = "Кэш Corepack";
 "Cost and usage totals CodexBar worked out from your Claude and Codex session logs. CodexBar works them out again, but days whose logs are gone stay missing." = "Итоги расходов CodexBar по журналам сеансов Claude и Codex. Он пересчитает их, но дни, чьи журналы удалены, останутся пустыми.";
 "Crash Reports" = "Отчёты о сбоях";
+"Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while." = "Отчёты о сбоях, скопированные Xcode с устройств. Xcode скопирует их снова, пока они есть на устройстве, но там они хранятся недолго.";
 "Crash reports apps saved but have not sent yet. Apps work without them, but their developers never get these. Quit the app first." = "Неотправленные отчёты о сбоях приложений. Приложения работают без них, но разработчики их не получат. Сначала закройте приложение.";
 "Cursor Agent Install Leftovers" = "Остатки установки агента Cursor";
 "Cursor Agent Leftovers" = "Остатки агента Cursor";
@@ -568,6 +569,7 @@
 "Xcode" = "Xcode";
 "Xcode App Archives" = "Архивы приложений Xcode";
 "Xcode Build Files" = "Файлы сборки Xcode";
+"Xcode Device Logs" = "Журналы устройств Xcode";
 "Xcode Device Support" = "Xcode: поддержка устройств";
 "Xcode Documentation Cache" = "Кэш документации Xcode";
 "Xcode Test Devices" = "Тестовые устройства Xcode";

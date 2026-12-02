@@ -167,7 +167,7 @@ Dosya ve klasörler Çöp Sepeti'ne gider ve Purge Çöp Sepeti'ni asla boşaltm
 
 - Xcode'un `simctl` aracıyla iOS simülatörleri ve simülatör çalışma zamanları
 - Bir projenin ihtiyacı olduğunda Xcode'un yeniden indirdiği Xcode Metal Araç Zinciri
-- Time Machine yerel anlık görüntüleri. Purge en yenisini ve son yedeklemenizden olanı saklar
+- Time Machine yerel anlık görüntüleri. Purge en yenisini, bir yedeklemeden saklananların hepsini ve kullanımda olan ya da macOS'un koruduğu görüntüleri saklar
 - macOS 27'de Purge'ün yeniden indirebildiği Apple Intelligence modelleri
 - Paket yöneticisiyle kaldırmayı seçtiğinizde komut satırı araçları ve Homebrew uygulamaları
 
