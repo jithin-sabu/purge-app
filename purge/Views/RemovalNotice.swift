@@ -12,8 +12,9 @@ import SwiftUI
 ///
 /// A note sits above the list, often rows away from what it is about, so it
 /// names the items (`RemovalNoteNames`) instead of saying "this one". With one
-/// point the note is one sentence. With more, each point is a row: the names
-/// first, then what happens to them, with a hairline between rows.
+/// point the note is one sentence. With more, a heading in the tone's colour
+/// sits over a row per point: the names first, then what happens to them,
+/// with a hairline between rows.
 /// Anything about a single row goes on that row as a `RemovalRowNote`.
 struct RemovalNotice<Accessory: View>: View {
     enum Tone {
@@ -43,7 +44,7 @@ struct RemovalNotice<Accessory: View>: View {
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmallPlus) {
                 Text(lead)
                     .font(leadIsHeading ? AppStyle.Typography.callout.weight(.semibold) : AppStyle.Typography.callout)
-                    .foregroundStyle(Self.textColor(for: tone))
+                    .foregroundStyle(leadIsHeading ? Self.headingColor(for: tone) : Self.textColor(for: tone))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if !points.isEmpty {
@@ -114,6 +115,16 @@ struct RemovalNotice<Accessory: View>: View {
     private static func textColor(for tone: Tone) -> Color {
         switch tone {
         case .permanent, .caution, .error: AppColors.textPrimary
+        case .info: AppColors.textSecondary
+        }
+    }
+
+    /// A heading takes the icon's colour, so it reads as the note's label and
+    /// not as one more of the white item names under it.
+    private static func headingColor(for tone: Tone) -> Color {
+        switch tone {
+        case .permanent, .error: AppColors.statusDangerText
+        case .caution: AppColors.statusCheckText
         case .info: AppColors.textSecondary
         }
     }
