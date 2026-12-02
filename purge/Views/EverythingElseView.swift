@@ -29,7 +29,7 @@ enum EverythingElseStyle {
         case .otherApps:
             return String(localized: "Apps and games that Steam, Epic, itch or JetBrains Toolbox installed.")
         case .mediaLibraries:
-            return String(localized: "The libraries Photos, Music, TV, iMovie and GarageBand keep.")
+            return String(localized: "The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download.")
         case .mailAndMessages:
             return String(localized: "Mail's messages and attachments, and the photos and videos people send you in Messages.")
         case .protectedCaches:

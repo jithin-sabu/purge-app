@@ -475,7 +475,7 @@
 "From the last scan. Purge is checking it again." = "Из последнего сканирования. Purge проверяет снова.";
 "Full Disk Access" = "Полный доступ к диску";
 "GB" = "ГБ";
-"GarageBand projects and the sounds it downloaded. Remove sound packs in GarageBand under Sound Library." = "Проекты GarageBand и скачанные им звуки. Удалить наборы звуков можно в GarageBand в разделе «Библиотека звуков».";
+"GarageBand saves your projects here. The sounds it downloads are on the GarageBand Sounds and Apple Loops rows." = "GarageBand сохраняет здесь ваши проекты. Скачанные им звуки находятся в строках «Звуки GarageBand» и «Apple Loops».";
 "General" = "Общие";
 "Get started" = "Начать";
 "Godot cache" = "Кэш Godot";
@@ -774,6 +774,13 @@
 "Open Toolbox" = "Открыть Toolbox";
 "Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "Unity Hub устанавливает сюда редакторы. Удаляйте их в Unity Hub: откройте Installs, затем меню редактора и выберите Uninstall. Если удалить папку в Finder, в Unity Hub останется битая запись.";
 "Open Unity Hub" = "Открыть Unity Hub";
+"Apple Loops" = "Apple Loops";
+"Logic Pro Sounds" = "Звуки Logic Pro";
+"GarageBand Sounds" = "Звуки GarageBand";
+"Open Logic Pro" = "Открыть Logic Pro";
+"Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong." = "Инструменты и сэмплы Logic Pro. Чтобы удалить ненужные наборы, выберите Logic Pro > «Библиотека звуков» > «Открыть Менеджер библиотеки звуков». Если удалить их в Finder, список установленных звуков в Logic станет неверным.";
+"Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "Лупы, общие для Logic Pro и GarageBand. Logic Pro удаляет ненужные наборы в разделе «Библиотека звуков» > «Открыть Менеджер библиотеки звуков». В GarageBand удалить их нельзя.";
+"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "Инструменты и уроки GarageBand. В GarageBand удалить их нельзя, а то, что нужно проекту, он скачает снова. Logic Pro тоже использует эти звуки.";
 "Open Trash" = "Открыть Корзину";
 "Open Xcode once to accept its license, then try again." = "Откройте Xcode один раз и примите лицензию, затем повторите попытку.";
 "Open at login" = "Открывать при входе";
@@ -1158,7 +1165,7 @@
 "The application itself" = "Само приложение";
 "The asset service call stopped without an answer (status %lld)" = "Вызов службы ресурсов прервался без ответа (статус %lld)";
 "The clean couldn't finish, so nothing was moved. Try again in a moment." = "Очистка не завершилась, поэтому ничего не перемещено. Повторите через минуту.";
-"The libraries Photos, Music, TV, iMovie and GarageBand keep." = "Библиотеки, которые хранят «Фото», «Музыка», TV, iMovie и GarageBand.";
+"The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download." = "Библиотеки, которые хранят «Фото», «Музыка», TV, iMovie и GarageBand, и звуки, которые скачивают Logic Pro и GarageBand.";
 "The map is on its way." = "Карта скоро появится.";
 "The models in here are listed one by one on the Large Files tab, where each can be removed." = "Модели отсюда перечислены по одной на вкладке «Большие файлы», где каждую можно удалить.";
 "The only %@ runtime here that runs most devices. %@" = "Единственный общий для %@. %@";

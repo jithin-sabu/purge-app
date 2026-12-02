@@ -24,15 +24,19 @@ nonisolated struct EverythingElseFolderHint: Equatable, Sendable {
     static let unityHubBundleID = "com.unity3d.unityhub"
     /// Where Unity Hub installs Editors unless told otherwise (#474).
     static let unityApplicationsFolder = "/Applications/Unity"
+    static let logicProBundleID = "com.apple.logic10"
 
     /// The hint for a folder, or nil when Purge has nothing to add beyond Finder.
     /// `steamGames` is keyed by install folder, from the measurement.
+    /// `isAppInstalled` answers for a bundle id; it is asked only for a sound
+    /// library, whose button opens Logic Pro and so shows only when it is there.
     static func hint(
         for path: String,
         group: EverythingElseGroup,
         home: URL,
         steamGames: [String: SteamGame],
-        commandLineTools: [String: String] = [:]
+        commandLineTools: [String: String] = [:],
+        isAppInstalled: (String) -> Bool = { _ in false }
     ) -> EverythingElseFolderHint? {
         let homePath = OverviewSizedItem.normalized(home.path)
         let relative: String? = PathContainment.isInside(path, homePath) ? String(path.dropFirst(homePath.count + 1)) : nil
@@ -64,6 +68,13 @@ nonisolated struct EverythingElseFolderHint: Equatable, Sendable {
                 steps: String(localized: "Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub."),
                 action: .openApp(bundleID: unityHubBundleID, title: String(localized: "Open Unity Hub"))
             )
+        }
+
+        // Purge never offers these: the two apps share them, and Logic keeps a
+        // record of which packs are installed that a Finder delete would leave
+        // wrong (#476).
+        if let soundLibrary = soundLibraryHint(for: path, isAppInstalled: isAppInstalled) {
+            return soundLibrary
         }
 
         if let relative {
@@ -123,7 +134,7 @@ nonisolated struct EverythingElseFolderHint: Equatable, Sendable {
             }
             if relative == "Music/GarageBand" {
                 return EverythingElseFolderHint(
-                    steps: String(localized: "GarageBand projects and the sounds it downloaded. Remove sound packs in GarageBand under Sound Library."),
+                    steps: String(localized: "GarageBand saves your projects here. The sounds it downloads are on the GarageBand Sounds and Apple Loops rows."),
                     action: .openApp(bundleID: "com.apple.garageband10", title: String(localized: "Open GarageBand"))
                 )
             }
@@ -161,6 +172,37 @@ nonisolated struct EverythingElseFolderHint: Equatable, Sendable {
             )
         case .otherApps, .mediaLibraries, .mailAndMessages, .protectedCaches,
              .developer, .appData, .documents, .trash, .macOS, .systemData:
+            return nil
+        }
+    }
+
+    /// The hint for one of the sound libraries in `/Library`, or nil for any
+    /// other path. Logic Pro removes packs in its Sound Library Manager;
+    /// GarageBand has no way to remove them.
+    private static func soundLibraryHint(
+        for path: String,
+        isAppInstalled: (String) -> Bool
+    ) -> EverythingElseFolderHint? {
+        func openLogic() -> Action? {
+            isAppInstalled(logicProBundleID) ? .openApp(bundleID: logicProBundleID, title: String(localized: "Open Logic Pro")) : nil
+        }
+        switch path {
+        case "/Library/Application Support/Logic":
+            return EverythingElseFolderHint(
+                steps: String(localized: "Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong."),
+                action: openLogic()
+            )
+        case "/Library/Audio/Apple Loops/Apple":
+            return EverythingElseFolderHint(
+                steps: String(localized: "Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them."),
+                action: openLogic()
+            )
+        case "/Library/Application Support/GarageBand":
+            return EverythingElseFolderHint(
+                steps: String(localized: "GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too."),
+                action: nil
+            )
+        default:
             return nil
         }
     }
