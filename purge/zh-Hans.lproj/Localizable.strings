@@ -65,6 +65,7 @@
 ")" = ")";
 "+%lld more" = "另外 %lld 项";
 ", kept the newest" = "，已保留最新的快照";
+", then couldn't check Time Machine. Try again in a moment." = "，随后无法检查时间机器。请稍后重试。";
 ".%@" = ".%@";
 ".NET build" = ".NET 构建";
 ".NET intermediate" = ".NET 中间文件";
@@ -196,6 +197,7 @@
 "Copy Path" = "复制路径";
 "Copy Paths" = "复制路径";
 "Couldn't check right now" = "当前无法检查";
+"Couldn't check the snapshots, so nothing was removed." = "无法检查快照，因此未移除任何内容。";
 "Couldn't check what was removed. Try again in a moment." = "无法检查移除结果。请稍后重试。";
 "Couldn't turn this off. Check Login Items in System Settings." = "无法关闭。请检查系统设置中的登录项。";
 "Couldn't turn this on. Check Login Items in System Settings." = "无法开启。请检查系统设置中的登录项。";
@@ -475,7 +477,7 @@
 "Purge is still cleaning" = "Purge 仍在清理";
 "Purge is still cleaning. Quitting now may leave some items partially removed." = "Purge 仍在清理。现在退出可能导致部分项目未被完整移除。";
 "Purge keeps running after you close the window, so you can scan and clean from the menu bar." = "关闭窗口后 Purge 仍会运行，可从菜单栏扫描和清理。";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. To delete those too, choose View > Show APFS Snapshots in Disk Utility." = "Purge 会保留最新的快照和上次备份留下的那张，时间机器可能仍需要它们。若要连这些也删除，请在磁盘工具中选择“显示 > 显示 APFS 快照”。";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "Purge 会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。若要连这些也删除，请在磁盘工具中选择“显示 > 显示 APFS 快照”。";
 "Purge left this one alone to stay on the safe side." = "出于安全考虑，Purge 保留了此内容。";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge 会检查系统和个人主文件夹中的“应用程序”文件夹、每个外接磁盘上的“应用程序”文件夹，以及你在设置中添加的文件夹。";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge 会将各应用及仍被勾选的项目移到废纸篓，不会永久删除。改变主意时可将它们恢复。";
@@ -657,7 +659,8 @@
 "This is a known cache folder that apps or developer tools recreate automatically." = "这是已知的缓存文件夹，应用或开发工具会自动重新生成。";
 "This one couldn't be removed. Try again." = "无法移除此内容，请重试。";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "这会移除本机保存的所有清理记录，且无法撤销。";
-"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新快照，以及上次备份时的快照，因为时间机器可能仍需要它们。";
+"Time Machine is backing up. Try again when it's done." = "时间机器正在备份。请在备份完成后重试。";
+"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。";
 "Time Machine snapshots" = "时间机器快照";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "时间机器快照、Apple 智能模型、模拟器和 Xcode 组件";
 "Permanent deletion" = "永久删除";
@@ -1649,7 +1652,7 @@
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "未找到 %@ 的锁定文件，因此重新安装时下载的版本可能略有不同。";
 "Only continue if you know what they hold. You'll confirm once more before anything moves." = "请仅在清楚其中内容时继续。移动前还会要求你再次确认。";
 "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first." = "Purge 不清楚这些文件夹的用途。它们会移到废纸篓，因此可以放回原处，但请先确认没有其他内容依赖它们。";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "Purge 会保留最新的快照和上次备份留下的那张，时间机器可能仍需要它们。备份磁盘上的备份不会受到影响。";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. Backups on your backup disk aren't touched." = "Purge 会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。备份磁盘上的备份不会受到影响。";
 "Purge quits %@ first." = "Purge 会先退出 %@。";
 "Remove with Homebrew deletes %@ permanently" = "“通过 Homebrew 移除”会永久删除 %@";
 "Removed snapshots can't be put back" = "快照删除后无法恢复";

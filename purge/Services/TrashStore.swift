@@ -58,7 +58,7 @@ enum TrashAccess: Equatable {
 /// Finder, which owns the trash on every volume and puts its own warning in front of
 /// it. This store only counts the Trash. It does not cover the removals that never
 /// enter it: simulators and simulator runtimes (`simctl`), Time Machine local
-/// snapshots (`tmutil`), and the Apple Intelligence models.
+/// snapshots (`diskutil`), and the Apple Intelligence models.
 ///
 /// The total comes from watching the trash directories rather than from refresh calls wired
 /// into each clean path. Anything that changes the trash updates the number: Purge's own
