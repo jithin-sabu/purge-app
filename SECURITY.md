@@ -27,8 +27,9 @@ patient, but safety reports get priority over everything else.
   Toolchain goes through `xcodebuild -deleteComponent`, and Xcode downloads it
   again when a project needs it. Time Machine local
   snapshots go through `diskutil apfs deleteSnapshot`, one snapshot at a time
-  on the startup disk; Purge asks first and keeps the newest snapshot and any
-  kept from a backup. The Apple
+  on the startup disk; Purge asks first and keeps the newest snapshot, every
+  one kept from a backup, and any that is in use or that macOS protects. The
+  Apple
   Intelligence models on macOS 27 are released through Apple's own asset
   service and can be downloaded again; see below. Command-line tools and
   Homebrew cask apps you tick for removal through their package manager are

@@ -56,19 +56,19 @@ final class LocalSnapshotStore: ObservableObject {
 
     private let readSnapshots: @Sendable () async -> LocalSnapshots?
     private let backupIsRunning: @Sendable () async -> Bool?
-    private let deleteSnapshots: @Sendable ([LocalSnapshot]) async -> Void
+    private let deleteTargets: @Sendable ([LocalSnapshot], LocalSnapshots) async -> Void
     private let readCapacity: @Sendable () -> VolumeCapacity?
 
     /// `diskutil`, `tmutil` and the startup volume by default; tests pass their own.
     init(
         read: @escaping @Sendable () async -> LocalSnapshots? = { await LocalSnapshotReader.read() },
         backupIsRunning: @escaping @Sendable () async -> Bool? = { await LocalSnapshotReader.backupIsRunning() },
-        delete: @escaping @Sendable ([LocalSnapshot]) async -> Void = { await LocalSnapshotReader.delete($0) },
+        delete: @escaping @Sendable ([LocalSnapshot], LocalSnapshots) async -> Void = { await LocalSnapshotReader.delete($0, from: $1) },
         readCapacity: @escaping @Sendable () -> VolumeCapacity? = { VolumeCapacityReader.read() }
     ) {
         readSnapshots = read
         self.backupIsRunning = backupIsRunning
-        deleteSnapshots = delete
+        deleteTargets = delete
         self.readCapacity = readCapacity
     }
 
@@ -100,7 +100,8 @@ final class LocalSnapshotStore: ObservableObject {
     /// Nothing goes while Time Machine is backing up, or when that can't be told. The
     /// list is read again first and anything it now says to keep is spared, so a
     /// snapshot that became the newest while the dialog was open, one that is now
-    /// mounted, or one that has already gone, is left alone.
+    /// mounted, or one that has already gone, is left alone. The reader is handed the
+    /// same fresh reading and checks each target against it again.
     func remove(_ planned: [LocalSnapshot]) async {
         guard !isRemoving, !planned.isEmpty else { return }
         isRemoving = true
@@ -119,10 +120,16 @@ final class LocalSnapshotStore: ObservableObject {
             return
         }
         let targeted = fresh.targets(of: planned)
-        guard !targeted.isEmpty else { return }
+        guard !targeted.isEmpty else {
+            // Nothing to do, so nothing to report. An earlier "backing up" or
+            // "couldn't check" message goes too: it would sit under a list with no
+            // Remove button, about a try that is over.
+            lastRemoval = nil
+            return
+        }
 
         let capacityBefore = readCapacity()
-        await deleteSnapshots(targeted)
+        await deleteTargets(targeted, fresh)
         let freed = await freedBytes(since: capacityBefore)
 
         let reading = await readLatest()

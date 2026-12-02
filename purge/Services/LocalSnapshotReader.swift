@@ -72,11 +72,13 @@ nonisolated struct LocalSnapshots: Equatable, Sendable {
         return removable.filter { plannedNames[$0.uuid] == $0.name }
     }
 
-    /// Time Machine takes one an hour and drops each after a day, so one older than
-    /// that is kept for a backup disk it hasn't seen since, or is stuck. Only used to
-    /// point at Disk Utility once nothing is left for Remove, never to delete.
-    func hasOneOlderThanADay(now: Date) -> Bool {
-        all.contains { now.timeIntervalSince($0.date) > 24 * 60 * 60 }
+    /// Time Machine takes one an hour and drops each after a day, so a newest one older
+    /// than that may be stuck. Only used to point at Disk Utility, never to delete. An
+    /// old snapshot kept from a backup is not counted: Time Machine holds it on purpose
+    /// for a backup disk it hasn't seen since.
+    func newestIsOld(now: Date) -> Bool {
+        guard let newest else { return false }
+        return now.timeIntervalSince(newest) > 24 * 60 * 60
     }
 }
 
@@ -91,8 +93,8 @@ nonisolated struct LocalSnapshots: Equatable, Sendable {
 /// snapshots with that date "on all mounted disks", so it also takes snapshots on
 /// other disks that Purge never listed, and the newest one there can carry a date
 /// that is old here. `diskutil apfs deleteSnapshot -uuid` takes one snapshot on one
-/// volume. It can delete any snapshot though, not only Time Machine's, so the name
-/// check in `delete` is a deletion gate.
+/// volume. It can delete any snapshot though, not only Time Machine's, so `delete`
+/// and `isDeletable` are a deletion gate.
 nonisolated enum LocalSnapshotReader {
     private static let diskutil = "/usr/sbin/diskutil"
     private static let tmutil = "/usr/bin/tmutil"
@@ -133,28 +135,38 @@ nonisolated enum LocalSnapshotReader {
         return phase != "BackupNotRunning"
     }
 
-    /// Deletes each snapshot with `diskutil apfs deleteSnapshot <Data volume> -uuid`.
-    /// One snapshot per call, on the startup disk only. A snapshot whose name is not
-    /// Time Machine's, or whose identifier is not a UUID, is skipped: `diskutil` would
-    /// delete any snapshot it is given. One that fails stays listed, and the follow-up
-    /// reading reports it.
-    static func delete(_ snapshots: [LocalSnapshot]) async {
-        for snapshot in snapshots where isDeletable(snapshot) {
-            _ = await ProcessRunner.runAsync(
-                executablePath: diskutil,
-                arguments: deleteArguments(uuid: snapshot.uuid),
-                timeout: 60
-            )
+    /// Deletes the planned snapshots that `reading` still allows, each with
+    /// `diskutil apfs deleteSnapshot <Data volume> -uuid`. One snapshot per call, on
+    /// the startup disk only. This is the only place the command is built.
+    ///
+    /// It takes the reading and works out the targets itself, so a caller can't hand
+    /// it a kept snapshot: what goes is `reading.targets(of:)`, and each of those
+    /// passes `isDeletable` again. One that fails stays listed, and the follow-up
+    /// reading reports it. `run` is what starts `diskutil`; tests pass their own.
+    static func delete(
+        _ planned: [LocalSnapshot],
+        from reading: LocalSnapshots,
+        run: @Sendable (_ executablePath: String, _ arguments: [String]) async -> Void = { path, arguments in
+            _ = await ProcessRunner.runAsync(executablePath: path, arguments: arguments, timeout: 60)
+        }
+    ) async {
+        for snapshot in reading.targets(of: planned) where isDeletable(snapshot) {
+            await run(diskutil, ["apfs", "deleteSnapshot", startupDataVolume, "-uuid", snapshot.uuid])
         }
     }
 
-    /// The last check before `diskutil` is run for a snapshot.
+    /// The last check before `diskutil` is run for a snapshot, on the value alone.
+    /// `diskutil` would delete any snapshot it is given, so the name must be Time
+    /// Machine's and the identifier a UUID. A snapshot kept from a backup, one macOS
+    /// does not mark purgeable, and a mounted one are refused here too, whatever list
+    /// they came from. Only the newest can't be told from one value: `targets(of:)`
+    /// holds that rule.
     static func isDeletable(_ snapshot: LocalSnapshot) -> Bool {
-        date(fromName: snapshot.name, timeZone: .gmt) != nil && UUID(uuidString: snapshot.uuid) != nil
-    }
-
-    static func deleteArguments(uuid: String) -> [String] {
-        ["apfs", "deleteSnapshot", startupDataVolume, "-uuid", uuid]
+        date(fromName: snapshot.name, timeZone: .gmt) != nil
+            && UUID(uuidString: snapshot.uuid) != nil
+            && !snapshot.isFromBackup
+            && snapshot.isPurgeable
+            && !snapshot.isMounted
     }
 
     /// Reads `diskutil apfs listSnapshots -plist`. Nil when the output is not that

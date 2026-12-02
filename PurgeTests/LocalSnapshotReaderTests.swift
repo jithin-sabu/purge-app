@@ -245,19 +245,17 @@ struct LocalSnapshotRemovableTests {
     @Test func anOldNewestIsStillKept() {
         let snapshots = list(["2026-08-01-090000.local", "2026-09-01-090000.local"])
         #expect(endings(snapshots.removable) == ["2026-08-01-090000.local"])
-        #expect(snapshots.hasOneOlderThanADay(now: day(2026, 10, 6)))
+        #expect(snapshots.newestIsOld(now: day(2026, 10, 6)))
     }
 
-    /// With nothing left for Remove, an old snapshot Purge keeps is what Disk Utility
-    /// is offered for: an old newest one, or one kept for a backup disk not seen since.
-    @Test func anOldKeptSnapshotIsNoticed() {
+    /// Disk Utility is offered for a newest snapshot that may be stuck. An old one
+    /// kept from a backup is held on purpose, for a backup disk not seen since, so
+    /// it never brings the button up.
+    @Test func anOldBackupSnapshotIsNotAnOldNewest() {
         let oldBackup = list(["2026-09-01-090000.backup", "2026-10-06-110000.local"])
         #expect(oldBackup.removable.isEmpty)
-        #expect(oldBackup.hasOneOlderThanADay(now: day(2026, 10, 6)))
-
-        let allFresh = list(["2026-10-06-090000.backup", "2026-10-06-110000.local"])
-        #expect(!allFresh.hasOneOlderThanADay(now: day(2026, 10, 6)))
-        #expect(!LocalSnapshots(all: []).hasOneOlderThanADay(now: day(2026, 10, 6)))
+        #expect(!oldBackup.newestIsOld(now: day(2026, 10, 6)))
+        #expect(!LocalSnapshots(all: []).newestIsOld(now: day(2026, 10, 6)))
     }
 
     /// Noon that day, in the time zone the fixtures read names in.
@@ -415,11 +413,85 @@ struct LocalSnapshotDeleteGateTests {
         }
     }
 
-    /// One snapshot, by identifier, on the startup disk's Data volume.
-    @Test func theCommandNamesOneSnapshotOnTheStartupDisk() {
-        #expect(LocalSnapshotReader.deleteArguments(uuid: SnapshotFixtures.uuid(7)) == [
-            "apfs", "deleteSnapshot", "/System/Volumes/Data", "-uuid", SnapshotFixtures.uuid(7)
+    /// The kept kinds are refused on the value alone, whatever list it came from.
+    @Test func aKeptKindIsRefusedOnItsOwn() {
+        let reading = SnapshotFixtures.reading([
+            SnapshotFixtures.entry("2026-10-05-080000.backup", order: 1),
+            SnapshotFixtures.entry("2026-10-05-090000.local", order: 2, purgeable: false),
+            SnapshotFixtures.entry("2026-10-05-100000.local", order: 3, purgeable: nil),
+            SnapshotFixtures.entry("2026-10-05-110000.local", order: 4),
+            SnapshotFixtures.entry("2026-10-05-120000.local", order: 5)
+        ], mounted: [SnapshotFixtures.prefix + "2026-10-05-110000.local"])
+        #expect(reading.all.map(LocalSnapshotReader.isDeletable) == [false, false, false, false, true])
+    }
+
+    /// What `delete` would run, recorded and never run.
+    private final class Recorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var recorded: [[String]] = []
+
+        var commands: [[String]] { lock.withLock { recorded } }
+        func add(_ command: [String]) { lock.withLock { recorded.append(command) } }
+    }
+
+    private func commands(deleting planned: [LocalSnapshot], from reading: LocalSnapshots) async -> [[String]] {
+        let recorder = Recorder()
+        await LocalSnapshotReader.delete(planned, from: reading) { path, arguments in
+            recorder.add([path] + arguments)
+        }
+        return recorder.commands
+    }
+
+    private func command(_ order: Int) -> [String] {
+        ["/usr/sbin/diskutil", "apfs", "deleteSnapshot", "/System/Volumes/Data", "-uuid", SnapshotFixtures.uuid(order)]
+    }
+
+    /// One command for each target: one snapshot, by identifier, on the startup
+    /// disk's Data volume.
+    @Test func deleteRunsOneCommandForEachTarget() async {
+        let reading = SnapshotFixtures.reading(endings: [
+            "2026-10-05-090000.local", "2026-10-05-100000.local", "2026-10-06-110000.local"
         ])
+        #expect(await commands(deleting: reading.removable, from: reading) == [command(1), command(2)])
+    }
+
+    /// Handed every snapshot there is, `delete` still runs nothing for the newest,
+    /// one kept from a backup, one macOS doesn't call purgeable, or a mounted one.
+    @Test func deleteRunsNothingForAKeptSnapshot() async {
+        let reading = SnapshotFixtures.reading([
+            SnapshotFixtures.entry("2026-10-01-090000.backup", order: 1),
+            SnapshotFixtures.entry("2026-10-05-090000.local", order: 2, purgeable: false),
+            SnapshotFixtures.entry("2026-10-05-100000.local", order: 3),
+            SnapshotFixtures.entry("2026-10-05-110000.local", order: 4),
+            SnapshotFixtures.entry("2026-10-06-110000.local", order: 5)
+        ], mounted: [SnapshotFixtures.prefix + "2026-10-05-100000.local"])
+        #expect(await commands(deleting: reading.all, from: reading) == [command(4)])
+        #expect(await commands(deleting: reading.kept, from: reading).isEmpty)
+    }
+
+    /// A snapshot the reading doesn't list is never deleted on the caller's word.
+    @Test func deleteRunsNothingForASnapshotTheReadingLacks() async {
+        let before = SnapshotFixtures.reading(endings: [
+            "2026-10-05-090000.local", "2026-10-05-100000.local", "2026-10-06-110000.local"
+        ])
+        // The first has gone. The second is still listed and still removable.
+        let after = LocalSnapshots(all: Array(before.all.dropFirst()))
+        #expect(await commands(deleting: before.removable, from: after) == [command(2)])
+        #expect(await commands(deleting: before.removable, from: LocalSnapshots(all: [])).isEmpty)
+    }
+
+    /// A list built by hand, not by `parse`, with names that aren't Time Machine's:
+    /// the reading calls them removable, and the gate still runs nothing.
+    @Test func deleteRunsNothingForAnotherToolsSnapshot() async {
+        let update = snapshot(name: "com.apple.os.update-MSUPrepareUpdate", uuid: SnapshotFixtures.uuid(1))
+        let clone = snapshot(name: "com.bombich.ccc.1A2B3C4D.2026-12-02-150353", uuid: SnapshotFixtures.uuid(2))
+        let newest = LocalSnapshot(
+            name: SnapshotFixtures.prefix + "2026-10-06-110000.local", uuid: SnapshotFixtures.uuid(3),
+            xid: 3, date: Date(timeIntervalSince1970: 0), isPurgeable: true, isMounted: false
+        )
+        let reading = LocalSnapshots(all: [update, clone, newest])
+        #expect(reading.removable.count == 2)
+        #expect(await commands(deleting: reading.all, from: reading).isEmpty)
     }
 
     @Test func onlyBackupNotRunningMeansNoBackup() {
@@ -431,34 +503,49 @@ struct LocalSnapshotDeleteGateTests {
         #expect(LocalSnapshotReader.backupIsRunning(phase: " \n") == nil)
     }
 
-    /// The commands that delete by date on every mounted disk, delete a whole
-    /// volume's snapshots, or let Time Machine pick, appear nowhere in the app. The
-    /// one that deletes a snapshot appears only in the reader, behind its gate.
+    /// Reads the app's source, comments left out, without regard to case.
+    ///
+    /// - The commands that delete by date on every mounted disk, delete a whole
+    ///   volume's snapshots, or let Time Machine pick appear nowhere. Neither does
+    ///   the system call that deletes a snapshot.
+    /// - `diskutil`'s delete verb appears once, in the reader, which is inside
+    ///   `delete(_:from:run:)`: the test above pins what that one place runs.
+    /// - Only the store calls the reader's `delete`, once.
+    /// - Only the Overview uses the store, so nothing else can start a removal.
     @Test func noOtherCodeDeletesSnapshots() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        var readerSawDelete = false
+        var verbsInReader = 0
+        var readerDeleteCalls: [String] = []
+        var storeUsers = Set<String>()
+        var filesRead = 0
         for folder in ["purge", "PurgeHelper", "PurgeWatch", "PurgeAssetWorker"] {
             let base = root.appendingPathComponent(folder, isDirectory: true)
             guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { continue }
-            for case let url as URL in walker where url.pathExtension == "swift" {
+            for case let url as URL in walker where ["swift", "m", "mm", "c", "h", "sh"].contains(url.pathExtension) {
                 let source = try String(contentsOf: url, encoding: .utf8)
-                let isReader = url.lastPathComponent == "LocalSnapshotReader.swift"
+                let file = url.lastPathComponent
+                filesRead += 1
                 for (number, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                     let code = line.trimmingCharacters(in: .whitespaces)
-                    guard !code.hasPrefix("//") else { continue }
-                    for word in ["deletelocalsnapshots", "thinlocalsnapshots"] where code.contains(word) {
-                        Issue.record("\(url.lastPathComponent):\(number + 1) uses \(word)")
+                    guard !code.hasPrefix("//"), !code.hasPrefix("#") else { continue }
+                    let lowered = code.lowercased()
+                    for word in ["deletelocalsnapshots", "thinlocalsnapshots", "fs_snapshot_delete"] where lowered.contains(word) {
+                        Issue.record("\(file):\(number + 1) uses \(word)")
                     }
-                    // The command word as an argument, under either name `diskutil` takes.
-                    for word in ["\"deleteSnapshot\"", "\"deleteVolumeSnapshot\""] where code.contains(word) {
-                        if isReader { readerSawDelete = true } else {
-                            Issue.record("\(url.lastPathComponent):\(number + 1) deletes a snapshot outside the reader")
+                    for word in ["deletesnapshot", "deletevolumesnapshot"] where lowered.contains(word) {
+                        if file == "LocalSnapshotReader.swift" { verbsInReader += 1 } else {
+                            Issue.record("\(file):\(number + 1) names diskutil's delete verb outside the reader")
                         }
                     }
+                    if code.contains("LocalSnapshotReader.delete(") { readerDeleteCalls.append(file) }
+                    if code.contains("LocalSnapshotStore") { storeUsers.insert(file) }
                 }
             }
         }
-        #expect(readerSawDelete)
+        #expect(filesRead > 100)
+        #expect(verbsInReader == 1)
+        #expect(readerDeleteCalls == ["LocalSnapshotStore.swift"])
+        #expect(storeUsers == ["LocalSnapshotStore.swift", "OverviewView.swift"])
     }
 }
 

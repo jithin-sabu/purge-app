@@ -81,7 +81,7 @@ struct LocalSnapshotStoreTests {
             LocalSnapshotStore(
                 read: { self.read() },
                 backupIsRunning: { self.isBackingUp() },
-                delete: { self.delete($0) },
+                delete: { snapshots, _ in self.delete(snapshots) },
                 readCapacity: { self.capacity() }
             )
         }
@@ -232,6 +232,29 @@ struct LocalSnapshotStoreTests {
         #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(2)]])
     }
 
+    /// A retry that finds nothing left to remove clears the earlier message. It would
+    /// otherwise sit under a list with no Remove button.
+    @Test func aRetryWithNothingToRemoveClearsTheEarlierMessage() async {
+        let mac = FakeMac([Self.oldest, Self.older, Self.newest])
+        let store = mac.makeStore()
+        let confirmed = mac.planned([Self.oldest, Self.older])
+
+        mac.setBackingUp(true)
+        await store.remove(confirmed)
+        #expect(store.currentRemovalOutcome == .backupRunning)
+
+        // The backup is over, and both are now mounted: same names, nothing removable.
+        mac.setBackingUp(false)
+        mac.mount(Self.oldest)
+        mac.mount(Self.older)
+        await store.remove(confirmed)
+
+        #expect(mac.deleteCalls.isEmpty)
+        #expect(store.lastRemoval == nil)
+        #expect(store.currentRemovalOutcome == nil)
+        #expect(store.snapshots?.removable.isEmpty == true)
+    }
+
     /// When Purge can't tell whether a backup is running, it removes nothing.
     @Test func deletesNothingWhenTheBackupStateCantBeRead() async {
         let mac = FakeMac([Self.oldest, Self.older, Self.newest])
@@ -286,7 +309,7 @@ struct LocalSnapshotStoreTests {
         let store = LocalSnapshotStore(
             read: { mac.read() },
             backupIsRunning: { false },
-            delete: { snapshots in
+            delete: { snapshots, _ in
                 mac.delete(snapshots)
                 while !gate.isOpen { try? await Task.sleep(for: .milliseconds(10)) }
             },

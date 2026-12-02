@@ -56,8 +56,10 @@ from the app.
 
 `diskutil` deletes any snapshot it is given, where `tmutil` only took Time
 Machine's. So the name must be `com.apple.TimeMachine.<date>` with nothing,
-`.local` or `.backup` after the date, and `LocalSnapshotReader.isDeletable`
-checks the name and the identifier again right before each call.
+`.local` or `.backup` after the date. `LocalSnapshotReader.delete` takes the
+fresh reading and works out the targets itself, and `isDeletable` checks each
+one again right before the call: the name, the identifier, and that it is not
+kept from a backup, mounted, or left unmarked as purgeable.
 
 `LocalSnapshots.kept` orders the snapshots by APFS transaction number, not by
 name, and keeps the newest, every `.backup` one, any that macOS does not mark
@@ -69,11 +71,15 @@ while `tmutil currentphase` reports a backup, or when it can't be read.
 Reading the manual page for the delete command, and a test that pins the
 command. `LocalSnapshotDeleteGateTests` in
 [`PurgeTests/LocalSnapshotReaderTests.swift`](../PurgeTests/LocalSnapshotReaderTests.swift)
-has both now. `theCommandNamesOneSnapshotOnTheStartupDisk` pins the arguments.
-`noOtherCodeDeletesSnapshots` reads the app's source and fails if
-`deletelocalsnapshots` or `thinlocalsnapshots` comes back, or if anything but
-the reader deletes a snapshot. `anyOtherNameIsRefused` covers the gate the new
-command needs. `theNewestIsTheLastTakenWhateverItsName` and
+has both now. `deleteRunsOneCommandForEachTarget` records what the reader's
+`delete` would run and pins the command. `deleteRunsNothingForAKeptSnapshot`
+and `deleteRunsNothingForAnotherToolsSnapshot` hand it kept snapshots and
+other tools' snapshots and see no command. `noOtherCodeDeletesSnapshots` reads
+the app's source without regard to case. It fails if `deletelocalsnapshots`,
+`thinlocalsnapshots` or `fs_snapshot_delete` appears, if `diskutil`'s delete
+verb appears anywhere but once in the reader, if anything but the store calls
+the reader's `delete`, or if anything but the Overview uses the store.
+`anyOtherNameIsRefused` covers the gate the new command needs. `theNewestIsTheLastTakenWhateverItsName` and
 `everySnapshotKeptFromABackupIsKept` cover the kept snapshots, and
 `deletesNothingWhileTimeMachineIsBackingUp` in
 [`PurgeTests/LocalSnapshotStoreTests.swift`](../PurgeTests/LocalSnapshotStoreTests.swift)

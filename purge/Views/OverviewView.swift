@@ -679,7 +679,7 @@ private struct OverviewSnapshotRow: View {
     @State private var isShowingInfo = false
 
     /// What the row is about, for the many people who have never heard of snapshots.
-    private static let info = String(localized: "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need.")
+    private static let info = String(localized: "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those.")
 
     /// Not a bar segment of its own. The purgeable segment lifts it, since snapshots
     /// are usually most of that space; any other segment fades it with the rest.
@@ -742,14 +742,14 @@ private struct OverviewSnapshotRow: View {
         } else if showsDiskUtility {
             Button("Open Disk Utility") { Self.openDiskUtility() }
                 .buttonStyle(.purge(.secondary, size: .small))
-                .help(String(localized: "Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. To delete those too, choose View > Show APFS Snapshots in Disk Utility."))
+                .help(String(localized: "Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility."))
         }
     }
 
     private var showsDiskUtility: Bool {
         switch snapshotStore.currentRemovalOutcome {
         case .someLeft, .noneRemoved: return true
-        case .removed, .unverified, .backupRunning, .notChecked, nil: return snapshots?.hasOneOlderThanADay(now: now) ?? false
+        case .removed, .unverified, .backupRunning, .notChecked, nil: return snapshots?.newestIsOld(now: now) ?? false
         }
     }
 
@@ -857,7 +857,7 @@ private struct OverviewSnapshotConfirmation: View {
                 Text(count == 1 ? LocalizedStringKey("Remove 1 Time Machine snapshot?") : LocalizedStringKey("Remove \(count) Time Machine snapshots?"))
                     .font(AppStyle.Typography.sectionTitle)
                     .foregroundStyle(AppColors.textPrimary)
-                Text("Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched.")
+                Text("Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. Backups on your backup disk aren't touched.")
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

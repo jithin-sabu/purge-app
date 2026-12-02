@@ -866,7 +866,7 @@
 "Purge is still cleaning. Quitting now may leave some items partially removed." = "لا يزال Purge يقوم بالتنظيف. قد يؤدي الإنهاء الآن إلى إزالة بعض العناصر جزئيًا فقط.";
 "Purge isn’t listed here" = "Purge غير مدرج هنا";
 "Purge keeps running after you close the window, so you can scan and clean from the menu bar." = "يستمر Purge في العمل بعد إغلاق النافذة، لتتمكن من الفحص والتنظيف من شريط القائمة.";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. To delete those too, choose View > Show APFS Snapshots in Disk Utility." = "يحتفظ Purge بأحدث لقطة وباللقطة الخاصة بآخر نسخة احتياطية، فقد يظل Time Machine بحاجة إليهما. لحذفهما أيضًا، اختر View > Show APFS Snapshots في Disk Utility.";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "يحتفظ Purge بأحدث لقطة، وبكل لقطة محفوظة من نسخة احتياطية، وبأي لقطة قيد الاستخدام أو يحميها macOS. قد يظل Time Machine بحاجة إليها. لحذفها أيضًا، اختر View > Show APFS Snapshots في Disk Utility.";
 "Purge kept %@ to stay on the safe side." = "أبقى Purge على %@ من باب الحيطة.";
 "Purge kept %lld items to stay on the safe side." = "أبقى Purge على العناصر من باب الحيطة: %lld.";
 "Purge left this one alone to stay on the safe side." = "ترك Purge هذا العنصر دون تغيير من باب الحيطة.";
@@ -1199,7 +1199,7 @@
 "This version of macOS names %@ differently, so Purge left them alone." = "يسمّي هذا الإصدار من macOS %@ بشكل مختلف، لذا تركها Purge كما هي.";
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "يحتوي هذا المجلد على نصوص برمجية أُضيفت لـ %@، وقد تكون من كتابتك. افحصه قبل إزالته.";
 "Time Machine is backing up. Try again when it's done." = "يُجري Time Machine نسخًا احتياطيًا الآن. حاول مجددًا عند انتهائه.";
-"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "يحفظ Time Machine لقطة كل ساعة لتتمكن من استعادة الملفات دون قرص النسخ الاحتياطي. تُبقي اللقطات القديمة الملفات المحذوفة موجودة وتُحسب ضمن بيانات النظام. يحتفظ «إزالة» بأحدث لقطة وباللقطة الخاصة بآخر نسخة احتياطية، والتي قد يظل Time Machine بحاجة إليها.";
+"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those." = "يحفظ Time Machine لقطة كل ساعة لتتمكن من استعادة الملفات دون قرص النسخ الاحتياطي. تُبقي اللقطات القديمة الملفات المحذوفة موجودة وتُحسب ضمن بيانات النظام. يحتفظ «إزالة» بأحدث لقطة، وبكل لقطة محفوظة من نسخة احتياطية، وبأي لقطة قيد الاستخدام أو يحميها macOS. قد يظل Time Machine بحاجة إليها.";
 "Time Machine snapshots" = "لقطات Time Machine";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "لقطات Time Machine ونماذج Apple Intelligence وأجهزة المحاكاة ومكوّنات Xcode";
 "Permanent deletion" = "حذف نهائي";
@@ -1585,7 +1585,7 @@
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "لم يُعثر على ملف قفل لـ%@، لذا قد تُنزَّل عند إعادة التثبيت إصدارات مختلفة قليلًا.";
 "Only continue if you know what they hold. You'll confirm once more before anything moves." = "لا تتابع إلا إذا كنت تعرف ما تحتويه. ستؤكد مرة أخرى قبل نقل أي شيء.";
 "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first." = "لا يعرف Purge الغرض من هذه المجلدات. تُنقل إلى سلة المهملات، لذا يمكنك إعادتها، لكن تأكد أولًا من أن لا شيء يعتمد عليها.";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "يحتفظ Purge بأحدث لقطة وباللقطة الخاصة بآخر نسخة احتياطية، والتي قد يظل Time Machine بحاجة إليها. لا يتم المساس بالنسخ الاحتياطية الموجودة على قرص النسخ الاحتياطي.";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. Backups on your backup disk aren't touched." = "يحتفظ Purge بأحدث لقطة، وبكل لقطة محفوظة من نسخة احتياطية، وبأي لقطة قيد الاستخدام أو يحميها macOS. قد يظل Time Machine بحاجة إليها. لا يتم المساس بالنسخ الاحتياطية الموجودة على قرص النسخ الاحتياطي.";
 "Purge quits %@ first." = "يُنهي Purge التطبيق %@ أولًا.";
 "Remove with Homebrew deletes %@ permanently" = "يحذف خيار «إزالة باستخدام Homebrew» %@ نهائيًا";
 "Removed snapshots can't be put back" = "لا يمكن استعادة اللقطات بعد إزالتها";
