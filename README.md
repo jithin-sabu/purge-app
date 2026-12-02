@@ -6,7 +6,7 @@
 
   <p><b>Free up your Mac. Safely.</b></p>
 
-  <p>English | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ru.md">Русский</a> | <a href="README.uk.md">Українська</a> | <a href="README.ar.md">العربية</a> | <a href="README.tr.md">Türkçe</a></p>
+  <p>English | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ru.md">Русский</a> | <a href="README.uk.md">Українська</a> | <a href="README.ar.md">العربية</a> | <a href="README.tr.md">Türkçe</a> | <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
   <p>
     A free, open-source native Mac app that clears the cache and junk your Mac piles up on its own.<br/>
@@ -146,7 +146,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 - **Menu bar**: an optional icon that shows how much space you can free and runs a safe clean.
 - **Shortcuts and Spotlight**: Scan for Junk, Clean Safe Junk and Uninstall an App.
-- **Languages**: English, Simplified Chinese, Russian, Turkish and Arabic. Purge follows your system language.
+- **Languages**: English, Simplified Chinese, Russian, Turkish, Arabic and Brazilian Portuguese. Purge follows your system language.
 
 Every feature and setting is described in [Purge in detail](docs/features.md).
 

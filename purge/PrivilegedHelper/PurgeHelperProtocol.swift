@@ -67,7 +67,9 @@ enum PurgeHelperConstants {
                 "zh-Hans": "Purge 想要将管理员安装的应用或文件移到废纸篓。",
                 "zh_CN": "Purge 想要将管理员安装的应用或文件移到废纸篓。",
                 "tr": "Purge, bir yönetici tarafından yüklenen uygulamaları veya dosyaları Çöp Sepeti'ne taşımak istiyor.",
-                "ar": "يريد Purge نقل تطبيقات أو ملفات ثبّتها المسؤول إلى سلة المهملات."
+                "ar": "يريد Purge نقل تطبيقات أو ملفات ثبّتها المسؤول إلى سلة المهملات.",
+                "pt-BR": "O Purge quer mover para o Lixo apps ou arquivos que um administrador instalou.",
+                "pt_BR": "O Purge quer mover para o Lixo apps ou arquivos que um administrador instalou."
             ]
         ]
     }
