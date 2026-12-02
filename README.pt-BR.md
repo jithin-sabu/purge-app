@@ -86,7 +86,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 - Uma linha para cada categoria, com o tamanho e a fatia do disco: Caches de Apps, Ferramentas Dev, Arquivos Grandes, apps instalados e restos de apps apagados. Clique em uma linha para abrir a aba dela.
 - **Todo o resto** abre um mapa somente leitura do resto do disco: os seus próprios arquivos, o espaço que você libera em outro app (Fotos, Mail, o Lixo) e o que o macOS gerencia.
 - **Limpar Itens Seguros** move todos os itens Pode Limpar para o Lixo depois de uma única confirmação.
-- **Oculto em Dados do Sistema** mostra os snapshots locais do Time Machine e, no macOS 27, os modelos do Apple Intelligence, que o macOS não deixa você remover por nenhuma opção.
+- **Oculto em Dados do Sistema** mostra os snapshots locais do Time Machine e, no macOS 27, os modelos da Apple Intelligence, que o macOS não oferece nenhuma opção para remover.
 
 ### Caches de Apps
 
@@ -168,7 +168,7 @@ Arquivos e pastas vão para o Lixo, e o Purge nunca o esvazia. Algumas coisas n�
 - Simuladores de iOS e runtimes de simulador, pelo `simctl` do Xcode
 - O Metal Toolchain do Xcode, que o Xcode baixa de novo quando um projeto precisa dele
 - Snapshots locais do Time Machine. O Purge mantém o mais recente e o do seu último backup
-- Os modelos do Apple Intelligence no macOS 27, que o Purge pode baixar de novo
+- Os modelos da Apple Intelligence no macOS 27, que o Purge pode baixar de novo
 - Ferramentas de linha de comando e apps do Homebrew, quando você escolhe removê-los com o gerenciador de pacotes deles
 
 A pasta do Docker Desktop vai para o Lixo. O Purge não roda `docker system prune`.

@@ -581,7 +581,7 @@
 	<key>%lld apps · %lld selected</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ · %lld selecionados</string>
+		<string>%#@n@ · %#@s@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -594,6 +594,19 @@
 			<string>%lld app</string>
 			<key>other</key>
 			<string>%lld apps</string>
+		</dict>
+		<key>s</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld selecionados</string>
+			<key>one</key>
+			<string>%lld selecionado</string>
+			<key>other</key>
+			<string>%lld selecionados</string>
 		</dict>
 	</dict>
 	<key>%@, %lld items</key>
@@ -851,7 +864,7 @@
 	<key>All %lld files sync with iCloud, so they also leave your other devices.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ com o iCloud, então também saem dos seus outros dispositivos.</string>
+		<string>%#@n@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -859,11 +872,11 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>zero</key>
-			<string>Todos os %lld arquivos sincronizam</string>
+			<string>Todos os %lld arquivos sincronizam com o iCloud, então também saem dos seus outros dispositivos.</string>
 			<key>one</key>
-			<string>%lld arquivo sincroniza</string>
+			<string>%lld arquivo sincroniza com o iCloud, então também sai dos seus outros dispositivos.</string>
 			<key>other</key>
-			<string>Todos os %lld arquivos sincronizam</string>
+			<string>Todos os %lld arquivos sincronizam com o iCloud, então também saem dos seus outros dispositivos.</string>
 		</dict>
 	</dict>
 	<key>Remove %lld items</key>
