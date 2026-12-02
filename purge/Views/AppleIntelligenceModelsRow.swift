@@ -331,16 +331,25 @@ struct OverviewAppleIntelligenceConfirmation: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
-                Text("Remove the Apple Intelligence models?")
-                    .font(AppStyle.Typography.sectionTitle)
-                    .foregroundStyle(AppColors.textPrimary)
-                Text(figures: sizeLine, style: AppStyle.Typography.callout)
+            Text("Remove the Apple Intelligence models?")
+                .font(AppStyle.Typography.sectionTitle)
+                .foregroundStyle(AppColors.textPrimary)
+
+            // Removed permanently, like simulators and snapshots, so the permanent
+            // note leads (CLAUDE.md, #508).
+            RemovalNotice(
+                tone: .permanent,
+                lead: String(localized: "macOS deletes the models permanently. They don't go to the Trash."),
+                detail: String(localized: "Download Again gets them back from Apple.")
+            )
+
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
+                AppleIntelligenceBreakdown(reading: plan.reading)
+                Text(sizeLine)
+                    .font(AppStyle.Typography.metadata)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            AppleIntelligenceBreakdown(reading: plan.reading)
 
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
                 Text("Until you download them again, these stop working:")
@@ -355,22 +364,13 @@ struct OverviewAppleIntelligenceConfirmation: View {
             }
 
             if !plan.otherAccounts.isEmpty {
-                Text(accountsLine)
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                RemovalRowNote(accountsLine)
             }
 
-            // Removed for good, like simulators and snapshots, so it says so (CLAUDE.md).
-            Text("The models don't go to the Trash. macOS deletes them permanently, and Download Again fetches them from Apple.")
-                .font(AppStyle.Typography.callout)
-                .foregroundStyle(AppColors.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text("macOS will ask you to install a profile. It stops the models from downloading again. To get them back, click Download Again. The profile is listed in System Settings > General > Device Management.")
-                .font(AppStyle.Typography.callout)
-                .foregroundStyle(AppColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            RemovalNotice(
+                tone: .info,
+                lead: String(localized: "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management.")
+            )
 
             HStack(spacing: AppStyle.Spacing.xSmall) {
                 Spacer()
@@ -385,11 +385,12 @@ struct OverviewAppleIntelligenceConfirmation: View {
         .frame(width: 480)
     }
 
+    /// Under the breakdown, which shows Apple's figure.
     private var sizeLine: String {
-        guard let bytes = plan.bytes else {
+        guard plan.bytes != nil else {
             return String(localized: "Apple doesn't say how much space these take. Purge will show what you got back after removing them.")
         }
-        return String(localized: "Apple says these take \(formatBytes(bytes)). You'll likely get back less, because macOS already counts some of it as free space. Purge will show what you actually got back.")
+        return String(localized: "Apple's figure. You'll likely get back less, because macOS already counts some of it as free space. Purge shows what you actually got back.")
     }
 
     private var accountsLine: String {
@@ -400,7 +401,7 @@ struct OverviewAppleIntelligenceConfirmation: View {
             case .unknown: return String(localized: "\(account.name) (can't tell)")
             }
         }
-        return String(localized: "The models are shared by every account on this Mac: \(names.joined(separator: ", ")).")
+        return String(localized: "Every account on this Mac shares them: \(names.joined(separator: ", ")).")
     }
 }
 

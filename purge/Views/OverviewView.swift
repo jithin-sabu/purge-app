@@ -14,7 +14,7 @@ struct OverviewView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The bar segment under the pointer. Its row lifts and the others fade.
     @State private var highlightedID: String?
-    /// The snapshot and Apple Intelligence readings run `tmutil`, `dscl` and the
+    /// The snapshot and Apple Intelligence readings run `diskutil`, `dscl` and the
     /// asset worker. In the unit-test host those have nothing to read and can
     /// sit on their timeouts, holding threads every async test needs (#206), so
     /// the host never starts them.
@@ -679,7 +679,7 @@ private struct OverviewSnapshotRow: View {
     @State private var isShowingInfo = false
 
     /// What the row is about, for the many people who have never heard of snapshots.
-    private static let info = String(localized: "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need.")
+    private static let info = String(localized: "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those.")
 
     /// Not a bar segment of its own. The purgeable segment lifts it, since snapshots
     /// are usually most of that space; any other segment fades it with the rest.
@@ -742,14 +742,14 @@ private struct OverviewSnapshotRow: View {
         } else if showsDiskUtility {
             Button("Open Disk Utility") { Self.openDiskUtility() }
                 .buttonStyle(.purge(.secondary, size: .small))
-                .help(String(localized: "Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. To delete those too, choose View > Show APFS Snapshots in Disk Utility."))
+                .help(String(localized: "Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility."))
         }
     }
 
     private var showsDiskUtility: Bool {
         switch snapshotStore.currentRemovalOutcome {
         case .someLeft, .noneRemoved: return true
-        case .removed, .unverified, nil: return snapshots?.newestIsOld(now: now) ?? false
+        case .removed, .unverified, .backupRunning, .notChecked, .stoppedUnchecked, nil: return snapshots?.newestIsOld(now: now) ?? false
         }
     }
 
@@ -769,6 +769,7 @@ private struct OverviewSnapshotRow: View {
         .popover(item: $plan, arrowEdge: .bottom) { plan in
             OverviewSnapshotConfirmation(
                 snapshots: plan.snapshots,
+                now: now,
                 onCancel: { self.plan = nil },
                 onOpenDiskUtility: {
                     self.plan = nil
@@ -797,6 +798,13 @@ private struct OverviewSnapshotRow: View {
             return String(localized: "These couldn't be removed. Try again, or use Disk Utility.")
         case .unverified:
             return String(localized: "Couldn't check what was removed. Try again in a moment.")
+        case .backupRunning:
+            return String(localized: "Time Machine is backing up. Try again when it's done.")
+        case .notChecked:
+            return String(localized: "Couldn't check the snapshots, so nothing was removed.")
+        case .stoppedUnchecked(let removed):
+            let text = removed == 1 ? String(localized: "Removed 1") : String(localized: "Removed \(removed)")
+            return text + String(localized: ", then couldn't check Time Machine. Try again in a moment.")
         case nil:
             break
         }
@@ -830,6 +838,47 @@ private struct OverviewSnapshotRow: View {
     }
 }
 
+/// The snapshots a confirmation lists, a group for each day they were taken on.
+///
+/// For showing only. They are put in order of the time in their names, which is
+/// what the list shows, so one day is never split in two after the clock went back.
+/// What Remove deletes is the plan's own array, in its own order.
+nonisolated struct SnapshotDayGroup: Equatable {
+    /// "Today", "Yesterday", or a short date.
+    let day: String
+    let snapshots: [LocalSnapshot]
+
+    static func groups(
+        of snapshots: [LocalSnapshot],
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [SnapshotDayGroup] {
+        let ordered = snapshots.sorted { $0.date != $1.date ? $0.date < $1.date : $0.name < $1.name }
+        var days: [(start: Date, snapshots: [LocalSnapshot])] = []
+        for snapshot in ordered {
+            let start = calendar.startOfDay(for: snapshot.date)
+            if days.last?.start == start {
+                days[days.count - 1].snapshots.append(snapshot)
+            } else {
+                days.append((start, [snapshot]))
+            }
+        }
+        return days.map { SnapshotDayGroup(day: dayLabel($0.start, now: now, calendar: calendar), snapshots: $0.snapshots) }
+    }
+
+    static func dayLabel(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(date, inSameDayAs: yesterday) {
+            return String(localized: "Yesterday")
+        }
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
+    }
+}
+
 /// What one open confirmation lists and Remove deletes. The confirmation shows these
 /// snapshots and Remove is handed the same array, so the two can't differ (#331).
 struct SnapshotRemovalPlan: Identifiable {
@@ -841,6 +890,7 @@ struct SnapshotRemovalPlan: Identifiable {
 /// (most people have never heard of them), and lists each one that will go.
 private struct OverviewSnapshotConfirmation: View {
     let snapshots: [LocalSnapshot]
+    let now: Date
     let onCancel: () -> Void
     let onOpenDiskUtility: () -> Void
     let onConfirm: () -> Void
@@ -853,11 +903,17 @@ private struct OverviewSnapshotConfirmation: View {
                 Text(count == 1 ? LocalizedStringKey("Remove 1 Time Machine snapshot?") : LocalizedStringKey("Remove \(count) Time Machine snapshots?"))
                     .font(AppStyle.Typography.sectionTitle)
                     .foregroundStyle(AppColors.textPrimary)
-                Text("Snapshots may hold the only copy of files you changed or deleted since your last backup. Removed snapshots can't be put back. Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched.")
+                Text("Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. Backups on your backup disk aren't touched.")
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            RemovalNotice(
+                tone: .permanent,
+                lead: String(localized: "Removed snapshots can't be put back"),
+                detail: String(localized: "They may hold the only copy of files you changed or deleted since your last backup.")
+            )
 
             snapshotList
 
@@ -877,16 +933,22 @@ private struct OverviewSnapshotConfirmation: View {
         .frame(width: 460)
     }
 
-    /// Each snapshot that will go, oldest first, by the date and time Time Machine
-    /// took it. Scrolls past about eight, since a day of hourly snapshots is 24.
+    /// Each snapshot that will go, oldest first. The day is named once, on its first
+    /// row, with each time on the right, and a hairline sits between days. Scrolls
+    /// past about eight rows, since a day of hourly snapshots is 24.
     private var snapshotList: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                ForEach(snapshots, id: \.name) { snapshot in
-                    Text(verbatim: snapshot.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(AppStyle.Typography.callout)
-                        .foregroundStyle(AppColors.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        let groups = SnapshotDayGroup.groups(of: snapshots, now: now)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmallPlus) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    if index > 0 {
+                        InsetCardDivider(horizontalInset: 0)
+                    }
+                    VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                        ForEach(Array(group.snapshots.enumerated()), id: \.element.uuid) { row, snapshot in
+                            snapshotRow(day: group.day, showsDay: row == 0, snapshot: snapshot)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, AppStyle.Spacing.small)
@@ -897,6 +959,24 @@ private struct OverviewSnapshotConfirmation: View {
         .background(AppColors.fillSecondary, in: RoundedRectangle(cornerRadius: AppStyle.Radius.md, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Snapshots to remove"))
+    }
+
+    /// One snapshot: its day, drawn only on the day's first row, and its time. Read
+    /// aloud with the day on every row.
+    private func snapshotRow(day: String, showsDay: Bool, snapshot: LocalSnapshot) -> some View {
+        let time = snapshot.date.formatted(date: .omitted, time: .shortened)
+        return HStack(alignment: .firstTextBaseline, spacing: AppStyle.Spacing.small) {
+            Text(verbatim: day)
+                .font(AppStyle.Typography.callout)
+                .foregroundStyle(AppColors.textPrimary)
+                .opacity(showsDay ? 1 : 0)
+            Spacer(minLength: AppStyle.Spacing.small)
+            Text(verbatim: time)
+                .font(AppStyle.Typography.callout.numbers)
+                .foregroundStyle(AppColors.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(day), \(time)"))
     }
 }
 

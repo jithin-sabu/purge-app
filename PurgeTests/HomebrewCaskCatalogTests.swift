@@ -320,7 +320,7 @@ struct HomebrewCaskUninstallPlanTests {
     }
 
     @Test
-    func theSheetOffersTheChoiceAsTwoButtons() {
+    func theSheetOffersTheChoiceAsTwoButtons() throws {
         let orb = app("OrbStack", cask: cask)
         let keka = app("Keka", cask: HomebrewCask(token: "keka", prefix: cask.prefix))
         let plain = app("Plain", cask: nil)
@@ -336,12 +336,20 @@ struct HomebrewCaskUninstallPlanTests {
         #expect(UninstallReviewSheet.primaryButtonTitle(for: leftoversOnly) == "Move 1 to Trash")
         #expect(UninstallReviewSheet.secondaryButtonTitle(for: leftoversOnly) == nil)
 
-        // A cask app with its bundle ticked: the intro names it and says what
-        // each button does, and the footer offers both.
-        #expect(UninstallReviewSheet.introText(for: one).hasPrefix("Homebrew installed OrbStack."))
-        #expect(UninstallReviewSheet.introText(for: one).contains("deletes the app permanently"))
-        #expect(UninstallReviewSheet.introText(for: two).hasPrefix("Homebrew installed OrbStack and Keka."))
-        #expect(UninstallReviewSheet.introText(for: two).contains("deletes those apps permanently"))
+        // No permanent note without a cask app to remove (#508).
+        #expect(UninstallReviewSheet.homebrewNotice(for: trashOnly) == nil)
+        #expect(UninstallReviewSheet.homebrewNotice(for: leftoversOnly) == nil)
+
+        // A cask app with its bundle ticked: the permanent note names it and says
+        // what each button does, and the footer offers both.
+        let oneNotice = try #require(UninstallReviewSheet.homebrewNotice(for: one))
+        #expect(oneNotice.lead == "Remove with Homebrew deletes OrbStack permanently")
+        #expect(oneNotice.points.map(\.names) == ["Remove with Homebrew", "Move All to Trash"])
+        #expect(oneNotice.points.last?.outcome == "Keeps OrbStack recoverable, but Homebrew still lists it.")
+        let twoNotice = try #require(UninstallReviewSheet.homebrewNotice(for: two))
+        #expect(twoNotice.lead == "Remove with Homebrew deletes OrbStack and Keka permanently")
+        #expect(twoNotice.points.last?.outcome == "Keeps them recoverable, but Homebrew still lists them.")
+        #expect(!UninstallReviewSheet.introText(for: one).contains("permanently"))
         #expect(UninstallReviewSheet.primaryButtonTitle(for: one) == "Remove with Homebrew")
         #expect(UninstallReviewSheet.secondaryButtonTitle(for: one) == "Move All to Trash")
 

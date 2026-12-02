@@ -402,6 +402,12 @@ enum DeletionSafetyPolicy {
             "\(home)/Library/Developer/Xcode/tvOS DeviceSupport",
             "\(home)/Library/Developer/Xcode/visionOS DeviceSupport",
             "\(home)/Library/Developer/Xcode/xrOS DeviceSupport",
+            // AUDIT: crash and diagnostic reports Xcode copied from connected
+            // devices (#478). `iOS Device Logs` is the older Xcode location.
+            // Check First by its explanation: a device keeps its reports only
+            // for a while, so a copied report may be the only one left.
+            "\(home)/Library/Developer/Xcode/DeviceLogs",
+            "\(home)/Library/Developer/Xcode/iOS Device Logs",
             "\(home)/Library/pnpm/store",
             "\(home)/.yarn/berry/cache",
             "\(home)/.cache/pre-commit",

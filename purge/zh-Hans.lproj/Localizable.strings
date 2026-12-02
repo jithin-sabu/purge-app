@@ -65,6 +65,7 @@
 ")" = ")";
 "+%lld more" = "另外 %lld 项";
 ", kept the newest" = "，已保留最新的快照";
+", then couldn't check Time Machine. Try again in a moment." = "，随后无法检查时间机器。请稍后重试。";
 ".%@" = ".%@";
 ".NET build" = ".NET 构建";
 ".NET intermediate" = ".NET 中间文件";
@@ -196,6 +197,7 @@
 "Copy Path" = "复制路径";
 "Copy Paths" = "复制路径";
 "Couldn't check right now" = "当前无法检查";
+"Couldn't check the snapshots, so nothing was removed." = "无法检查快照，因此未移除任何内容。";
 "Couldn't check what was removed. Try again in a moment." = "无法检查移除结果。请稍后重试。";
 "Couldn't turn this off. Check Login Items in System Settings." = "无法关闭。请检查系统设置中的登录项。";
 "Couldn't turn this on. Check Login Items in System Settings." = "无法开启。请检查系统设置中的登录项。";
@@ -210,7 +212,6 @@
 "Date modified (oldest first)" = "修改时间（从旧到新）";
 "Days" = "天";
 "Delete Selected" = "删除所选项目";
-"Delete anyway" = "仍然删除";
 "Delete extra copies" = "删除多余副本";
 "Deleted Apps" = "已删除应用";
 "Deleted apps' leftovers" = "已删除应用的残留文件";
@@ -260,7 +261,6 @@
 "Every %lld weeks" = "每 %lld 周";
 "Every …" = "每…";
 "Every 3 months" = "每 3 个月";
-"Every copy is identical, so keeping any one is safe. Purge keeps the copy in a real folder over one in Downloads, a cache, or a build folder, and prefers the original name. The rest go to Trash. Tap a copy to keep it instead." = "所有副本内容完全相同，保留任何一份都可以。Purge 优先保留普通文件夹中、使用原始名称的副本，而非下载、缓存或构建文件夹中的副本。其余副本会移到废纸篓。你也可以点选另一份保留。";
 "Every day" = "每天";
 "Every month" = "每月";
 "Every week" = "每周";
@@ -361,7 +361,6 @@
 "Maven build" = "Maven 构建";
 "Measuring each app and its files…" = "正在计算各应用及其文件的大小…";
 "Measuring the Trash" = "正在计算废纸篓大小";
-"Missing reinstall instructions" = "缺少重新安装说明";
 "Monthly" = "每月";
 "Months" = "个月";
 "Move %@ to Trash" = "将 %@ 移到废纸篓";
@@ -426,8 +425,6 @@
 "On" = "开";
 "On. Admin-locked apps can be moved to the Trash without a password." = "已开启。管理员锁定的应用可移到废纸篓，无需重复输入密码。";
 "On. Purge is watching for deleted apps." = "已开启。Purge 正在监测应用删除。";
-"One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash, so you can put them back." = "其中一个项目的更改尚未保存到 Git。清理前请确保工作已备份。文件和文件夹会移到废纸篓，因此可以放回原处。";
-"One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash." = "其中一个项目的更改尚未保存到 Git。清理前请确保工作已备份。文件和文件夹会移到废纸篓。";
 "Only cleans when you say" = "只在你确认后清理";
 "Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash." = "只处理标记为“可安全清理”的项目。它们会在需要时重建，也可以从废纸篓恢复。";
 "Open Disk Utility" = "打开磁盘工具";
@@ -449,7 +446,6 @@
 "PDFs" = "PDF 文件";
 "PHP packages" = "PHP 软件包";
 "Parcel cache" = "Parcel 缓存";
-"Pause" = "暂停";
 "Peeking in caches…" = "正在瞄一眼缓存…";
 "Pick your own interval. Purge will quietly clean the same safe items on that rhythm." = "选择清理间隔。Purge 会按此周期在后台清理相同的安全项目。";
 "Pods" = "Pods";
@@ -470,10 +466,8 @@
 "Protected location — not eligible for deletion." = "受保护的位置——不可删除。";
 "Purge" = "Purge";
 "Purge can see everything now" = "Purge 现在可以查看全部内容";
-"Purge couldn't identify every folder you picked. Only continue if you know it's safe to remove. You'll confirm once more before anything moves." = "Purge 无法识别你选择的所有文件夹。请仅在确定可以安全移除时继续。移动前还会要求你再次确认。";
 "Purge couldn't move the junk to the Trash. Open Purge to see why." = "Purge 无法将垃圾文件移到废纸篓。请打开 Purge 查看原因。";
 "Purge couldn't start its background watcher, so deleted apps go unnoticed." = "Purge 无法启动后台监测服务，因此无法检测已删除的应用。";
-"Purge couldn't work out what these folders are. Only continue if you know what they hold." = "Purge 无法确定这些文件夹的用途。请仅在了解其中内容时继续。";
 "Purge couldn’t read this folder to measure it. It’s still excluded." = "Purge 无法读取此文件夹以计算大小。它仍会从扫描中排除。";
 "Purge is already cleaning." = "Purge 正在清理中。";
 "Purge is already cleaning. Wait for it to finish, then try again." = "Purge 正在清理。请等待其完成后再试。";
@@ -483,11 +477,10 @@
 "Purge is still cleaning" = "Purge 仍在清理";
 "Purge is still cleaning. Quitting now may leave some items partially removed." = "Purge 仍在清理。现在退出可能导致部分项目未被完整移除。";
 "Purge keeps running after you close the window, so you can scan and clean from the menu bar." = "关闭窗口后 Purge 仍会运行，可从菜单栏扫描和清理。";
-"Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. To delete those too, choose View > Show APFS Snapshots in Disk Utility." = "Purge 会保留最新的快照和上次备份留下的那张，时间机器可能仍需要它们。若要连这些也删除，请在磁盘工具中选择“显示 > 显示 APFS 快照”。";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "Purge 会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。若要连这些也删除，请在磁盘工具中选择“显示 > 显示 APFS 快照”。";
 "Purge left this one alone to stay on the safe side." = "出于安全考虑，Purge 保留了此内容。";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge 会检查系统和个人主文件夹中的“应用程序”文件夹、每个外接磁盘上的“应用程序”文件夹，以及你在设置中添加的文件夹。";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge 会将各应用及仍被勾选的项目移到废纸篓，不会永久删除。改变主意时可将它们恢复。";
-"Purge moves these to Trash. You can put anything back if you change your mind." = "Purge 会将这些项目移到废纸篓。改变主意时可以恢复。";
 "Purge needs Full Disk Access to remove this." = "Purge 需要完全磁盘访问权限才能移除此内容。";
 "Purge opens when you need it and quits when you close the window." = "需要时打开 Purge，关闭窗口时退出。";
 "Purge runs from the menu bar only. Click the menu bar icon to open this window again. The app menu is gone while the Dock icon is hidden, so ⌘Q won't quit. Use Quit in the menu bar dropdown." = "Purge 仅在菜单栏运行。点击菜单栏图标可重新打开此窗口。隐藏程序坞图标后，应用菜单也会隐藏，⌘Q 将无法退出。请使用菜单栏下拉菜单中的“退出”。";
@@ -621,7 +614,6 @@
 "Skipped for safety" = "出于安全考虑已跳过";
 "Smallest" = "最小优先";
 "Snapshots to remove" = "要移除的快照";
-"Snapshots may hold the only copy of files you changed or deleted since your last backup. Removed snapshots can't be put back. Purge keeps the newest snapshot and the one from your last backup, which Time Machine may still need. Backups on your backup disk aren't touched." = "快照可能保存着自上次备份以来修改或删除文件的唯一副本。快照删除后无法恢复。Purge 会保留最新的快照和上次备份留下的那张，时间机器可能仍需要它们。备份磁盘上的备份不会受到影响。";
 "Snooping around…" = "正在四处打探…";
 "Some apps are installed under an administrator and can't be moved to the Trash on their own, and neither can the files a finished macOS update leaves behind. Purge asks you to enable its secure removal helper only when something needs it. Items still go to the Trash, and you can turn it off here at any time." = "部分应用由管理员安装，无法直接移到废纸篓，macOS 更新完成后留下的文件也是如此。只有在需要时，Purge 才会要求启用安全移除助手。项目仍会进入废纸篓，你可以随时在此停用助手。";
 "Some clutter hides in folders macOS keeps locked." = "macOS 限制访问的文件夹中还可能有杂项。";
@@ -655,11 +647,8 @@
 "The uninstaller needs full access" = "卸载功能需要完全访问权限";
 "Theme" = "主题";
 "These apps are still open, so they were left installed: %@. Quit them and try again." = "这些应用仍处于打开状态，因此未卸载：%@。请先退出这些应用，然后重试。";
-"These are your own files. Purge moves only the ones you picked to Trash, and you can put them back if you change your mind." = "这些是你的个人文件。Purge 只会将你选择的文件移到废纸篓，改变主意时可以恢复。";
 "These couldn't be removed. Try again, or use Disk Utility." = "这些项目无法移除。请重试，或使用磁盘工具。";
 "These files belong to macOS, so moving them to the Trash needs secure removal." = "这些文件属于 macOS，因此需要安全移除才能将其移到废纸篓。";
-"These folders belong to apps you no longer have installed. This is app data, not a rebuildable cache, so it will not come back on its own. Everything moves to the Trash, so you can put it back until you empty it." = "这些文件夹属于已卸载的应用，包含应用数据，而非可重建的缓存，因此不会自动恢复。所有项目会移到废纸篓，清空之前都可恢复。";
-"These may hold something you'd miss. If you're not sure about one, cancel and untick it." = "这些项目可能包含你需要的内容。不确定时，请取消并取消勾选对应项目。";
 "This %@ folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app." = "此%@文件夹属于已卸载的应用。它包含应用数据，而非可重建的缓存，不会自动恢复。请仅在确定不会重新安装此应用时移除。";
 "This %@ folder is named after %@, but was matched by name rather than identifier. Check it belongs to this app before removing." = "此%@文件夹以 %@ 命名，但按名称而非应用标识符匹配。移除前请检查是否属于此应用。";
 "This app was installed by an administrator, so macOS won't let it be moved on its own. Set up secure removal once and Purge can finish it." = "此应用由管理员安装，macOS 不允许直接移动它。完成一次安全移除设置后，Purge 即可继续处理。";
@@ -669,9 +658,9 @@
 "This folder may involve synced or user-facing app data. Deleting it can be safe, but it may cause inconvenience." = "此文件夹可能包含同步数据或应用中可见的数据。删除可能是安全的，但也可能影响使用。";
 "This is a known cache folder that apps or developer tools recreate automatically." = "这是已知的缓存文件夹，应用或开发工具会自动重新生成。";
 "This one couldn't be removed. Try again." = "无法移除此内容，请重试。";
-"This one may hold something you'd miss. If you're not sure about it, cancel and untick it." = "此项目可能包含你需要的内容。不确定时，请取消并取消勾选它。";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "这会移除本机保存的所有清理记录，且无法撤销。";
-"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新快照，以及上次备份时的快照，因为时间机器可能仍需要它们。";
+"Time Machine is backing up. Try again when it's done." = "时间机器正在备份。请在备份完成后重试。";
+"Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。";
 "Time Machine snapshots" = "时间机器快照";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "时间机器快照、Apple 智能模型、模拟器和 Xcode 组件";
 "Permanent deletion" = "永久删除";
@@ -728,7 +717,6 @@
 "Waiting for App Caches and Dev Tools to finish scanning" = "等待应用缓存和开发工具扫描完成";
 "Want Purge to look deeper?" = "让 Purge 深入扫描？";
 "We are not sure what this is. We recommend leaving it alone." = "无法确定这是什么，建议保留。";
-"We could not find the file that tells us how to reinstall this folder. Deleting is probably fine, but when you reinstall later it might download slightly different versions than before." = "找不到用于重新安装此文件夹的说明文件。删除通常不会有问题，但以后重新安装时，下载的版本可能与之前不同。";
 "We could not identify this folder. We recommend leaving it alone." = "无法识别此文件夹，建议保留。";
 "Weekly" = "每周";
 "Weeks" = "周";
@@ -738,7 +726,6 @@
 "When an app leaves one of its folders, like dragging it to the Trash in Finder, Purge opens with the files it left behind, even if Purge was quit. Nothing moves until you confirm. A small background watcher stays on while this is enabled; you can turn it off here at any time." = "应用从其所在文件夹中移除时（例如在访达中拖到废纸篓），Purge 会打开并显示残留文件，即使之前已退出。确认前不会移动任何内容。启用此功能后，一个小型后台程序会持续监测；你可随时在此关闭。";
 "Xcode can no longer run this device. %@" = "Xcode 已无法运行此设备。%@";
 "Yesterday" = "昨天";
-"You have unsaved code changes nearby" = "附近的代码有未保存的更改";
 "You're all clear" = "暂无需要清理的内容";
 "You're all clear." = "一切正常，暂无需要清理的内容。";
 "You're all set" = "准备就绪";
@@ -837,7 +824,6 @@
 "week" = "周";
 "what purge can clean" = "Purge 可以清理什么";
 "what's taking space" = "什么占用了空间";
-"will be quit first" = "将先退出";
 "yesterday" = "昨天";
 "·" = "·";
 "…and %lld more sets where every copy is selected." = "…另有 %lld 组的所有副本均已选中。";
@@ -890,8 +876,6 @@
 "No simulator uses it. Last used over a month ago. %@" = "没有模拟器使用它。上次使用于 1 个多月前。%@";
 "Purge cannot uninstall itself" = "Purge 无法卸载自身";
 "Purge checks once a day. When automatic installs are off, a new version opens the update window. Every download is signature-checked." = "Purge 每天检查一次更新。关闭自动安装时，有新版本会打开更新窗口。所有下载都会验证签名。";
-"Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check that nothing depends on them before you clean." = "Purge 不清楚这些文件夹的用途。它们会移到废纸篓，因此可以放回原处，但清理前请确认没有其他内容依赖它们。";
-"iOS simulators and simulator runtimes in this cleanup are deleted permanently through simctl and can't be put back." = "这次清理中的 iOS 模拟器和模拟器运行时会通过 simctl 永久删除，无法放回。";
 "Purge never removes Apple's built-in apps." = "Purge 从不移除 Apple 内置应用。";
 "Purge uninstalls apps. Select an app in Finder and try again." = "Purge 只能卸载应用。请在访达中选择一个应用后重试。";
 "Purge uninstalls one app at a time from Finder. To remove several at once, tick them in Purge's App Uninstaller." = "从访达一次只能卸载一个应用。如需一次移除多个应用，请在 Purge 的卸载工具中勾选。";
@@ -944,14 +928,10 @@
 "Visual Intelligence, Photos Clean Up and Spatial Photos" = "视觉智能、照片“清理”和空间照片";
 "Xcode's predictive code completion" = "Xcode 的预测性代码补全";
 "Apps that use Apple's on-device models, such as Lightroom's AI Denoise" = "使用 Apple 设备端模型的 App，例如 Lightroom 的 AI 降噪";
-"The models don't go to the Trash. macOS deletes them permanently, and Download Again fetches them from Apple." = "这些模型不会移到废纸篓，macOS 会将其永久删除。“重新下载”会从 Apple 重新获取。";
-"macOS will ask you to install a profile. It stops the models from downloading again. To get them back, click Download Again. The profile is listed in System Settings > General > Device Management." = "macOS 会请你安装一个描述文件，用来阻止模型重新下载。要恢复模型，请点按“重新下载”。该描述文件列在“系统设置”>“通用”>“设备管理”中。";
 "Remove Models" = "移除模型";
 "Apple doesn't say how much space these take. Purge will show what you got back after removing them." = "Apple 没有说明这些模型占用多少空间。移除后，Purge 会显示实际腾出的空间。";
-"Apple says these take %@. You'll likely get back less, because macOS already counts some of it as free space. Purge will show what you actually got back." = "Apple 显示这些模型占用 %@。实际腾出的空间可能更少，因为 macOS 已把其中一部分算作可用空间。Purge 会显示实际腾出的空间。";
 "%@ (uses Apple Intelligence)" = "%@（使用 Apple 智能）";
 "%@ (can't tell)" = "%@（无法判断）";
-"The models are shared by every account on this Mac: %@." = "这台 Mac 上的所有账户共用这些模型：%@。";
 "Core Apple Intelligence models" = "Apple 智能核心模型";
 "Image generation models" = "图像生成模型";
 "Code generation models" = "代码生成模型";
@@ -1015,12 +995,9 @@
 /* Items deleted permanently instead of moved to the Trash (#170) */
 "Clean selected items?" = "要清理所选项目吗？";
 "Delete selected items permanently?" = "要永久删除所选项目吗？";
-"None of these go to the Trash. Once they're deleted, you can't put them back." = "这些项目都不会移到废纸篓。删除后将无法恢复。";
-"Purge moves most of these to Trash, where you can put them back. The ones under Deleted Permanently can't be put back." = "Purge 会将其中大部分项目移到废纸篓，你可以将它们恢复。“永久删除”下的项目无法恢复。";
 "Clean %lld Items" = "清理 %lld 项";
 "Delete %lld Permanently" = "永久删除 %lld 项";
 "Deleted permanently" = "永久删除";
-"Xcode deletes these itself. They skip the Trash, so you can't put them back." = "这些项目由 Xcode 直接删除，不会经过废纸篓，因此无法恢复。";
 "Deleted permanently, not moved to the Trash" = "永久删除，不会移到废纸篓";
 
 "Purge is already cleaning, or a review is open. Wait for it to finish, then try again." = "Purge 正在清理，或有审核窗口打开。请等待其完成后再试。";
@@ -1095,6 +1072,13 @@
 "Open Toolbox" = "打开 Toolbox";
 "Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "Unity Hub 将编辑器安装在这里。请在 Unity Hub 中移除：前往“Installs”，打开该编辑器的菜单并选择“Uninstall”。在访达中删除该文件夹会在 Unity Hub 中留下失效的条目。";
 "Open Unity Hub" = "打开 Unity Hub";
+"Apple Loops" = "Apple 乐段";
+"Logic Pro Sounds" = "Logic Pro 声音";
+"GarageBand Sounds" = "GarageBand 声音";
+"Open Logic Pro" = "打开 Logic Pro";
+"Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong." = "Logic Pro 的乐器和采样。要移除不用的声音包，请选取“Logic Pro”>“声音资源库”>“打开声音资源库管理器”。在访达中删除它们会让 Logic 的已安装声音列表出错。";
+"Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "Logic Pro 和 GarageBand 共用的乐段。Logic Pro 可在“声音资源库”>“打开声音资源库管理器”中移除不用的声音包。GarageBand 没有移除它们的选项。";
+"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "GarageBand 的乐器和课程。GarageBand 没有移除它们的选项，项目需要的内容它会重新下载。Logic Pro 也会使用这些声音。";
 "itch installs games here. Uninstall one from its page in the itch app." = "itch 把游戏安装在这里。可在 itch 应用中该游戏的页面上卸载。";
 "Open itch" = "打开 itch";
 "Mail keeps a copy of every message and attachment here. Mail > Settings > Accounts lets you download only recent attachments, and Mailbox > Erase Junk Mail and Erase Deleted Items free space." = "邮件会在这里保存每封邮件和附件的副本。在“邮件”>“设置”>“帐户”中可以只下载最近的附件；“邮箱”>“抹掉垃圾邮件”和“抹掉已删除的项目”可释放空间。";
@@ -1109,7 +1093,7 @@
 "Open Music" = "打开音乐";
 "iMovie keeps its libraries and rendered projects here. Delete old projects and events in iMovie." = "iMovie 把资料库和渲染好的项目放在这里。可在 iMovie 中删除旧项目和事件。";
 "Open iMovie" = "打开 iMovie";
-"GarageBand projects and the sounds it downloaded. Remove sound packs in GarageBand under Sound Library." = "GarageBand 的项目和它下载的声音。可在 GarageBand 的“声音资源库”中移除声音包。";
+"GarageBand saves your projects here. The sounds it downloads are on the GarageBand Sounds and Apple Loops rows." = "GarageBand 将你的项目保存在这里。它下载的声音在“GarageBand 声音”和“Apple 乐段”两行。";
 "Open GarageBand" = "打开 GarageBand";
 "Docker Desktop keeps its disk image here. It only shrinks from inside Docker: remove unused images and containers, or lower the disk image size under Settings > Resources." = "Docker Desktop 把磁盘映像放在这里。只能从 Docker 内部缩小：移除未使用的镜像和容器，或在“Settings”>“Resources”中调低磁盘映像大小。";
 "Open Docker" = "打开 Docker";
@@ -1144,7 +1128,7 @@
 "Other Users" = "其他用户";
 "System Data" = "系统数据";
 "Apps and games that Steam, Epic, itch or JetBrains Toolbox installed." = "由 Steam、Epic、itch 或 JetBrains Toolbox 安装的应用和游戏。";
-"The libraries Photos, Music, TV, iMovie and GarageBand keep." = "“照片”、“音乐”、TV、iMovie 剪辑和库乐队保存的资料库。";
+"The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download." = "“照片”、“音乐”、TV、iMovie 剪辑和库乐队保存的资料库，以及 Logic Pro 和库乐队下载的声音。";
 "Mail's messages and attachments, and the photos and videos people send you in Messages." = "“邮件”中的邮件和附件，以及别人在“信息”中发给你的照片和视频。";
 "Code projects, Xcode's other data, and the toolchains, packages and AI agent data that developer tools keep in hidden folders in your home folder." = "代码项目、Xcode 的其他数据，以及开发者工具保存在个人文件夹隐藏文件夹中的工具链、软件包和 AI 代理数据。";
 "Application Support, Containers and the rest of your Library that no installed app claims." = "Application Support、Containers 以及“资源库”中其余不属于任何已安装应用的内容。";
@@ -1257,7 +1241,6 @@
 "No commands" = "没有命令";
 "All removed" = "已全部移除";
 "Command-line tools removed" = "命令行工具已移除";
-"Each tool's folder and the commands that start it move to the Trash, so you can put them back until you empty it. Settings, keys and history inside the folder go with it. Purge first checks that nothing is using these files." = "每个工具的文件夹及启动它的命令都会移到废纸篓，清倒废纸篓之前都可以放回。文件夹中的设置、密钥和历史记录会一并移走。Purge 会先确认没有程序正在使用这些文件。";
 "Moves to the Trash" = "移到废纸篓";
 "Not removed" = "未移除";
 "Not run" = "未运行";
@@ -1267,7 +1250,6 @@
 "Removing…" = "正在移除…";
 "Runs in background" = "在后台运行";
 "Some tools weren't removed" = "部分工具未被移除";
-"Tools a package manager installed are removed by that manager, with its own checks. It deletes them permanently. They aren't moved to the Trash." = "由软件包管理器安装的工具会由该管理器按自己的检查移除。它会永久删除这些工具，不会移到废纸篓。";
 "%lld · %@" = "%1$lld · %2$@";
 "%lld not removed" = "%lld 项未移除";
 "Quit %@ first. It is using files Purge is about to remove." = "请先退出 %@，它正在使用 Purge 即将移除的文件。";
@@ -1319,8 +1301,6 @@
 "More about %@" = "关于“%@”的更多信息";
 
 /* Homebrew cask apps in the uninstaller (#254) */
-"Homebrew installed %@. Remove with Homebrew runs the cask's own uninstall: it deletes the app permanently, may stop its background services and delete its helper tools and installer files permanently too, and Homebrew forgets it. Move All to Trash keeps the app recoverable, but Homebrew still lists it. Ticked leftovers that are still there afterwards move to the Trash." = "Homebrew 安装了 %@。“通过 Homebrew 移除”会运行该 cask 自带的卸载流程：永久删除该应用，可能会停止其后台服务并永久删除其辅助工具和安装文件，Homebrew 也不再记录它。“全部移到废纸篓”可以恢复该应用，但 Homebrew 仍会列出它。之后仍然存在的已勾选残留文件会移到废纸篓。";
-"Homebrew installed %@. Remove with Homebrew runs each cask's own uninstall: it deletes those apps permanently, may stop their background services and delete their helper tools and installer files permanently too, and Homebrew forgets them. Move All to Trash keeps them recoverable, but Homebrew still lists them. Ticked leftovers that are still there afterwards move to the Trash." = "Homebrew 安装了 %@。“通过 Homebrew 移除”会运行各 cask 自带的卸载流程：永久删除这些应用，可能会停止其后台服务并永久删除其辅助工具和安装文件，Homebrew 也不再记录它们。“全部移到废纸篓”可以恢复它们，但 Homebrew 仍会列出它们。之后仍然存在的已勾选残留文件会移到废纸篓。";
 "Remove with Homebrew" = "通过 Homebrew 移除";
 "Homebrew no longer lists %@." = "Homebrew 已不再列出 %@。";
 "Homebrew couldn't remove %@. Homebrew said: %@" = "Homebrew 无法移除 %@。Homebrew 的输出：%@";
@@ -1480,7 +1460,6 @@
 "Collapse group" = "折叠分组";
 "Close" = "关闭";
 "%@ comes with its own uninstaller." = "%@ 自带卸载程序。";
-"You picked %lld of %lld apps in %@. Removing only some of them can stop its own uninstaller from removing the rest." = "你选择了 %3$@ 中 %2$lld 个应用里的 %1$lld 个。只移除其中一部分，可能导致它自带的卸载程序无法移除其余部分。";
 "%@ is the uninstaller that came with %@. Open it first, so it can remove the parts it installed outside this folder." = "%1$@ 是 %2$@ 自带的卸载程序。请先打开它，让它移除安装在此文件夹之外的部分。";
 
 /* Uninstall Purge (#330) */
@@ -1533,7 +1512,6 @@
 "Xcode Components" = "Xcode 组件";
 "Metal Toolchain" = "Metal 工具链";
 "Xcode's shader compiler for every account on this Mac. Xcode downloads it again (%@) if needed, or run %@." = "Xcode 的着色器编译器，这台 Mac 上的所有账户共用。需要时 Xcode 会重新下载（%@），也可以运行 %@。";
-"The Metal Toolchain in this cleanup is deleted permanently through xcodebuild, not moved to the Trash. Xcode can download it again." = "这次清理中的 Metal 工具链会通过 xcodebuild 永久删除，不会移到废纸篓。Xcode 可以重新下载。";
 
 /* Units of the storage figures, used by ByteFormatter. */
 "KB" = "KB";
@@ -1604,7 +1582,6 @@
 "Moves Safe items to the Trash on a schedule. The first time, Purge lists them and waits for you." = "按计划将可放心清理的项目移到废纸篓。第一次会先列出这些项目，等你确认。";
 "Moves Safe items to the Trash. Next: %@. The first time, Purge lists them and waits for you." = "将可放心清理的项目移到废纸篓。下次：%@。第一次会先列出这些项目，等你确认。";
 "Your first scheduled clean" = "第一次定时清理";
-"Purge is about to clean on a schedule for the first time. These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "Purge 即将第一次按计划清理。以下可放心清理的项目会移到废纸篓，之后仍可恢复。在你选择“移到废纸篓”之前，不会移动任何项目。";
 "After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings." = "此后，定时清理会自动将可放心清理的项目移到废纸篓。你可以在设置中关闭。";
 "Automatic cleaning was turned off, so nothing moved." = "自动清理已关闭，因此没有移动任何项目。";
 
@@ -1657,6 +1634,57 @@
 "Select all finished worktrees" = "全选已完成的工作树";
 "Last built %@" = "上次构建于 %@";
 "Xcode build folder" = "Xcode 构建文件夹";
-"Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back." = "每个工作树会连同它在仓库 .git 文件夹中的记录一起移到废纸篓，Git 就不再记得它。要恢复，请把两者都放回原处。";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git 仍列出此工作树。请在其仓库中运行 git worktree prune 将其移除。";
 "Back to Cleaning history" = "返回清理历史记录";
+
+/* Removal sheet warnings (#508) */
+"%@ deletes %@ permanently" = "%1$@ 会永久删除 %2$@";
+"%@ matched by name only. Check each belongs to the app." = "%@ 仅按名称匹配。请检查每一项是否属于该应用。";
+"%@ may hold something you'd miss. If you're unsure about one, cancel and untick it." = "%@ 可能包含你需要的内容。如果对其中某项不确定，请取消并取消勾选。";
+"%@ may hold something you'd miss. If you're unsure, cancel and untick it." = "%@ 可能包含你需要的内容。如果不确定，请取消并取消勾选。";
+"%@ selected" = "已选 %@";
+"%@, %@ and %lld more" = "%1$@、%2$@ 及另外 %3$lld 项";
+"Apple's figure. You'll likely get back less, because macOS already counts some of it as free space. Purge shows what you actually got back." = "以上为 Apple 提供的数字。实际腾出的空间可能更少，因为 macOS 已把其中一部分算作可用空间。Purge 会显示实际腾出的空间。";
+"Changes in %@ aren't committed to git. Back up your work first." = "%@ 中有尚未提交到 git 的更改。请先备份你的工作。";
+"Changes not committed to git" = "有尚未提交到 git 的更改";
+"Check these before you clean" = "清理前请检查以下内容";
+"Check these before you move them" = "移动前请检查以下内容";
+"Check these before you uninstall" = "卸载前请检查以下内容";
+"Download Again gets them back from Apple." = "点按“重新下载”即可从 Apple 取回。";
+"Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "每个工具的文件夹及启动它的命令会移到废纸篓，其中的设置、密钥和历史记录一并移走。Purge 会先确认没有程序正在使用它们。";
+"Every account on this Mac shares them: %@." = "这台 Mac 上的所有账户共用它们：%@。";
+"macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS 会请你安装一个阻止它们重新下载的描述文件。它位于“系统设置”>“通用”>“设备管理”中。";
+"macOS deletes the models permanently. They don't go to the Trash." = "macOS 会永久删除这些模型，不会移到废纸篓。";
+"No lockfile" = "没有锁定文件";
+"No lockfile found for %@, so reinstalling may get slightly different versions." = "未找到 %@ 的锁定文件，因此重新安装时下载的版本可能略有不同。";
+"Only continue if you know what they hold. You'll confirm once more before anything moves." = "请仅在清楚其中内容时继续。移动前还会要求你再次确认。";
+"Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first." = "Purge 不清楚这些文件夹的用途。它们会移到废纸篓，因此可以放回原处，但请先确认没有其他内容依赖它们。";
+"Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. Backups on your backup disk aren't touched." = "Purge 会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。备份磁盘上的备份不会受到影响。";
+"Purge quits %@ first." = "Purge 会先退出 %@。";
+"Remove with Homebrew deletes %@ permanently" = "“通过 Homebrew 移除”会永久删除 %@";
+"Removed snapshots can't be put back" = "快照删除后无法恢复";
+"The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead." = "这些副本内容完全相同，保留其中一份即可。Purge 会选一份保留，优先选择普通文件夹中使用原始名称的那份，其余移到废纸篓。你也可以点按另一份来保留。";
+"The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "管理器会按自己的检查运行它自己的卸载流程，不会有任何内容移到废纸篓。";
+"Their package managers delete %@ permanently" = "各自的软件包管理器会永久删除 %@";
+"These are your own files. You can put them back if you change your mind." = "这些是你的个人文件。改变主意时可以恢复。";
+"These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "以下可放心清理的项目会移到废纸篓，之后仍可恢复。在你选择“移到废纸篓”之前，不会移动任何项目。";
+"They may hold the only copy of files you changed or deleted since your last backup." = "它们可能保存着自上次备份以来修改或删除文件的唯一副本。";
+"This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it." = "这些是应用数据，不是缓存，不会自动恢复。清倒废纸篓之前，你都可以从中放回。";
+"Ticked leftovers that are still there afterwards go to the Trash either way." = "无论选择哪种方式，之后仍然存在的已勾选残留文件都会移到废纸篓。";
+"You can put anything back if you change your mind." = "改变主意时，可以恢复任何项目。";
+"You picked %lld of %lld apps in %@. Removing only some can stop its uninstaller from removing the rest." = "你选择了 %3$@ 中 %2$lld 个应用里的 %1$lld 个。只移除其中一部分，可能导致它的卸载程序无法移除其余部分。";
+"%lld more sets" = "另外 %lld 组";
+"All %lld copies are picked. No copy will remain." = "已选中全部 %lld 份副本，不会留下任何副本。";
+"Can't be put back" = "无法恢复";
+"Changes aren't committed to git. Back up your work first." = "有尚未提交到 git 的更改。请先备份你的工作。";
+"Every copy is picked" = "所有副本均已选中";
+"Keeps %@ recoverable, but Homebrew still lists it." = "可以恢复 %@，但 Homebrew 仍会列出它。";
+"Keeps them recoverable, but Homebrew still lists them." = "可以恢复它们，但 Homebrew 仍会列出它们。";
+"May hold something you'd miss. If you're unsure about one, cancel and untick it." = "可能包含你需要的内容。如果对其中某项不确定，请取消并取消勾选。";
+"May hold something you'd miss. If you're unsure, cancel and untick it." = "可能包含你需要的内容。如果不确定，请取消并取消勾选。";
+"No lockfile, so reinstalling may get slightly different versions." = "没有锁定文件，因此重新安装时下载的版本可能略有不同。";
+"Runs each cask's own uninstall and Homebrew forgets those apps. It can also stop background services and permanently delete helper tools and installer files." = "运行每个 cask 自带的卸载流程，Homebrew 也不再记录这些应用。它还可能停止后台服务，并永久删除辅助工具和安装文件。";
+"Runs the cask's own uninstall and Homebrew forgets the app. It can also stop background services and permanently delete helper tools and installer files." = "运行该 cask 自带的卸载流程，Homebrew 也不再记录该应用。它还可能停止后台服务，并永久删除辅助工具和安装文件。";
+"Sync with iCloud. Trashing them also removes them from your other devices." = "与 iCloud 同步。移到废纸篓后，它们也会从你的其他设备上移除。";
+"Xcode can download it again" = "Xcode 可以重新下载";
+"Xcode can download them again" = "Xcode 可以重新下载";

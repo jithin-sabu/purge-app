@@ -69,7 +69,7 @@ struct PrivilegedHelperPathPolicyTests {
 
     @Test("Helper behavior version is current")
     func helperVersionIsCurrent() {
-        #expect(PurgeHelperConstants.version == "9")
+        #expect(PurgeHelperConstants.version == "10")
     }
 
     /// These numbers cross XPC between an app and a helper that may come from
@@ -187,6 +187,23 @@ struct PrivilegedHelperPathPolicyTests {
             let app = AppBundleReach.folderDepth(ofAppAtPath: path, roots: roots) != nil
             #expect(helper == app, "\(path)")
         }
+    }
+
+    /// The sound libraries Logic Pro and GarageBand share are never moved by
+    /// root, and the app's gate refuses the same paths (#476).
+    @Test("Refuses the sound libraries, as the app's gate does")
+    func refusesSoundLibraries() {
+        let paths = SoundLibraryFolders.paths + [
+            "/Library/Application Support/GarageBand/Instrument Library",
+            "/Library/Application Support/Logic/Alchemy Samples",
+            "/Library/Application Support/garageband"
+        ]
+        for path in paths {
+            #expect(!isAllowed(path), "\(path)")
+            #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(URL(fileURLWithPath: path, isDirectory: true), home: home), "\(path)")
+        }
+        // Other folders beside them stay leftovers.
+        #expect(isAllowed("/Library/Application Support/GarageBandHelper"))
     }
 
     /// The helper keeps its own copy of the leftover folders, since it does not

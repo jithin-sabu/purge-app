@@ -167,7 +167,7 @@ Files and folders go to the Trash, and Purge never empties it. A few things can'
 
 - iOS simulators and simulator runtimes, through Xcode's `simctl`
 - Xcode's Metal Toolchain, which Xcode downloads again when a project needs it
-- Time Machine local snapshots. Purge keeps the newest one and the one from your last backup
+- Time Machine local snapshots. Purge keeps the newest one, every one kept from a backup, and any that is in use or that macOS protects
 - The Apple Intelligence models on macOS 27, which Purge can download again
 - Command-line tools and Homebrew apps, when you choose to remove them with their package manager
 

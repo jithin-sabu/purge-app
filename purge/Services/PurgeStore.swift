@@ -452,6 +452,11 @@ final class PurgeStore: ObservableObject {
     @Published var commandLineToolSelectedIDs: Set<String> = []
     /// The ticked tools, both kinds, from review to done. Drives one sheet.
     @Published var commandLineToolRemovalPlan: CommandLineToolRemovalPlan?
+    /// Each cache location's own git answer, by standardized path. A cache row
+    /// keeps the worst of its locations for Clean Safe Items, but the confirm
+    /// sheet names the project per location, so a clean location under a dirty
+    /// row must not read dirty there (#508 review). Written with `cacheItems`.
+    private var cacheLocationGitStatus: [String: GitWorktreeStatus] = [:]
     /// Best-effort git status keyed by standardized tool path (`URL.path`).
     @Published private(set) var devToolRepoStatusByPath: [String: GitWorktreeStatus] = [:] {
         didSet { invalidateSafeCleanupSummary() }
@@ -535,8 +540,6 @@ final class PurgeStore: ObservableObject {
     @Published private(set) var lastScanCompletedAt: Date?
     @Published private(set) var lastScanSafeRecoverableBytes: Int64?
 
-    @Published var showMissingLockfileFriction = false
-    @Published var showUncommittedGitFriction = false
     /// Second-step confirmation after the primary deletion sheet when the batch includes Not Sure items.
     @Published var showHighRiskDeletionSecondConfirm = false
 
@@ -759,9 +762,8 @@ final class PurgeStore: ObservableObject {
     private var interactiveSafeCleanupProgressPoller: Task<Void, Never>?
     private var interactiveCleanupStartedAt: Date?
 
-    /// After the primary confirm sheet runs, extra warnings may enqueue here.
+    /// The picks between the confirm (or the Not Sure alert) and the engine.
     private var stagedDeletionCandidates: [DeletionCandidate]?
-    private var stagedDeletionTrigger: CleanupTrigger = .manual
     /// Set when the staged clean came from a ⌘⌫ sheet for one row (#96).
     private var stagedDeletionKeepsOtherSelections = false
     /// Holds candidates between the primary sheet and the second high-risk alert.
@@ -1089,8 +1091,6 @@ final class PurgeStore: ObservableObject {
             || showLargeFileDeletionSheet
             || pendingDuplicateCleanup != nil
             || pendingRemoveDownload != nil
-            || showMissingLockfileFriction
-            || showUncommittedGitFriction
             || showHighRiskDeletionSecondConfirm
             || isDeleting
             || isManualCleaningInProgress
@@ -1300,7 +1300,7 @@ final class PurgeStore: ObservableObject {
 
     var deletionCandidates: [DeletionCandidate] {
         let caches = cacheItems.filter { scanSelection.cacheIDs.contains($0.id) }
-            .flatMap { DeletionCandidate.deletionCandidates(forCache: $0) }
+            .flatMap(cacheDeletionCandidates)
 
         let tools = devTools.filter { scanSelection.devToolIDs.contains($0.id) }.filter(\.isDetected)
             .flatMap { tool in tool.paths.map { devToolDeletionCandidate(tool, path: $0) } }
@@ -1317,6 +1317,19 @@ final class PurgeStore: ObservableObject {
 
         let unique = Dictionary(grouping: caches + tools + sims + runtimes + components + artifacts, by: { $0.path }).compactMap { $0.value.first }
         return unique.sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    /// A cache row's candidates, one per location, each with that location's own
+    /// git answer when the check gave one. The row's worst-of status stays the
+    /// fallback.
+    func cacheDeletionCandidates(_ item: CacheItem) -> [DeletionCandidate] {
+        DeletionCandidate.deletionCandidates(forCache: item).map { candidate in
+            var candidate = candidate
+            if let own = cacheLocationGitStatus[candidate.path.standardizedFileURL.path] {
+                candidate.gitStatus = own
+            }
+            return candidate
+        }
     }
 
     var deletionCandidatesForSheet: [DeletionCandidate] {
@@ -1337,7 +1350,7 @@ final class PurgeStore: ObservableObject {
 
     /// ⌘⌫ on one row (#96). Opens the same confirm sheet Clean Selected opens,
     /// built from the same candidates, for this row alone, so it goes the same way:
-    /// the sheet, the friction alerts, then `FileDeleter.deleteItems` and
+    /// the sheet (and the Not Sure alert), then `FileDeleter.deleteItems` and
     /// `DeletionSafetyPolicy.evaluate`. Its clean unticks only what it removed.
     ///
     /// False, and nothing opens, when the row is no longer listed (a saved row
@@ -1351,7 +1364,7 @@ final class PurgeStore: ObservableObject {
         switch target {
         case .cache(let id):
             guard let item = cacheItems.first(where: { $0.id == id }) else { return false }
-            candidates = DeletionCandidate.deletionCandidates(forCache: item)
+            candidates = cacheDeletionCandidates(item)
         case .devTool(let id):
             guard let tool = devTools.first(where: { $0.id == id }), tool.isDetected else { return false }
             candidates = tool.paths.map { devToolDeletionCandidate(tool, path: $0) }
@@ -1455,20 +1468,11 @@ final class PurgeStore: ObservableObject {
         stagedDeletionKeepsOtherSelections = false
     }
 
-    /// The Not Sure alert. Those folders go to the Trash. A simulator, runtime or
-    /// Xcode component selected in the same cleanup is deleted permanently, so the
-    /// alert says so.
+    /// The Not Sure alert. It is about the Not Sure folders, and those always go
+    /// to the Trash. Anything in the cleanup that is deleted permanently was named
+    /// in the sheet's permanent note, so the alert doesn't repeat it (#508).
     var highRiskDeletionSecondConfirmMessage: String {
-        let base = String(localized: "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check that nothing depends on them before you clean.")
-        guard let note = permanentRemovalNote(highRiskDeletionStagingCandidates ?? []) else { return base }
-        return base + " " + note
-    }
-
-    /// The unsaved-git alert. The projects go to the Trash. Same permanent note.
-    var uncommittedGitFrictionMessage: String {
-        let base = String(localized: "One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash, so you can put them back.")
-        guard let note = permanentRemovalNote(stagedDeletionCandidates ?? []) else { return base }
-        return String(localized: "One of your projects has changes that have not been saved to git yet. Make sure your work is backed up before cleaning. Files and folders go to the Trash.") + " " + note
+        String(localized: "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first.")
     }
 
     /// The ids of the picks `FileDeleter.deleteItems` deletes permanently instead of
@@ -1486,66 +1490,12 @@ final class PurgeStore: ObservableObject {
             .map(\.id))
     }
 
-    /// What the alerts add when part of the cleanup skips the Trash: `simctl` for
-    /// simulators and runtimes, `xcodebuild` for Xcode components. `nil` when
-    /// everything goes to the Trash.
-    private func permanentRemovalNote(_ candidates: [DeletionCandidate]) -> String? {
-        let permanentIDs = permanentlyDeletedCandidateIDs(in: candidates)
-        guard !permanentIDs.isEmpty else { return nil }
-        let componentPaths = Set(xcodeComponentsByPath().keys)
-        let permanent = candidates.filter { permanentIDs.contains($0.id) }
-        let isComponent = { (candidate: DeletionCandidate) in
-            componentPaths.contains(candidate.path.standardizedFileURL.path)
-        }
-        var notes: [String] = []
-        if permanent.contains(where: { !isComponent($0) }) {
-            notes.append(String(localized: "iOS simulators and simulator runtimes in this cleanup are deleted permanently through simctl and can't be put back."))
-        }
-        if permanent.contains(where: isComponent) {
-            notes.append(String(localized: "The Metal Toolchain in this cleanup is deleted permanently through xcodebuild, not moved to the Trash. Xcode can download it again."))
-        }
-        return notes.joined(separator: " ")
-    }
-
+    /// The sheet already showed every warning: changes not committed to git and
+    /// missing lockfiles are lines in its caution note now, not alerts after it
+    /// (#508). So a confirmed clean goes straight to the engine.
     private func beginManualDeletionPipeline(with picks: [DeletionCandidate]) {
         stagedDeletionCandidates = picks
-        stagedDeletionTrigger = .manual
-        runPostConfirmationFrictionPipeline()
-    }
-
-    func cancelDeletionFrictionFlow() {
-        stagedDeletionCandidates = nil
-        stagedDeletionKeepsOtherSelections = false
-        showMissingLockfileFriction = false
-        showUncommittedGitFriction = false
-    }
-
-    func acknowledgeMissingLockfileRisk() {
-        showMissingLockfileFriction = false
-        continueAfterLockfileFriction()
-    }
-
-    func acknowledgeUncommittedGitRisk() {
-        showUncommittedGitFriction = false
-        Task { await executeStagedDeletion(trigger: stagedDeletionTrigger) }
-    }
-
-    private func runPostConfirmationFrictionPipeline() {
-        guard let staged = stagedDeletionCandidates else { return }
-        if staged.contains(where: \.needsReinstallFriction) {
-            showMissingLockfileFriction = true
-            return
-        }
-        continueAfterLockfileFriction()
-    }
-
-    private func continueAfterLockfileFriction() {
-        guard let staged = stagedDeletionCandidates else { return }
-        if staged.contains(where: \.needsUncommittedGitFriction) {
-            showUncommittedGitFriction = true
-            return
-        }
-        Task { await executeStagedDeletion(trigger: stagedDeletionTrigger) }
+        Task { await executeStagedDeletion(trigger: .manual) }
     }
 
     private func executeStagedDeletion(trigger: CleanupTrigger) async {
@@ -5566,6 +5516,9 @@ final class PurgeStore: ObservableObject {
         lastScanListsStarted([.appCaches])
         pendingCacheSizePaths = []
         cacheItems = []
+        // Each location's git answer belongs to the scan that read it. A new
+        // scan's rows wait for their own check, not the last one's (#508).
+        cacheLocationGitStatus = [:]
         stagedGeneralCacheItems = []
         scanSelection.cacheIDs.removeAll()
         isEnrichingGeneral = false
@@ -6130,6 +6083,7 @@ final class PurgeStore: ObservableObject {
         guard scanGeneration == generation, !Task.isCancelled else { return }
 
         var updated = cacheItems
+        var locationStatuses: [String: GitWorktreeStatus] = [:]
         for index in updated.indices {
             var reinstall = ReinstallSafetyStatus.notApplicable
             var git = GitWorktreeStatus.clean
@@ -6137,11 +6091,14 @@ final class PurgeStore: ObservableObject {
                 let url = location.path.standardizedFileURL
                 reinstall = Self.worstReinstall(reinstall, Self.cacheReinstallStatus(forPath: url))
                 // A path the check was not asked about has no answer, which is not clean.
-                git = Self.worstGit(git, statusesByPath[url.path] ?? .unknown)
+                let own = statusesByPath[url.path] ?? .unknown
+                locationStatuses[url.path] = own
+                git = Self.worstGit(git, own)
             }
             updated[index].reinstallSafety = reinstall
             updated[index].gitStatus = git
         }
+        cacheLocationGitStatus = locationStatuses
         withAnimation(.easeInOut(duration: 0.2)) {
             cacheItems = updated
         }

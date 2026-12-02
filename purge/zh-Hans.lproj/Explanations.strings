@@ -562,6 +562,10 @@
 "Xcode iOS Device Support" = "Xcode iOS 设备支持";
 "Files Xcode copies from an iPhone, Apple Watch, Apple TV or Vision Pro to debug on it. Nothing is lost; Xcode copies them again when you next connect it." = "Xcode 从 iPhone、Apple Watch、Apple TV 或 Vision Pro 复制、用于调试的文件。不会丢失内容，下次连接设备时 Xcode 会重新复制。";
 
+/* xcode-device-logs */
+"Xcode Device Logs" = "Xcode 设备日志";
+"Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while." = "Xcode 从你的设备复制的崩溃报告。设备上仍有的报告，Xcode 会再次复制；但设备只会保留报告一段时间。";
+
 /* homebrew-cache */
 "Homebrew Package Cache" = "Homebrew 软件包缓存";
 "Downloaded installation files for Homebrew packages. Safe to delete and Homebrew will simply re-download them if you reinstall any packages." = "Homebrew 软件包已下载的安装文件。可以安全删除；重新安装软件包时，Homebrew 会重新下载。";
