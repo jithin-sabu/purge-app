@@ -113,6 +113,7 @@ enum BrandIconMapping {
         "archives": "xcode",
         "xcode": "xcode",
         "xcode-device-support": "xcode",
+        "xcode-device-logs": "xcode",
         "iOS DeviceSupport": "xcode",
         "swiftpm": "swift",
         "flutter": "flutter",

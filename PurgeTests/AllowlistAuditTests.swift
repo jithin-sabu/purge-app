@@ -2283,6 +2283,72 @@ struct ShapeLinkTests {
     }
 }
 
+// MARK: - Xcode's copied device logs
+
+@Suite("Xcode device logs (#478): offered, never Safe")
+struct XcodeDeviceLogsTests {
+    /// Today's folder, with a device's two report folders and a report, and
+    /// the folder older Xcode versions used.
+    @Test(arguments: [
+        "Library/Developer/Xcode/DeviceLogs",
+        "Library/Developer/Xcode/DeviceLogs/J-00008140-001529282EE9801C",
+        "Library/Developer/Xcode/DeviceLogs/J-00008140-001529282EE9801C/Other Logs",
+        "Library/Developer/Xcode/DeviceLogs/J-00008140-001529282EE9801C/Other Logs/JetsamEvent-2026-08-02-150239.ips",
+        "Library/Developer/Xcode/DeviceLogs/J-00008140-001529282EE9801C/Unsymbolicated Logs",
+        "Library/Developer/Xcode/iOS Device Logs",
+        "Library/Developer/Xcode/iOS Device Logs/iPhone.db",
+    ])
+    func logsAreOffered(relative: String) {
+        #expect(AuditPaths.evaluate(relative) == .allow, "\(relative)")
+    }
+
+    /// The Dev Tools scan lists both folders, so they are one row and not only
+    /// allowed. A throwaway home, so the row list reads no real folder.
+    @Test
+    func devToolsScanListsBothFolders() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("device-logs-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let claimed = DevScanner.claimedGlobalCachePaths(home: home)
+        #expect(claimed.contains(home.appendingPathComponent("Library/Developer/Xcode/DeviceLogs").standardizedFileURL.path))
+        #expect(claimed.contains(home.appendingPathComponent("Library/Developer/Xcode/iOS Device Logs").standardizedFileURL.path))
+    }
+
+    /// A device keeps its reports only for a while, so a copied report may be
+    /// the only one left. Clean Safe Items and scheduled cleans must not take it.
+    @Test
+    func rowIsNeverSafe() {
+        let info = DevScanner.automaticSafetyInfo(forDevToolLabel: "Xcode Device Logs", primaryPath: nil)
+        #expect(info.level == .medium)
+        #expect(info.headline == "Xcode Device Logs")
+        #expect(bundledLevel("xcode-device-logs") == .medium)
+    }
+
+    /// No alias, so a folder that is only named `DeviceLogs` somewhere else is
+    /// not this row.
+    @Test(arguments: ["DeviceLogs", "iOS Device Logs"])
+    func nameAloneMatchesNothing(name: String) {
+        #expect(ExplanationDatabase.matchBundledDatabase(folderName: name) == nil, "\(name)")
+    }
+
+    /// Xcode's settings, snippets and other folders next to the logs, and a
+    /// name that only starts the same way.
+    @Test(arguments: [
+        "Library/Developer/Xcode",
+        "Library/Developer/Xcode/UserData",
+        "Library/Developer/Xcode/Products",
+        "Library/Developer/Xcode/CodingAssistant",
+        "Library/Developer/Xcode/BackupXcodeSettings",
+        "Library/Developer/Xcode/DeviceLogs Backup",
+        "Library/Developer/Xcode/DeviceLogs2",
+        "Library/Developer/Xcode/iOS Device Logs Old",
+        "Library/Developer/DeviceLogs",
+    ])
+    func neighboursStayOut(relative: String) {
+        #expect(AuditPaths.evaluate(relative) != .allow, "\(relative)")
+    }
+}
+
 // MARK: - The list itself
 
 @Suite("Allowlist audit: one entry per place")

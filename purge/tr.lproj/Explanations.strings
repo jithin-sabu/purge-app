@@ -422,6 +422,9 @@
 "Xcode iOS Device Support" = "Xcode iOS Aygıt Desteği";
 "Files Xcode copies from an iPhone, Apple Watch, Apple TV or Vision Pro to debug on it. Nothing is lost; Xcode copies them again when you next connect it." = "Xcode'un hata ayıklama için iPhone, Apple Watch, Apple TV veya Vision Pro'dan kopyaladığı dosyalar. Hiçbir şey kaybolmaz; aygıtı bağlayınca yeniden kopyalanır.";
 
+"Xcode Device Logs" = "Xcode Aygıt Günlükleri";
+"Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while." = "Xcode'un aygıtlarınızdan kopyaladığı çökme raporları. Raporlar aygıtta duruyorsa Xcode onları yeniden kopyalar, ama aygıtlar raporları yalnızca bir süre saklar.";
+
 "Homebrew Package Cache" = "Homebrew Paket Önbelleği";
 "Downloaded installation files for Homebrew packages. Safe to delete and Homebrew will simply re-download them if you reinstall any packages." = "Homebrew paketleri için indirilmiş kurulum dosyaları. Silmek güvenlidir ve herhangi bir paketi yeniden yüklerseniz Homebrew bunları yeniden indirir.";
 
