@@ -1069,6 +1069,13 @@
 "Open Toolbox" = "打开 Toolbox";
 "Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "Unity Hub 将编辑器安装在这里。请在 Unity Hub 中移除：前往“Installs”，打开该编辑器的菜单并选择“Uninstall”。在访达中删除该文件夹会在 Unity Hub 中留下失效的条目。";
 "Open Unity Hub" = "打开 Unity Hub";
+"Apple Loops" = "Apple 乐段";
+"Logic Pro Sounds" = "Logic Pro 声音";
+"GarageBand Sounds" = "GarageBand 声音";
+"Open Logic Pro" = "打开 Logic Pro";
+"Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong." = "Logic Pro 的乐器和采样。要移除不用的声音包，请选取“Logic Pro”>“声音资源库”>“打开声音资源库管理器”。在访达中删除它们会让 Logic 的已安装声音列表出错。";
+"Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "Logic Pro 和 GarageBand 共用的乐段。Logic Pro 可在“声音资源库”>“打开声音资源库管理器”中移除不用的声音包。GarageBand 没有移除它们的选项。";
+"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "GarageBand 的乐器和课程。GarageBand 没有移除它们的选项，项目需要的内容它会重新下载。Logic Pro 也会使用这些声音。";
 "itch installs games here. Uninstall one from its page in the itch app." = "itch 把游戏安装在这里。可在 itch 应用中该游戏的页面上卸载。";
 "Open itch" = "打开 itch";
 "Mail keeps a copy of every message and attachment here. Mail > Settings > Accounts lets you download only recent attachments, and Mailbox > Erase Junk Mail and Erase Deleted Items free space." = "邮件会在这里保存每封邮件和附件的副本。在“邮件”>“设置”>“帐户”中可以只下载最近的附件；“邮箱”>“抹掉垃圾邮件”和“抹掉已删除的项目”可释放空间。";
@@ -1083,7 +1090,7 @@
 "Open Music" = "打开音乐";
 "iMovie keeps its libraries and rendered projects here. Delete old projects and events in iMovie." = "iMovie 把资料库和渲染好的项目放在这里。可在 iMovie 中删除旧项目和事件。";
 "Open iMovie" = "打开 iMovie";
-"GarageBand projects and the sounds it downloaded. Remove sound packs in GarageBand under Sound Library." = "GarageBand 的项目和它下载的声音。可在 GarageBand 的“声音资源库”中移除声音包。";
+"GarageBand saves your projects here. The sounds it downloads are on the GarageBand Sounds and Apple Loops rows." = "GarageBand 将你的项目保存在这里。它下载的声音在“GarageBand 声音”和“Apple 乐段”两行。";
 "Open GarageBand" = "打开 GarageBand";
 "Docker Desktop keeps its disk image here. It only shrinks from inside Docker: remove unused images and containers, or lower the disk image size under Settings > Resources." = "Docker Desktop 把磁盘映像放在这里。只能从 Docker 内部缩小：移除未使用的镜像和容器，或在“Settings”>“Resources”中调低磁盘映像大小。";
 "Open Docker" = "打开 Docker";
@@ -1118,7 +1125,7 @@
 "Other Users" = "其他用户";
 "System Data" = "系统数据";
 "Apps and games that Steam, Epic, itch or JetBrains Toolbox installed." = "由 Steam、Epic、itch 或 JetBrains Toolbox 安装的应用和游戏。";
-"The libraries Photos, Music, TV, iMovie and GarageBand keep." = "“照片”、“音乐”、TV、iMovie 剪辑和库乐队保存的资料库。";
+"The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download." = "“照片”、“音乐”、TV、iMovie 剪辑和库乐队保存的资料库，以及 Logic Pro 和库乐队下载的声音。";
 "Mail's messages and attachments, and the photos and videos people send you in Messages." = "“邮件”中的邮件和附件，以及别人在“信息”中发给你的照片和视频。";
 "Code projects, Xcode's other data, and the toolchains, packages and AI agent data that developer tools keep in hidden folders in your home folder." = "代码项目、Xcode 的其他数据，以及开发者工具保存在个人文件夹隐藏文件夹中的工具链、软件包和 AI 代理数据。";
 "Application Support, Containers and the rest of your Library that no installed app claims." = "Application Support、Containers 以及“资源库”中其余不属于任何已安装应用的内容。";

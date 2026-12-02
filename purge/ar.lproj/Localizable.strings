@@ -473,7 +473,7 @@
 "From the last scan. Purge is checking it again." = "من آخر فحص. يعيد Purge التحقق منه.";
 "Full Disk Access" = "الوصول الكامل إلى القرص";
 "GB" = "غ.ب.";
-"GarageBand projects and the sounds it downloaded. Remove sound packs in GarageBand under Sound Library." = "مشاريع GarageBand والأصوات التي نزّلها. أزِل حزم الأصوات في GarageBand من Sound Library.";
+"GarageBand saves your projects here. The sounds it downloads are on the GarageBand Sounds and Apple Loops rows." = "يحفظ GarageBand مشاريعك هنا. الأصوات التي ينزّلها في صفّي أصوات GarageBand وApple Loops.";
 "General" = "عام";
 "Get started" = "ابدأ";
 "Godot cache" = "ذاكرة Godot المؤقتة";
@@ -772,6 +772,13 @@
 "Open Toolbox" = "فتح Toolbox";
 "Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "يثبّت Unity Hub محرّراته هنا. أزل المحرّر من Unity Hub: افتح Installs، ثم قائمة المحرّر واختر Uninstall. حذف المجلد في Finder يترك إدخالًا معطّلًا في Unity Hub.";
 "Open Unity Hub" = "فتح Unity Hub";
+"Apple Loops" = "Apple Loops";
+"Logic Pro Sounds" = "أصوات Logic Pro";
+"GarageBand Sounds" = "أصوات GarageBand";
+"Open Logic Pro" = "فتح Logic Pro";
+"Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong." = "آلات Logic Pro وعيّناته. لإزالة الحزم التي لا تستخدمها، اختر Logic Pro > Sound Library > Open Sound Library Manager. حذفها في Finder يجعل قائمة Logic للأصوات المثبّتة خاطئة.";
+"Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "مقاطع Loops يتشاركها Logic Pro وGarageBand. يزيل Logic Pro الحزم التي لا تستخدمها من Sound Library > Open Sound Library Manager. لا يوفّر GarageBand خيارًا لإزالتها.";
+"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "آلات GarageBand ودروسه. لا يوفّر GarageBand خيارًا لإزالتها، ويعيد تنزيل ما يحتاجه أي مشروع. يستخدم Logic Pro هذه الأصوات أيضًا.";
 "Open Trash" = "فتح سلة المهملات";
 "Open Xcode once to accept its license, then try again." = "افتح Xcode مرة واحدة لقبول ترخيصه، ثم أعد المحاولة.";
 "Open at login" = "الفتح عند تسجيل الدخول";
@@ -1153,7 +1160,7 @@
 "The application itself" = "التطبيق نفسه";
 "The asset service call stopped without an answer (status %lld)" = "توقّف استدعاء خدمة الأصول دون إجابة (الحالة %lld)";
 "The clean couldn't finish, so nothing was moved. Try again in a moment." = "تعذّر إكمال التنظيف، لذا لم يُنقل أي شيء. حاول مرة أخرى بعد لحظات.";
-"The libraries Photos, Music, TV, iMovie and GarageBand keep." = "المكتبات التي يحتفظ بها Photos وMusic وTV وiMovie وGarageBand.";
+"The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download." = "المكتبات التي يحتفظ بها Photos وMusic وTV وiMovie وGarageBand، والأصوات التي ينزّلها Logic Pro وGarageBand.";
 "The map is on its way." = "الخريطة في الطريق.";
 "The models in here are listed one by one on the Large Files tab, where each can be removed." = "النماذج الموجودة هنا مُدرجة واحدًا تلو الآخر في علامة تبويب «الملفات الكبيرة»، حيث يمكن إزالة كل منها.";
 "The only %@ runtime here that runs most devices. %@" = "بيئة تشغيل %@ الوحيدة هنا التي تشغّل معظم الأجهزة. %@";

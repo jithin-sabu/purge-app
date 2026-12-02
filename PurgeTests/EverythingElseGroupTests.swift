@@ -171,6 +171,8 @@ struct EverythingElseGroupTests {
         // they are roots of their own or folders inside Pictures and Music.
         let plan = roots(access: .limited)
         for root in plan where root.group == .mediaLibraries || root.group == .mailAndMessages {
+            // The sound libraries in `/Library` raise no prompt (#476).
+            if SoundLibraryFolders.holds(root.path) { continue }
             #expect(root.isLockedWithoutAccess, Comment(rawValue: root.path))
         }
         #expect(!EverythingElseRootPlan.isReadableByLimitedWalk(home.appendingPathComponent("Pictures/Photos Library.photoslibrary"), home: home))
@@ -610,6 +612,93 @@ struct EverythingElseGroupTests {
         #expect(folder("Android").displayName == "Android")
     }
 
+    // MARK: Sound libraries (#476)
+
+    private let soundLibraryPaths = [
+        "/Library/Audio/Apple Loops/Apple",
+        "/Library/Application Support/Logic",
+        "/Library/Application Support/GarageBand"
+    ]
+
+    @Test func theSoundLibrariesAreMeasuredWholeWithTheMediaLibraries() {
+        let plan = roots(access: .full)
+        let sound = plan.filter { $0.path.hasPrefix("/Library/") }
+        #expect(sound.map(\.path) == soundLibraryPaths)
+        #expect(sound.allSatisfy { $0.group == .mediaLibraries && $0.kind == .whole })
+    }
+
+    /// No privacy prompt guards them, so a limited walk measures them too,
+    /// the `GarageBand` one included, whatever the media-library name rule says.
+    @Test func aLimitedScanStillMeasuresTheSoundLibraries() {
+        let sound = roots(access: .limited).filter { $0.path.hasPrefix("/Library/") }
+        #expect(sound.count == 3)
+        #expect(sound.allSatisfy { !$0.isLockedWithoutAccess })
+    }
+
+    @Test func soundLibraryRowsAreNamedForWhatTheyHold() {
+        func name(_ path: String) -> String {
+            EverythingElseFolder(path: path, bytes: gb, measuredBytes: gb, group: .mediaLibraries).displayName
+        }
+        #expect(soundLibraryPaths.map(name) == ["Apple Loops", "Logic Pro Sounds", "GarageBand Sounds"])
+        // The plan and the names list the same folders.
+        #expect(SoundLibraryFolders.paths == soundLibraryPaths)
+        // Only the folders in `/Library` itself.
+        #expect(name("/Users/alice/Library/Application Support/GarageBand") == "GarageBand")
+        #expect(name("/Users/alice/Music/GarageBand") == "GarageBand")
+    }
+
+    /// Logic Pro removes packs in its Sound Library Manager; GarageBand can't.
+    /// The button opens Logic Pro only when it is installed.
+    @Test func soundLibraryHintsSayHowToRemovePacks() throws {
+        func hint(_ path: String, logicInstalled: Bool) throws -> EverythingElseFolderHint {
+            try #require(EverythingElseFolderHint.hint(
+                for: path,
+                group: .mediaLibraries,
+                home: home,
+                steamGames: [:],
+                isAppInstalled: { $0 == EverythingElseFolderHint.logicProBundleID && logicInstalled }
+            ))
+        }
+        let openLogic = EverythingElseFolderHint.Action.openApp(bundleID: "com.apple.logic10", title: "Open Logic Pro")
+        for path in ["/Library/Application Support/Logic", "/Library/Audio/Apple Loops/Apple"] {
+            #expect(try hint(path, logicInstalled: true).action == openLogic, "\(path)")
+            #expect(try hint(path, logicInstalled: false).action == nil, "\(path)")
+            #expect(try hint(path, logicInstalled: true).steps.contains("Open Sound Library Manager"), "\(path)")
+        }
+        let garageBand = try hint("/Library/Application Support/GarageBand", logicInstalled: true)
+        #expect(garageBand.action == nil)
+        #expect(garageBand.steps.contains("no option to remove"))
+        // The projects folder no longer promises a remove option GarageBand lacks.
+        let projects = try #require(EverythingElseFolderHint.hint(
+            for: "/Users/alice/Music/GarageBand", group: .mediaLibraries, home: home, steamGames: [:]
+        ))
+        #expect(!projects.steps.contains("Remove sound packs"))
+    }
+
+    /// The breakdown lists the folders and Purge never offers them: neither the
+    /// cache allowlist nor the uninstaller's gate takes any of them, or anything
+    /// inside them (#476).
+    @Test func noDeletionGateAcceptsTheSoundLibraries() {
+        let inside = [
+            "/Library/Application Support/Logic/Alchemy Samples",
+            "/Library/Application Support/GarageBand/Instrument Library",
+            "/Library/Audio/Apple Loops/Apple/01 Hip Hop"
+        ]
+        for path in soundLibraryPaths + inside {
+            let url = URL(fileURLWithPath: path, isDirectory: true)
+            #expect(DeletionSafetyPolicy.evaluate(url) != .allow, "\(path)")
+            #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(url, home: home), "\(path)")
+        }
+        // Spelled in another case, as a case-insensitive disk allows.
+        #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(
+            URL(fileURLWithPath: "/Library/Application Support/garageband", isDirectory: true), home: home
+        ))
+        // Other app folders there are still the uninstaller's to offer.
+        #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(
+            URL(fileURLWithPath: "/Library/Application Support/GarageBandHelper", isDirectory: true), home: home
+        ))
+    }
+
     // MARK: Hints
 
     @Test func xcodesFoldersPointToDevTools() {
@@ -664,7 +753,8 @@ struct EverythingElseMeasurerTests {
         access: ScanAccess,
         home: URL,
         users: URL,
-        knownSizes: [String: Int64] = [:]
+        knownSizes: [String: Int64] = [:],
+        systemLibrary: URL? = nil
     ) async -> [EverythingElseMeasureEvent] {
         var events: [EverythingElseMeasureEvent] = []
         let stream = EverythingElseMeasurer().measureStream(
@@ -674,6 +764,8 @@ struct EverythingElseMeasurerTests {
             steamLibraries: [],
             otherUserHomes: [],
             usersFolder: users,
+            // A folder that is not there, so no test reads the real `/Library`.
+            systemLibrary: systemLibrary ?? users.appendingPathComponent("no-library", isDirectory: true),
             readsSystemVolume: false
         )
         for await event in stream {
@@ -738,6 +830,40 @@ struct EverythingElseMeasurerTests {
         // Totals round up to a whole kilobyte, as `du` does.
         #expect(abs(appAfter - (appBefore + knownBuild)) < 1024)
         #expect(size(after, "dd-1.noindex") == knownOther)
+    }
+
+    /// The sound libraries are sized from the given `/Library` stand-in and land
+    /// in Media Libraries under their own names (#476).
+    @Test func measuresTheSoundLibrariesInLibrary() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("purge-ee-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let users = base.appendingPathComponent("Users", isDirectory: true)
+        let library = base.appendingPathComponent("Library", isDirectory: true)
+        let loops = library.appendingPathComponent("Audio/Apple Loops/Apple/01 Hip Hop", isDirectory: true)
+        let logic = library.appendingPathComponent("Application Support/Logic/Alchemy Samples", isDirectory: true)
+        for folder in [home, users, loops, logic] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data(count: 300_000).write(to: loops.appendingPathComponent("beat.caf"))
+        try Data(count: 200_000).write(to: logic.appendingPathComponent("pad.wav"))
+
+        let events = await walk(access: .limited, home: home, users: users, systemLibrary: library)
+        let sound = measured(events).filter { $0.root.group == .mediaLibraries && $0.root.path.hasPrefix(OverviewSizedItem.normalized(library.path)) }
+        func bytes(_ relative: String) -> Int64? {
+            let path = OverviewSizedItem.normalized(library.appendingPathComponent(relative).path)
+            return sound.first { $0.root.path == path }?.totalBytes
+        }
+        #expect(try #require(bytes("Audio/Apple Loops/Apple")) >= 300_000)
+        #expect(try #require(bytes("Application Support/Logic")) >= 200_000)
+        // Not on this stand-in, so skipped rather than measured as empty.
+        #expect(bytes("Application Support/GarageBand") == nil)
+        #expect(events.contains { event in
+            if case .skipped(let root, let locked) = event {
+                return !locked && root.url.lastPathComponent == "GarageBand"
+            }
+            return false
+        })
     }
 
     @Test func measuresTheFoldersInsideARootAndTheLooseFilesBesideThem() async throws {

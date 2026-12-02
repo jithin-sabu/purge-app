@@ -137,6 +137,10 @@ enum AppUninstallScanPolicy {
 
         // Never through this gate: system locations.
         if path.hasPrefix("/System/") { return false }
+        // Nor the sound libraries Logic Pro and GarageBand share (#476).
+        // Uninstalling GarageBand matches its `/Library` folder by name, and
+        // Logic Pro plays the instruments in it.
+        if SoundLibraryFolders.holds(path) { return false }
 
         // A leftover: must live strictly inside one of the leftover roots, and
         // must not be one of the roots themselves. A bundle id can end in `.app`

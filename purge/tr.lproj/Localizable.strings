@@ -1053,6 +1053,13 @@
 "Open Toolbox" = "Toolbox'ı Aç";
 "Unity Hub installs its Editors here. Remove one in Unity Hub: go to Installs, open the Editor's menu and choose Uninstall. Deleting the folder in Finder leaves a broken entry in Unity Hub." = "Unity Hub editörlerini buraya yükler. Birini Unity Hub'da kaldırın: Installs'a gidin, editörün menüsünü açın ve Uninstall'ı seçin. Klasörü Finder'da silmek Unity Hub'da bozuk bir kayıt bırakır.";
 "Open Unity Hub" = "Unity Hub'ı Aç";
+"Apple Loops" = "Apple Loops";
+"Logic Pro Sounds" = "Logic Pro Sesleri";
+"GarageBand Sounds" = "GarageBand Sesleri";
+"Open Logic Pro" = "Logic Pro'yu Aç";
+"Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong." = "Logic Pro'nun enstrümanları ve örnekleri. Kullanmadığınız paketleri kaldırmak için Logic Pro > Ses Kitaplığı > Ses Kitaplığı Yöneticisi'ni Aç'ı seçin. Bunları Finder'da silmek, Logic'in yüklü sesler listesini yanlış bırakır.";
+"Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "Logic Pro ve GarageBand'in ortak kullandığı loop'lar. Logic Pro, kullanmadığınız paketleri Ses Kitaplığı > Ses Kitaplığı Yöneticisi'ni Aç altında kaldırır. GarageBand'de bunları kaldırma seçeneği yoktur.";
+"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "GarageBand'in enstrümanları ve dersleri. GarageBand'de bunları kaldırma seçeneği yoktur ve bir projenin ihtiyaç duyduğunu yeniden indirir. Logic Pro da bu sesleri kullanır.";
 "itch installs games here. Uninstall one from its page in the itch app." = "itch oyunları buraya yükler. Birini itch uygulamasındaki sayfasından kaldırın.";
 "Open itch" = "itch'i Aç";
 "Mail keeps a copy of every message and attachment here. Mail > Settings > Accounts lets you download only recent attachments, and Mailbox > Erase Junk Mail and Erase Deleted Items free space." = "Mail her iletinin ve ekin bir kopyasını burada tutar. Mail > Ayarlar > Hesaplar yalnızca son ekleri indirmenizi sağlar; Posta Kutusu > Gereksiz Postayı Sil ve Silinen Öğeleri Sil ise yer açar.";
@@ -1067,7 +1074,7 @@
 "Open Music" = "Müzik'i Aç";
 "iMovie keeps its libraries and rendered projects here. Delete old projects and events in iMovie." = "iMovie kitaplıklarını ve işlenmiş projelerini burada tutar. Eski projeleri ve olayları iMovie'de silin.";
 "Open iMovie" = "iMovie'yi Aç";
-"GarageBand projects and the sounds it downloaded. Remove sound packs in GarageBand under Sound Library." = "GarageBand projeleri ve indirdiği sesler. Ses paketlerini GarageBand'de Ses Kitaplığı altında kaldırın.";
+"GarageBand saves your projects here. The sounds it downloads are on the GarageBand Sounds and Apple Loops rows." = "GarageBand projelerinizi buraya kaydeder. İndirdiği sesler GarageBand Sesleri ve Apple Loops satırlarındadır.";
 "Open GarageBand" = "GarageBand'i Aç";
 "Docker Desktop keeps its disk image here. It only shrinks from inside Docker: remove unused images and containers, or lower the disk image size under Settings > Resources." = "Docker Desktop disk görüntüsünü burada tutar. Yalnızca Docker'ın içinden küçülür: kullanılmayan imajları ve kapsayıcıları kaldırın veya Ayarlar > Kaynaklar altında disk görüntüsü boyutunu düşürün.";
 "Open Docker" = "Docker'ı Aç";
@@ -1102,7 +1109,7 @@
 "Other Users" = "Diğer Kullanıcılar";
 "System Data" = "Sistem Verileri";
 "Apps and games that Steam, Epic, itch or JetBrains Toolbox installed." = "Steam, Epic, itch veya JetBrains Toolbox'ın yüklediği uygulama ve oyunlar.";
-"The libraries Photos, Music, TV, iMovie and GarageBand keep." = "Fotoğraflar, Müzik, TV, iMovie ve GarageBand'in tuttuğu kitaplıklar.";
+"The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download." = "Fotoğraflar, Müzik, TV, iMovie ve GarageBand'in tuttuğu kitaplıklar ile Logic Pro ve GarageBand'in indirdiği sesler.";
 "Mail's messages and attachments, and the photos and videos people send you in Messages." = "Mail'in iletileri ve ekleri ile Mesajlar'da size gönderilen fotoğraf ve videolar.";
 "Code projects, Xcode's other data, and the toolchains, packages and AI agent data that developer tools keep in hidden folders in your home folder." = "Kod projeleri, Xcode'un diğer verileri ve geliştirici araçlarının ana klasörünüzdeki gizli klasörlerde tuttuğu araç zincirleri, paketler ve yapay zekâ ajanı verileri.";
 "Application Support, Containers and the rest of your Library that no installed app claims." = "Application Support, Kapsayıcılar ve Library'nizin hiçbir yüklü uygulamanın sahiplenmediği geri kalanı.";

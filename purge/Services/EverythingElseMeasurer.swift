@@ -12,9 +12,9 @@ import Foundation
 /// `nonisolated` is load-bearing: the project defaults types to the main actor,
 /// and the walk takes minutes on a big home folder.
 nonisolated final class EverythingElseMeasurer {
-    /// `home`, `steamLibraries`, `otherUserHomes` and `usersFolder` default to
-    /// this Mac's; tests pass their own so nothing here reads the real home
-    /// folder or `/Users`.
+    /// `home`, `steamLibraries`, `otherUserHomes`, `usersFolder` and
+    /// `systemLibrary` default to this Mac's; tests pass their own so nothing
+    /// here reads the real home folder, `/Users` or `/Library`.
     ///
     /// `knownSizes` are folders the other tabs already sized this session, in
     /// bytes, by path. The walk does not read them again: each counts its known
@@ -28,6 +28,7 @@ nonisolated final class EverythingElseMeasurer {
         steamLibraries: [URL]? = nil,
         otherUserHomes: [URL]? = nil,
         usersFolder: URL? = nil,
+        systemLibrary: URL? = nil,
         readsSystemVolume: Bool = true
     ) -> AsyncStream<EverythingElseMeasureEvent> {
         AsyncStream { continuation in
@@ -42,7 +43,8 @@ nonisolated final class EverythingElseMeasurer {
                     steamLibraries: steamLibraries ?? Self.steamLibraries(home: home, access: access),
                     otherUserHomes: otherUserHomes ?? Self.otherUserHomes(home: home, usersFolder: usersFolder),
                     homeFolderNames: homeNames,
-                    usersFolder: usersFolder
+                    usersFolder: usersFolder,
+                    systemLibrary: systemLibrary ?? URL(fileURLWithPath: "/Library", isDirectory: true)
                 )
                 await Self.run(
                     roots: roots,

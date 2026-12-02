@@ -119,14 +119,16 @@ nonisolated enum EverythingElseRootPlan {
     /// startup disk, each holding a `steamapps` folder. `otherUserHomes` are the
     /// folders directly in `/Users` other than this user's, `Shared` included.
     /// `homeFolderNames` are the names directly in the home folder. `usersFolder`
-    /// is the parent of those homes, `/Users` outside tests.
+    /// is the parent of those homes, `/Users` outside tests. `systemLibrary` holds
+    /// the sound libraries, `/Library` outside tests.
     static func roots(
         home: URL,
         access: ScanAccess,
         steamLibraries: [URL],
         otherUserHomes: [URL],
         homeFolderNames: [String],
-        usersFolder: URL = URL(fileURLWithPath: "/Users", isDirectory: true)
+        usersFolder: URL = URL(fileURLWithPath: "/Users", isDirectory: true),
+        systemLibrary: URL = URL(fileURLWithPath: "/Library", isDirectory: true)
     ) -> [EverythingElseMeasureRoot] {
         var roots: [EverythingElseMeasureRoot] = []
 
@@ -150,6 +152,15 @@ nonisolated enum EverythingElseRootPlan {
 
         for relative in mediaLibraryFolders {
             add(.mediaLibraries, home.appendingPathComponent(relative, isDirectory: true), .whole)
+        }
+        // Apple's installs, readable by every user, and no privacy prompt guards
+        // them, so a limited walk measures them too. Not through `add`: the
+        // media-library name rule would lock the `GarageBand` one, which is meant
+        // for the library in the home folder's Music.
+        for relative in SoundLibraryFolders.relativePaths {
+            let url = systemLibrary.appendingPathComponent(relative, isDirectory: true)
+            let locked = access == .limited && !ProtectedLocations.isReadable(url, access: .limited, home: home)
+            roots.append(EverythingElseMeasureRoot(group: .mediaLibraries, url: url, kind: .whole, isLockedWithoutAccess: locked))
         }
         for relative in mailAndMessagesFolders {
             add(.mailAndMessages, home.appendingPathComponent(relative, isDirectory: true), .whole)
@@ -446,7 +457,11 @@ nonisolated struct EverythingElseFolder: Equatable, Identifiable, Sendable {
     }
 
     /// The folder's name, without the extension a media library's bundle carries.
+    /// A sound library is named for what it holds (#476).
     var name: String {
+        if let soundLibrary = SoundLibraryFolders.name(forPath: path) {
+            return soundLibrary
+        }
         let ext = url.pathExtension.lowercased()
         if ["photoslibrary", "imovielibrary", "tvlibrary", "musiclibrary", "theater"].contains(ext) {
             return url.deletingPathExtension().lastPathComponent

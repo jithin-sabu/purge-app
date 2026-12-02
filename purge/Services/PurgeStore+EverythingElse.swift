@@ -596,7 +596,8 @@ extension PurgeStore {
             steamGames: everythingElseMeasurement?.steamGames ?? [:],
             // The uninstaller is locked without Full Disk Access, so the link
             // would land on the lock page.
-            commandLineTools: hasFullDiskAccess ? (everythingElseMeasurement?.commandLineTools ?? [:]) : [:]
+            commandLineTools: hasFullDiskAccess ? (everythingElseMeasurement?.commandLineTools ?? [:]) : [:],
+            isAppInstalled: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
         )
     }
 

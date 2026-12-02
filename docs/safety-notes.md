@@ -11,6 +11,49 @@ that belongs here, [SECURITY.md](../SECURITY.md) says how to report it.
 
 Newest first.
 
+## 2026-12-02: Uninstalling GarageBand offered the instruments Logic Pro uses
+
+**Found internally** while building [#476](https://github.com/jithin-sabu/purge-app/issues/476), no report. **Fixed:** in the change for #476, not shipped yet. **Affected:** v1.5.0 to v1.19.0.
+
+### What happened
+
+The uninstaller pairs a folder in Application Support with an app when the
+folder's whole name equals the app's name. `/Library/Application Support` has
+been one of its leftover folders since the uninstaller shipped, and GarageBand
+keeps its downloaded instruments and lessons there, in a folder named
+`GarageBand`. So uninstalling GarageBand listed that folder as a leftover,
+ticked like every other match.
+
+Logic Pro plays the same instruments, and keeps its own record of which sound
+packs are installed. With Logic installed, moving the folder would have left
+that record listing packs that were gone, and Logic would ask to download
+them again the next time a patch needed one.
+
+Logic Pro's own folder, `Logic`, never matched, because the app is named
+`Logic Pro`. Apple Loops sit in `/Library/Audio`, which the uninstaller never
+reads.
+
+### Who was affected
+
+Nobody reported it. It took uninstalling GarageBand in Purge while keeping
+Logic Pro. The folder went to the Trash and could be put back.
+
+### What changed
+
+`AppUninstallScanPolicy.isEligibleForUninstallDeletion` refuses the three
+sound libraries in `SoundLibraryFolders` and everything inside them, compared
+without case. The scan asks the gate before it lists a match, so the folder is
+never offered, and `FileDeleter` asks again before any move. Purge now shows
+the three folders on the Everything else page instead, with how to remove
+packs in Logic Pro.
+
+### What would have caught it earlier
+
+`PurgeTests/AppUninstallScanPolicyTests.swift`
+(`soundLibrariesAreNeverEligible`) pairs GarageBand with its folder by name and
+checks the gate refuses it. A review of what each `/Library` leftover folder
+holds by an app's exact name would have found it when the root was added.
+
 ## 2026-11-20: Shape-matched cache rows followed a link to another folder
 
 **Found internally** while fixing [#422](https://github.com/jithin-sabu/purge-app/issues/422) ([#424](https://github.com/jithin-sabu/purge-app/issues/424)), no report. **Fixed:** [#425](https://github.com/jithin-sabu/purge-app/pull/425), shipped in v1.17.0 (2026-11-20). **Affected:** v1.1.2 to v1.16.2.

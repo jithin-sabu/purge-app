@@ -236,6 +236,24 @@ struct AppUninstallScanPolicyTests {
         #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
     }
 
+    /// GarageBand's display name matches its folder in `/Library/Application
+    /// Support`, so without the gate uninstalling GarageBand would offer the
+    /// instruments Logic Pro also plays, ticked. The gate refuses every sound
+    /// library and everything inside one (#476).
+    @Test
+    func soundLibrariesAreNeverEligible() {
+        let garageBand = makeApp(name: "GarageBand", bundlePath: "/Applications/GarageBand.app", bundleID: "com.apple.garageband10")
+        #expect(AppUninstallScanPolicy.matchReason(
+            forLeftoverName: "GarageBand", category: .applicationSupport, app: garageBand
+        ) == .appName)
+        for path in SoundLibraryFolders.paths + [
+            "/Library/Application Support/GarageBand/Instrument Library",
+            "/Library/Application Support/Logic/Alchemy Samples"
+        ] {
+            #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(URL(fileURLWithPath: path, isDirectory: true)), "\(path)")
+        }
+    }
+
     @Test
     func libraryRootItselfIsNotEligible() {
         let url = home.appendingPathComponent("Library/Caches")
