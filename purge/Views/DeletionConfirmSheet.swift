@@ -37,13 +37,13 @@ struct DeletionConfirmSheet: View {
             .sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
-    /// Finished worktrees (#483), whose git entry goes to the Trash with them.
-    var includesFinishedWorktree: Bool {
-        candidates.contains { FinishedWorktreeScanPolicy.facts(ofWorktree: $0.path.standardizedFileURL.path) != nil }
+    /// A finished worktree (#483), whose git entry goes to the Trash with it.
+    static func isFinishedWorktree(_ item: PurgeStore.DeletionCandidate) -> Bool {
+        FinishedWorktreeScanPolicy.facts(ofWorktree: item.path.standardizedFileURL.path) != nil
     }
 
-    static let finishedWorktreeNote = String(
-        localized: "Each worktree goes to the Trash with its entry in the repository's .git folder, so Git forgets it. To get one back, put both back."
+    static let finishedWorktreeRowNote = String(
+        localized: "Its entry in the repository's .git folder goes too. Put both back to restore it."
     )
 
     private var showsElevatedRiskLayout: Bool {
@@ -58,14 +58,108 @@ struct DeletionConfirmSheet: View {
         return String(localized: "Clean selected items?")
     }
 
-    var message: String {
-        if permanentCandidates.isEmpty {
-            return String(localized: "Purge moves these to Trash. You can put anything back if you change your mind.")
+    /// Only when everything goes to the Trash. Otherwise the permanent note
+    /// says where things go, and an intro would say it twice (#508).
+    var message: String? {
+        permanentCandidates.isEmpty
+            ? String(localized: "You can put anything back if you change your mind.")
+            : nil
+    }
+
+    // MARK: - Notes (#508)
+
+    /// What the permanent note lists: the items that can't come back, then the
+    /// Xcode components Xcode can download again. Always rows, even with one
+    /// point, under the "Deleted permanently" heading.
+    static func permanentPoints(_ permanent: [PurgeStore.DeletionCandidate]) -> [RemovalNotePoint] {
+        let components = RemovalNoteNames.unique(permanent.filter { $0.xcodeComponent != nil }.map(\.title))
+        let others = permanent.filter { $0.xcodeComponent == nil }.map(\.title)
+        var points: [RemovalNotePoint] = []
+        if !others.isEmpty {
+            let outcome = String(localized: "Can't be put back")
+            points.append(RemovalNotePoint(names: RemovalNoteNames.list(others), outcome: outcome, sentence: outcome))
         }
-        if trashCandidates.isEmpty {
-            return String(localized: "None of these go to the Trash. Once they're deleted, you can't put them back.")
+        if !components.isEmpty {
+            let outcome = components.count == 1
+                ? String(localized: "Xcode can download it again")
+                : String(localized: "Xcode can download them again")
+            points.append(RemovalNotePoint(names: RemovalNoteNames.list(components), outcome: outcome, sentence: outcome))
         }
-        return String(localized: "Purge moves most of these to Trash, where you can put them back. The ones under Deleted Permanently can't be put back.")
+        return points
+    }
+
+    /// Every point the caution note makes, in order: Check First picks, projects
+    /// with changes not committed to git, folders with no lockfile. The last two
+    /// were alerts after the sheet; they are read here now, once (#508).
+    /// `includesCheckFirst` is off in the Not Sure layout, which has its own
+    /// header for what to check.
+    static func cautionPoints(
+        trash: [PurgeStore.DeletionCandidate],
+        includesCheckFirst: Bool = true
+    ) -> [RemovalNotePoint] {
+        var points: [RemovalNotePoint] = []
+        let checkFirst = RemovalNoteNames.unique(trash.filter { $0.safetyInfo.level == .medium }.map(\.title))
+        if includesCheckFirst, !checkFirst.isEmpty {
+            let names = RemovalNoteNames.list(checkFirst)
+            points.append(checkFirst.count == 1
+                ? RemovalNotePoint(
+                    names: names,
+                    outcome: String(localized: "May hold something you'd miss. If you're unsure, cancel and untick it."),
+                    sentence: String(localized: "\(names) may hold something you'd miss. If you're unsure, cancel and untick it.")
+                )
+                : RemovalNotePoint(
+                    names: names,
+                    outcome: String(localized: "May hold something you'd miss. If you're unsure about one, cancel and untick it."),
+                    sentence: String(localized: "\(names) may hold something you'd miss. If you're unsure about one, cancel and untick it.")
+                ))
+        }
+        let unsaved = trash.filter(\.needsUncommittedGitFriction).map(gitRepositoryName)
+        if !unsaved.isEmpty {
+            let names = RemovalNoteNames.list(unsaved)
+            points.append(RemovalNotePoint(
+                names: names,
+                outcome: String(localized: "Changes aren't committed to git. Back up your work first."),
+                sentence: String(localized: "Changes in \(names) aren't committed to git. Back up your work first.")
+            ))
+        }
+        let noLockfile = trash.filter(\.needsReinstallFriction).map(\.title)
+        if !noLockfile.isEmpty {
+            let names = RemovalNoteNames.list(noLockfile)
+            points.append(RemovalNotePoint(
+                names: names,
+                outcome: String(localized: "No lockfile, so reinstalling may get slightly different versions."),
+                sentence: String(localized: "No lockfile found for \(names), so reinstalling may get slightly different versions.")
+            ))
+        }
+        return points
+    }
+
+    /// The git check only flags a folder whose parent is the repository root
+    /// (`GitStatusChecker.cleanupStatuses`), so the parent names the project.
+    static func gitRepositoryName(_ item: PurgeStore.DeletionCandidate) -> String {
+        item.path.standardizedFileURL.deletingLastPathComponent().lastPathComponent
+    }
+
+    @ViewBuilder
+    private var permanentNotice: some View {
+        if !permanentCandidates.isEmpty {
+            RemovalNotice(
+                tone: .permanent,
+                lead: String(localized: "Deleted permanently, not moved to the Trash"),
+                points: Self.permanentPoints(permanentCandidates)
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func cautionNotice(includesCheckFirst: Bool) -> some View {
+        if let notice = RemovalNotice(
+            tone: .caution,
+            heading: String(localized: "Check these before you clean"),
+            points: Self.cautionPoints(trash: trashCandidates, includesCheckFirst: includesCheckFirst)
+        ) {
+            notice
+        }
     }
 
     var primaryButtonTitle: String {
@@ -106,28 +200,15 @@ struct DeletionConfirmSheet: View {
 
     private var standardLayout: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-                Text(title)
-                    .font(AppStyle.Typography.pageTitle)
-                    .foregroundStyle(AppColors.textPrimary)
-
-                Text(message)
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            RemovalSheetHeader(title: title, intro: message)
+            permanentNotice
+            cautionNotice(includesCheckFirst: true)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
                     permanentSection
                     ForEach(groupedBenign, id: \.0) { level, items in
                         sectionHeader(level.displayName)
-                        if level == .medium {
-                            checkFirstNote(count: items.count)
-                            if includesFinishedWorktree {
-                                warningNote(Self.finishedWorktreeNote)
-                            }
-                        }
                         ForEach(items) { item in
                             candidateCard(item)
                         }
@@ -141,13 +222,11 @@ struct DeletionConfirmSheet: View {
         }
     }
 
-    /// Leads both layouts when present: the one part of the cleanup that can't be
-    /// put back. Each card keeps its own safety tag.
+    /// The cards the permanent note is about. Each card keeps its own safety tag.
     @ViewBuilder
     private var permanentSection: some View {
         if !permanentCandidates.isEmpty {
             sectionHeader(String(localized: "Deleted permanently"))
-            warningNote(String(localized: "Xcode deletes these itself. They skip the Trash, so you can't put them back."))
             ForEach(permanentCandidates) { item in
                 candidateCard(item)
             }
@@ -158,16 +237,18 @@ struct DeletionConfirmSheet: View {
 
     private var elevatedRiskLayout: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-            elevatedWarningHeader
+            RemovalSheetHeader(
+                title: String(localized: "Some of these aren't identified"),
+                intro: String(localized: "Only continue if you know what they hold. You'll confirm once more before anything moves."),
+                symbol: "questionmark.circle.fill"
+            )
+            permanentNotice
+            cautionNotice(includesCheckFirst: false)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
                     if !unknownCandidates.isEmpty {
                         sectionHeader(SafetyLevel.unknown.displayName)
-                        Text("Purge couldn't work out what these folders are. Only continue if you know what they hold.")
-                            .font(AppStyle.Typography.metadata)
-                            .foregroundStyle(AppColors.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
                         ForEach(unknownCandidates) { item in
                             candidateCard(item, showsExplanation: true)
                         }
@@ -177,9 +258,6 @@ struct DeletionConfirmSheet: View {
 
                     if !benignCandidates.isEmpty {
                         sectionHeader(String(localized: "Also in this cleanup"))
-                        if includesFinishedWorktree {
-                            warningNote(Self.finishedWorktreeNote)
-                        }
                         ForEach(benignCandidates) { item in
                             candidateCard(item)
                         }
@@ -193,44 +271,7 @@ struct DeletionConfirmSheet: View {
         }
     }
 
-    private var elevatedWarningHeader: some View {
-        HStack(alignment: .top, spacing: AppStyle.Spacing.small) {
-            Image(systemName: "questionmark.circle.fill")
-                .font(.system(size: 26))
-                .foregroundStyle(AppColors.statusCheckText)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
-                Text("Some of these aren't identified")
-                    .font(AppStyle.Typography.pageTitle)
-                    .foregroundStyle(AppColors.textPrimary)
-                Text("Purge couldn't identify every folder you picked. Only continue if you know it's safe to remove. You'll confirm once more before anything moves.")
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
     // MARK: - Shared pieces
-
-    private func checkFirstNote(count: Int) -> some View {
-        warningNote(count == 1
-            ? String(localized: "This one may hold something you'd miss. If you're not sure about it, cancel and untick it.")
-            : String(localized: "These may hold something you'd miss. If you're not sure about one, cancel and untick it."))
-    }
-
-    private func warningNote(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: AppStyle.Spacing.xSmall) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(AppColors.statusCheckText)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(AppStyle.Typography.metadata)
-                .foregroundStyle(AppColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
@@ -267,6 +308,9 @@ struct DeletionConfirmSheet: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
+                    ForEach(Self.rowNotes(for: item), id: \.self) { note in
+                        RemovalRowNote(note)
+                    }
                 }
 
                 Spacer(minLength: AppStyle.Spacing.xSmall)
@@ -301,11 +345,30 @@ struct DeletionConfirmSheet: View {
         )
     }
 
+    /// The facts about one card, on the card: a worktree's .git entry, changes
+    /// not committed to git, no lockfile.
+    static func rowNotes(for item: PurgeStore.DeletionCandidate) -> [String] {
+        var notes: [String] = []
+        if isFinishedWorktree(item) { notes.append(finishedWorktreeRowNote) }
+        if item.needsUncommittedGitFriction { notes.append(String(localized: "Changes not committed to git")) }
+        if item.needsReinstallFriction { notes.append(String(localized: "No lockfile")) }
+        return notes
+    }
+
+    /// Return confirms only a plain clean. Not when anything is deleted
+    /// permanently (#508), and not when a pick has changes not committed to git
+    /// or no lockfile: those took a second click in an alert before, so they
+    /// keep a deliberate click on the button (#508 review).
+    static func returnConfirms(permanent: [PurgeStore.DeletionCandidate], trash: [PurgeStore.DeletionCandidate]) -> Bool {
+        permanent.isEmpty && !trash.contains { $0.needsUncommittedGitFriction || $0.needsReinstallFriction }
+    }
+
     private func footer(primaryTitle: String) -> some View {
         RemovalSheetFooter(
             sizeLine: sizeLine,
             confirmTitle: primaryTitle,
             itemCount: candidates.count,
+            returnConfirms: Self.returnConfirms(permanent: permanentCandidates, trash: trashCandidates),
             onCancel: onCancel,
             onConfirm: onConfirm
         )

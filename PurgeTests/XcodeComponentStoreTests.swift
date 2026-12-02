@@ -79,9 +79,10 @@ struct XcodeComponentStoreTests {
         #expect(store.manualSafeCleanupCandidates().isEmpty)
     }
 
-    /// The Not Sure alert names `xcodebuild` for the toolchain, and does not
-    /// claim `simctl` when no simulator is in the cleanup.
-    @Test func notSureAlertNamesXcodebuild() async throws {
+    /// The sheet's permanent note says Xcode can download the toolchain again,
+    /// and does not call it gone for good. The Not Sure alert after the sheet
+    /// leaves permanent removal to that note (#508).
+    @Test func permanentNoteSaysXcodeCanDownloadIt() async throws {
         let scans = FakeScans()
         defer { scans.cleanUp() }
         let row = toolchain()
@@ -109,8 +110,12 @@ struct XcodeComponentStoreTests {
         try #require(store.showHighRiskDeletionSecondConfirm)
         let message = store.highRiskDeletionSecondConfirmMessage
         store.cancelHighRiskDeletionSecondStep()
+        let permanentIDs = store.permanentlyDeletedCandidateIDs(in: [notSure, component])
+        let points = DeletionConfirmSheet.permanentPoints([component].filter { permanentIDs.contains($0.id) })
 
-        #expect(message.contains("deleted permanently through xcodebuild"))
+        #expect(points.map(\.names) == [component.title])
+        #expect(points.map(\.outcome) == ["Xcode can download it again"])
+        #expect(!message.contains("xcodebuild"))
         #expect(!message.contains("simctl"))
     }
 

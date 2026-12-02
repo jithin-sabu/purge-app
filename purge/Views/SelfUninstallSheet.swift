@@ -131,9 +131,7 @@ struct SelfUninstallSheet: View {
             .toggleStyle(.checkbox)
             .disabled(!model.mayMoveData)
             if !model.mayMoveData {
-                Text("Another copy of Purge is on this Mac, so they stay.")
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
+                RemovalRowNote(String(localized: "Another copy of Purge is on this Mac, so they stay."), tone: .info)
                     .padding(.leading, AppStyle.Spacing.large)
             }
         }

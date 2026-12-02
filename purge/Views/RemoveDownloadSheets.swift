@@ -83,7 +83,7 @@ struct RemoveDownloadConfirmSheet: View {
             .frame(minHeight: 180)
 
             if let leftOutNote {
-                ICloudOnlyNote(text: leftOutNote)
+                RemovalNotice(tone: .info, lead: leftOutNote)
             }
 
             HStack(spacing: AppStyle.Spacing.small) {
@@ -191,7 +191,7 @@ struct RemoveDownloadResultSheet: View {
             .frame(minHeight: 180)
 
             if let stillSelectedNote {
-                ICloudOnlyNote(text: stillSelectedNote)
+                RemovalNotice(tone: .info, lead: stillSelectedNote)
             }
 
             HStack(spacing: AppStyle.Spacing.small) {
@@ -219,32 +219,6 @@ struct RemoveDownloadResultSheet: View {
     static func location(of file: URL) -> String {
         let folder = file.deletingLastPathComponent()
         return LargeFile.iCloudDriveLocation(for: folder) ?? displayDirectoryPath(for: folder)
-    }
-}
-
-/// A plain note on the Keep Only in iCloud sheets. Not the caution box:
-/// nothing here is a risk.
-private struct ICloudOnlyNote: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: AppStyle.Spacing.xSmall) {
-            Image(systemName: "info.circle")
-                .foregroundStyle(AppColors.textSecondary)
-                .accessibilityHidden(true)
-
-            Text(text)
-                .font(AppStyle.Typography.metadata)
-                .foregroundStyle(AppColors.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(AppStyle.Spacing.small)
-        .background(
-            RoundedRectangle(cornerRadius: AppStyle.Radius.sm, style: .continuous)
-                .fill(AppColors.fillSecondary)
-        )
-        .accessibilityElement(children: .combine)
     }
 }
 
