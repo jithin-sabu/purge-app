@@ -355,6 +355,7 @@
 "Could not check if Xcode uses it for new simulators. %@" = "تعذّر التحقق مما إذا كان Xcode يستخدمها لأجهزة المحاكاة الجديدة. %@";
 "Could not check which simulators use it. %@" = "تعذّر التحقق من أجهزة المحاكاة التي تستخدمها. %@";
 "Couldn't check right now" = "تعذّر التحقق الآن";
+"Couldn't check the snapshots, so nothing was removed." = "تعذّر التحقق من اللقطات، لذا لم تتم إزالة أي شيء.";
 "Couldn't check what was removed. Try again in a moment." = "تعذّر التحقق مما تمت إزالته. حاول مجددًا بعد لحظات.";
 "Couldn't read the system volume" = "تعذّرت قراءة وحدة تخزين النظام";
 "Couldn't remove %@" = "تعذّرت إزالة %@";
@@ -1197,6 +1198,7 @@
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "سيؤدي هذا إلى إزالة كل سجلات التنظيف المحفوظة من هذا Mac. لا يمكن التراجع عن ذلك.";
 "This version of macOS names %@ differently, so Purge left them alone." = "يسمّي هذا الإصدار من macOS %@ بشكل مختلف، لذا تركها Purge كما هي.";
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "يحتوي هذا المجلد على نصوص برمجية أُضيفت لـ %@، وقد تكون من كتابتك. افحصه قبل إزالته.";
+"Time Machine is backing up. Try again when it's done." = "يُجري Time Machine نسخًا احتياطيًا الآن. حاول مجددًا عند انتهائه.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "يحفظ Time Machine لقطة كل ساعة لتتمكن من استعادة الملفات دون قرص النسخ الاحتياطي. تُبقي اللقطات القديمة الملفات المحذوفة موجودة وتُحسب ضمن بيانات النظام. يحتفظ «إزالة» بأحدث لقطة وباللقطة الخاصة بآخر نسخة احتياطية، والتي قد يظل Time Machine بحاجة إليها.";
 "Time Machine snapshots" = "لقطات Time Machine";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "لقطات Time Machine ونماذج Apple Intelligence وأجهزة المحاكاة ومكوّنات Xcode";

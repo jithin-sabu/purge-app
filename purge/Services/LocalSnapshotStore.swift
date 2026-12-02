@@ -10,8 +10,14 @@ nonisolated enum SnapshotRemovalOutcome: Equatable, Sendable {
     case noneRemoved
     /// The list couldn't be read afterwards, so Purge can't say what went.
     case unverified
+    /// Time Machine was backing up, so nothing was removed: a backup reads from its
+    /// snapshots while it runs.
+    case backupRunning
+    /// The list, or whether a backup was running, couldn't be read beforehand, so
+    /// nothing was removed.
+    case notChecked
 
-    /// Judged by which of the targeted snapshots are still listed, not by `tmutil`'s
+    /// Judged by which of the targeted snapshots are still listed, not by `diskutil`'s
     /// exit status: only the list says what is still on the disk.
     static func judge(
         targeted: [LocalSnapshot],
@@ -19,8 +25,8 @@ nonisolated enum SnapshotRemovalOutcome: Equatable, Sendable {
         freedBytes: Int64?
     ) -> SnapshotRemovalOutcome {
         guard let after else { return .unverified }
-        let remaining = Set(after.all.map(\.name))
-        let left = targeted.filter { remaining.contains($0.name) }.count
+        let remaining = Set(after.all.map(\.uuid))
+        let left = targeted.filter { remaining.contains($0.uuid) }.count
         let removed = targeted.count - left
         if removed == 0 { return .noneRemoved }
         if left > 0 { return .someLeft(removed: removed, left: left) }
@@ -35,7 +41,7 @@ nonisolated enum SnapshotRemovalOutcome: Equatable, Sendable {
 final class LocalSnapshotStore: ObservableObject {
     static let shared = LocalSnapshotStore()
 
-    /// Nil until the first reading lands, or when `tmutil` never answered.
+    /// Nil until the first reading lands, or when `diskutil` never answered.
     @Published private(set) var snapshots: LocalSnapshots?
     /// Whether a reading has been tried, so "checking" and "couldn't check" differ.
     @Published private(set) var hasTriedReading = false
@@ -49,17 +55,20 @@ final class LocalSnapshotStore: ObservableObject {
     private var latestPass = 0
 
     private let readSnapshots: @Sendable () async -> LocalSnapshots?
-    private let deleteStamps: @Sendable ([String]) async -> Void
+    private let backupIsRunning: @Sendable () async -> Bool?
+    private let deleteSnapshots: @Sendable ([LocalSnapshot]) async -> Void
     private let readCapacity: @Sendable () -> VolumeCapacity?
 
-    /// `tmutil` and the startup volume by default; tests pass their own.
+    /// `diskutil`, `tmutil` and the startup volume by default; tests pass their own.
     init(
         read: @escaping @Sendable () async -> LocalSnapshots? = { await LocalSnapshotReader.read() },
-        delete: @escaping @Sendable ([String]) async -> Void = { await LocalSnapshotReader.delete(stamps: $0) },
+        backupIsRunning: @escaping @Sendable () async -> Bool? = { await LocalSnapshotReader.backupIsRunning() },
+        delete: @escaping @Sendable ([LocalSnapshot]) async -> Void = { await LocalSnapshotReader.delete($0) },
         readCapacity: @escaping @Sendable () -> VolumeCapacity? = { VolumeCapacityReader.read() }
     ) {
         readSnapshots = read
-        deleteStamps = delete
+        self.backupIsRunning = backupIsRunning
+        deleteSnapshots = delete
         self.readCapacity = readCapacity
     }
 
@@ -87,35 +96,33 @@ final class LocalSnapshotStore: ObservableObject {
         return reading
     }
 
-    /// Deletes the snapshots the confirmation showed. The list is read again first and
-    /// anything it now says to keep is spared, so a snapshot that became the newest
-    /// while the dialog was open, or one that has already gone, is left alone. So is a
-    /// stamp that a snapshot the confirmation didn't show also uses: `tmutil` deletes
-    /// by stamp, and that snapshot would go too (#331).
+    /// Deletes the snapshots the confirmation showed, each by its own identifier.
+    /// Nothing goes while Time Machine is backing up, or when that can't be told. The
+    /// list is read again first and anything it now says to keep is spared, so a
+    /// snapshot that became the newest while the dialog was open, one that is now
+    /// mounted, or one that has already gone, is left alone.
     func remove(_ planned: [LocalSnapshot]) async {
         guard !isRemoving, !planned.isEmpty else { return }
         isRemoving = true
         defer { isRemoving = false }
 
-        guard let fresh = await readLatest() else {
-            lastRemoval = (.unverified, snapshots?.all.map(\.name) ?? [])
+        guard let backingUp = await backupIsRunning() else {
+            lastRemoval = (.notChecked, snapshots?.all.map(\.name) ?? [])
             return
         }
-        let present = Set(fresh.all.map(\.name))
-        let kept = fresh.keptStamps
-        let plannedNames = Set(planned.map(\.name))
-        let unlisted = Set(fresh.all.filter { !plannedNames.contains($0.name) }.map(\.stamp))
-        let targeted = planned.filter {
-            present.contains($0.name) && !kept.contains($0.stamp) && !unlisted.contains($0.stamp)
+        guard !backingUp else {
+            lastRemoval = (.backupRunning, snapshots?.all.map(\.name) ?? [])
+            return
         }
+        guard let fresh = await readLatest() else {
+            lastRemoval = (.notChecked, snapshots?.all.map(\.name) ?? [])
+            return
+        }
+        let targeted = fresh.targets(of: planned)
         guard !targeted.isEmpty else { return }
 
         let capacityBefore = readCapacity()
-        var stamps: [String] = []
-        for snapshot in targeted where !stamps.contains(snapshot.stamp) {
-            stamps.append(snapshot.stamp)
-        }
-        await deleteStamps(stamps)
+        await deleteSnapshots(targeted)
         let freed = await freedBytes(since: capacityBefore)
 
         let reading = await readLatest()

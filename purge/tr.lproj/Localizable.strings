@@ -196,6 +196,7 @@
 "Copy Path" = "Yolu Kopyala";
 "Copy Paths" = "Yolları Kopyala";
 "Couldn't check right now" = "Şu anda denetlenemedi";
+"Couldn't check the snapshots, so nothing was removed." = "Anlık görüntüler denetlenemedi, bu yüzden hiçbir şey kaldırılmadı.";
 "Couldn't check what was removed. Try again in a moment." = "Nelerin kaldırıldığı denetlenemedi. Biraz sonra tekrar deneyin.";
 "Couldn't turn this off. Check Login Items in System Settings." = "Bu kapatılamadı. Sistem Ayarları'ndaki Giriş Öğeleri'ni kontrol edin.";
 "Couldn't turn this on. Check Login Items in System Settings." = "Bu açılamadı. Sistem Ayarları'ndaki Giriş Öğeleri'ni kontrol edin.";
@@ -656,6 +657,7 @@
 "This is a known cache folder that apps or developer tools recreate automatically." = "Bu, uygulamaların veya geliştirici araçlarının otomatik olarak yeniden oluşturduğu bilinen bir önbellek klasörüdür.";
 "This one couldn't be removed. Try again." = "Bu kaldırılamadı. Tekrar deneyin.";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Bu işlem bu Mac'teki tüm kayıtlı temizlik kayıtlarını siler. Geri alınamaz.";
+"Time Machine is backing up. Try again when it's done." = "Time Machine yedekleme yapıyor. Bittiğinde tekrar deneyin.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine, yedekleme diskiniz olmadan dosyaları geri alabilmeniz için her saat bir anlık görüntü kaydeder. Eskileri silinmiş dosyaları ortada tutar ve Sistem Verileri olarak sayılır. Kaldır, en yenisini ve son yedeklemenizden olanı saklar; Time Machine'in bunlara hâlâ ihtiyacı olabilir.";
 "Time Machine snapshots" = "Time Machine anlık görüntüleri";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Time Machine anlık görüntüleri, Apple Intelligence modelleri, simülatörler ve Xcode bileşenleri";

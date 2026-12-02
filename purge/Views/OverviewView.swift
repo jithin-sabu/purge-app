@@ -14,7 +14,7 @@ struct OverviewView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The bar segment under the pointer. Its row lifts and the others fade.
     @State private var highlightedID: String?
-    /// The snapshot and Apple Intelligence readings run `tmutil`, `dscl` and the
+    /// The snapshot and Apple Intelligence readings run `diskutil`, `dscl` and the
     /// asset worker. In the unit-test host those have nothing to read and can
     /// sit on their timeouts, holding threads every async test needs (#206), so
     /// the host never starts them.
@@ -749,7 +749,7 @@ private struct OverviewSnapshotRow: View {
     private var showsDiskUtility: Bool {
         switch snapshotStore.currentRemovalOutcome {
         case .someLeft, .noneRemoved: return true
-        case .removed, .unverified, nil: return snapshots?.newestIsOld(now: now) ?? false
+        case .removed, .unverified, .backupRunning, .notChecked, nil: return snapshots?.hasOneOlderThanADay(now: now) ?? false
         }
     }
 
@@ -797,6 +797,10 @@ private struct OverviewSnapshotRow: View {
             return String(localized: "These couldn't be removed. Try again, or use Disk Utility.")
         case .unverified:
             return String(localized: "Couldn't check what was removed. Try again in a moment.")
+        case .backupRunning:
+            return String(localized: "Time Machine is backing up. Try again when it's done.")
+        case .notChecked:
+            return String(localized: "Couldn't check the snapshots, so nothing was removed.")
         case nil:
             break
         }
@@ -888,7 +892,7 @@ private struct OverviewSnapshotConfirmation: View {
     private var snapshotList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                ForEach(snapshots, id: \.name) { snapshot in
+                ForEach(snapshots, id: \.uuid) { snapshot in
                     Text(verbatim: snapshot.date.formatted(date: .abbreviated, time: .shortened))
                         .font(AppStyle.Typography.callout)
                         .foregroundStyle(AppColors.textPrimary)

@@ -355,6 +355,7 @@
 "Could not check if Xcode uses it for new simulators. %@" = "Неизвестно, берёт ли его Xcode для новых симуляторов. %@";
 "Could not check which simulators use it. %@" = "Неизвестно, какие симуляторы его используют. %@";
 "Couldn't check right now" = "Сейчас не удалось проверить";
+"Couldn't check the snapshots, so nothing was removed." = "Не удалось проверить снимки, поэтому ничего не удалено.";
 "Couldn't check what was removed. Try again in a moment." = "Не удалось проверить, что было удалено. Повторите через минуту.";
 "Couldn't read the system volume" = "Не удалось прочитать системный том";
 "Couldn't remove %@" = "Не удалось удалить %@";
@@ -1200,6 +1201,7 @@
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "Все сохранённые записи об очистке на этом Mac будут удалены. Отменить это нельзя.";
 "This version of macOS names %@ differently, so Purge left them alone." = "В этой версии macOS %@ называется иначе, поэтому Purge их не трогал.";
 "This folder holds scripts added for %@, which may be ones you wrote. Check it before removing." = "В этой папке лежат скрипты, добавленные для %@. Возможно, вы написали их сами. Проверьте её перед удалением.";
+"Time Machine is backing up. Try again when it's done." = "Time Machine выполняет резервное копирование. Повторите, когда оно завершится.";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "Time Machine сохраняет снимок каждый час, чтобы вы могли вернуть файлы без резервного диска. Старые снимки хранят удалённые файлы и учитываются как системные данные. «Удалить» оставит самый новый снимок и снимок последней резервной копии — они могут понадобиться Time Machine.";
 "Time Machine snapshots" = "Снимки Time Machine";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "Снимки Time Machine, модели Apple Intelligence, симуляторы и компоненты Xcode";

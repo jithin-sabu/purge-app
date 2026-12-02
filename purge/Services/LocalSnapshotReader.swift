@@ -1,115 +1,207 @@
 import Foundation
 
-/// One local Time Machine snapshot.
+/// One local Time Machine snapshot on the startup disk.
 nonisolated struct LocalSnapshot: Equatable, Sendable {
     let name: String
-    /// The `yyyy-MM-dd-HHmmss` part of the name, which `tmutil` deletes by. Two
-    /// snapshots can share one, and deleting it removes both.
-    let stamp: String
+    /// APFS's own identifier for this one snapshot. Remove deletes by it, so it takes
+    /// this snapshot on this disk and nothing else.
+    let uuid: String
+    /// The APFS transaction the snapshot was made in. It only ever counts up, so it
+    /// gives the order the snapshots were taken in whatever the clock said then.
+    let xid: Int64
+    /// When the name says it was taken. For showing only: the order comes from `xid`.
     let date: Date
+    /// Whether macOS marks it as one it may delete by itself to make room.
+    let isPurgeable: Bool
+    /// Whether something has it mounted right now: a running backup, a restore in
+    /// Time Machine, or another tool reading from it.
+    let isMounted: Bool
 
-    /// The snapshot Time Machine keeps from its last backup to a backup disk, until the
-    /// next one. The hourly ones end in `.local`.
-    var isFromLastBackup: Bool { name.hasSuffix(".backup") }
+    /// A snapshot Time Machine keeps from a backup to a backup disk, until the next
+    /// backup to that disk. The hourly ones end in `.local`.
+    var isFromBackup: Bool { name.hasSuffix(".backup") }
 }
 
 /// The local Time Machine snapshots on the startup disk. macOS counts them as System
 /// Data and Finder never shows them.
 nonisolated struct LocalSnapshots: Equatable, Sendable {
-    /// Oldest first.
+    /// In the order they were taken, oldest first.
     let all: [LocalSnapshot]
 
     init(all: [LocalSnapshot]) {
-        self.all = all.sorted { $0.date != $1.date ? $0.date < $1.date : $0.name < $1.name }
+        self.all = all.sorted { $0.xid != $1.xid ? $0.xid < $1.xid : $0.name < $1.name }
     }
 
     var count: Int { all.count }
     var oldest: Date? { all.first?.date }
     var newest: Date? { all.last?.date }
 
-    /// Stamps Remove never deletes: the newest snapshot's, and the newest one kept from
-    /// a backup. Time Machine works out the next backup from its own record of changes,
-    /// and if that is damaged it compares against the snapshot from the last backup, so
-    /// without these the next backup can be far larger. Neither age nor anything else
-    /// in the list proves Time Machine is done with them: an old newest snapshot is also
-    /// what a Mac that was asleep or off looks like.
-    var keptStamps: Set<String> {
-        var kept = Set<String>()
-        if let newest = all.last { kept.insert(newest.stamp) }
-        if let lastBackup = all.last(where: \.isFromLastBackup) { kept.insert(lastBackup.stamp) }
-        return kept
+    /// Snapshots Remove never deletes.
+    ///
+    /// - The newest one. Time Machine keeps it for the next backup.
+    /// - Every one kept from a backup. Time Machine keeps one for each backup disk
+    ///   until the next backup to that disk, and compares against it when its own
+    ///   record of changes is damaged, so without it that backup can be far larger. A
+    ///   Mac with two backup disks has two, and the older one can be weeks old.
+    /// - One macOS does not mark purgeable. macOS deletes purgeable snapshots by
+    ///   itself when it needs room, so Remove only does what macOS already may.
+    /// - One that is mounted, since something is reading it right now.
+    ///
+    /// Neither age nor anything else in the list proves Time Machine is done with the
+    /// newest: an old newest snapshot is also what a Mac that was asleep or off looks
+    /// like.
+    var kept: [LocalSnapshot] {
+        let newestUUID = all.last?.uuid
+        return all.filter {
+            $0.uuid == newestUUID || $0.isFromBackup || !$0.isPurgeable || $0.isMounted
+        }
     }
 
     /// What Remove deletes: everything not kept.
     var removable: [LocalSnapshot] {
-        let kept = keptStamps
-        return all.filter { !kept.contains($0.stamp) }
+        let keptUUIDs = Set(kept.map(\.uuid))
+        return all.filter { !keptUUIDs.contains($0.uuid) }
     }
 
-    /// Time Machine takes one an hour and drops each after a day, so a newest one older
-    /// than that may be stuck. Only used to point at Disk Utility, never to delete.
-    func newestIsOld(now: Date) -> Bool {
-        guard let newest else { return false }
-        return now.timeIntervalSince(newest) > 24 * 60 * 60
+    /// Which of the snapshots a confirmation showed may still go, judged against this
+    /// reading. A planned snapshot is a target only when this reading still lists the
+    /// same snapshot, by identifier and name, and still says it is removable. The
+    /// values returned are this reading's, never the caller's.
+    func targets(of planned: [LocalSnapshot]) -> [LocalSnapshot] {
+        let plannedNames = Dictionary(planned.map { ($0.uuid, $0.name) }, uniquingKeysWith: { first, _ in first })
+        return removable.filter { plannedNames[$0.uuid] == $0.name }
+    }
+
+    /// Time Machine takes one an hour and drops each after a day, so one older than
+    /// that is kept for a backup disk it hasn't seen since, or is stuck. Only used to
+    /// point at Disk Utility once nothing is left for Remove, never to delete.
+    func hasOneOlderThanADay(now: Date) -> Bool {
+        all.contains { now.timeIntervalSince($0.date) > 24 * 60 * 60 }
     }
 }
 
-/// Reads and deletes local Time Machine snapshots with `tmutil`.
+/// Reads and deletes local Time Machine snapshots on the startup disk with `diskutil`.
 ///
 /// None of this needs a password or Full Disk Access, and none of it asks for a privacy
-/// permission (measured for #105). Neither `tmutil` nor `diskutil` reports a
-/// snapshot's size, so Purge can say how many there are but not how much they hold.
+/// permission (measured for #105, and again on macOS 27.0 from a shell without Full
+/// Disk Access). Nothing reports a snapshot's size, so Purge can say how many there
+/// are but not how much they hold.
+///
+/// `tmutil deletelocalsnapshots <date>` is not used. Its manual says it deletes the
+/// snapshots with that date "on all mounted disks", so it also takes snapshots on
+/// other disks that Purge never listed, and the newest one there can carry a date
+/// that is old here. `diskutil apfs deleteSnapshot -uuid` takes one snapshot on one
+/// volume. It can delete any snapshot though, not only Time Machine's, so the name
+/// check in `delete` is a deletion gate.
 nonisolated enum LocalSnapshotReader {
+    private static let diskutil = "/usr/sbin/diskutil"
     private static let tmutil = "/usr/bin/tmutil"
+    /// The startup disk's Data volume. Time Machine's snapshots of the startup disk
+    /// are all on it: the system volume is sealed and is not backed up.
+    static let startupDataVolume = "/System/Volumes/Data"
     private static let timeMachinePrefix = "com.apple.TimeMachine."
+    /// What follows the date in a name Time Machine gives a local snapshot.
+    private static let knownSuffixes: Set<String> = ["", ".local", ".backup"]
 
-    /// Nil when `tmutil` could not be run or failed, which must stay distinct from
-    /// a reading of no snapshots.
+    /// Nil when `diskutil` or the mount table could not be read, which must stay
+    /// distinct from a reading of no snapshots.
     static func read() async -> LocalSnapshots? {
         guard let output = await ProcessRunner.runAsync(
-            executablePath: tmutil,
-            arguments: ["listlocalsnapshots", "/"],
+            executablePath: diskutil,
+            arguments: ["apfs", "listSnapshots", "-plist", startupDataVolume],
             timeout: 10
-        ), output.succeeded else { return nil }
-        return parse(output.stdoutText)
+        ), output.succeeded, let mounted = mountSources() else { return nil }
+        return parse(plist: output.stdout, mountSources: mounted)
     }
 
-    /// Deletes each stamp with `tmutil deletelocalsnapshots <stamp>`. Never the
-    /// volume-wide form, which would also take the snapshots Purge keeps, and not
-    /// `thinlocalsnapshots`, which lets Time Machine pick what goes. A stamp that fails
-    /// stays listed, and the follow-up reading reports it.
-    static func delete(stamps: [String]) async {
-        for stamp in stamps {
+    /// Whether Time Machine is backing up right now, from `tmutil currentphase`. Nil
+    /// when that could not be read.
+    static func backupIsRunning() async -> Bool? {
+        guard let output = await ProcessRunner.runAsync(
+            executablePath: tmutil,
+            arguments: ["currentphase"],
+            timeout: 10
+        ), output.succeeded else { return nil }
+        return backupIsRunning(phase: output.stdoutText)
+    }
+
+    /// `BackupNotRunning` is the one answer that means no backup. Any other phase is
+    /// a backup at some stage, and no answer is not known.
+    static func backupIsRunning(phase: String) -> Bool? {
+        let phase = phase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phase.isEmpty else { return nil }
+        return phase != "BackupNotRunning"
+    }
+
+    /// Deletes each snapshot with `diskutil apfs deleteSnapshot <Data volume> -uuid`.
+    /// One snapshot per call, on the startup disk only. A snapshot whose name is not
+    /// Time Machine's, or whose identifier is not a UUID, is skipped: `diskutil` would
+    /// delete any snapshot it is given. One that fails stays listed, and the follow-up
+    /// reading reports it.
+    static func delete(_ snapshots: [LocalSnapshot]) async {
+        for snapshot in snapshots where isDeletable(snapshot) {
             _ = await ProcessRunner.runAsync(
-                executablePath: tmutil,
-                arguments: ["deletelocalsnapshots", stamp],
+                executablePath: diskutil,
+                arguments: deleteArguments(uuid: snapshot.uuid),
                 timeout: 60
             )
         }
     }
 
-    /// Keeps only Time Machine snapshots. The list also holds the
-    /// `com.apple.os.update-*` snapshots macOS makes for updates, which `tmutil`
-    /// cannot remove, so counting them would promise space Purge can't free.
-    /// A Time Machine name whose stamp can't be read is left out: it is neither shown
-    /// nor deleted.
-    static func parse(_ output: String, timeZone: TimeZone = .current) -> LocalSnapshots {
-        let snapshots = output
-            .split(whereSeparator: \.isNewline)
-            .compactMap { line -> LocalSnapshot? in
-                let name = line.trimmingCharacters(in: .whitespaces)
-                guard name.hasPrefix(timeMachinePrefix) else { return nil }
-                // com.apple.TimeMachine.2026-10-06-112116.local
-                let stamp = String(name.dropFirst(timeMachinePrefix.count).prefix { $0 != "." })
-                guard let date = date(fromStamp: stamp, timeZone: timeZone) else { return nil }
-                return LocalSnapshot(name: name, stamp: stamp, date: date)
-            }
+    /// The last check before `diskutil` is run for a snapshot.
+    static func isDeletable(_ snapshot: LocalSnapshot) -> Bool {
+        date(fromName: snapshot.name, timeZone: .gmt) != nil && UUID(uuidString: snapshot.uuid) != nil
+    }
+
+    static func deleteArguments(uuid: String) -> [String] {
+        ["apfs", "deleteSnapshot", startupDataVolume, "-uuid", uuid]
+    }
+
+    /// Reads `diskutil apfs listSnapshots -plist`. Nil when the output is not that
+    /// list. Keeps only Time Machine snapshots: the volume can also hold snapshots
+    /// other tools made, and the system volume holds the `com.apple.os.update-*`
+    /// ones macOS makes for updates. An entry with a name Purge can't read, or with
+    /// no identifier, is left out: it is neither shown nor deleted.
+    static func parse(plist: Data, mountSources: [String], timeZone: TimeZone = .current) -> LocalSnapshots? {
+        guard let root = try? PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any],
+              let entries = root["Snapshots"] as? [[String: Any]]
+        else { return nil }
+        let snapshots = entries.compactMap { entry -> LocalSnapshot? in
+            guard let name = entry["SnapshotName"] as? String,
+                  let uuid = entry["SnapshotUUID"] as? String, UUID(uuidString: uuid) != nil,
+                  let xid = (entry["SnapshotXID"] as? NSNumber)?.int64Value,
+                  let date = date(fromName: name, timeZone: timeZone)
+            else { return nil }
+            return LocalSnapshot(
+                name: name,
+                uuid: uuid,
+                xid: xid,
+                date: date,
+                // No flag is read as not purgeable, so the snapshot is kept.
+                isPurgeable: entry["Purgeable"] as? Bool ?? false,
+                isMounted: isMounted(name: name, mountSources: mountSources)
+            )
+        }
         return LocalSnapshots(all: snapshots)
+    }
+
+    /// The date in a Time Machine snapshot's name, or nil when the name is not one:
+    /// `com.apple.TimeMachine.2026-10-06-112116.local`, the same ending in `.backup`,
+    /// or with nothing after the date. Any other ending is not a name Purge knows.
+    static func date(fromName name: String, timeZone: TimeZone) -> Date? {
+        guard name.hasPrefix(timeMachinePrefix) else { return nil }
+        let rest = name.dropFirst(timeMachinePrefix.count)
+        let stamp = rest.prefix { $0 != "." }
+        guard knownSuffixes.contains(String(rest.dropFirst(stamp.count))) else { return nil }
+        return date(fromStamp: String(stamp), timeZone: timeZone)
     }
 
     /// Reads `yyyy-MM-dd-HHmmss` in the given time zone. By hand rather than with a
     /// shared `DateFormatter`, so the time zone is the one in force at each reading.
     static func date(fromStamp stamp: String, timeZone: TimeZone) -> Date? {
+        // Digits and dashes only: `Int` would also read a leading plus sign.
+        guard stamp.utf8.allSatisfy({ ($0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9")) || $0 == UInt8(ascii: "-") })
+        else { return nil }
         let parts = stamp.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 4,
               parts[0].count == 4, parts[1].count == 2, parts[2].count == 2, parts[3].count == 6,
@@ -130,5 +222,31 @@ nonisolated enum LocalSnapshotReader {
               calendar.component(.day, from: date) == day
         else { return nil }
         return date
+    }
+
+    /// A mounted snapshot's entry in the mount table starts with its name, as in
+    /// `com.apple.TimeMachine.2026-10-06-112116.local@/dev/disk3s5`.
+    static func isMounted(name: String, mountSources: [String]) -> Bool {
+        mountSources.contains { $0.hasPrefix(name + "@") }
+    }
+
+    /// What each mount in the mount table is mounted from. `MNT_NOWAIT` returns what
+    /// the kernel already holds, without asking any file system. Nil when the table
+    /// could not be read. `getfsstat` into a buffer of its own, since this runs off the
+    /// main thread and `getmntinfo` shares one buffer across the process.
+    static func mountSources() -> [String]? {
+        let count = getfsstat(nil, 0, MNT_NOWAIT)
+        guard count > 0 else { return nil }
+        // Room for mounts that appear between the two calls.
+        let capacity = Int(count) + 8
+        let entries = UnsafeMutablePointer<statfs>.allocate(capacity: capacity)
+        defer { entries.deallocate() }
+        let filled = getfsstat(entries, Int32(MemoryLayout<statfs>.stride * capacity), MNT_NOWAIT)
+        guard filled > 0 else { return nil }
+        return (0..<Int(filled)).map { index in
+            withUnsafePointer(to: &entries[index].f_mntfromname) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+            }
+        }
     }
 }

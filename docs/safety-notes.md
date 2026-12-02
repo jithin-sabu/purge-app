@@ -11,6 +11,74 @@ that belongs here, [SECURITY.md](../SECURITY.md) says how to report it.
 
 Newest first.
 
+## 2026-12-02: Removing a Time Machine snapshot reached every mounted disk
+
+**Found internally** in an audit of the snapshot removal ([#519](https://github.com/jithin-sabu/purge-app/issues/519)), no report. **Fixed:** PRNUMBER, not released yet. **Affected:** v1.8.2 to v1.19.0.
+
+### What happened
+
+Purge listed the startup disk's snapshots with `tmutil listlocalsnapshots /`
+and deleted each one with `tmutil deletelocalsnapshots <date>`. The manual for
+that command says it deletes the snapshots with that date "on all mounted
+disks". Time Machine gives the snapshots it takes in one pass the same date on
+every disk it backs up, so a date removed for the startup disk was removed on
+an external disk too.
+
+Purge never read that disk's list. Its rule is to keep the newest snapshot and
+the one from the last backup, and it applied that rule to the startup disk
+only. A disk that was unplugged for a few hours and plugged in again has a
+newest snapshot whose date is old on the startup disk, so Purge could delete
+the newest snapshot of that disk. The confirmation named only the startup
+disk's snapshots.
+
+Three smaller gaps were found in the same audit. The newest snapshot was
+picked by the date in its name, so after the clock went back, by hand or after
+a flight west, an older snapshot could be taken for the newest and the real
+newest removed. Only the newest `.backup` snapshot was kept, and Time Machine
+keeps one for each backup disk. And Remove ran while a backup was running.
+
+### Who was affected
+
+Nobody reported a loss. It took a second disk in the Time Machine backup,
+mounted when Remove was clicked. What could go was a local snapshot on that
+disk. The files on the disk and the backups on the backup disk were never
+touched. Without that snapshot Time Machine falls back to its own record of
+changes, or reads the whole disk for the next backup, and a file deleted since
+the last backup could no longer be put back from that snapshot.
+
+### What changed
+
+`LocalSnapshotReader` lists the startup disk's Data volume with
+`diskutil apfs listSnapshots -plist` and deletes with
+`diskutil apfs deleteSnapshot /System/Volumes/Data -uuid`: one snapshot, by
+APFS's own identifier, on one volume. `tmutil deletelocalsnapshots` is gone
+from the app.
+
+`diskutil` deletes any snapshot it is given, where `tmutil` only took Time
+Machine's. So the name must be `com.apple.TimeMachine.<date>` with nothing,
+`.local` or `.backup` after the date, and `LocalSnapshotReader.isDeletable`
+checks the name and the identifier again right before each call.
+
+`LocalSnapshots.kept` orders the snapshots by APFS transaction number, not by
+name, and keeps the newest, every `.backup` one, any that macOS does not mark
+purgeable and any that is mounted. `LocalSnapshotStore.remove` removes nothing
+while `tmutil currentphase` reports a backup, or when it can't be read.
+
+### What would have caught it earlier
+
+Reading the manual page for the delete command, and a test that pins the
+command. `LocalSnapshotDeleteGateTests` in
+[`PurgeTests/LocalSnapshotReaderTests.swift`](../PurgeTests/LocalSnapshotReaderTests.swift)
+has both now. `theCommandNamesOneSnapshotOnTheStartupDisk` pins the arguments.
+`noOtherCodeDeletesSnapshots` reads the app's source and fails if
+`deletelocalsnapshots` or `thinlocalsnapshots` comes back, or if anything but
+the reader deletes a snapshot. `anyOtherNameIsRefused` covers the gate the new
+command needs. `theNewestIsTheLastTakenWhateverItsName` and
+`everySnapshotKeptFromABackupIsKept` cover the kept snapshots, and
+`deletesNothingWhileTimeMachineIsBackingUp` in
+[`PurgeTests/LocalSnapshotStoreTests.swift`](../PurgeTests/LocalSnapshotStoreTests.swift)
+covers the running backup.
+
 ## 2026-11-20: Shape-matched cache rows followed a link to another folder
 
 **Found internally** while fixing [#422](https://github.com/jithin-sabu/purge-app/issues/422) ([#424](https://github.com/jithin-sabu/purge-app/issues/424)), no report. **Fixed:** [#425](https://github.com/jithin-sabu/purge-app/pull/425), shipped in v1.17.0 (2026-11-20). **Affected:** v1.1.2 to v1.16.2.

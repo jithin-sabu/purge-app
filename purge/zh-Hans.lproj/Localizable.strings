@@ -196,6 +196,7 @@
 "Copy Path" = "复制路径";
 "Copy Paths" = "复制路径";
 "Couldn't check right now" = "当前无法检查";
+"Couldn't check the snapshots, so nothing was removed." = "无法检查快照，因此未移除任何内容。";
 "Couldn't check what was removed. Try again in a moment." = "无法检查移除结果。请稍后重试。";
 "Couldn't turn this off. Check Login Items in System Settings." = "无法关闭。请检查系统设置中的登录项。";
 "Couldn't turn this on. Check Login Items in System Settings." = "无法开启。请检查系统设置中的登录项。";
@@ -657,6 +658,7 @@
 "This is a known cache folder that apps or developer tools recreate automatically." = "这是已知的缓存文件夹，应用或开发工具会自动重新生成。";
 "This one couldn't be removed. Try again." = "无法移除此内容，请重试。";
 "This removes all saved cleanup records from this Mac. It cannot be undone." = "这会移除本机保存的所有清理记录，且无法撤销。";
+"Time Machine is backing up. Try again when it's done." = "时间机器正在备份。请在备份完成后重试。";
 "Time Machine saves a snapshot every hour so you can get files back without your backup disk. Old ones keep deleted files around and count as System Data. Remove keeps the newest and the one from your last backup, which Time Machine may still need." = "时间机器每小时保存一个快照，让你无需备份磁盘也能找回文件。旧快照会保留已删除的文件，并计入系统数据。删除时会保留最新快照，以及上次备份时的快照，因为时间机器可能仍需要它们。";
 "Time Machine snapshots" = "时间机器快照";
 "Time Machine snapshots, Apple Intelligence models, simulators, and Xcode components" = "时间机器快照、Apple 智能模型、模拟器和 Xcode 组件";
