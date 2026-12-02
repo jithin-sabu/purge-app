@@ -13,7 +13,7 @@ Newest first.
 
 ## 2026-12-02: Removing a Time Machine snapshot reached every mounted disk
 
-**Found internally** in an audit of the snapshot removal ([#519](https://github.com/jithin-sabu/purge-app/issues/519)), no report. **Fixed:** PRNUMBER, not released yet. **Affected:** v1.8.2 to v1.19.0.
+**Found internally** in an audit of the snapshot removal ([#519](https://github.com/jithin-sabu/purge-app/issues/519)), no report. **Fixed:** [#520](https://github.com/jithin-sabu/purge-app/pull/520), not released yet. **Affected:** v1.8.2 to v1.19.0.
 
 ### What happened
 
