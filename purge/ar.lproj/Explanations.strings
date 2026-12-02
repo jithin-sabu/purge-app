@@ -147,6 +147,7 @@
 "Corepack Cache" = "ذاكرة Corepack المؤقتة";
 "Cost and usage totals CodexBar worked out from your Claude and Codex session logs. CodexBar works them out again, but days whose logs are gone stay missing." = "إجماليات التكلفة والاستخدام التي حسبها CodexBar من سجلات جلسات Claude وCodex. يعيد CodexBar حسابها، لكن الأيام التي حُذفت سجلاتها تبقى مفقودة.";
 "Crash Reports" = "تقارير الأعطال";
+"Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while." = "تقارير أعطال نسخها Xcode من أجهزتك. ينسخها Xcode مجددًا من جهاز لا يزال يحتفظ بها، لكن الأجهزة تحتفظ بالتقارير لفترة فقط.";
 "Crash reports apps saved but have not sent yet. Apps work without them, but their developers never get these. Quit the app first." = "تقارير أعطال حفظتها التطبيقات ولم ترسلها بعد. تعمل التطبيقات بدونها، لكن مطوّريها لن يحصلوا عليها أبدًا. أنهِ التطبيق أولًا.";
 "Cursor Agent Install Leftovers" = "بقايا تثبيت Cursor Agent";
 "Cursor Agent Leftovers" = "بقايا Cursor Agent";
@@ -568,6 +569,7 @@
 "Xcode" = "Xcode";
 "Xcode App Archives" = "أرشيفات تطبيقات Xcode";
 "Xcode Build Files" = "ملفات بناء Xcode";
+"Xcode Device Logs" = "سجلات أجهزة Xcode";
 "Xcode Device Support" = "دعم الأجهزة في Xcode";
 "Xcode Documentation Cache" = "ذاكرة توثيق Xcode المؤقتة";
 "Xcode Test Devices" = "أجهزة اختبار Xcode";
