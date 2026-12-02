@@ -769,6 +769,7 @@ private struct OverviewSnapshotRow: View {
         .popover(item: $plan, arrowEdge: .bottom) { plan in
             OverviewSnapshotConfirmation(
                 snapshots: plan.snapshots,
+                now: now,
                 onCancel: { self.plan = nil },
                 onOpenDiskUtility: {
                     self.plan = nil
@@ -834,6 +835,47 @@ private struct OverviewSnapshotRow: View {
     }
 }
 
+/// The snapshots a confirmation lists, a group for each day they were taken on.
+///
+/// For showing only. They are put in order of the time in their names, which is
+/// what the list shows, so one day is never split in two after the clock went back.
+/// What Remove deletes is the plan's own array, in its own order.
+nonisolated struct SnapshotDayGroup: Equatable {
+    /// "Today", "Yesterday", or a short date.
+    let day: String
+    let snapshots: [LocalSnapshot]
+
+    static func groups(
+        of snapshots: [LocalSnapshot],
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [SnapshotDayGroup] {
+        let ordered = snapshots.sorted { $0.date != $1.date ? $0.date < $1.date : $0.name < $1.name }
+        var days: [(start: Date, snapshots: [LocalSnapshot])] = []
+        for snapshot in ordered {
+            let start = calendar.startOfDay(for: snapshot.date)
+            if days.last?.start == start {
+                days[days.count - 1].snapshots.append(snapshot)
+            } else {
+                days.append((start, [snapshot]))
+            }
+        }
+        return days.map { SnapshotDayGroup(day: dayLabel($0.start, now: now, calendar: calendar), snapshots: $0.snapshots) }
+    }
+
+    static func dayLabel(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(date, inSameDayAs: yesterday) {
+            return String(localized: "Yesterday")
+        }
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
+    }
+}
+
 /// What one open confirmation lists and Remove deletes. The confirmation shows these
 /// snapshots and Remove is handed the same array, so the two can't differ (#331).
 struct SnapshotRemovalPlan: Identifiable {
@@ -845,6 +887,7 @@ struct SnapshotRemovalPlan: Identifiable {
 /// (most people have never heard of them), and lists each one that will go.
 private struct OverviewSnapshotConfirmation: View {
     let snapshots: [LocalSnapshot]
+    let now: Date
     let onCancel: () -> Void
     let onOpenDiskUtility: () -> Void
     let onConfirm: () -> Void
@@ -887,16 +930,22 @@ private struct OverviewSnapshotConfirmation: View {
         .frame(width: 460)
     }
 
-    /// Each snapshot that will go, oldest first, by the date and time Time Machine
-    /// took it. Scrolls past about eight, since a day of hourly snapshots is 24.
+    /// Each snapshot that will go, oldest first. The day is named once, on its first
+    /// row, with each time on the right, and a hairline sits between days. Scrolls
+    /// past about eight rows, since a day of hourly snapshots is 24.
     private var snapshotList: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                ForEach(snapshots, id: \.uuid) { snapshot in
-                    Text(verbatim: snapshot.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(AppStyle.Typography.callout)
-                        .foregroundStyle(AppColors.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        let groups = SnapshotDayGroup.groups(of: snapshots, now: now)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmallPlus) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    if index > 0 {
+                        InsetCardDivider(horizontalInset: 0)
+                    }
+                    VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                        ForEach(Array(group.snapshots.enumerated()), id: \.element.uuid) { row, snapshot in
+                            snapshotRow(day: group.day, showsDay: row == 0, snapshot: snapshot)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, AppStyle.Spacing.small)
@@ -907,6 +956,24 @@ private struct OverviewSnapshotConfirmation: View {
         .background(AppColors.fillSecondary, in: RoundedRectangle(cornerRadius: AppStyle.Radius.md, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Snapshots to remove"))
+    }
+
+    /// One snapshot: its day, drawn only on the day's first row, and its time. Read
+    /// aloud with the day on every row.
+    private func snapshotRow(day: String, showsDay: Bool, snapshot: LocalSnapshot) -> some View {
+        let time = snapshot.date.formatted(date: .omitted, time: .shortened)
+        return HStack(alignment: .firstTextBaseline, spacing: AppStyle.Spacing.small) {
+            Text(verbatim: day)
+                .font(AppStyle.Typography.callout)
+                .foregroundStyle(AppColors.textPrimary)
+                .opacity(showsDay ? 1 : 0)
+            Spacer(minLength: AppStyle.Spacing.small)
+            Text(verbatim: time)
+                .font(AppStyle.Typography.callout.numbers)
+                .foregroundStyle(AppColors.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(day), \(time)"))
     }
 }
 
