@@ -636,3 +636,5 @@
 "Asset Store packages Unity downloaded. Imported assets stay in your projects. Download them again from My Assets. A package taken off the store may not return." = "Pacotes da Asset Store baixados pelo Unity. Assets importados ficam nos projetos. Baixe de novo em My Assets. Um pacote retirado da loja pode não voltar.";
 "Finished Git Worktrees" = "Worktrees Git Concluídas";
 "Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "As mudanças estão no branch padrão e nada nela está sem commit. Arquivos ignorados, como .env ou ajustes locais, vão para o Lixo junto.";
+"Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while." = "Relatórios de falha que o Xcode copiou dos seus aparelhos. Ele copia de novo de um aparelho que ainda os tenha, mas eles só ficam lá por um tempo.";
+"Xcode Device Logs" = "Logs de Dispositivos do Xcode";

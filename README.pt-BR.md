@@ -167,7 +167,7 @@ Arquivos e pastas vão para o Lixo, e o Purge nunca o esvazia. Algumas coisas n�
 
 - Simuladores de iOS e runtimes de simulador, pelo `simctl` do Xcode
 - O Metal Toolchain do Xcode, que o Xcode baixa de novo quando um projeto precisa dele
-- Snapshots locais do Time Machine. O Purge mantém o mais recente e o do seu último backup
+- Snapshots locais do Time Machine. O Purge mantém o mais recente, todos os mantidos de um backup e qualquer um em uso ou protegido pelo macOS
 - Os modelos da Apple Intelligence no macOS 27, que o Purge pode baixar de novo
 - Ferramentas de linha de comando e apps do Homebrew, quando você escolhe removê-los com o gerenciador de pacotes deles
 
