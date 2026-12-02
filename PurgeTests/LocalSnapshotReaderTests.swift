@@ -600,6 +600,18 @@ struct SnapshotRemovalOutcomeTests {
         #expect(outcome == .noneRemoved)
     }
 
+    /// A run that stopped because the backup phase couldn't be read never tried the
+    /// rest, so they are not reported as ones that couldn't be removed. With nothing
+    /// left, or nothing gone, the stop changes nothing.
+    @Test func aStopPartwayIsNotAFailureToRemove() {
+        let partway = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [b, c]), freedBytes: nil, stoppedUnchecked: true)
+        #expect(partway == .stoppedUnchecked(removed: 1))
+        let allGone = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [c]), freedBytes: nil, stoppedUnchecked: true)
+        #expect(allGone == .removed(count: 2, freedBytes: nil))
+        let noneGone = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [a, b, c]), freedBytes: nil, stoppedUnchecked: true)
+        #expect(noneGone == .noneRemoved)
+    }
+
     /// A failed reading afterwards says nothing about what went, so it isn't reported
     /// as a failure to remove.
     @Test func anUnreadableListIsUnverified() {

@@ -749,7 +749,7 @@ private struct OverviewSnapshotRow: View {
     private var showsDiskUtility: Bool {
         switch snapshotStore.currentRemovalOutcome {
         case .someLeft, .noneRemoved: return true
-        case .removed, .unverified, .backupRunning, .notChecked, nil: return snapshots?.newestIsOld(now: now) ?? false
+        case .removed, .unverified, .backupRunning, .notChecked, .stoppedUnchecked, nil: return snapshots?.newestIsOld(now: now) ?? false
         }
     }
 
@@ -802,6 +802,9 @@ private struct OverviewSnapshotRow: View {
             return String(localized: "Time Machine is backing up. Try again when it's done.")
         case .notChecked:
             return String(localized: "Couldn't check the snapshots, so nothing was removed.")
+        case .stoppedUnchecked(let removed):
+            let text = removed == 1 ? String(localized: "Removed 1") : String(localized: "Removed \(removed)")
+            return text + String(localized: ", then couldn't check Time Machine. Try again in a moment.")
         case nil:
             break
         }

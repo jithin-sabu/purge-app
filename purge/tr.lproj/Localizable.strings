@@ -65,6 +65,7 @@
 ")" = ")";
 "+%lld more" = "+%lld tane daha";
 ", kept the newest" = ", en yenisi korundu";
+", then couldn't check Time Machine. Try again in a moment." = ", ardından Time Machine denetlenemedi. Biraz sonra tekrar deneyin.";
 ".%@" = ".%@";
 ".NET build" = ".NET derlemesi";
 ".NET intermediate" = ".NET ara dosyaları";

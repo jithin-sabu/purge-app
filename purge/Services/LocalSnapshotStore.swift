@@ -16,20 +16,28 @@ nonisolated enum SnapshotRemovalOutcome: Equatable, Sendable {
     /// The list, or whether a backup was running, couldn't be read beforehand, so
     /// nothing was removed.
     case notChecked
+    /// Some went, then whether a backup was running couldn't be read, so the rest
+    /// were never tried. Not `someLeft`: nothing failed to go.
+    case stoppedUnchecked(removed: Int)
 
     /// Judged by which of the targeted snapshots are still listed, not by `diskutil`'s
     /// exit status: only the list says what is still on the disk.
+    /// `stoppedUnchecked` says the run ended early because the backup phase couldn't
+    /// be read, so the ones still listed were never tried.
     static func judge(
         targeted: [LocalSnapshot],
         after: LocalSnapshots?,
-        freedBytes: Int64?
+        freedBytes: Int64?,
+        stoppedUnchecked: Bool = false
     ) -> SnapshotRemovalOutcome {
         guard let after else { return .unverified }
         let remaining = Set(after.all.map(\.uuid))
         let left = targeted.filter { remaining.contains($0.uuid) }.count
         let removed = targeted.count - left
         if removed == 0 { return .noneRemoved }
-        if left > 0 { return .someLeft(removed: removed, left: left) }
+        if left > 0 {
+            return stoppedUnchecked ? .stoppedUnchecked(removed: removed) : .someLeft(removed: removed, left: left)
+        }
         return .removed(count: removed, freedBytes: freedBytes)
     }
 }
@@ -178,7 +186,9 @@ final class LocalSnapshotStore: ObservableObject {
             lastRemoval = (.notChecked, listedNow)
             return
         }
-        let outcome = SnapshotRemovalOutcome.judge(targeted: targeted, after: reading, freedBytes: freed)
+        let outcome = SnapshotRemovalOutcome.judge(
+            targeted: targeted, after: reading, freedBytes: freed, stoppedUnchecked: phaseUnreadable
+        )
         lastRemoval = (outcome, listedNow)
     }
 

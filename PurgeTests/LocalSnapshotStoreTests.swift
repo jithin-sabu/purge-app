@@ -284,7 +284,8 @@ struct LocalSnapshotStoreTests {
         #expect(store.lastRemoval?.outcome == .backupRunning)
     }
 
-    /// The phase can't be read partway: the rest stay, and the row counts what went.
+    /// The phase can't be read partway: the rest stay untried, and the row says what
+    /// went and why it stopped. It is not a failure to remove.
     @Test func stopsWhenThePhaseCantBeReadPartway() async {
         let mac = FakeMac([Self.oldest, Self.older, Self.newest])
         let store = mac.makeStore()
@@ -294,7 +295,7 @@ struct LocalSnapshotStoreTests {
         await store.remove(confirmed)
 
         #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1)])
-        #expect(store.lastRemoval?.outcome == .someLeft(removed: 1, left: 1))
+        #expect(store.lastRemoval?.outcome == .stoppedUnchecked(removed: 1))
     }
 
     /// The "backing up" message goes at the next refresh once the backup is over,

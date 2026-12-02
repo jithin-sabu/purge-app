@@ -130,6 +130,7 @@
 ", " = ", ";
 ", downloads blocked" = ", загрузки заблокированы";
 ", kept the newest" = ", оставлен самый новый";
+", then couldn't check Time Machine. Try again in a moment." = ", затем не удалось проверить Time Machine. Повторите через минуту.";
 ", syncs with iCloud" = ", синхронизируется с iCloud";
 ".%@" = ".%@";
 ".NET build" = "Сборка .NET";

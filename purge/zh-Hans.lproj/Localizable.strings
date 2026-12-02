@@ -65,6 +65,7 @@
 ")" = ")";
 "+%lld more" = "另外 %lld 项";
 ", kept the newest" = "，已保留最新的快照";
+", then couldn't check Time Machine. Try again in a moment." = "，随后无法检查时间机器。请稍后重试。";
 ".%@" = ".%@";
 ".NET build" = ".NET 构建";
 ".NET intermediate" = ".NET 中间文件";
