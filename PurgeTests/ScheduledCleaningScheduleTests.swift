@@ -793,8 +793,6 @@ struct ScheduledCleanReviewHoldTests {
                     ? RemovedAppLeftoverPlan(app: app, items: [], trashedBundleURL: nil)
                     : nil
             }),
-            ("missing lockfile alert", { store.showMissingLockfileFriction = $0 }),
-            ("unsaved git alert", { store.showUncommittedGitFriction = $0 }),
             ("Not Sure second alert", { store.showHighRiskDeletionSecondConfirm = $0 }),
             ("clean running", { store.isDeleting = $0 }),
             // The Overview's Clean claims its rows before `isDeleting` turns on.

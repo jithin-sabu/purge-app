@@ -1480,16 +1480,12 @@ struct LargeFileDeletionConfirmSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-                Text("Move selected files to Trash?")
-                    .font(AppStyle.Typography.pageTitle)
-                    .foregroundStyle(AppColors.textPrimary)
+            RemovalSheetHeader(
+                title: String(localized: "Move selected files to Trash?"),
+                intro: String(localized: "These are your own files. You can put them back if you change your mind.")
+            )
 
-                Text("These are your own files. Purge moves only the ones you picked to Trash, and you can put them back if you change your mind.")
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            cautionNotice
 
             ScrollView {
                 LazyVStack(spacing: AppStyle.Spacing.small) {
@@ -1500,14 +1496,6 @@ struct LargeFileDeletionConfirmSheet: View {
                 .padding(.vertical, AppStyle.Spacing.xxxSmall)
             }
             .frame(minHeight: 260)
-
-            if !fullyConsumedDuplicateGroups.isEmpty {
-                allCopiesWarning
-            }
-
-            if let iCloudWarning {
-                LargeFileCautionNote { Text(iCloudWarning) }
-            }
 
             RemovalSheetFooter(
                 sizeLine: RemovalSizeLine.text(toTrash: totalBytes),
@@ -1544,9 +1532,13 @@ struct LargeFileDeletionConfirmSheet: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
 
-                    if file.syncsWithICloud {
-                        LargeFileICloudMark()
-                    }
+                }
+
+                if file.syncsWithICloud {
+                    RemovalRowNote(
+                        String(localized: "Syncs with iCloud. Trashing it also removes it from your other devices."),
+                        symbol: "icloud"
+                    )
                 }
 
                 if let kind = file.kind {
@@ -1591,20 +1583,46 @@ struct LargeFileDeletionConfirmSheet: View {
         max(fullyConsumedDuplicateGroups.count - Self.namedConsumedGroupLimit, 0)
     }
 
-    /// Deliberately a note, not a blocker: deleting every copy is a legitimate
-    /// thing to want. It just shouldn't happen by accident after a Select All.
-    private var allCopiesWarning: some View {
-        LargeFileCautionNote {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                ForEach(namedConsumedGroups) { group in
-                    Text("You're deleting all \(group.copyCount) copies of \(groupLabel(group)). No copy will remain.")
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-                }
-                if remainingConsumedGroupCount > 0 {
-                    Text("…and \(remainingConsumedGroupCount) more sets where every copy is selected.")
-                }
-            }
+    /// Every point the caution note makes (#508): each set whose every copy is
+    /// picked, then iCloud. Deliberately a note, not a blocker: deleting every
+    /// copy is a legitimate thing to want. It just shouldn't happen by accident
+    /// after a Select All.
+    var cautionPoints: [RemovalNotePoint] {
+        var points = namedConsumedGroups.map { group in
+            RemovalNotePoint(
+                names: groupLabel(group),
+                outcome: String(localized: "All \(group.copyCount) copies are picked. No copy will remain."),
+                sentence: String(localized: "You're deleting all \(group.copyCount) copies of \(groupLabel(group)). No copy will remain.")
+            )
+        }
+        if remainingConsumedGroupCount > 0 {
+            points.append(RemovalNotePoint(
+                names: String(localized: "\(remainingConsumedGroupCount) more sets"),
+                outcome: String(localized: "Every copy is picked"),
+                sentence: String(localized: "…and \(remainingConsumedGroupCount) more sets where every copy is selected.")
+            ))
+        }
+        if let iCloudWarning {
+            let synced = RemovalNoteNames.unique(sortedFiles.filter(\.syncsWithICloud).map(\.displayName))
+            points.append(RemovalNotePoint(
+                names: RemovalNoteNames.list(synced),
+                outcome: synced.count == 1
+                    ? String(localized: "Syncs with iCloud. Trashing it also removes it from your other devices.")
+                    : String(localized: "Sync with iCloud. Trashing them also removes them from your other devices."),
+                sentence: iCloudWarning
+            ))
+        }
+        return points
+    }
+
+    @ViewBuilder
+    private var cautionNotice: some View {
+        if let notice = RemovalNotice(
+            tone: .caution,
+            heading: String(localized: "Check these before you move them"),
+            points: cautionPoints
+        ) {
+            notice
         }
     }
 }
@@ -1669,15 +1687,13 @@ struct DuplicateCleanupSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-                Text("Delete extra copies")
-                    .font(AppStyle.Typography.pageTitle)
-                    .foregroundStyle(AppColors.textPrimary)
+            RemovalSheetHeader(
+                title: String(localized: "Delete extra copies"),
+                intro: String(localized: "The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead.")
+            )
 
-                Text("Every copy is identical, so keeping any one is safe. Purge keeps the copy in a real folder over one in Downloads, a cache, or a build folder, and prefers the original name. The rest go to Trash. Tap a copy to keep it instead.")
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let iCloudWarning {
+                RemovalNotice(tone: .caution, lead: iCloudWarning)
             }
 
             ScrollView {
@@ -1689,10 +1705,6 @@ struct DuplicateCleanupSheet: View {
                 .padding(.vertical, AppStyle.Spacing.xxxSmall)
             }
             .frame(minHeight: 280)
-
-            if let iCloudWarning {
-                LargeFileCautionNote { Text(iCloudWarning) }
-            }
 
             HStack(spacing: AppStyle.Spacing.small) {
                 Text("Keeping \(request.sets.count), moving \(formatBytes(reclaimedBytes)) to Trash")
@@ -1805,7 +1817,7 @@ struct DuplicateCleanupSheet: View {
     }
 }
 
-/// The cloud on a synced file, in the scan list and on both trash sheets. Gray,
+/// The cloud on a synced file, in the scan list and the duplicates sheet. Gray,
 /// like Finder's: with Desktop & Documents syncing, most rows from those folders
 /// carry it, so it stays quiet.
 struct LargeFileICloudMark: View {
@@ -1815,31 +1827,6 @@ struct LargeFileICloudMark: View {
             .foregroundStyle(AppColors.textSecondary)
             .help("Syncs with iCloud. Trashing it also removes it from your other devices.")
             .accessibilityLabel("Syncs with iCloud")
-    }
-}
-
-/// The caution box on the large-file trash sheets: the all-copies note and the
-/// iCloud note. A warning, not a blocker.
-struct LargeFileCautionNote<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        HStack(alignment: .top, spacing: AppStyle.Spacing.xSmall) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(AppColors.statusCheckText)
-                .accessibilityHidden(true)
-
-            content
-                .font(AppStyle.Typography.metadata)
-                .foregroundStyle(AppColors.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(AppStyle.Spacing.small)
-        .background(
-            RoundedRectangle(cornerRadius: AppStyle.Radius.sm, style: .continuous)
-                .fill(AppColors.statusCheckFill)
-        )
-        .accessibilityElement(children: .combine)
     }
 }
 

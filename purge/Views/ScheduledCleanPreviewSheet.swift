@@ -11,16 +11,10 @@ struct ScheduledCleanPreviewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
-            VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
-                Text("Your first scheduled clean")
-                    .font(AppStyle.Typography.pageTitle)
-                    .foregroundStyle(AppColors.textPrimary)
-
-                Text("Purge is about to clean on a schedule for the first time. These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash.")
-                    .font(AppStyle.Typography.callout)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            RemovalSheetHeader(
+                title: String(localized: "Your first scheduled clean"),
+                intro: String(localized: "These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash.")
+            )
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
@@ -32,10 +26,10 @@ struct ScheduledCleanPreviewSheet: View {
             }
             .frame(minHeight: 260)
 
-            Text("After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings.")
-                .font(AppStyle.Typography.metadata)
-                .foregroundStyle(AppColors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            RemovalNotice(
+                tone: .info,
+                lead: String(localized: "After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings.")
+            )
 
             RemovalSheetFooter(
                 sizeLine: RemovalSizeLine.text(toTrash: preview.totalBytes),
