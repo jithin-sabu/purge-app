@@ -20,7 +20,8 @@ struct LocalSnapshotStoreTests {
         private var readable = true
         private var backingUp: Bool? = false
         private var stuck: Set<String> = []
-        private var deleted: [[String]] = []
+        private var deleted: [String] = []
+        private var afterEachDelete: (@Sendable (Int) -> Void)?
         private var available: [Int64]
 
         /// Snapshots named by their endings, taken in the order given.
@@ -29,8 +30,11 @@ struct LocalSnapshotStoreTests {
             self.available = available
         }
 
-        /// The identifiers each delete call was handed.
-        var deleteCalls: [[String]] { lock.withLock { deleted } }
+        /// The identifier of each snapshot a delete was asked for, in order.
+        var deleteCalls: [String] { lock.withLock { deleted } }
+
+        /// Runs after each delete, with how many have been asked for so far.
+        func onDelete(_ action: @escaping @Sendable (Int) -> Void) { lock.withLock { afterEachDelete = action } }
         var names: [String] { lock.withLock { entries.map(\.name) } }
 
         func failReadings() { lock.withLock { readable = false } }
@@ -39,6 +43,14 @@ struct LocalSnapshotStoreTests {
         func expire(_ ending: String) { lock.withLock { entries.removeAll { $0.name == SnapshotFixtures.prefix + ending } } }
         func mount(_ ending: String) { lock.withLock { _ = mounted.insert(SnapshotFixtures.prefix + ending) } }
         func refuse(_ ending: String) { lock.withLock { _ = stuck.insert(SnapshotFixtures.prefix + ending) } }
+        /// The same name on a new snapshot, with its own identifier.
+        func replace(_ ending: String, order: Int) {
+            lock.withLock {
+                entries.removeAll { $0.name == SnapshotFixtures.prefix + ending }
+                entries.append(SnapshotFixtures.entry(ending, order: order))
+            }
+        }
+
         func rename(_ ending: String, to newEnding: String) {
             lock.withLock {
                 guard let index = entries.firstIndex(where: { $0.name == SnapshotFixtures.prefix + ending }) else { return }
@@ -55,11 +67,13 @@ struct LocalSnapshotStoreTests {
         func isBackingUp() -> Bool? { lock.withLock { backingUp } }
 
         func delete(_ snapshots: [LocalSnapshot]) {
-            lock.withLock {
-                deleted.append(snapshots.map(\.uuid))
+            let (count, action) = lock.withLock { () -> (Int, (@Sendable (Int) -> Void)?) in
+                deleted.append(contentsOf: snapshots.map(\.uuid))
                 let uuids = Set(snapshots.map(\.uuid))
                 entries.removeAll { uuids.contains($0.uuid) && !stuck.contains($0.name) }
+                return (deleted.count, afterEachDelete)
             }
+            action?(count)
         }
 
         /// Free space, one figure per reading; the last one repeats.
@@ -95,7 +109,7 @@ struct LocalSnapshotStoreTests {
 
         await store.remove(mac.planned([Self.oldest, Self.older]))
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(2)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(2)])
         #expect(store.lastRemoval?.outcome == .removed(count: 2, freedBytes: nil))
         #expect(store.snapshots?.all.map(\.name) == [name(Self.fromBackup), name(Self.newest)])
         #expect(!store.isRemoving)
@@ -118,7 +132,7 @@ struct LocalSnapshotStoreTests {
         let after = Set(mac.names)
 
         #expect(before.subtracting(after) == listed)
-        #expect(Set(mac.deleteCalls.flatMap { $0 }) == Set(plan.snapshots.map(\.uuid)))
+        #expect(Set(mac.deleteCalls) == Set(plan.snapshots.map(\.uuid)))
         #expect(after == [name(Self.fromBackup), name(Self.newest)])
     }
 
@@ -131,7 +145,7 @@ struct LocalSnapshotStoreTests {
 
         await store.remove(mac.planned([Self.oldest, Self.older]))
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(3)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(3)])
         #expect(mac.names == [name(twin), name(Self.fromBackup), name(Self.newest)])
     }
 
@@ -145,7 +159,7 @@ struct LocalSnapshotStoreTests {
         mac.expire(Self.newest)
         await store.remove(confirmed)
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(1)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1)])
         #expect(store.lastRemoval?.outcome == .removed(count: 1, freedBytes: nil))
     }
 
@@ -158,7 +172,7 @@ struct LocalSnapshotStoreTests {
 
         await store.remove(mac.planned([olderBackup, Self.oldest, Self.fromBackup]))
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(2)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(2)])
         #expect(mac.names == [name(olderBackup), name(Self.fromBackup), name(Self.newest)])
     }
 
@@ -171,7 +185,7 @@ struct LocalSnapshotStoreTests {
         mac.mount(Self.oldest)
         await store.remove(confirmed)
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(2)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(2)])
         #expect(mac.names == [name(Self.oldest), name(Self.newest)])
     }
 
@@ -184,7 +198,7 @@ struct LocalSnapshotStoreTests {
         mac.rename(Self.oldest, to: "2026-11-01-083000.local")
         await store.remove(confirmed)
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(2)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(2)])
     }
 
     @Test func doesNothingWhenThePlannedOnesHaveGone() async {
@@ -229,7 +243,7 @@ struct LocalSnapshotStoreTests {
         // Once the backup is over the same confirmation works.
         mac.setBackingUp(false)
         await store.remove(confirmed)
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(2)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(2)])
     }
 
     /// A retry that finds nothing left to remove clears the earlier message. It would
@@ -253,6 +267,74 @@ struct LocalSnapshotStoreTests {
         #expect(store.lastRemoval == nil)
         #expect(store.currentRemovalOutcome == nil)
         #expect(store.snapshots?.removable.isEmpty == true)
+    }
+
+    /// A backup that starts while snapshots are going stops the rest: the phase is
+    /// asked before each delete, not once.
+    @Test func stopsWhenABackupStartsPartway() async {
+        let mac = FakeMac([Self.oldest, Self.older, Self.fromBackup, Self.newest])
+        let store = mac.makeStore()
+        let confirmed = mac.planned([Self.oldest, Self.older])
+
+        mac.onDelete { count in if count == 1 { mac.setBackingUp(true) } }
+        await store.remove(confirmed)
+
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1)])
+        #expect(mac.names == [name(Self.older), name(Self.fromBackup), name(Self.newest)])
+        #expect(store.lastRemoval?.outcome == .backupRunning)
+    }
+
+    /// The phase can't be read partway: the rest stay, and the row counts what went.
+    @Test func stopsWhenThePhaseCantBeReadPartway() async {
+        let mac = FakeMac([Self.oldest, Self.older, Self.newest])
+        let store = mac.makeStore()
+        let confirmed = mac.planned([Self.oldest, Self.older])
+
+        mac.onDelete { count in if count == 1 { mac.setBackingUp(nil) } }
+        await store.remove(confirmed)
+
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1)])
+        #expect(store.lastRemoval?.outcome == .someLeft(removed: 1, left: 1))
+    }
+
+    /// The "backing up" message goes at the next refresh once the backup is over,
+    /// even when the list is the same. While the backup runs it stays.
+    @Test func aRefreshDropsTheBackupMessageOnceTheBackupIsOver() async {
+        let mac = FakeMac([Self.oldest, Self.older, Self.newest])
+        let store = mac.makeStore()
+        await store.refresh()
+        let confirmed = mac.planned([Self.oldest, Self.older])
+
+        mac.setBackingUp(true)
+        await store.remove(confirmed)
+        await store.refresh()
+        #expect(store.currentRemovalOutcome == .backupRunning)
+
+        mac.setBackingUp(nil)
+        await store.refresh()
+        #expect(store.currentRemovalOutcome == .backupRunning)
+
+        mac.setBackingUp(false)
+        await store.refresh()
+        #expect(store.currentRemovalOutcome == nil)
+        #expect(store.snapshots?.removable.count == 2)
+        #expect(mac.deleteCalls.isEmpty)
+    }
+
+    /// The outcome belongs to the list it saw, by identifier. A new snapshot that
+    /// takes a removed one's name is a different list.
+    @Test func theOutcomeGoesWhenASnapshotIsReplacedUnderTheSameName() async {
+        let mac = FakeMac([Self.oldest, Self.older, Self.newest])
+        mac.refuse(Self.older)
+        let store = mac.makeStore()
+
+        await store.remove(mac.planned([Self.oldest, Self.older]))
+        #expect(store.currentRemovalOutcome == .someLeft(removed: 1, left: 1))
+
+        mac.replace(Self.older, order: 50)
+        await store.refresh()
+        #expect(store.snapshots?.all.map(\.name).contains(name(Self.older)) == true)
+        #expect(store.currentRemovalOutcome == nil)
     }
 
     /// When Purge can't tell whether a backup is running, it removes nothing.
@@ -322,7 +404,7 @@ struct LocalSnapshotStoreTests {
         #expect(await eventually { store.isRemoving && mac.deleteCalls.count == 1 })
         await store.remove(second)
 
-        #expect(mac.deleteCalls == [[SnapshotFixtures.uuid(1)]])
+        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1)])
         gate.open()
         await running.value
         #expect(!store.isRemoving)

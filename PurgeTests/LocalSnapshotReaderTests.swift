@@ -210,6 +210,14 @@ struct LocalSnapshotReaderTests {
         #expect(!LocalSnapshotReader.isMounted(name: name, mountSources: [name, "/dev/disk3s5", ""]))
     }
 
+    /// A read that filled every slot may have left mounts out, so it is not taken.
+    @Test func aFullMountTableReadIsNotComplete() {
+        #expect(LocalSnapshotReader.mountListIsComplete(filled: 17, capacity: 25))
+        #expect(LocalSnapshotReader.mountListIsComplete(filled: 24, capacity: 25))
+        #expect(!LocalSnapshotReader.mountListIsComplete(filled: 25, capacity: 25))
+        #expect(!LocalSnapshotReader.mountListIsComplete(filled: 0, capacity: 25))
+    }
+
     @Test func theMountTableOfThisMacCanBeRead() throws {
         let sources = try #require(LocalSnapshotReader.mountSources())
         #expect(sources.contains { $0.hasPrefix("/dev/disk") })
@@ -443,7 +451,7 @@ struct LocalSnapshotDeleteGateTests {
     }
 
     private func command(_ order: Int) -> [String] {
-        ["/usr/sbin/diskutil", "apfs", "deleteSnapshot", "/System/Volumes/Data", "-uuid", SnapshotFixtures.uuid(order)]
+        ["/usr/sbin/diskutil", "apfs", "deleteSnapshot", "/System/Volumes/Data", "-uuid", SnapshotFixtures.uuid(order), "-wait"]
     }
 
     /// One command for each target: one snapshot, by identifier, on the startup
@@ -517,10 +525,25 @@ struct LocalSnapshotDeleteGateTests {
         var verbsInReader = 0
         var readerDeleteCalls: [String] = []
         var storeUsers = Set<String>()
-        var filesRead = 0
+        // Every folder that holds code a build ships. Each must be there, be walked
+        // without an error, and hold source: a folder skipped is a folder not checked.
         for folder in ["purge", "PurgeHelper", "PurgeWatch", "PurgeAssetWorker"] {
             let base = root.appendingPathComponent(folder, isDirectory: true)
-            guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { continue }
+            var isDirectory: ObjCBool = false
+            try #require(FileManager.default.fileExists(atPath: base.path, isDirectory: &isDirectory) && isDirectory.boolValue, "missing \(folder)")
+            var walkErrors: [String] = []
+            let walker = try #require(FileManager.default.enumerator(
+                at: base, includingPropertiesForKeys: nil, options: [],
+                errorHandler: { url, error in
+                    walkErrors.append("\(url.path): \(error.localizedDescription)")
+                    return true
+                }
+            ), "can't walk \(folder)")
+            var filesRead = 0
+            defer {
+                #expect(walkErrors.isEmpty, "\(folder): \(walkErrors)")
+                #expect(filesRead > 0, "no source read in \(folder)")
+            }
             for case let url as URL in walker where ["swift", "m", "mm", "c", "h", "sh"].contains(url.pathExtension) {
                 let source = try String(contentsOf: url, encoding: .utf8)
                 let file = url.lastPathComponent
@@ -542,7 +565,6 @@ struct LocalSnapshotDeleteGateTests {
                 }
             }
         }
-        #expect(filesRead > 100)
         #expect(verbsInReader == 1)
         #expect(readerDeleteCalls == ["LocalSnapshotStore.swift"])
         #expect(storeUsers == ["LocalSnapshotStore.swift", "OverviewView.swift"])

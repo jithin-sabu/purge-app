@@ -50,7 +50,7 @@ the last backup could no longer be put back from that snapshot.
 
 `LocalSnapshotReader` lists the startup disk's Data volume with
 `diskutil apfs listSnapshots -plist` and deletes with
-`diskutil apfs deleteSnapshot /System/Volumes/Data -uuid`: one snapshot, by
+`diskutil apfs deleteSnapshot /System/Volumes/Data -uuid <UUID> -wait`: one snapshot, by
 APFS's own identifier, on one volume. `tmutil deletelocalsnapshots` is gone
 from the app.
 
@@ -64,7 +64,8 @@ kept from a backup, mounted, or left unmarked as purgeable.
 `LocalSnapshots.kept` orders the snapshots by APFS transaction number, not by
 name, and keeps the newest, every `.backup` one, any that macOS does not mark
 purgeable and any that is mounted. `LocalSnapshotStore.remove` removes nothing
-while `tmutil currentphase` reports a backup, or when it can't be read.
+while `tmutil currentphase` reports a backup, or when it can't be read. It asks
+again before each snapshot, so a backup that starts partway stops the rest.
 
 ### What would have caught it earlier
 
@@ -81,9 +82,10 @@ verb appears anywhere but once in the reader, if anything but the store calls
 the reader's `delete`, or if anything but the Overview uses the store.
 `anyOtherNameIsRefused` covers the gate the new command needs. `theNewestIsTheLastTakenWhateverItsName` and
 `everySnapshotKeptFromABackupIsKept` cover the kept snapshots, and
-`deletesNothingWhileTimeMachineIsBackingUp` in
+`deletesNothingWhileTimeMachineIsBackingUp` and `stopsWhenABackupStartsPartway`
+in
 [`PurgeTests/LocalSnapshotStoreTests.swift`](../PurgeTests/LocalSnapshotStoreTests.swift)
-covers the running backup.
+cover the running backup.
 
 ## 2026-11-20: Shape-matched cache rows followed a link to another folder
 

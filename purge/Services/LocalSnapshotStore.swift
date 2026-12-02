@@ -74,12 +74,22 @@ final class LocalSnapshotStore: ObservableObject {
 
     /// The last removal's outcome while the list is still the one it saw.
     var currentRemovalOutcome: SnapshotRemovalOutcome? {
-        guard let lastRemoval, lastRemoval.listed == (snapshots?.all.map(\.name) ?? []) else { return nil }
+        guard let lastRemoval, lastRemoval.listed == listedNow else { return nil }
         return lastRemoval.outcome
     }
 
+    /// The snapshots listed now, by identifier: a new snapshot under an old name is
+    /// a different list.
+    private var listedNow: [String] { snapshots?.all.map(\.uuid) ?? [] }
+
+    /// Reads the list again. A "backing up" message from an earlier Remove is dropped
+    /// once the backup is over: the list often hasn't changed by then, and the
+    /// message would go on describing a backup that has ended.
     func refresh() async {
         _ = await readLatest()
+        if lastRemoval?.outcome == .backupRunning, await backupIsRunning() == false {
+            lastRemoval = nil
+        }
     }
 
     /// Reads the list and applies it if no newer reading started meanwhile. Returns the
@@ -108,15 +118,15 @@ final class LocalSnapshotStore: ObservableObject {
         defer { isRemoving = false }
 
         guard let backingUp = await backupIsRunning() else {
-            lastRemoval = (.notChecked, snapshots?.all.map(\.name) ?? [])
+            lastRemoval = (.notChecked, listedNow)
             return
         }
         guard !backingUp else {
-            lastRemoval = (.backupRunning, snapshots?.all.map(\.name) ?? [])
+            lastRemoval = (.backupRunning, listedNow)
             return
         }
         guard let fresh = await readLatest() else {
-            lastRemoval = (.notChecked, snapshots?.all.map(\.name) ?? [])
+            lastRemoval = (.notChecked, listedNow)
             return
         }
         let targeted = fresh.targets(of: planned)
@@ -129,12 +139,38 @@ final class LocalSnapshotStore: ObservableObject {
         }
 
         let capacityBefore = readCapacity()
-        await deleteTargets(targeted, fresh)
-        let freed = await freedBytes(since: capacityBefore)
+        // One at a time, asking about the backup before each: a delete can take a
+        // while, and a backup that starts partway stops the rest.
+        var asked = 0
+        var backupStarted = false
+        var phaseUnreadable = false
+        for snapshot in targeted {
+            guard let backingUp = await backupIsRunning() else {
+                phaseUnreadable = true
+                break
+            }
+            guard !backingUp else {
+                backupStarted = true
+                break
+            }
+            await deleteTargets([snapshot], fresh)
+            asked += 1
+        }
+        let freed = asked > 0 ? await freedBytes(since: capacityBefore) : nil
 
         let reading = await readLatest()
+        if backupStarted {
+            // Whatever went before the backup started stays gone, and the list
+            // shows it. The row says why the rest are still there.
+            lastRemoval = (.backupRunning, listedNow)
+            return
+        }
+        if phaseUnreadable, asked == 0 {
+            lastRemoval = (.notChecked, listedNow)
+            return
+        }
         let outcome = SnapshotRemovalOutcome.judge(targeted: targeted, after: reading, freedBytes: freed)
-        lastRemoval = (outcome, snapshots?.all.map(\.name) ?? [])
+        lastRemoval = (outcome, listedNow)
     }
 
     /// APFS gives the space back over a few seconds after a snapshot goes, so the

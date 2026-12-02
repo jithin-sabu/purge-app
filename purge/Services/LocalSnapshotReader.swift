@@ -143,6 +143,11 @@ nonisolated enum LocalSnapshotReader {
     /// it a kept snapshot: what goes is `reading.targets(of:)`, and each of those
     /// passes `isDeletable` again. One that fails stays listed, and the follow-up
     /// reading reports it. `run` is what starts `diskutil`; tests pass their own.
+    ///
+    /// `-wait` because the manual says removal "proceeds in the background and might
+    /// not be finished when this command exits" without it, and the follow-up reading
+    /// would then count a snapshot on its way out as one that stayed. On macOS 27.0 a
+    /// small snapshot took 0.56 s with it and 0.54 s without.
     static func delete(
         _ planned: [LocalSnapshot],
         from reading: LocalSnapshots,
@@ -151,7 +156,7 @@ nonisolated enum LocalSnapshotReader {
         }
     ) async {
         for snapshot in reading.targets(of: planned) where isDeletable(snapshot) {
-            await run(diskutil, ["apfs", "deleteSnapshot", startupDataVolume, "-uuid", snapshot.uuid])
+            await run(diskutil, ["apfs", "deleteSnapshot", startupDataVolume, "-uuid", snapshot.uuid, "-wait"])
         }
     }
 
@@ -247,18 +252,31 @@ nonisolated enum LocalSnapshotReader {
     /// could not be read. `getfsstat` into a buffer of its own, since this runs off the
     /// main thread and `getmntinfo` shares one buffer across the process.
     static func mountSources() -> [String]? {
-        let count = getfsstat(nil, 0, MNT_NOWAIT)
-        guard count > 0 else { return nil }
-        // Room for mounts that appear between the two calls.
-        let capacity = Int(count) + 8
-        let entries = UnsafeMutablePointer<statfs>.allocate(capacity: capacity)
-        defer { entries.deallocate() }
-        let filled = getfsstat(entries, Int32(MemoryLayout<statfs>.stride * capacity), MNT_NOWAIT)
-        guard filled > 0 else { return nil }
-        return (0..<Int(filled)).map { index in
-            withUnsafePointer(to: &entries[index].f_mntfromname) {
-                $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+        // The kernel fills at most the room it is given, so a full buffer may have
+        // left mounts out. Ask again with more room, and give up rather than take a
+        // list that could be missing a mounted snapshot.
+        for _ in 0..<4 {
+            let count = getfsstat(nil, 0, MNT_NOWAIT)
+            guard count > 0 else { return nil }
+            // Room for mounts that appear between the two calls.
+            let capacity = Int(count) + 8
+            let entries = UnsafeMutablePointer<statfs>.allocate(capacity: capacity)
+            defer { entries.deallocate() }
+            let filled = Int(getfsstat(entries, Int32(MemoryLayout<statfs>.stride * capacity), MNT_NOWAIT))
+            guard filled > 0 else { return nil }
+            guard mountListIsComplete(filled: filled, capacity: capacity) else { continue }
+            return (0..<filled).map { index in
+                withUnsafePointer(to: &entries[index].f_mntfromname) {
+                    $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+                }
             }
         }
+        return nil
+    }
+
+    /// Whether a mount-table read that filled `filled` of `capacity` slots is known
+    /// to hold every mount. A full buffer is not.
+    static func mountListIsComplete(filled: Int, capacity: Int) -> Bool {
+        filled > 0 && filled < capacity
     }
 }
