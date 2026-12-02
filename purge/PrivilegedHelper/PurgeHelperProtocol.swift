@@ -31,7 +31,9 @@ enum PurgeHelperConstants {
     /// user's Library, and in `/Library/Caches`, `/Library/Preferences` and
     /// `/Library/Logs`, where it takes only a name shaped like a bundle
     /// identifier and refuses Apple's own and hidden entries (#352).
-    static let version = "9"
+    /// v10 refuses the sound libraries Logic Pro and GarageBand share in
+    /// `/Library`, and everything inside them (#476).
+    static let version = "10"
 
     /// The authorization right the helper asks for before it moves anything for a
     /// standard account (#314). An administrator approves it in the macOS dialog.
@@ -131,6 +133,27 @@ enum PurgeHelperConstants {
         "/Library/Logs"
     ]
 
+    /// The sound libraries Logic Pro and GarageBand download into `/Library`
+    /// (#476). Never an uninstall leftover: GarageBand's folder matches the app
+    /// by name, Logic Pro plays the instruments in it, and Logic keeps a record
+    /// of the installed packs that a move from outside would leave wrong. Here
+    /// so the root helper refuses them as the app's gate does.
+    nonisolated static let soundLibraryPaths = [
+        "/Library/Audio/Apple Loops/Apple",
+        "/Library/Application Support/Logic",
+        "/Library/Application Support/GarageBand"
+    ]
+
+    /// Whether `path` is one of `soundLibraryPaths` or anything inside one.
+    /// Compared without case, as the startup disk compares names.
+    nonisolated static func isSoundLibraryPath(_ path: String) -> Bool {
+        let lowered = path.lowercased()
+        return soundLibraryPaths.contains { folder in
+            let folder = folder.lowercased()
+            return lowered == folder || lowered.hasPrefix(folder + "/")
+        }
+    }
+
     /// Identifier prefixes macOS itself uses in the shared system folders,
     /// lowercased: Apple's own, and the printing system's
     /// (`/Library/Preferences/org.cups.printers.plist`).
@@ -219,6 +242,7 @@ enum PurgeHelperConstants {
         let standardized = url.standardizedFileURL
         let resolved = standardized.resolvingSymlinksInPath().standardizedFileURL
         guard standardized.path == resolved.path else { return false }
+        if isSoundLibraryPath(standardized.path) { return false }
 
         let home = homeDirectory.standardizedFileURL
         let parent = standardized.deletingLastPathComponent().path

@@ -219,7 +219,10 @@ struct ScanSpeedTests {
         var reported: [EverythingElseMeasureRoot] = []
         let stream = EverythingElseMeasurer().measureStream(
             access: .full, home: home, steamLibraries: [], otherUserHomes: [],
-            usersFolder: users, readsSystemVolume: false
+            usersFolder: users,
+            // A folder that is not there, so the test never sizes the real `/Library`.
+            systemLibrary: users.appendingPathComponent("no-library", isDirectory: true),
+            readsSystemVolume: false
         )
         for await event in stream {
             switch event {

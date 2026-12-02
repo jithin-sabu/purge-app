@@ -29,21 +29,27 @@ packs are installed. With Logic installed, moving the folder would have left
 that record listing packs that were gone, and Logic would ask to download
 them again the next time a patch needed one.
 
-Logic Pro's own folder, `Logic`, never matched, because the app is named
-`Logic Pro`. Apple Loops sit in `/Library/Audio`, which the uninstaller never
-reads.
+The match compares the whole folder name, ignoring case, with the display
+name of the app being uninstalled. Logic Pro's own folder, `Logic`, did not
+match Logic Pro. It did match any other app whose display name was `Logic`,
+and uninstalling that app listed Logic Pro's instruments, ticked. Apple Loops
+sit in `/Library/Audio`, which the uninstaller never reads.
 
 ### Who was affected
 
 Nobody reported it. It took uninstalling GarageBand in Purge while keeping
-Logic Pro. The folder went to the Trash and could be put back.
+Logic Pro, or uninstalling an app named `Logic`. The folder went to the Trash
+and could be put back.
 
 ### What changed
 
 `AppUninstallScanPolicy.isEligibleForUninstallDeletion` refuses the three
 sound libraries in `SoundLibraryFolders` and everything inside them, compared
-without case. The scan asks the gate before it lists a match, so the folder is
-never offered, and `FileDeleter` asks again before any move. Purge now shows
+without case, because the check is by path, not by name. The scan asks the
+gate before it lists a match, so the folder is never offered, and `FileDeleter`
+asks again before any move. The root helper's own check,
+`PurgeHelperConstants.isAllowedUninstallLocation`, refuses the same paths from
+the same list (helper v10). Purge now shows
 the three folders on the Everything else page instead, with how to remove
 packs in Logic Pro.
 
@@ -51,7 +57,8 @@ packs in Logic Pro.
 
 `PurgeTests/AppUninstallScanPolicyTests.swift`
 (`soundLibrariesAreNeverEligible`) pairs GarageBand with its folder by name and
-checks the gate refuses it. A review of what each `/Library` leftover folder
+checks the gate refuses it. `PurgeTests/PrivilegedHelperPathPolicyTests.swift`
+(`refusesSoundLibraries`) checks the helper and the app refuse every path. A review of what each `/Library` leftover folder
 holds by an app's exact name would have found it when the root was added.
 
 ## 2026-11-20: Shape-matched cache rows followed a link to another folder
