@@ -48,7 +48,12 @@ final class LocalSnapshotStore: ObservableObject {
     @Published private(set) var isRemoving = false
     /// The last removal and the snapshots listed after it, so the row stops showing it
     /// once the list changes.
-    @Published private(set) var lastRemoval: (outcome: SnapshotRemovalOutcome, listed: [String])?
+    @Published private(set) var lastRemoval: (outcome: SnapshotRemovalOutcome, listed: [String])? {
+        didSet { removalRecord += 1 }
+    }
+    /// Counts every change to `lastRemoval`, so code that waits can tell whether the
+    /// record it looked at is still the one there.
+    private var removalRecord = 0
 
     /// Every reading takes a number; only the latest one started may land, so a slow
     /// reading never replaces a newer one.
@@ -87,7 +92,11 @@ final class LocalSnapshotStore: ObservableObject {
     /// message would go on describing a backup that has ended.
     func refresh() async {
         _ = await readLatest()
-        if lastRemoval?.outcome == .backupRunning, await backupIsRunning() == false {
+        guard lastRemoval?.outcome == .backupRunning else { return }
+        // A retry can finish while the phase is being asked. Only the record this
+        // refresh looked at is dropped, never a newer one.
+        let inspected = removalRecord
+        if await backupIsRunning() == false, removalRecord == inspected {
             lastRemoval = nil
         }
     }

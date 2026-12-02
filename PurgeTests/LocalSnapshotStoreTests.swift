@@ -321,6 +321,64 @@ struct LocalSnapshotStoreTests {
         #expect(mac.deleteCalls.isEmpty)
     }
 
+    /// A refresh that is still asking the phase when a retry finishes must not drop
+    /// the retry's outcome: it may only drop the "backing up" record it looked at.
+    @Test func aSlowRefreshNeverDropsANewerOutcome() async {
+        let mac = FakeMac([Self.oldest, Self.older, Self.newest])
+        let hold = Hold()
+        let store = LocalSnapshotStore(
+            read: { mac.read() },
+            backupIsRunning: {
+                // The held call is the refresh's: it answers "no backup" late.
+                guard hold.takeIfArmed() else { return mac.isBackingUp() }
+                while !hold.isReleased { try? await Task.sleep(for: .milliseconds(10)) }
+                return false
+            },
+            delete: { snapshots, _ in mac.delete(snapshots) },
+            readCapacity: { nil }
+        )
+        await store.refresh()
+        let confirmed = mac.planned([Self.oldest, Self.older])
+
+        mac.setBackingUp(true)
+        await store.remove(confirmed)
+        #expect(store.currentRemovalOutcome == .backupRunning)
+
+        hold.arm()
+        let refreshing = Task { await store.refresh() }
+        #expect(await eventually { hold.isTaken })
+
+        mac.setBackingUp(false)
+        await store.remove(confirmed)
+        #expect(store.lastRemoval?.outcome == .removed(count: 2, freedBytes: nil))
+
+        hold.release()
+        await refreshing.value
+        #expect(store.lastRemoval?.outcome == .removed(count: 2, freedBytes: nil))
+        #expect(store.currentRemovalOutcome == .removed(count: 2, freedBytes: nil))
+    }
+
+    /// Holds one call until it is released.
+    private final class Hold: @unchecked Sendable {
+        private let lock = NSLock()
+        private var armed = false
+        private var taken = false
+        private var released = false
+
+        var isTaken: Bool { lock.withLock { taken } }
+        var isReleased: Bool { lock.withLock { released } }
+        func arm() { lock.withLock { armed = true } }
+        func release() { lock.withLock { released = true } }
+        func takeIfArmed() -> Bool {
+            lock.withLock {
+                guard armed else { return false }
+                armed = false
+                taken = true
+                return true
+            }
+        }
+    }
+
     /// The outcome belongs to the list it saw, by identifier. A new snapshot that
     /// takes a removed one's name is a different list.
     @Test func theOutcomeGoesWhenASnapshotIsReplacedUnderTheSameName() async {

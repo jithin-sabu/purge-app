@@ -37,12 +37,18 @@ struct SnapshotDayGroupTests {
         #expect(endings(groups[2]) == ["2026-12-02-080200.local", "2026-12-02-090000.local", "2026-12-02-100100.local"])
     }
 
-    /// An older day gets a short date, not a name.
+    /// An older day gets a short date, not a name. The date is written the way the
+    /// Mac's own language writes it, so the test formats it the same way: Arabic
+    /// writes 30 as ٣٠.
     @Test func anOlderDayIsADate() {
         let day = groups(["2026-11-30-181200.local"])[0].day
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        let november30 = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30))!
+        #expect(day == november30.formatted(style))
         #expect(day != String(localized: "Today"))
         #expect(day != String(localized: "Yesterday"))
-        #expect(day.contains("30"))
     }
 
     /// The reading is in the order APFS made the snapshots. After the clock went
