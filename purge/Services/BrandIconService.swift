@@ -1,6 +1,7 @@
 import AppKit
 import CoreImage
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A list row icon: a monochrome brand glyph, an installed app's icon drawn in
 /// greyscale, or an SF Symbol.
@@ -210,6 +211,119 @@ final class BrandIconService {
         let image = icon.map(Self.greyscale)
         installedAppIconCache[cacheKey] = image
         return image
+    }
+
+    /// For the year recap: the icon, in colour, of the app something Purge
+    /// cleared belongs to. It follows the same trail the rows do, from the
+    /// item's definition or a folder's name to an installed app. Nil when that
+    /// trail ends anywhere but an installed app, and the recap then shows no
+    /// icon at all. The rows' brand glyphs are too small to draw large.
+    ///
+    /// The app is usually named a folder or two above what was cleared, as in
+    /// `Application Support/Claude/Cache`, so every folder of the path is
+    /// tried, nearest first, and then the row's own name.
+    func recapAppIcon(name: String, path: String?) -> NSImage? {
+        let cacheKey = "r|\(name)|\(path ?? "")"
+        if let cached = installedAppIconCache[cacheKey] {
+            return cached
+        }
+        let folders = (path.map { ($0 as NSString).pathComponents } ?? [])
+            .reversed()
+            .filter { !Self.foldersNamingNoApp.contains($0) }
+        // An app macOS knows of but cannot draw gets the system's blank
+        // placeholder: one that was deleted and is still on the books, or a
+        // helper with no icon of its own. A placeholder is worse than no icon,
+        // so it counts as none and the search goes on. Arc's helper is listed
+        // before Dia, and its placeholder used to end the search there.
+        func own(_ image: NSImage?) -> NSImage? {
+            image.flatMap { Self.isPlaceholder($0) ? nil : $0 }
+        }
+        var icon: NSImage?
+        for candidate in folders + [name] where icon == nil {
+            if let key = ExplanationDatabase.definitionKey(forFolderName: candidate) {
+                let bundleIDs = ExplanationDatabase.allBundleIDs(forKey: key)
+                    + BrandIconMapping.iconBundleIDs(forDefinitionKey: key)
+                icon = bundleIDs.lazy.compactMap { own(self.installedAppIcon(bundleID: $0)) }.first
+                    ?? own(BrandIconMapping.applicationName(forDefinitionKey: key).flatMap(installedAppIcon(appName:)))
+            }
+            // A group container is named after its app with the team's ID in
+            // front, as in `6N38VWS5BX.ru.keepcoder.Telegram`.
+            icon = icon ?? own(installedAppIcon(bundleID: candidate))
+                ?? own(Self.withoutTeamID(candidate).flatMap(installedAppIcon(bundleID:)))
+                ?? own(installedAppIcon(appName: candidate))
+        }
+        let flat = icon.map(Self.standardRange)
+        installedAppIconCache[cacheKey] = flat
+        return flat
+    }
+
+    /// The picture macOS shows for an app with no icon of its own, drawn small.
+    private static let placeholderPixels: [UInt8]? = pixels(
+        of: NSWorkspace.shared.icon(for: .applicationBundle), side: placeholderSide
+    )
+    private static let placeholderSide = 32
+
+    /// Whether `icon` is the system's placeholder and not an app's own icon.
+    /// The two are drawn small and compared. A little difference is allowed
+    /// for, since the same picture can come back at another size.
+    static func isPlaceholder(_ icon: NSImage) -> Bool {
+        guard let generic = placeholderPixels, let own = pixels(of: icon, side: placeholderSide),
+              generic.count == own.count else { return false }
+        var difference = 0
+        for index in generic.indices {
+            difference += abs(Int(generic[index]) - Int(own[index]))
+        }
+        return Double(difference) / Double(generic.count) < 3
+    }
+
+    private static func pixels(of icon: NSImage, side: Int) -> [UInt8]? {
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: &bytes, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else { return nil }
+        var rect = CGRect(x: 0, y: 0, width: side, height: side)
+        guard let source = icon.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return bytes
+    }
+
+    /// The icon redrawn as a plain sRGB picture of a fixed size. An app's icon
+    /// can carry wide-colour or extended-range artwork, and drawing one of
+    /// those large makes SwiftUI treat the whole recap as extended-range
+    /// content: rendered to a picture, the page around the icon came out grey.
+    private static func standardRange(_ icon: NSImage) -> NSImage {
+        let side = 256
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else { return icon }
+        var rect = CGRect(x: 0, y: 0, width: side, height: side)
+        guard let source = icon.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { return icon }
+        context.interpolationQuality = .high
+        context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
+        guard let image = context.makeImage() else { return icon }
+        return NSImage(cgImage: image, size: NSSize(width: side / 2, height: side / 2))
+    }
+
+    /// Folders on the way to a cache that say nothing about whose it is.
+    nonisolated static let foldersNamingNoApp: Set<String> = [
+        "/", "~", "Users", "Library", "Caches", "Cache", "Code Cache", "GPUCache", "Application Support",
+        "Containers", "Group Containers", "Data", "Developer", "Logs", "tmp", "private", "var", "folders",
+    ]
+
+    /// `ru.keepcoder.Telegram` from `6N38VWS5BX.ru.keepcoder.Telegram`. Nil
+    /// when the name does not start with a ten-character team ID.
+    private static func withoutTeamID(_ name: String) -> String? {
+        let parts = name.split(separator: ".", maxSplits: 1)
+        guard parts.count == 2, parts[0].count == 10,
+              parts[0].allSatisfy({ $0.isUppercase || $0.isNumber }) else { return nil }
+        return String(parts[1])
     }
 
     private static let greyscaleContext = CIContext()

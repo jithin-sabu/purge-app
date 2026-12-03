@@ -1485,5 +1485,197 @@
 			<string>%lld عنصر</string>
 		</dict>
 	</dict>
+	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>طُرد %#@n@، وعاد في كل مرة. بهذا المعدل سيُضاف اسمه إلى عقد الإيجار.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld مرة</string>
+			<key>one</key>
+			<string>%lld مرة</string>
+			<key>two</key>
+			<string>%lld مرتين</string>
+			<key>few</key>
+			<string>%lld مرات</string>
+			<key>many</key>
+			<string>%lld مرة</string>
+			<key>other</key>
+			<string>%lld مرة</string>
+		</dict>
+	</dict>
+	<key>Cleared %lld times, and back every time.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>نُظّف %#@n@، وعاد في كل مرة.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld مرة</string>
+			<key>one</key>
+			<string>%lld مرة</string>
+			<key>two</key>
+			<string>%lld مرتين</string>
+			<key>few</key>
+			<string>%lld مرات</string>
+			<key>many</key>
+			<string>%lld مرة</string>
+			<key>other</key>
+			<string>%lld مرة</string>
+		</dict>
+	</dict>
+	<key>You also did all %lld cleans by hand. There is a setting for that.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>وقد أجريت كل عمليات التنظيف (%#@n@) يدويًا. يوجد إعداد لذلك.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>two</key>
+			<string>%lld</string>
+			<key>few</key>
+			<string>%lld</string>
+			<key>many</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld apps did not make it **to %@.**</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ **إلى %2$@.**</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld تطبيق لم يصل</string>
+			<key>one</key>
+			<string>%lld تطبيق لم يصل</string>
+			<key>two</key>
+			<string>%lld تطبيقان لم يصلا</string>
+			<key>few</key>
+			<string>%lld تطبيقات لم تصل</string>
+			<key>many</key>
+			<string>%lld تطبيقًا لم يصل</string>
+			<key>other</key>
+			<string>%lld تطبيق لم يصل</string>
+		</dict>
+	</dict>
+	<key>and %lld more.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>و%#@n@ أخرى.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>two</key>
+			<string>%lld</string>
+			<key>few</key>
+			<string>%lld</string>
+			<key>many</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld cleans, start to finish. It grows back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ من البداية إلى النهاية. ستعود.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld عملية تنظيف</string>
+			<key>one</key>
+			<string>%lld عملية تنظيف</string>
+			<key>two</key>
+			<string>%lld عمليتا تنظيف</string>
+			<key>few</key>
+			<string>%lld عمليات تنظيف</string>
+			<key>many</key>
+			<string>%lld عملية تنظيف</string>
+			<key>other</key>
+			<string>%lld عملية تنظيف</string>
+		</dict>
+	</dict>
+	<key>%lld of your cleans happened on a %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ جرت يوم %2$@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld عملية تنظيف</string>
+			<key>one</key>
+			<string>%lld عملية تنظيف</string>
+			<key>two</key>
+			<string>%lld عمليتا تنظيف</string>
+			<key>few</key>
+			<string>%lld عمليات تنظيف</string>
+			<key>many</key>
+			<string>%lld عملية تنظيف</string>
+			<key>other</key>
+			<string>%lld عملية تنظيف</string>
+		</dict>
+	</dict>
+	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>رقمك القياسي %1$#@n@ في يوم واحد، في %2$@. لن نسأل.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld عملية تنظيف</string>
+			<key>one</key>
+			<string>%lld عملية تنظيف</string>
+			<key>two</key>
+			<string>%lld عمليتا تنظيف</string>
+			<key>few</key>
+			<string>%lld عمليات تنظيف</string>
+			<key>many</key>
+			<string>%lld عملية تنظيف</string>
+			<key>other</key>
+			<string>%lld عملية تنظيف</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

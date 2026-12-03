@@ -118,6 +118,16 @@ the first section, and `xxSmall` below, followed by the card's `xxSmall` top ins
 
 Cards use a 0.5pt `borderSubtle` hairline instead of a shadow.
 
+## Year recap
+
+The year recap (`2026.zip`) is the one screen with a look of its own. It is a fixed picture that scales with its width, like a slide, and it looks the same in light and dark mode, so the image a user shares is the same from every Mac.
+
+- **Colours** are `AppColors.Recap`. Each is given once for both appearances. The bands start from the Overview chart colours and add tints, so twelve bands stay apart. `apps`, `largeFiles` and `leftovers` keep the colour their category has in Overview.
+- **Type.** The title, the big figures and the headlines are set in [Geist Pixel](https://github.com/vercel/geist-font) Square, bundled as `purge/Resources/Fonts/GeistPixel-Square.ttf` under the SIL Open Font License (`GeistPixel-OFL.txt`). `AppFonts.registerPixel()` registers it the first time the recap needs it. It has Latin letters only, so Russian, Arabic and Chinese headlines use the interface font. Everything else on the recap is Onest.
+- **Sizes** are `AppStyle.Recap.Metrics` and `CardMetrics`. Every gap and font size is a share of the recap's width, so the numbers live there as tokens and the recap's views hold none.
+- **Headlines** go through `YearRecapHeadline`, which evens out the lines, keeps the punchline (the part between `**` in the string) on one line, and drops a size past four lines. A sub-line's last two words are tied together. Use these for any new line, because the words change with every user.
+- **The shared card** names no app and no file. Keep it that way: the fact screens can name what the user cleared, the picture they post cannot.
+
 ## Warnings on removal sheets
 
 Every removal sheet and popover draws its warnings with the parts in `purge/Views/RemovalNotice.swift` (#508). Each kind of warning has one look and one place, so warnings never stack.

@@ -433,6 +433,35 @@ final class CleanupLedgerStore {
         )
     }
 
+    /// The year's recap, once any History import still running has finished.
+    func yearRecap(_ year: Int) async -> YearRecap {
+        await pendingReconcile?.value
+        let baseline = baseline()
+        return await Self.computeRecap(year: year, directory: directory, baseline: baseline, calendar: calendar)
+    }
+
+    @concurrent
+    nonisolated private static func computeRecap(
+        year: Int,
+        directory: URL,
+        baseline: CleanupLedgerBaseline?,
+        calendar: Calendar
+    ) async -> YearRecap {
+        YearRecap.compute(
+            year: year,
+            sessions: loadYear(year, directory: directory, calendar: calendar),
+            baseline: baseline,
+            calendar: calendar
+        )
+    }
+
+    /// The years with a ledger file, newest first.
+    func recordedYears() -> [Int] {
+        yearFiles()
+            .compactMap { Int($0.deletingPathExtension().lastPathComponent) }
+            .sorted(by: >)
+    }
+
     func fileURL(forYear year: Int) -> URL {
         Self.fileURL(forYear: year, in: directory)
     }

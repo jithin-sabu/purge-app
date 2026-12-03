@@ -194,5 +194,133 @@
 			<string>%lld items</string>
 		</dict>
 	</dict>
+	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Evicted %#@n@, and it moved back in every time. At this point it is on the lease.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld time</string>
+			<key>other</key>
+			<string>%lld times</string>
+		</dict>
+	</dict>
+	<key>Cleared %lld times, and back every time.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Cleared %#@n@, and back every time.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld time</string>
+			<key>other</key>
+			<string>%lld times</string>
+		</dict>
+	</dict>
+	<key>You also did all %lld cleans by hand. There is a setting for that.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>You also did all %#@n@ by hand. There is a setting for that.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld clean</string>
+			<key>other</key>
+			<string>%lld cleans</string>
+		</dict>
+	</dict>
+	<key>%lld apps did not make it **to %@.**</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ did not make it **to %2$@.**</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
+	<key>and %lld more.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>and %#@n@ more.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld cleans, start to finish. It grows back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@, start to finish. It grows back.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld clean</string>
+			<key>other</key>
+			<string>%lld cleans</string>
+		</dict>
+	</dict>
+	<key>%lld of your cleans happened on a %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ of your cleans happened on a %2$@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Your record is %1$#@n@ in one day, on %2$@. We are not asking.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld clean</string>
+			<key>other</key>
+			<string>%lld cleans</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

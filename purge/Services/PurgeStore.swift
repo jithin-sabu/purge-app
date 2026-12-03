@@ -131,6 +131,9 @@ final class PurgeStore: ObservableObject {
         static let lastScanSafeRecoverableBytes = "lastScanSafeRecoverableBytes"
     }
 
+    /// Where the lifetime counter About shows is kept, for the year recap.
+    static let lifetimeMovedBytesKey = StorageKeys.totalMovedToTrashBytes
+
     enum Tab: String, CaseIterable, Identifiable {
         case overview = "Overview"
         case appCaches = "App Caches"
