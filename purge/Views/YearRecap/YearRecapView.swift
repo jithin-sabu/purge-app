@@ -748,6 +748,19 @@ private func recapAfter(_ seconds: Double, _ change: @escaping () -> Void) {
     }
 }
 
+/// Starts an animated change after `seconds`.
+///
+/// Each step of a screen playing in is started this way, on its own turn of
+/// the run loop. Several animations with different delays begun in the same
+/// turn do not keep their own delays: the later steps arrive with the first.
+func recapAnimated(after seconds: Double, _ animation: Animation, _ change: @escaping () -> Void) {
+    guard seconds > 0 else { return withAnimation(animation, change) }
+    Task {
+        try? await Task.sleep(for: .seconds(seconds))
+        withAnimation(animation, change)
+    }
+}
+
 // MARK: - Round buttons
 
 /// The face of the recap's round buttons: close, back, pause and forward. All
@@ -1427,7 +1440,7 @@ private struct YearRecapFactColumn: View, Animatable {
 
     /// Counts the figure up from `start` seconds on, at its own pace, and
     /// brings in the unit when it lands. Answers when the words may begin.
-    private func playFigure(_ text: YearRecapFactText, from start: Double) -> Double {
+    private func playFigure(_ text: YearRecapFactText, from start: Double, turn: Int) -> Double {
         recapAfter(start) { figureShown = 1 }
         guard let whole = Self.wholeFigure(text) else {
             counted = 1
@@ -1438,10 +1451,19 @@ private struct YearRecapFactColumn: View, Animatable {
         // A steady pace, then slowing from about midway. The last few
         // numbers tick over one at a time.
         countTrickles = true
-        withAnimation(.linear(duration: counting).delay(start)) { counted = 1 }
+        step(start, .linear(duration: counting), turn: turn) { counted = 1 }
         let unitAt = start + counting
-        withAnimation(.easeOut(duration: AppStyle.Recap.unitArrives).delay(unitAt)) { unitShown = 1 }
+        step(unitAt, .easeOut(duration: AppStyle.Recap.unitArrives), turn: turn) { unitShown = 1 }
         return unitAt + AppStyle.Recap.unitArrives
+    }
+
+    /// One step of the screen playing in, begun `delay` seconds from now. A
+    /// step is dropped if the cover has opened or closed since it was set.
+    private func step(_ delay: Double, _ animation: Animation, turn: Int, _ change: @escaping () -> Void) {
+        recapAnimated(after: delay, animation) {
+            guard turns == turn else { return }
+            change()
+        }
     }
 
     private func playIn(_ text: YearRecapFactText) {
@@ -1457,8 +1479,9 @@ private struct YearRecapFactColumn: View, Animatable {
         }
         // The old words fade out first, then the new ones begin. A figure
         // counts up before its headline types.
-        let wait = playFigure(text, from: 0)
-        withAnimation(.linear(duration: typing).delay(wait)) { typed = 1 }
+        let turn = turns
+        let wait = playFigure(text, from: 0, turn: turn)
+        step(wait, .linear(duration: typing), turn: turn) { typed = 1 }
 
         // The apps screen goes in steps: the sentence, then the names one by
         // one, then each name struck out, and only then the rest.
@@ -1469,8 +1492,8 @@ private struct YearRecapFactColumn: View, Animatable {
             let striking = names * AppStyle.Recap.nameStruck
             let namesAt = wait + typing + AppStyle.Recap.stepPause
             let strikeAt = namesAt + arriving + AppStyle.Recap.stepPause
-            withAnimation(.linear(duration: arriving).delay(namesAt)) { namesShown = 1 }
-            withAnimation(.linear(duration: striking).delay(strikeAt)) { namesStruck = 1 }
+            step(namesAt, .linear(duration: arriving), turn: turn) { namesShown = 1 }
+            step(strikeAt, .linear(duration: striking), turn: turn) { namesStruck = 1 }
             settleAt = strikeAt + striking + AppStyle.Recap.stepPause / 2
         }
         // The tally counts out a square at a time once the sentence is typed.
@@ -1480,10 +1503,10 @@ private struct YearRecapFactColumn: View, Animatable {
                 Double(offender.times) * AppStyle.Recap.tallySquareArrives
             )
             let tallyAt = wait + typing + AppStyle.Recap.stepPause / 2
-            withAnimation(.linear(duration: counting).delay(tallyAt)) { namesShown = 1 }
+            step(tallyAt, .linear(duration: counting), turn: turn) { namesShown = 1 }
             settleAt = tallyAt + counting + AppStyle.Recap.stepPause / 2
         }
-        withAnimation(.easeInOut(duration: AppStyle.Recap.settleDuration).delay(settleAt)) { settled = 1 }
+        step(settleAt, .easeInOut(duration: AppStyle.Recap.settleDuration), turn: turn) { settled = 1 }
     }
 
     var body: some View {
@@ -1576,11 +1599,13 @@ private struct YearRecapFactColumn: View, Animatable {
         .onAppear { playIn(text) }
         .onChange(of: isCovered) { covered in
             guard countsWhenUncovered else { return }
-            turns += 1
+            // Worked out here and passed on: the state does not read back
+            // its new value until the next update.
+            let turn = turns + 1
+            turns = turn
             if covered {
                 // Back to zero once the cover has closed over it, unless it
                 // has been opened again in the meantime.
-                let turn = turns
                 recapAfter(AppStyle.Recap.unzipDuration) {
                     guard turns == turn else { return }
                     counted = 0
@@ -1592,16 +1617,16 @@ private struct YearRecapFactColumn: View, Animatable {
                 // The count starts as soon as the rows have parted far enough
                 // to show the zero. The words wait for the total.
                 let typeAt = playFigure(
-                    text, from: AppStyle.Recap.unzipDuration * AppStyle.Recap.coverCountStartShare
+                    text, from: AppStyle.Recap.unzipDuration * AppStyle.Recap.coverCountStartShare, turn: turn
                 )
                 let typing = min(
                     AppStyle.Recap.typingLongest,
                     Double(text.plainHeadline.count) * AppStyle.Recap.typingPerCharacter
                 )
-                withAnimation(.linear(duration: typing).delay(typeAt)) { typed = 1 }
-                withAnimation(
-                    .easeInOut(duration: AppStyle.Recap.settleDuration)
-                        .delay(typeAt + typing * AppStyle.Recap.settleAfterTyping)
+                step(typeAt, .linear(duration: typing), turn: turn) { typed = 1 }
+                step(
+                    typeAt + typing * AppStyle.Recap.settleAfterTyping,
+                    .easeInOut(duration: AppStyle.Recap.settleDuration), turn: turn
                 ) { settled = 1 }
             }
         }
@@ -1789,10 +1814,10 @@ private struct YearRecapThanksColumn: View {
             AppStyle.Recap.typingLongest,
             Double(YearRecapCopy.thanksHeadline.count) * AppStyle.Recap.typingPerCharacter
         )
-        withAnimation(.linear(duration: typing).delay(wait)) { typed = 1 }
+        recapAnimated(after: wait, .linear(duration: typing)) { typed = 1 }
         for line in 1...3 {
             let delay = wait + typing + Double(line - 1) * AppStyle.Recap.thanksStepDelay
-            withAnimation(.easeOut(duration: AppStyle.Recap.thanksLineArrives).delay(delay)) {
+            recapAnimated(after: delay, .easeOut(duration: AppStyle.Recap.thanksLineArrives)) {
                 arrived = line
             }
         }
@@ -1972,16 +1997,15 @@ private struct YearRecapPlayedDayGraph: View {
         YearRecapDayGraph(day: day, metrics: metrics, grown: grown, shine: shine)
             .onAppear {
                 guard playsIn else { return }
-                withAnimation(
-                    .easeOut(duration: AppStyle.Recap.dayGraphGrowDuration)
-                        .delay(AppStyle.Recap.pageTurnDuration)
+                recapAnimated(
+                    after: AppStyle.Recap.pageTurnDuration, .easeOut(duration: AppStyle.Recap.dayGraphGrowDuration)
                 ) { grown = 1 }
                 // Then the light, once, at an even pace. It ends past the
                 // last square, where nothing is lit.
                 let crossing = YearRecapDayGraph.shineDuration(squares: day.cleansByWeekday.max() ?? 0)
                 let shineAt = AppStyle.Recap.pageTurnDuration + AppStyle.Recap.dayGraphGrowDuration
                     + AppStyle.Recap.shinePause
-                withAnimation(.linear(duration: crossing).delay(shineAt)) { shine = crossing }
+                recapAnimated(after: shineAt, .linear(duration: crossing)) { shine = crossing }
             }
     }
 }

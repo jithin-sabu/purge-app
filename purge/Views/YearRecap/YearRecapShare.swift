@@ -559,13 +559,13 @@ struct YearRecapShareScreen: View {
         let typing = min(AppStyle.Recap.typingLongest, Double(title.count) * AppStyle.Recap.typingPerCharacter)
         let wait = AppStyle.Recap.wordsLeaveDuration
         let curve = AppStyle.Recap.fillCurve
-        withAnimation(
-            .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: AppStyle.Recap.cardArrives).delay(wait)
+        recapAnimated(
+            after: wait, .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: AppStyle.Recap.cardArrives)
         ) { cardArrived = 1 }
         let typeAt = wait + AppStyle.Recap.cardArrives * AppStyle.Recap.settleAfterTyping
-        withAnimation(.linear(duration: typing).delay(typeAt)) { typed = 1 }
-        withAnimation(
-            .easeInOut(duration: AppStyle.Recap.settleDuration).delay(typeAt + typing * AppStyle.Recap.settleAfterTyping)
+        recapAnimated(after: typeAt, .linear(duration: typing)) { typed = 1 }
+        recapAnimated(
+            after: typeAt + typing * AppStyle.Recap.settleAfterTyping, .easeInOut(duration: AppStyle.Recap.settleDuration)
         ) { settled = 1 }
     }
 
