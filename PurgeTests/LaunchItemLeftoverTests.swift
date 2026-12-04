@@ -336,3 +336,95 @@ struct LaunchItemLeftoverTests {
         #expect(reviewed.map(\.isSelected) == [true, false, false])
     }
 }
+
+/// Stopping an app's startup items before they move (#462), and the note the
+/// completion screen shows afterwards.
+@Suite("Stopping startup items before the move")
+struct StartupItemCleanupTests {
+    private let fm = FileManager.default
+
+    private func makeHome() throws -> URL {
+        let home = fm.temporaryDirectory.appendingPathComponent("startup-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: home.appendingPathComponent("Library/LaunchAgents"), withIntermediateDirectories: true)
+        return home
+    }
+
+    private func writePlist(_ plist: [String: Any], to url: URL) throws -> URL {
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url)
+        return url
+    }
+
+    @Test("Only a labelled plist in the user's own launchd folders is a job Purge stops")
+    func userDomainJobsOnly() throws {
+        let home = try makeHome()
+        defer { try? fm.removeItem(at: home) }
+        let agents = home.appendingPathComponent("Library/LaunchAgents")
+        let agent = try writePlist(["Label": "com.vendor.agent", "Program": "/usr/bin/true"],
+                                   to: agents.appendingPathComponent("com.vendor.agent.plist"))
+        let unlabelled = try writePlist(["Program": "/usr/bin/true"], to: agents.appendingPathComponent("com.vendor.none.plist"))
+        let elsewhere = try writePlist(["Label": "com.vendor.elsewhere", "Program": "/usr/bin/true"],
+                                       to: home.appendingPathComponent("Library/Preferences/com.vendor.elsewhere.plist"))
+        let daemon = URL(fileURLWithPath: "/Library/LaunchDaemons/com.vendor.daemon.plist")
+
+        let jobs = StartupItemCleanup.userDomainJobs(among: [agent, unlabelled, elsewhere, daemon], home: home)
+        #expect(jobs == [LaunchAgentJob(label: "com.vendor.agent", plist: agent.standardizedFileURL)])
+        #expect(StartupItemCleanup.userDomainRoots(home: home).contains("/Library/LaunchAgents"))
+        #expect(!StartupItemCleanup.userDomainRoots(home: home).contains("/Library/LaunchDaemons"))
+    }
+
+    @Test("Only the jobs launchd stopped are kept to start again")
+    func stopKeepsStoppedJobs() {
+        let jobs = ["a", "b", "c"].map { LaunchAgentJob(label: $0, plist: URL(fileURLWithPath: "/tmp/\($0).plist")) }
+        let stopped = StartupItemCleanup.stop(jobs) { label in
+            switch label {
+            case "a": return .stopped
+            case "b": return .notLoaded
+            default: return .failed("no")
+            }
+        }
+        #expect(stopped.map(\.label) == ["a"])
+    }
+
+    @Test("A stopped job starts again only when its plist did not move")
+    func restartsOnlyUnmovedJobs() throws {
+        let home = try makeHome()
+        defer { try? fm.removeItem(at: home) }
+        let stayed = try writePlist(["Label": "stayed"], to: home.appendingPathComponent("Library/LaunchAgents/stayed.plist"))
+        let moved = home.appendingPathComponent("Library/LaunchAgents/moved.plist")
+        let refused = try writePlist(["Label": "refused"], to: home.appendingPathComponent("Library/LaunchAgents/refused.plist"))
+
+        final class Started: @unchecked Sendable {
+            private let lock = NSLock()
+            private var names: [String] = []
+            func append(_ name: String) { lock.lock(); names.append(name); lock.unlock() }
+            var all: [String] { lock.lock(); defer { lock.unlock() }; return names }
+        }
+        let started = Started()
+        let notStarted = StartupItemCleanup.restartUnmoved(
+            [
+                LaunchAgentJob(label: "stayed", plist: stayed),
+                LaunchAgentJob(label: "moved", plist: moved),
+                LaunchAgentJob(label: "refused", plist: refused)
+            ],
+            starter: { plist in
+                started.append(plist.lastPathComponent)
+                return plist.lastPathComponent != "refused.plist"
+            }
+        )
+        #expect(started.all == ["stayed.plist", "refused.plist"])
+        #expect(notStarted == ["refused"])
+    }
+
+    @Test("The note shows after a startup item or helper tool moved, and not otherwise")
+    func noteOnlyForStartupItems() {
+        let home = URL(fileURLWithPath: "/Users/example", isDirectory: true)
+        #expect(StartupItemCleanup.includesStartupItems(["/Users/example/Library/LaunchAgents/com.v.plist"], home: home))
+        #expect(StartupItemCleanup.includesStartupItems(["/Library/LaunchDaemons/com.v.plist"], home: home))
+        #expect(StartupItemCleanup.includesStartupItems(["/Library/PrivilegedHelperTools/com.v.helper"], home: home))
+        #expect(!StartupItemCleanup.includesStartupItems(
+            ["/Users/example/Library/Caches/com.v", "/Applications/V.app"], home: home
+        ))
+        #expect(!StartupItemCleanup.restartNote.isEmpty)
+    }
+}
