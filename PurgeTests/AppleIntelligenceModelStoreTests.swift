@@ -412,6 +412,7 @@ struct AppleIntelligenceModelStoreTests {
             services.aliasTable = { [aliasTable] in aliasTable }
             services.subscriptions = { [appleSubscriptions] in appleSubscriptions }
             services.osBuild = { [osBuild] in osBuild }
+            services.recordKeys = { ["assetID", "downloadedFilesystemBytes", "isOnFilesystem"] }
             services.runWorker = { [self] op, input, _ in
                 switch op {
                 case "asset-type":

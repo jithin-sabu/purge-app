@@ -106,6 +106,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
             AppleIntelligenceSubscriptionDatabase.read()
         }
         var osBuild: () -> String? = { AppleIntelligenceRecoveryPlanner.currentBuild() }
+        var recordKeys: @Sendable () -> [String] = { AppleIntelligenceModelReader.descriptorKeys() }
+        var osVersion: () -> OperatingSystemVersion = { ProcessInfo.processInfo.operatingSystemVersion }
 
         init() {}
     }
@@ -924,6 +926,41 @@ final class AppleIntelligenceModelStore: ObservableObject {
         } else {
             defaults.removeObject(forKey: recoverySnapshotsKey)
         }
+    }
+
+    // MARK: Report
+
+    /// The fingerprint of this Mac's setup, for the row's Save Report button
+    /// (#387). Reads only: the worker's `fingerprint` sends nothing.
+    func makeReport() async -> AppleIntelligenceFingerprint {
+        let setup = await readSetup()
+        let current = await readLatest()
+        let readKeys = services.recordKeys
+        let recordKeys = await Task.detached(priority: .utility) { readKeys() }.value
+        let names = AppleIntelligenceCatalog.sets.map(\.name)
+        let worker = await services.runWorker("fingerprint", [
+            "assetSets": names,
+            "aliases": AppleIntelligenceFingerprint.aliasesToCheck(setup.table),
+        ], 120)
+        let table = setup.table?.restricted(to: names)
+        let feeding = setup.subscriptions.filter { subscription in
+            names.contains { set in
+                !subscription.models(for: set, table: table ?? AppleIntelligenceAliasTable()).isEmpty
+                    || subscription.assetSetUsages[set] != nil
+            }
+        }
+        var onDisk: [String: [String]] = [:]
+        for item in current.sets where !item.specifiers.isEmpty { onDisk[item.set.name] = item.specifiers }
+        return AppleIntelligenceFingerprint(
+            format: AppleIntelligenceFingerprint.currentFormat,
+            macOS: AppleIntelligenceFingerprint.versionString(services.osVersion()),
+            build: services.osBuild() ?? "unknown",
+            purgeVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
+            aliases: AppleIntelligenceFingerprint.Aliases(table ?? AppleIntelligenceAliasTable(), sets: names),
+            subscriptions: feeding,
+            modelsOnDisk: onDisk,
+            recordKeys: recordKeys,
+            worker: AppleIntelligenceFingerprint.worker(from: worker))
     }
 
     // MARK: Removed sets

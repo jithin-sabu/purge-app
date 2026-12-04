@@ -1503,6 +1503,9 @@
 "MB" = "MB";
 "KB" = "KB";
 "Details" = "Ayrıntılar";
+"If Remove or Download Again doesn't work, attach a report to your bug report." = "Kaldır veya Yeniden İndir çalışmazsa hata bildiriminize bir rapor ekleyin.";
+"Save Report..." = "Raporu Kaydet...";
+"Save a file that describes this Mac's Apple Intelligence setup" = "Bu Mac'teki Apple Intelligence kurulumunu anlatan bir dosya kaydet";
 "Show what to try and everything macOS answered" = "Denenebilecekleri ve macOS'in verdiği tüm yanıtı göster";
 "What you can try" = "Deneyebilecekleriniz";
 "Restart your Mac, then click Remove again." = "Mac'inizi yeniden başlatın, sonra Kaldır'ı tekrar tıklayın.";

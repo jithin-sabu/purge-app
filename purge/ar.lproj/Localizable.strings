@@ -388,6 +388,9 @@
 "Deletes its apps and data." = "يحذف تطبيقاته وبياناته.";
 "Dependencies" = "التبعيات";
 "Details" = "التفاصيل";
+"If Remove or Download Again doesn't work, attach a report to your bug report." = "إذا لم يعمل «إزالة» أو «التنزيل مجددًا»، فأرفق تقريرًا ببلاغ الخطأ.";
+"Save Report..." = "حفظ التقرير...";
+"Save a file that describes this Mac's Apple Intelligence setup" = "حفظ ملف يصف إعداد Apple Intelligence على هذا الـMac";
 "Dev Tools" = "أدوات المطوّرين";
 "Dev Tools not scanned yet" = "لم يتم فحص أدوات المطوّرين بعد";
 "Dev tool artifacts" = "مخلفات أدوات المطوّرين";
