@@ -1721,7 +1721,7 @@
 "%lld of your cleans happened on a %@." = "Temizliklerinizin %1$lld tanesi %2$@ gününe denk geldi.";
 "Your record is %lld cleans in one day, on %@. We are not asking." = "Rekorunuz bir günde %1$lld temizlik, %2$@.";
 "of junk, cleared with Purge in %@." = "çöp, %@ yılında Purge ile temizlendi.";
-"Cleared %@ of junk off my Mac this year with Purge." = "Bu yıl Purge ile Mac'imden %@ çöp temizledim.";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "%2$@ yılında Purge ile Mac'imden %1$@ çöp temizledim.";
 "Share your year." = "Yılınızı paylaşın.";
 "The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "Bu desen sizin; yılınızdan çizildi. Her şerit temizlediğiniz bir şey; şerit ne kadar genişse o kadar çok yer açılmış. Bu Mac'te oluşturuldu. Hiçbir şey yüklenmedi.";
 "Copy image" = "Görüntüyü kopyala";
@@ -1745,3 +1745,5 @@
 
 /* 2026.zip: one row for every app's updater files */
 "App updates" = "Uygulama güncellemeleri";
+
+"The picture could not be made." = "Görsel oluşturulamadı.";

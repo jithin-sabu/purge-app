@@ -862,7 +862,10 @@ private struct YearRecapSwipe: NSViewRepresentable {
                 }
                 // Sideways only: a mostly vertical scroll is not a page turn.
                 guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return event }
-                self.swiped += event.scrollingDeltaX
+                // The sign follows the scroll-direction setting. Counted the
+                // way the fingers moved, the same swipe turns the same way
+                // whichever the user has chosen.
+                self.swiped += event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
                 if !self.swipeSpent, abs(self.swiped) >= AppStyle.Recap.swipeDistance {
                     self.swipeSpent = true
                     self.onSwipe?(self.swiped < 0 ? 1 : -1)

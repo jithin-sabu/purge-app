@@ -1680,7 +1680,7 @@
 "%lld of your cleans happened on a %@." = "%1$lld очисток пришлось на этот день недели: %2$@.";
 "Your record is %lld cleans in one day, on %@. We are not asking." = "Рекорд за один день: %1$lld, %2$@.";
 "of junk, cleared with Purge in %@." = "мусора очищено с Purge в %@ году.";
-"Cleared %@ of junk off my Mac this year with Purge." = "За этот год я очистил свой Mac от %@ мусора с помощью Purge.";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "В %2$@ году я очистил свой Mac от %1$@ мусора с помощью Purge.";
 "Share your year." = "Поделитесь своим годом.";
 "The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "Этот узор ваш, он нарисован по вашему году. Каждая полоса — то, что вы очистили, и чем она шире, тем больше было удалено. Создано на этом Mac. Ничего не отправлено.";
 "Copy image" = "Скопировать изображение";
@@ -1704,3 +1704,5 @@
 
 /* 2026.zip: one row for every app's updater files */
 "App updates" = "Обновления приложений";
+
+"The picture could not be made." = "Не удалось создать изображение.";

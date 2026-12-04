@@ -1721,7 +1721,7 @@
 "%lld of your cleans happened on a %@." = "有 %1$lld 次清理发生在%2$@。";
 "Your record is %lld cleans in one day, on %@. We are not asking." = "你的纪录是一天清理 %1$lld 次，在 %2$@。";
 "of junk, cleared with Purge in %@." = "的垃圾，%@ 年由 Purge 清理。";
-"Cleared %@ of junk off my Mac this year with Purge." = "今年用 Purge 从我的 Mac 上清掉了 %@ 垃圾。";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "%2$@ 年用 Purge 从我的 Mac 上清掉了 %1$@ 垃圾。";
 "Share your year." = "分享你的这一年。";
 "The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "这个图案属于你，由你这一年的数据画成。每条色带代表你清理过的一样东西，色带越宽，清掉的越多。在这台 Mac 上生成，没有上传任何内容。";
 "Copy image" = "复制图片";
@@ -1745,3 +1745,5 @@
 
 /* 2026.zip: one row for every app's updater files */
 "App updates" = "应用更新";
+
+"The picture could not be made." = "无法生成图片。";

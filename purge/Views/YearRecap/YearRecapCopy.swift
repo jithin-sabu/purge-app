@@ -227,7 +227,8 @@ enum YearRecapCopy {
     /// The line X's compose page opens with. It never spells out the recap's
     /// file name: X turns "2026.zip" into a link to a website of that name.
     static func postText(_ recap: YearRecap) -> String {
-        String(localized: "Cleared \(size(recap.headlineBytes)) of junk off my Mac this year with Purge.")
+        // The year by number: the recap can be posted the January after.
+        String(localized: "Cleared \(size(recap.headlineBytes)) of junk off my Mac in \(String(recap.year)) with Purge.")
     }
 
     // MARK: Reading

@@ -550,12 +550,12 @@ struct YearRecapTests {
 
     @Test
     func thePostCarriesItsTextAndPurgesWebsite() throws {
-        let url = try #require(YearRecapShareImage.postURL(text: "Cleared 725 GB of junk off my Mac this year with Purge."))
+        let url = try #require(YearRecapShareImage.postURL(text: "Cleared 725 GB of junk off my Mac in 2026 with Purge."))
         let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(url.host == "x.com")
         // The website is in the text, two empty lines below the sentence.
         #expect(items.first { $0.name == "text" }?.value
-            == "Cleared 725 GB of junk off my Mac this year with Purge.\n\n\nhttps://purgemac.com")
+            == "Cleared 725 GB of junk off my Mac in 2026 with Purge.\n\n\nhttps://purgemac.com")
         #expect(items.count == 1)
     }
 
@@ -632,6 +632,79 @@ struct YearRecapTests {
         #expect(recap.biggestItem?.name.contains("holiday") != true)
         // Its bytes still count.
         #expect(recap.bands.first { $0.kind == .otherCaches }?.bytes == Int64(12 * 30) * Self.gigabyte)
+    }
+
+    @Test
+    func aNameTheUserChoseIsNeverShown() {
+        let big = 40 * Self.gigabyte
+        let own: [CleanupLedgerItem] = [
+            // Rows Purge names after the user's folder or branch.
+            Self.item("Finished Worktree secret-acquisition", big, path: "~/code/acme-worktrees/secret-acquisition"),
+            Self.item("Git's entry for secret-acquisition", big, path: "~/code/acme/.git/worktrees/secret-acquisition"),
+            Self.item("已完成的工作树 secret-acquisition", big, path: "~/code/acme-worktrees/secret-acquisition"),
+            // The user's own files, in folders that share a name with an app.
+            Self.item("Recording.wav", big, path: "~/Music/Recording.wav"),
+            Self.item("demo.mov", big, path: "~/Code/demo.mov"),
+            Self.item("film.mp4", big, path: "~/Movies/Telegram/film.mp4"),
+            // And in the Library, where only an app's own folder is Purge's to name.
+            Self.item("Private-Invoice.pdf", big, path: "~/Library/Receipts/Private-Invoice.pdf"),
+            Self.item("secret.db", big, path: "~/Library/Application Support/Lasso/secret.db"),
+            // A row that carries a folder of the user's in its name.
+            Self.item("Build output of acme-payroll", big, path: "~/work/acme-payroll/out"),
+        ]
+        let sessions = (0..<12).map { index in
+            Self.session(Self.date(1 + index % 9, 1 + index), own + [
+                Self.item("Xcode Build Files in Acme Payroll", Self.gigabyte, path: "~/code/wt/payroll/DerivedData"),
+                Self.item("Lasso", Self.gigabyte, path: "~/Library/Caches/Lasso"),
+                Self.item("node_modules", Self.gigabyte, path: "~/projects/docker/node_modules"),
+                // A tool's own folder name, inside its hidden folder, is not the user's.
+                Self.item("uv Python cpython-3.12-macos", Self.gigabyte, path: "~/.local/share/uv/python/cpython-3.12-macos"),
+            ])
+        }
+        let recap = YearRecap.compute(year: 2026, sessions: sessions, calendar: Self.utc)
+        // The project's name is left out of the build files row, and a folder
+        // called "docker" does not make its contents Docker's.
+        #expect(Set(recap.named.map(\.name)) == ["Xcode Build Files", "Lasso", "node_modules", "uv Python cpython-3.12-macos"])
+        let shown = recap.named.map(\.name) + recap.bands.map(\.name)
+            + [recap.freeloader?.name, recap.situationship?.name, recap.biggestItem?.name].compactMap { $0 }
+        for word in ["secret", "acme", "Acme", "Recording", "demo", "film", "Invoice", "payroll"] {
+            #expect(!shown.contains { $0.contains(word) }, "\(word)")
+        }
+        // All of it still counts, with the four small named rows beside it.
+        #expect(recap.bands.first { $0.kind == .otherCaches }?.bytes == Int64(12 * own.count) * big + 48 * Self.gigabyte)
+    }
+
+    @Test
+    func theLifetimeFigureLeadsOnlyWhileTheFirstYearLasts() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("YearRecapTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let lines = try Self.lightYear().map { String(decoding: try encoder.encode($0), as: UTF8.self) }
+        try lines.joined(separator: "\n").appending("\n")
+            .write(to: directory.appendingPathComponent("2026.jsonl"), atomically: true, encoding: .utf8)
+        let throwaway = ThrowawayDefaults()
+        defer { throwaway.remove() }
+        let ledger = CleanupLedgerStore(directory: directory, calendar: Self.utc)
+        let lifetime = 900 * Self.gigabyte
+        func total(on date: Date) async -> Int64? {
+            let store = YearRecapStore(
+                ledger: ledger, lifetimeBytes: { lifetime }, defaults: throwaway.defaults, isEnabled: true, now: { date }
+            )
+            await store.refresh()
+            return store.recaps[2026]?.headlineBytes
+        }
+        let own = YearRecap.compute(year: 2026, sessions: Self.lightYear(), calendar: Self.utc).headlineBytes
+        #expect(await total(on: Self.date(12, 2)) == lifetime)
+        // In 2027 the counter holds 2027's cleans too, so the year's own record is its total.
+        let nextYear = try #require(Self.utc.date(from: DateComponents(year: 2027, month: 6, day: 15, hour: 12)))
+        #expect(await total(on: nextYear) == own)
+        // Only the year with cleans in it has a recap, though its neighbours were looked at.
+        let store = YearRecapStore(ledger: ledger, lifetimeBytes: { 0 }, defaults: throwaway.defaults, isEnabled: true)
+        await store.refresh()
+        #expect(store.allRecaps.map(\.year) == [2026])
     }
 
     @Test

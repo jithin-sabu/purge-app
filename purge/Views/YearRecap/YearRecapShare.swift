@@ -764,13 +764,23 @@ struct YearRecapShareScreen: View {
     }
 
     private func save() {
-        guard let image = YearRecapShareImage.render(recap, kind: kind), let data = YearRecapShareImage.pngData(image) else { return }
+        guard let image = YearRecapShareImage.render(recap, kind: kind), let data = YearRecapShareImage.pngData(image) else {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "The picture could not be made.")
+            alert.runModal()
+            return
+        }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = "\(YearRecapCopy.title(year: recap.year)).png"
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? data.write(to: url, options: .atomic)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            // A folder that can't be written to, or a full disk.
+            NSAlert(error: error).runModal()
+        }
     }
 
     private func post() {

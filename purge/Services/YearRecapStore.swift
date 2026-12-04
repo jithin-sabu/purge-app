@@ -28,6 +28,11 @@ final class YearRecapStore: ObservableObject {
     private let defaults: UserDefaults
     private let isEnabled: Bool
     private var isRefreshing = false
+    /// A refresh was asked for while one was running. The one running may
+    /// have read a ledger that has since been cleared, so it does not publish
+    /// what it found, and reads again.
+    private var refreshAgain = false
+    private let now: () -> Date
 
     /// - Parameter isEnabled: `nil` reads the ledger unless Purge is hosting the
     ///   tests, which share the real user's files.
@@ -38,8 +43,10 @@ final class YearRecapStore: ObservableObject {
             Int64(UserDefaults.standard.integer(forKey: PurgeStore.lifetimeMovedBytesKey))
         },
         defaults: UserDefaults = .standard,
-        isEnabled: Bool? = nil
+        isEnabled: Bool? = nil,
+        now: @escaping () -> Date = Date.init
     ) {
+        self.now = now
         self.ledger = ledger
         self.lifetimeBytes = lifetimeBytes
         self.defaults = defaults
@@ -49,23 +56,38 @@ final class YearRecapStore: ObservableObject {
 
     /// Reads every recorded year again. Cheap: a year is one small file.
     func refresh() async {
-        guard isEnabled, !isRefreshing else { return }
+        guard isEnabled else { return }
+        guard !isRefreshing else {
+            refreshAgain = true
+            return
+        }
         isRefreshing = true
         defer { isRefreshing = false }
-        var found: [Int: YearRecap] = [:]
-        for year in ledger.recordedYears() {
-            var recap = await ledger.yearRecap(year)
-            let lifetime = lifetimeBytes()
-            if year == YearRecap.firstYear(), lifetime > 0 {
-                recap = recap.leading(with: lifetime)
+        repeat {
+            refreshAgain = false
+            var found: [Int: YearRecap] = [:]
+            for year in await ledger.recapYears() {
+                var recap = await ledger.yearRecap(year)
+                let lifetime = lifetimeBytes()
+                // The lifetime counter is the first year's total only while
+                // that year lasts. After it, the counter goes on growing with
+                // every clean, and the year's own record is its total.
+                if year == YearRecap.firstYear(), lifetime > 0, Self.year(of: now()) == year {
+                    recap = recap.leading(with: lifetime)
+                }
+                if recap.isEligible {
+                    found[year] = recap
+                }
             }
-            if recap.isEligible {
-                found[year] = recap
+            if refreshAgain { continue }
+            if found != recaps {
+                recaps = found
             }
-        }
-        if found != recaps {
-            recaps = found
-        }
+        } while refreshAgain
+    }
+
+    private static func year(of date: Date) -> Int {
+        CleanupLedgerCalendar.gregorian(from: .current).component(.year, from: date)
     }
 
     /// The recap the sidebar offers on `date`, if there is one.

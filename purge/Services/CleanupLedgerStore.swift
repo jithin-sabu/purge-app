@@ -462,6 +462,16 @@ final class CleanupLedgerStore {
             .sorted(by: >)
     }
 
+    /// The years that could have a recap, newest first, once any History
+    /// import still running has written its files. A clean is filed under
+    /// the year it had on the day, which a change of time zone can leave one
+    /// off, so the years on either side of each file are offered as well. A
+    /// year with nothing in it makes no recap.
+    func recapYears() async -> [Int] {
+        await pendingReconcile?.value
+        return Set(recordedYears().flatMap { [$0 - 1, $0, $0 + 1] }).sorted(by: >)
+    }
+
     func fileURL(forYear year: Int) -> URL {
         Self.fileURL(forYear: year, in: directory)
     }

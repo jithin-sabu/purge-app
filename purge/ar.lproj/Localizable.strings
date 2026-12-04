@@ -1655,7 +1655,7 @@
 "%lld of your cleans happened on a %@." = "%1$lld عملية تنظيف جرت يوم %2$@.";
 "Your record is %lld cleans in one day, on %@. We are not asking." = "رقمك القياسي في يوم واحد: %1$lld، بتاريخ %2$@.";
 "of junk, cleared with Purge in %@." = "من الملفات غير المرغوبة، نُظّفت باستخدام Purge في %@.";
-"Cleared %@ of junk off my Mac this year with Purge." = "أزلت هذا العام %@ من الملفات غير المرغوبة من Mac الخاص بي باستخدام Purge.";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "أزلت في %2$@ ما مقداره %1$@ من الملفات غير المرغوبة من Mac الخاص بي باستخدام Purge.";
 "Share your year." = "شارك سنتك.";
 "The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "هذا النمط لك، مرسوم من سنتك. كل شريط هو شيء نظّفته، وكلما كان الشريط أعرض كان ما أُزيل أكثر. أُنشئ على هذا الـ Mac. لم يُرفع أي شيء.";
 "Copy image" = "نسخ الصورة";
@@ -1679,3 +1679,5 @@
 
 /* 2026.zip: one row for every app's updater files */
 "App updates" = "تحديثات التطبيقات";
+
+"The picture could not be made." = "تعذّر إنشاء الصورة.";

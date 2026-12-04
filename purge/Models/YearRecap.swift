@@ -405,7 +405,15 @@ nonisolated enum YearRecapGrouping {
 
     private static let updaterSuffix = ".shipit"
     private static let updaterLabel = "shipit"
-    private static let libraryFolder = "/Library/"
+    private static let libraryFolder = "Library"
+    /// The folders of a Library that hold one folder for each app. Something
+    /// directly inside one of these belongs to an app, whatever it is called.
+    private static let appFolders: Set<String> = [
+        "Caches", "Application Support", "Containers", "Group Containers", "Logs", "Preferences",
+        "Saved Application State", "WebKit", "HTTPStorages", "Cookies",
+    ]
+    /// The shortest folder name worth looking for inside a row's name.
+    private static let shortestFolderName = 4
 
     /// A row's name in the language Purge is in today.
     ///
@@ -414,7 +422,9 @@ nonisolated enum YearRecapGrouping {
     /// would otherwise meet "应用日志" in an English recap, and the same thing
     /// would be two rows.
     static func nameToday(_ label: String, bundle: Bundle = .main) -> String {
-        let english = englishByTranslation[label] ?? label
+        // "Xcode Build Files in Acme" names the user's project. The recap
+        // says what it is and leaves the project out.
+        let english = carries(label, .buildFiles) ? buildFilesName : (englishByTranslation[label] ?? label)
         for table in translatedTables {
             let name = bundle.localizedString(forKey: english, value: english, table: table)
             if name != english { return name }
@@ -424,46 +434,104 @@ nonisolated enum YearRecapGrouping {
 
     /// The tables a row's name can come from, the definitions first.
     private static let translatedTables = ["Explanations", "Localizable"]
+    private static let buildFilesName = "Xcode Build Files"
 
-    /// Every translation Purge ships, back to its English.
-    private static let englishByTranslation: [String: String] = {
+    /// Row names Purge builds round a folder of the user's.
+    private enum UserNamed: String, CaseIterable {
+        case worktree = "Finished Worktree %@"
+        case gitEntry = "Git's entry for %@"
+        case buildFiles = "Xcode Build Files in %@"
+    }
+
+    private struct Translations {
+        /// Every translation Purge ships, back to its English.
         var english: [String: String] = [:]
+        /// What stands before and after the folder's name, in each language.
+        var userNamed: [UserNamed: [(before: String, after: String)]] = [:]
+    }
+
+    private static let translations: Translations = {
+        var found = Translations()
+        func note(_ kind: UserNamed, _ format: String) {
+            let parts = format.components(separatedBy: "%@")
+            guard parts.count == 2 else { return }
+            found.userNamed[kind, default: []].append((parts[0], parts[1]))
+        }
+        for kind in UserNamed.allCases { note(kind, kind.rawValue) }
         for localization in Bundle.main.localizations {
             for table in translatedTables {
                 guard let path = Bundle.main.path(
                     forResource: table, ofType: "strings", inDirectory: nil, forLocalization: localization
                 ), let strings = NSDictionary(contentsOfFile: path) as? [String: String] else { continue }
-                for (key, value) in strings where value != key && english[value] == nil {
-                    english[value] = key
+                for (key, value) in strings where value != key {
+                    if let kind = UserNamed(rawValue: key) {
+                        note(kind, value)
+                    } else if found.english[value] == nil {
+                        found.english[value] = key
+                    }
                 }
             }
         }
-        return english
+        return found
     }()
 
+    private static var englishByTranslation: [String: String] { translations.english }
+
+    private static func carries(_ label: String, _ kind: UserNamed) -> Bool {
+        (translations.userNamed[kind] ?? []).contains { format in
+            label.count > format.before.count + format.after.count
+                && label.hasPrefix(format.before) && label.hasSuffix(format.after)
+        }
+    }
+
     static func row(label: String, path: String) -> Row {
-        let folders = (path as NSString).pathComponents.reversed()
-            .filter { !BrandIconService.foldersNamingNoApp.contains($0) }
-        let last = (path as NSString).lastPathComponent
+        let components = (path as NSString).pathComponents
+        let last = components.last ?? ""
         if label.lowercased() == updaterLabel || last.lowercased().hasSuffix(updaterSuffix) {
             return .updates
         }
-        var known = false
-        for candidate in folders + [label] {
+        // Rows named after the user's own folder or branch.
+        if carries(label, .worktree) || carries(label, .gitEntry) {
+            return .unnamed
+        }
+        let library = components.firstIndex(of: libraryFolder)
+        let inLibrary = library.map { Array(components[($0 + 1)...]) } ?? []
+        // A row named after the very file or folder it removed is the user's
+        // own: a film cleaned from the main list is recorded like this. Two
+        // things make such a name Purge's to show: Purge has a definition for
+        // it, or it is an app's own folder in the Library.
+        let ownedByAnApp = inLibrary.count == 2 && appFolders.contains(inLibrary[0])
+        if label == last, ExplanationDatabase.definitionKey(forFolderName: label) == nil, !ownedByAnApp {
+            return .unnamed
+        }
+        // Outside the Library every folder on the way is one the user named.
+        // A row whose name has one of them in it is naming the user's folder.
+        // A hidden folder is a tool's own, and so is what it keeps inside: a
+        // row such as "uv Python cpython-3.12" names the tool's folder.
+        if library == nil {
+            let words = Set(label.split(separator: " ").map(String.init))
+            let chosen = components.prefix { !$0.hasPrefix(".") }
+            let namesAFolder = chosen.contains { folder in
+                folder.count >= shortestFolderName
+                    && ExplanationDatabase.definitionKey(forFolderName: folder) == nil
+                    && (words.contains(folder) || (folder.contains(" ") && label.contains(folder)))
+            }
+            if namesAFolder {
+                return .unnamed
+            }
+        }
+        // The app is looked for in the row's name, in what was removed, and
+        // in the Library folders above it. A folder of the user's that
+        // happens to be called "Code" or "docker" says nothing about an app.
+        let folders = inLibrary.dropLast().reversed().filter { !BrandIconService.foldersNamingNoApp.contains($0) }
+        for candidate in [last] + folders + [label] {
             guard let key = ExplanationDatabase.definitionKey(forFolderName: candidate) else { continue }
-            known = true
             if case .updater? = ExplanationDatabase.kind(forKey: key) {
                 return .updates
             }
             if let brand = BrandIconMapping.appBrand(forDefinitionKey: key) {
                 return .app(brand)
             }
-        }
-        // A row named after the very file or folder it removed, outside the
-        // Library and with no definition in Purge, is the user's own: a film
-        // cleaned from the main list is recorded like this.
-        if !known, label == last, !path.contains(libraryFolder) {
-            return .unnamed
         }
         return .own(label)
     }
