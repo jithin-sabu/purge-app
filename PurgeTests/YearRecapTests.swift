@@ -646,6 +646,8 @@ struct YearRecapTests {
             Self.item("Recording.wav", big, path: "~/Music/Recording.wav"),
             Self.item("demo.mov", big, path: "~/Code/demo.mov"),
             Self.item("film.mp4", big, path: "~/Movies/Telegram/film.mp4"),
+            // A file of the user's whose own name is an app's.
+            Self.item("Telegram", big, path: "~/Movies/Telegram"),
             // And in the Library, where only an app's own folder is Purge's to name.
             Self.item("Private-Invoice.pdf", big, path: "~/Library/Receipts/Private-Invoice.pdf"),
             Self.item("secret.db", big, path: "~/Library/Application Support/Lasso/secret.db"),
@@ -667,7 +669,7 @@ struct YearRecapTests {
         #expect(Set(recap.named.map(\.name)) == ["Xcode Build Files", "Lasso", "node_modules", "uv Python cpython-3.12-macos"])
         let shown = recap.named.map(\.name) + recap.bands.map(\.name)
             + [recap.freeloader?.name, recap.situationship?.name, recap.biggestItem?.name].compactMap { $0 }
-        for word in ["secret", "acme", "Acme", "Recording", "demo", "film", "Invoice", "payroll"] {
+        for word in ["secret", "acme", "Acme", "Recording", "demo", "film", "Invoice", "payroll", "Telegram"] {
             #expect(!shown.contains { $0.contains(word) }, "\(word)")
         }
         // All of it still counts, with the four small named rows beside it.

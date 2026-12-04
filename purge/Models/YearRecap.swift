@@ -501,8 +501,14 @@ nonisolated enum YearRecapGrouping {
         // things make such a name Purge's to show: Purge has a definition for
         // it, or it is an app's own folder in the Library.
         let ownedByAnApp = inLibrary.count == 2 && appFolders.contains(inLibrary[0])
-        if label == last, ExplanationDatabase.definitionKey(forFolderName: label) == nil, !ownedByAnApp {
-            return .unnamed
+        if label == last, !ownedByAnApp {
+            guard let key = ExplanationDatabase.definitionKey(forFolderName: label) else { return .unnamed }
+            // Outside the Library a definition only vouches for a folder a
+            // tool makes, such as `node_modules`. A file of the user's that is
+            // called "Telegram" is not Telegram's.
+            if library == nil, BrandIconMapping.appBrand(forDefinitionKey: key) != nil {
+                return .unnamed
+            }
         }
         // Outside the Library every folder on the way is one the user named.
         // A row whose name has one of them in it is naming the user's folder.
