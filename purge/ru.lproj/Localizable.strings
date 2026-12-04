@@ -1706,3 +1706,15 @@
 "App updates" = "Обновления приложений";
 
 "The picture could not be made." = "Не удалось создать изображение.";
+
+/* Startup items and helper tools (#462) */
+"Helper Tools" = "Вспомогательные инструменты";
+"Started by the app or listed under it" = "Запускается приложением или указан под ним";
+"Startup items whose program is gone" = "Объекты запуска, программы которых больше нет";
+"Starts a program in this app, or is listed under it" = "Запускает программу из этого приложения или указан под ним";
+"Starts a program that is no longer on this Mac" = "Запускает программу, которой больше нет на этом Mac";
+"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "Вспомогательный инструмент, который объект запуска %@ выполняет в фоне. Им пользуется только %@.";
+"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "Объект запуска, который выполняет часть %@ в фоне или который macOS показывает под %@ в разделе «Объекты входа и расширения». После удаления приложения он перестаёт работать.";
+"Reinstalling %@ puts it back." = "Переустановка %@ вернёт его.";
+"This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "Этот объект запуска запускает программу, которой больше нет на этом Mac, и ни одно установленное приложение его не использует, поэтому сейчас он ничего не делает. Проверьте название, прежде чем удалять его.";
+"Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "Перезагрузите Mac, чтобы удалённые объекты запуска точно остановились. Если в «Системных настройках» ▸ «Основные» ▸ «Объекты входа и расширения» приложение всё ещё указано, очистите Корзину и перезагрузите Mac ещё раз.";

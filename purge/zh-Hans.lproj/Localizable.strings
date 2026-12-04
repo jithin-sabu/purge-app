@@ -1747,3 +1747,15 @@
 "App updates" = "应用更新";
 
 "The picture could not be made." = "无法生成图片。";
+
+/* Startup items and helper tools (#462) */
+"Helper Tools" = "辅助工具";
+"Started by the app or listed under it" = "由该 App 启动或列在其名下";
+"Startup items whose program is gone" = "程序已不存在的启动项";
+"Starts a program in this app, or is listed under it" = "启动此 App 中的程序，或列在此 App 名下";
+"Starts a program that is no longer on this Mac" = "启动的程序已不在这台 Mac 上";
+"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "%@ 的启动项在后台运行的辅助工具。只有 %@ 使用它。";
+"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "在后台运行 %@ 一部分的启动项，或 macOS 在“登录项与扩展”中列在 %@ 名下的项目。App 移除后它就不再起作用。";
+"Reinstalling %@ puts it back." = "重新安装 %@ 会将其放回。";
+"This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "此启动项启动的程序已不在这台 Mac 上，且没有已安装的 App 认领它，因此它现在不起任何作用。移除前请先检查名称。";
+"Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "请重新启动 Mac，以确保已移除的启动项已经停止。如果“系统设置 ▸ 通用 ▸ 登录项与扩展”中仍列出该 App，请清空废纸篓后再重新启动一次。";

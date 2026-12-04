@@ -30,16 +30,24 @@ nonisolated enum StartupItemCleanup {
     }
 
     /// The jobs among `urls` that Purge can stop: a plist directly in a
-    /// user-domain root, read from disk now, with a label.
+    /// user-domain root, read from disk now, with a label. Never a label of
+    /// Apple's or Purge's own, whatever the plist is named: `bootout` acts on
+    /// the label, and a plist can claim any label.
     static func userDomainJobs(among urls: [URL], home: URL) -> [LaunchAgentJob] {
         let roots = Set(userDomainRoots(home: home))
         return urls.compactMap { url in
             let std = url.standardizedFileURL
             guard roots.contains(std.deletingLastPathComponent().path),
                   let label = LaunchJobPlist.read(at: std)?.label,
-                  !label.isEmpty else { return nil }
+                  !label.isEmpty, !isNeverStopped(label) else { return nil }
             return LaunchAgentJob(label: label, plist: std)
         }
+    }
+
+    /// Apple's labels and Purge's own.
+    static func isNeverStopped(_ label: String) -> Bool {
+        let lower = label.lowercased()
+        return ["com.apple", "io.getpurge"].contains { lower == $0 || lower.hasPrefix($0 + ".") }
     }
 
     /// Stops each job and returns the ones launchd had loaded and stopped. A
@@ -76,6 +84,6 @@ nonisolated enum StartupItemCleanup {
 
     /// The completion screen's note after startup items moved.
     static var restartNote: String {
-        String(localized: "Restart your Mac to make sure the removed startup items have stopped. If System Settings still lists the app under General > Login Items & Extensions, empty the Trash and restart again.")
+        String(localized: "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again.")
     }
 }

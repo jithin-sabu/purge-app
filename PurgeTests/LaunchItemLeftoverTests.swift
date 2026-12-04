@@ -142,6 +142,11 @@ struct LaunchItemLeftoverTests {
         let script = LaunchJobPlist(label: "x", program: "/bin/bash")
         #expect(!AppUninstallScanPolicy.jobBelongs(script, to: zoom))
 
+        // A bundle path that is not an app pairs nothing by program, so a
+        // made-up removal record can't claim every job under `/usr`.
+        let notAnApp = makeApp(name: "usr", bundlePath: "/usr", bundleID: "com.example.none")
+        #expect(!AppUninstallScanPolicy.jobBelongs(LaunchJobPlist(label: "x", program: "/usr/bin/true"), to: notAnApp))
+
         // An app with no bundle id pairs only by program.
         let nameless = makeApp(bundleID: nil)
         let owned = LaunchJobPlist(label: "x", program: "/bin/true", associatedBundleIDs: [""])
@@ -366,8 +371,12 @@ struct StartupItemCleanupTests {
         let elsewhere = try writePlist(["Label": "com.vendor.elsewhere", "Program": "/usr/bin/true"],
                                        to: home.appendingPathComponent("Library/Preferences/com.vendor.elsewhere.plist"))
         let daemon = URL(fileURLWithPath: "/Library/LaunchDaemons/com.vendor.daemon.plist")
+        let apple = try writePlist(["Label": "com.apple.Finder", "Program": "/usr/bin/true"],
+                                   to: agents.appendingPathComponent("com.vendor.apple.plist"))
+        let purge = try writePlist(["Label": "io.getpurge.watch", "Program": "/usr/bin/true"],
+                                   to: agents.appendingPathComponent("com.vendor.purge.plist"))
 
-        let jobs = StartupItemCleanup.userDomainJobs(among: [agent, unlabelled, elsewhere, daemon], home: home)
+        let jobs = StartupItemCleanup.userDomainJobs(among: [agent, unlabelled, elsewhere, daemon, apple, purge], home: home)
         #expect(jobs == [LaunchAgentJob(label: "com.vendor.agent", plist: agent.standardizedFileURL)])
         #expect(StartupItemCleanup.userDomainRoots(home: home).contains("/Library/LaunchAgents"))
         #expect(!StartupItemCleanup.userDomainRoots(home: home).contains("/Library/LaunchDaemons"))

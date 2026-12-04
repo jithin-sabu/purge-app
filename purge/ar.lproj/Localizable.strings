@@ -1681,3 +1681,15 @@
 "App updates" = "تحديثات التطبيقات";
 
 "The picture could not be made." = "تعذّر إنشاء الصورة.";
+
+/* Startup items and helper tools (#462) */
+"Helper Tools" = "أدوات مساعدة";
+"Started by the app or listed under it" = "يشغّله التطبيق أو مدرج تحته";
+"Startup items whose program is gone" = "عناصر بدء التشغيل التي لم يعد برنامجها موجودًا";
+"Starts a program in this app, or is listed under it" = "يشغّل برنامجًا داخل هذا التطبيق، أو مدرج تحته";
+"Starts a program that is no longer on this Mac" = "يشغّل برنامجًا لم يعد موجودًا على هذا الـ Mac";
+"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "أداة مساعدة يشغّلها عنصر بدء تشغيل خاص بـ %@ في الخلفية. لا يستخدمها سوى %@.";
+"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "عنصر بدء تشغيل يشغّل جزءًا من %@ في الخلفية، أو يدرجه macOS تحت %@ في عناصر تسجيل الدخول والملحقات. يتوقف عن العمل بعد إزالة التطبيق.";
+"Reinstalling %@ puts it back." = "إعادة تثبيت %@ تعيده.";
+"This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "يشغّل عنصر بدء التشغيل هذا برنامجًا لم يعد موجودًا على هذا الـ Mac، ولا يطالب به أي تطبيق مثبّت، لذا لا يفعل شيئًا الآن. تحقّق من الاسم قبل إزالته.";
+"Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "أعد تشغيل الـ Mac للتأكد من توقف عناصر بدء التشغيل التي أُزيلت. إذا ظل التطبيق مدرجًا في إعدادات النظام ▸ عام ▸ عناصر تسجيل الدخول والملحقات، فأفرغ سلة المهملات وأعد التشغيل مرة أخرى.";

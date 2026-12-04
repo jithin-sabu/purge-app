@@ -346,8 +346,13 @@ enum AppUninstallScanPolicy {
     /// A shared updater (Microsoft AutoUpdate, Google's Keystone) starts a
     /// program outside every app and names none, so it is never paired with
     /// one app of the family.
+    ///
+    /// The program counts only inside a bundle whose name ends in `.app`. The
+    /// removed-app review builds its app from a watcher record, and a record
+    /// naming `/usr` as the bundle must not pair every job that starts
+    /// `/usr/bin/…`.
     nonisolated static func jobBelongs(_ job: LaunchJobPlist, to app: InstalledApp) -> Bool {
-        if job.startsProgram(inside: app.bundleURL) { return true }
+        if app.bundleURL.pathExtension.lowercased() == "app", job.startsProgram(inside: app.bundleURL) { return true }
         if let bundleID = app.bundleID, !bundleID.isEmpty, job.names(bundleID: bundleID) { return true }
         return false
     }
@@ -653,7 +658,7 @@ enum AppUninstallScanPolicy {
         // is the program such a job starts.
         case .launchJob:
             let explanation = category == .helperTools
-                ? String(localized: "A helper tool a startup item of \(appName) runs in the background. It is only used by \(appName).")
+                ? String(localized: "A helper tool that a startup item of \(appName) runs in the background. Only \(appName) uses it.")
                 : String(localized: "A startup item that runs part of \(appName) in the background, or that macOS lists under \(appName) in Login Items & Extensions. It stops working once the app is gone.")
             return SafetyInfo(
                 level: .safe,
