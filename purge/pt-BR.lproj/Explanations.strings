@@ -244,7 +244,7 @@
 "Location Analytics" = "Análise de Localização";
 "Log files created by apps to record what they are doing. Safe to delete. Apps will create new log files automatically." = "Arquivos de log que apps criam para registrar o que fazem. Pode apagar; os apps criam novos logs sozinhos.";
 "Log files written by npm commands. Safe to delete with no effect on installed packages." = "Arquivos de log de comandos npm. Pode apagar sem afetar os pacotes instalados.";
-"Logs from Gradle daemons that have stopped, and Gradle's temporary files once a week old and no build runs. Gradle makes new ones when needed. Safe to delete." = "Logs de daemons do Gradle já parados e arquivos temporários do Gradle com uma semana sem build rodando. O Gradle cria novos quando preciso. Pode apagar.";
+"Logs from Gradle daemons that have stopped, and Gradle's temporary files once a week old and no build runs. Gradle makes new ones when needed. Safe to delete." = "Logs de daemons parados do Gradle e arquivos temporários com uma semana, sem build rodando. O Gradle cria novos se preciso. Pode apagar.";
 "Logs that Claude Code writes for its MCP servers, one folder per project. Safe to delete; new logs are written as you use it." = "Logs que o Claude Code grava para seus servidores MCP, uma pasta por projeto. Pode apagar; novos logs surgem com o uso.";
 "Loom Screen Recorder" = "Gravador de Tela Loom";
 "Lungo Keep-Awake App" = "App Lungo para Manter Acordado";
@@ -332,7 +332,7 @@
 "Safari, Chrome, Firefox or Parallels downloads that stopped and have not changed in over a week. The app may still resume one, so check before deleting." = "Downloads do Safari, Chrome, Firefox ou Parallels parados e sem mudança há mais de uma semana. O app ainda pode retomá-los; verifique antes de apagar.";
 "Saved build and test results from Nx, a monorepo build tool. Safe to delete. Your next build will take a little longer as it rebuilds from scratch." = "Resultados de build e teste salvos do Nx, ferramenta de build para monorepos. Pode apagar. O próximo build vai demorar um pouco mais, do zero.";
 "Saved build outputs from Moon, a build and task runner for monorepos. Safe to delete and will be regenerated on the next run." = "Saídas de build salvas do Moon, executor de build e tarefas para monorepos. Pode apagar; são recriadas na próxima execução.";
-"Saved build outputs from Turborepo, a build tool for JavaScript monorepos. Safe to delete. Your next build will simply take a little longer as it rebuilds from scratch." = "Saídas de build salvas do Turborepo, ferramenta de build para monorepos JavaScript. Pode apagar. O próximo build só vai demorar um pouco mais, do zero.";
+"Saved build outputs from Turborepo, a build tool for JavaScript monorepos. Safe to delete. Your next build will simply take a little longer as it rebuilds from scratch." = "Saídas de build salvas do Turborepo, ferramenta de build para monorepos JavaScript. Pode apagar; o próximo build só demora um pouco mais.";
 "Saved build outputs from the Parcel bundler. Safe to delete and will be rebuilt next time you run a Parcel build." = "Saídas de build salvas do bundler Parcel. Pode apagar; são recriadas no próximo build do Parcel.";
 "Saved image previews and thumbnails that speed up display in apps. Safe to delete; images load a little slower until the previews rebuild." = "Prévias e miniaturas de imagens que agilizam a exibição nos apps. Pode apagar; as imagens abrem mais devagar até as prévias voltarem.";
 "Saved results from ESLint, a JavaScript code checker. Safe to delete. ESLint will simply re-check all your files on the next run." = "Resultados do ESLint, verificador de código JavaScript. Pode apagar. O ESLint só reverifica todos os arquivos na próxima vez.";
@@ -560,7 +560,7 @@
 "Vitest Test Cache" = "Cache de Testes do Vitest";
 "Volta Tool Cache" = "Cache de Ferramentas do Volta";
 "Warp Terminal" = "Terminal Warp";
-"Web downloads and compiled models an Apple Intelligence service keeps. The Apple Intelligence models stay. Safe to delete; macOS rebuilds them when needed." = "Downloads web e modelos compilados de um serviço do Apple Intelligence. Os modelos do Apple Intelligence ficam. Pode apagar; o macOS os recria se preciso.";
+"Web downloads and compiled models an Apple Intelligence service keeps. The Apple Intelligence models stay. Safe to delete; macOS rebuilds them when needed." = "Downloads web e modelos compilados de um serviço do Apple Intelligence. Os modelos em si ficam. Pode apagar; o macOS os recria se preciso.";
 "Web downloads and update files the CodexBar menu bar app keeps. Safe to delete; CodexBar downloads them again when needed." = "Downloads web e atualizações que o CodexBar, app da barra de menus, guarda. Pode apagar; ele os baixa de novo se preciso.";
 "Website files and scripts Yab saved while you browsed. Websites may load a little slower until Yab downloads them again." = "Arquivos e scripts de sites que o Yab salvou na navegação. Sites podem abrir mais devagar até o Yab baixá-los de novo.";
 "WhatsApp" = "WhatsApp";
@@ -605,7 +605,7 @@
 "opam Download Cache" = "Cache de Downloads do opam";
 "opencode Cache" = "Cache do opencode";
 "Packages, tools and the model list opencode downloaded. Clean while opencode is idle. It gets them again when needed. Sessions and logins stay." = "Pacotes, ferramentas e lista de modelos baixados pelo opencode. Limpe com ele ocioso. Ele os baixa de novo se preciso. Sessões e logins ficam.";
-"photoshop, lightroom and bridge cache raw previews here. safe to clean. rebuilds automatically when you open images." = "o photoshop, o lightroom e o bridge guardam prévias raw aqui. pode limpar. é recriado sozinho ao abrir imagens.";
+"photoshop, lightroom and bridge cache raw previews here. safe to clean. rebuilds automatically when you open images." = "o photoshop, o lightroom e o bridge guardam prévias raw aqui. seguro para limpar. é recriado sozinho ao abrir imagens.";
 "pnpm Package Store" = "Repositório de Pacotes do pnpm";
 "pre-commit Environments" = "Ambientes do pre-commit";
 "prek Cache" = "Cache do prek";
@@ -613,7 +613,7 @@
 "pyenv and rbenv Downloads" = "Downloads do pyenv e rbenv";
 "pytest Cache" = "Cache do pytest";
 "sbt Build Output" = "Saída de Build do sbt";
-"the index adobe uses to track media cache files. safe to clean. rebuilds alongside the cache." = "o índice da adobe para rastrear o cache de mídia. pode limpar. é recriado com o cache.";
+"the index adobe uses to track media cache files. safe to clean. rebuilds alongside the cache." = "o índice da adobe para rastrear o cache de mídia. seguro para limpar. é recriado com o cache.";
 "tox Environments" = "Ambientes do tox";
 "uv Package Cache" = "Cache de Pacotes do uv";
 "Vite+ Node.js Version" = "Versão do Node.js do Vite+";

@@ -995,7 +995,7 @@
 "Runs in background" = "Roda em segundo plano";
 "Rust build" = "Build do Rust";
 "Safe Junk" = "Tralha Segura";
-"Safe to Clean" = "Pode Limpar";
+"Safe to Clean" = "Seguro para Limpar";
 "Save" = "Salvar";
 "Saved State" = "Estado Salvo";
 "Saved, but Finder may keep showing the old state until you log out and back in." = "Salvo, mas o Finder pode continuar mostrando o estado antigo até você sair da sessão e entrar de novo.";

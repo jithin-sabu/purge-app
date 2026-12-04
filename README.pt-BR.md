@@ -85,7 +85,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 - Uma barra para o disco inteiro. Usado, livre e total vêm direto do volume, então batem com os Ajustes do Sistema.
 - Uma linha para cada categoria, com o tamanho e a fatia do disco: Caches de Apps, Ferramentas Dev, Arquivos Grandes, apps instalados e restos de apps apagados. Clique em uma linha para abrir a aba dela.
 - **Todo o resto** abre um mapa somente leitura do resto do disco: os seus próprios arquivos, o espaço que você libera em outro app (Fotos, Mail, o Lixo) e o que o macOS gerencia.
-- **Limpar Itens Seguros** move todos os itens Pode Limpar para o Lixo depois de uma única confirmação.
+- **Limpar Itens Seguros** move todos os itens marcados como Seguro para Limpar para o Lixo depois de uma única confirmação.
 - **Oculto em Dados do Sistema** mostra os snapshots locais do Time Machine e, no macOS 27, os modelos da Apple Intelligence, que o macOS não oferece nenhuma opção para remover.
 
 ### Caches de Apps
@@ -105,7 +105,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 - Worktrees do Git que ferramentas de programação com IA deixaram para trás, quando o repositório delas não as lista mais.
 
 <p align="center">
-  <img src="Assets/readme/dev-tools.png" width="600" alt="Ferramentas Dev listando caches com os rótulos Pode Limpar e Verifique Antes" />
+  <img src="Assets/readme/dev-tools.png" width="600" alt="Ferramentas Dev listando caches com os rótulos Seguro para Limpar e Verifique Antes" />
 </p>
 
 ### Arquivos Grandes
@@ -138,7 +138,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 ### Limpeza agendada
 
 - Ative **Limpar automaticamente** em **Ajustes → Limpeza** e escolha semanal, mensal, a cada 3 meses ou o seu próprio intervalo.
-- As limpezas agendadas pegam só itens Pode Limpar e os movem para o Lixo. Na primeira vez, o Purge lista tudo o que moveria e espera por você.
+- As limpezas agendadas pegam só itens marcados como Seguro para Limpar e os movem para o Lixo. Na primeira vez, o Purge lista tudo o que moveria e espera por você.
 - O Purge avisa quando uma limpeza está pendente e a executa na próxima vez que você abrir o Purge. Ele nunca limpa em segundo plano.
 - O **Histórico de limpeza** em **Ajustes → Atualizações e Histórico** mostra cada limpeza, o que ela moveu e quanto espaço liberou.
 
@@ -156,14 +156,14 @@ Todo item que o Purge mostra tem um rótulo e uma explicação em linguagem simp
 
 | Rótulo | Significado |
 | --- | --- |
-| **Pode Limpar** | Só dados que o app recria sozinho, como um cache ou uma pasta de build. |
+| **Seguro para Limpar** | Só dados que o app recria sozinho, como um cache ou uma pasta de build. |
 | **Verifique Antes** | Provavelmente pode ser removido, mas pode custar algo a você: uma recriação lenta, um download ou um ajuste. Leia a explicação antes. |
 
-Limpar Itens Seguros e as limpezas agendadas pegam só itens Pode Limpar. Pastas que o Purge não reconhece nem aparecem.
+Limpar Itens Seguros e as limpezas agendadas pegam só itens marcados como Seguro para Limpar. Pastas que o Purge não reconhece nem aparecem.
 
 ## O que vai para o Lixo
 
-Arquivos e pastas vão para o Lixo, e o Purge nunca o esvazia. Algumas coisas não podem ir para o Lixo, então o Purge as apaga para sempre. Ele avisa isso em todo lugar onde você as escolhe e nunca as marca como Pode Limpar:
+Arquivos e pastas vão para o Lixo, e o Purge nunca o esvazia. Algumas coisas não podem ir para o Lixo, então o Purge as apaga para sempre. Ele avisa isso em todo lugar onde você as escolhe e nunca as marca como Seguro para Limpar:
 
 - Simuladores de iOS e runtimes de simulador, pelo `simctl` do Xcode
 - O Metal Toolchain do Xcode, que o Xcode baixa de novo quando um projeto precisa dele
@@ -200,7 +200,7 @@ Encontrou um caminho que o Purge poderia apagar quando não deveria? Informe de 
 | ⌘R | Analisar a aba atual |
 | ⇧⌘R | Analisar Tudo |
 | ⌘1 a ⌘5 | Ir para Visão Geral, Caches de Apps, Ferramentas Dev, Arquivos Grandes ou Desinstalador |
-| ⌥⌘1 a ⌥⌘3 | Mostrar tudo, Pode Limpar ou Verifique Antes |
+| ⌥⌘1 a ⌥⌘3 | Mostrar tudo, Seguro para Limpar ou Verifique Antes |
 | ⌘F | Buscar em Arquivos Grandes e no Desinstalador |
 | ⌘, | Abrir os Ajustes |
 
@@ -210,7 +210,7 @@ Encontrou um caminho que o Purge poderia apagar quando não deveria? Informe de 
 Sim, para tudo o que foi para o Lixo. Use Pôr de Volta no Finder até esvaziar o Lixo. **Ajustes → Atualizações e Histórico → Histórico de limpeza** mostra o que foi para onde. Itens apagados para sempre não podem ser recuperados, embora o Xcode e o Purge possam baixar alguns deles de novo.
 
 **Limpar vai estragar os meus apps?**
-Itens Pode Limpar são dados que o app recria sozinho. Um app pode ficar um pouco mais lento na primeira vez que abrir depois disso, enquanto recria o cache. Os itens Verifique Antes dizem o que você pode perder.
+Itens marcados como Seguro para Limpar são dados que o app recria sozinho. Um app pode ficar um pouco mais lento na primeira vez que abrir depois disso, enquanto recria o cache. Os itens Verifique Antes dizem o que você pode perder.
 
 **Por que o Purge não limpa tudo o que encontra?**
 O Purge limpa só o que sabe que é seguro. Uma pasta que ele não reconhece pode guardar ajustes, chaves ou o seu próprio trabalho, então o Purge não mexe nela.
