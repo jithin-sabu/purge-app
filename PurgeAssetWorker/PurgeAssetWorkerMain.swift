@@ -131,13 +131,24 @@ enum PurgeAssetWorkerMain {
             let aliases = input["aliases"] as? [String: [String]] ?? [:]
             var types: [String: Any] = [:]
             for set in sets { types[set] = ((try? UnifiedAssetCalls.assetType(forSet: set)) ?? nil) ?? NSNull() }
+            // A probe that throws, as when the validator is gone, ends the
+            // probing but keeps the asset types and the interface report,
+            // which say what changed.
             var accepted: [String: [String]] = [:]
-            for alias in aliases.keys.sorted() {
-                accepted[alias] = try (aliases[alias] ?? []).sorted().filter {
-                    try UnifiedAssetCalls.accepts(alias: alias, value: $0)
+            var probeError: Any = NSNull()
+            do {
+                for alias in aliases.keys.sorted() {
+                    accepted[alias] = try (aliases[alias] ?? []).sorted().filter {
+                        try UnifiedAssetCalls.accepts(alias: alias, value: $0)
+                    }
                 }
+            } catch {
+                probeError = describe(error)
             }
-            return ["assetTypes": types, "interface": UnifiedAssetCalls.interfaceReport(sampleSet: sets.first), "acceptedValues": accepted]
+            return [
+                "assetTypes": types, "interface": UnifiedAssetCalls.interfaceReport(sampleSet: sets.first),
+                "acceptedValues": accepted, "probeError": probeError,
+            ]
 
         default:
             throw UnifiedAssetCalls.CallError("unknown op \(op)")

@@ -110,16 +110,32 @@ def main():
             lines.append(f"{alias}: values added {added}")
     changes += section("Usage aliases naming Purge's sets", lines)
 
+    # What each alias value brings into each set: two aliases can swap their
+    # models and leave both the names and the totals as they were.
+    lines = []
+    for alias in sorted(set(old_current) & set(new_current)):
+        for value in sorted(set(old_current[alias]) & set(new_current[alias])):
+            old_sets, new_sets = old_current[alias][value], new_current[alias][value]
+            for set_name in sorted(set(old_sets) | set(new_sets)):
+                before, after = set(old_sets.get(set_name, [])), set(new_sets.get(set_name, []))
+                if before != after:
+                    lines.append(f"{alias} = {value} in {set_name}: {len(before - after)} gone, {len(after - before)} added")
+    changes += section("Models each alias value brings in", lines)
+
     lines = []
     old_accepted, new_accepted = old_worker["acceptedValues"], new_worker["acceptedValues"]
     for alias in sorted(set(old_accepted) | set(new_accepted)):
-        gone = sorted(set(old_accepted.get(alias, [])) - set(new_accepted.get(alias, [])))
-        if alias not in new_accepted or not gone:
-            continue
-        if not new_accepted[alias]:
-            lines.append(f"{alias}: accepts no value now (was {len(old_accepted[alias])})")
-        else:
+        before, after = set(old_accepted.get(alias, [])), set(new_accepted.get(alias, []))
+        gone, added = sorted(before - after), sorted(after - before)
+        if before and not after:
+            where = "accepts no value now" if alias in new_accepted else "not checked now"
+            lines.append(f"{alias}: {where} (was {len(before)})")
+        elif gone:
             lines.append(f"{alias}: no longer accepted {gone}")
+        if added:
+            lines.append(f"{alias}: newly accepted {added}")
+    if new_worker.get("probeError"):
+        lines.append(f"checking stopped: {new_worker['probeError']}")
     changes += section("Alias values isValid:error: accepts", lines)
 
     lines = []

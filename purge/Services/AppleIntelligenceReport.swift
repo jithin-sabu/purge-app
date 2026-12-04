@@ -72,6 +72,9 @@ nonisolated struct AppleIntelligenceFingerprint: Codable, Equatable, Sendable {
         var acceptedValues: [String: [String]]
         /// Why the worker gave nothing, when it didn't.
         var error: String?
+        /// Why checking the alias values stopped, when it did. The other
+        /// parts are still there.
+        var probeError: String?
     }
 
     static let currentFormat = 1
@@ -127,7 +130,7 @@ nonisolated struct AppleIntelligenceFingerprint: Codable, Equatable, Sendable {
     /// The worker's `fingerprint` reply, or what went wrong.
     static func worker(from outcome: AppleIntelligenceWorker.Outcome) -> Worker {
         guard outcome.ok else {
-            return Worker(assetTypes: [:], interface: [:], acceptedValues: [:], error: outcome.problem)
+            return Worker(assetTypes: [:], interface: [:], acceptedValues: [:], error: outcome.problem, probeError: nil)
         }
         var types: [String: String?] = [:]
         for (set, type) in outcome.result["assetTypes"] as? [String: Any] ?? [:] { types[set] = type as? String }
@@ -135,6 +138,7 @@ nonisolated struct AppleIntelligenceFingerprint: Codable, Equatable, Sendable {
             assetTypes: types,
             interface: outcome.result["interface"] as? [String: Bool] ?? [:],
             acceptedValues: outcome.result["acceptedValues"] as? [String: [String]] ?? [:],
-            error: nil)
+            error: nil,
+            probeError: outcome.result["probeError"] as? String)
     }
 }

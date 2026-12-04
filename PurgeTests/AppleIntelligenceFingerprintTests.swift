@@ -37,6 +37,7 @@ struct AppleIntelligenceFingerprintTests {
     @Test func everySetMapsAndEveryCallIsThere() throws {
         for (name, fingerprint) in try Self.fixtures() {
             #expect(fingerprint.worker.error == nil, "\(name)")
+            #expect(fingerprint.worker.probeError == nil, "\(name)")
             #expect(!fingerprint.worker.interface.isEmpty, "\(name)")
             for (call, present) in fingerprint.worker.interface {
                 #expect(present, "\(name): \(call) is missing")

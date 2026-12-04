@@ -297,7 +297,7 @@ struct AppleIntelligenceRecoveryTests {
         ])
         // One value per alias, so the large model goes by name.
         #expect(request.assetSetUsages == [code.name: ["code.large_v3.base": "ENABLED"]])
-        #expect(request.sources == [.alias("com.apple.modelcatalog.migration.18.2"), .savedModels(1)])
+        #expect(request.sources == [.alias("com.apple.modelcatalog.migration.18.2"), .byName(1)])
     }
 
     /// Names saved on another build may have been renamed since (#305), so
@@ -355,6 +355,52 @@ struct AppleIntelligenceRecoveryTests {
         #expect(request.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_en"]])
         #expect(request.assetSetUsages == [core.name: ["m.extra": "ENABLED"]])
         #expect(request.sources == [.appleSubscription("wide")])
+    }
+
+    /// On another build, a live row wins the name over the saved one, which
+    /// would bring only its aliases. Here the saved row named a model by
+    /// name and today's row asks through the migration alias.
+    @Test func onAnotherBuildTheLiveRowWinsTheName() {
+        let saved = AppleIntelligenceSavedSubscription(
+            name: "apple-code", usageAliases: [:], assetSetUsages: [code.name: ["code.old.base": "ENABLED"]])
+        let today = AppleIntelligenceSavedSubscription(
+            name: "apple-code",
+            usageAliases: ["com.apple.modelcatalog.migration.18.2": "request-resources-key-codelm_small_v3"],
+            assetSetUsages: [:])
+        let request = Planner.plan(
+            for: code, snapshot: snapshot(["code.old.base"], rows: [saved], build: "26B123"), live: [today],
+            table: table, osBuild: "26C5035r", languageValues: english)
+        #expect(request.usageAliasCandidates == [
+            "com.apple.modelcatalog.migration.18.2": ["request-resources-key-codelm_small_v3"],
+        ])
+        #expect(request.sources.first == .appleSubscription("apple-code"))
+        #expect(request.assetSetUsages[code.name]?["code.old.base"] == nil)
+    }
+
+    /// A copied row's language alias asks in today's Siri language first,
+    /// then in the value the row was saved with (#179).
+    @Test func aCopiedLanguageAliasAsksInTodaysSiriLanguageFirst() {
+        let chinese = AppleIntelligenceAliasLanguage.values(siriLanguage: "zh-TW")
+        let request = Planner.plan(
+            for: core, snapshot: snapshot(coreModels, rows: [settingsRow]), live: [],
+            table: table, osBuild: "26A428", languageValues: chinese)
+        #expect(request.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
+        #expect(request.assetSetUsages.isEmpty)
+        #expect(request.sources == [.appleSubscription(settingsRow.name)])
+    }
+
+    /// Two rows set one alias to different values, so only one can go. What
+    /// the other alone covered is asked for by name, even with no snapshot.
+    @Test func whatAClashingRowCoveredGoesByName() {
+        var table = self.table
+        table.add(alias: "Test.Clash", values: ["v1": [core.name: ["m.one"]], "v2": [core.name: ["m.two"]]], deprecated: false)
+        let first = AppleIntelligenceSavedSubscription(name: "a", usageAliases: ["Test.Clash": "v1"], assetSetUsages: [:])
+        let second = AppleIntelligenceSavedSubscription(name: "b", usageAliases: ["Test.Clash": "v2"], assetSetUsages: [:])
+        let request = Planner.plan(
+            for: core, snapshot: nil, live: [first, second], table: table, osBuild: "26A428", languageValues: english)
+        #expect(request.usageAliasCandidates["Test.Clash"] == ["v1"])
+        #expect(request.assetSetUsages == [core.name: ["m.two": "ENABLED"]])
+        #expect(request.sources.contains(.byName(1)))
     }
 
     /// No snapshot, as after a removal by an older Purge: Apple's rows for

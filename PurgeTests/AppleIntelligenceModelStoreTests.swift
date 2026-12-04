@@ -643,10 +643,10 @@ struct AppleIntelligenceModelStoreTests {
     @Test func sourceLinesNameEachSetsSources() {
         let request = AppleIntelligenceRecoveryPlanner.Request(
             modelSet: catalog[3], usageAliasCandidates: [:], assetSetUsages: [:],
-            sources: [.appleSubscription("a_language_en"), .alias("GenerativeEdit.CleanUp"), .savedModels(2), .catalog])
+            sources: [.appleSubscription("a_language_en"), .alias("GenerativeEdit.CleanUp"), .byName(2), .catalog])
         #expect(Store.sourceLines([request]) == [
             "photosCleanup from Apple's subscription a_language_en, usage alias GenerativeEdit.CleanUp, "
-                + "2 saved model names, Purge's built-in list",
+                + "2 models by name, Purge's built-in list",
         ])
     }
 

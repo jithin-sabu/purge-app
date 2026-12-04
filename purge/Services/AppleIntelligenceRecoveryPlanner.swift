@@ -26,7 +26,7 @@ nonisolated struct AppleIntelligenceSetSnapshot: Equatable, Sendable, Codable {
 ///    language values (#179), then, from a snapshot, any other value that
 ///    names the saved models, such as Code generation's
 ///    `request-resources-key-codelm_small_v3`.
-/// 3. From a snapshot, the saved models nothing above covers, by name.
+/// 3. The models in the target nothing above covers, by name.
 /// 4. pared's copy in `AppleIntelligenceCatalog`, when the Mac gives nothing.
 ///
 /// Without a snapshot from this build, pared's models by name are sent too,
@@ -39,7 +39,7 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
     enum Source: Equatable, Sendable {
         case appleSubscription(String)
         case alias(String)
-        case savedModels(Int)
+        case byName(Int)
         case catalog
     }
 
@@ -104,25 +104,56 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             return catalog(set, languageValues: languageValues)
         }
 
-        // Saved rows first, then live ones Purge hadn't seen, each name once.
-        // A row saved on another build keeps its aliases, which today's table
-        // resolves, but not the model names it gives directly: those can have
-        // changed since, like the saved specifiers.
+        // Each name once. On the snapshot's build the saved rows come first,
+        // since they are what fed the set. On another build the live ones do,
+        // and a saved row keeps only its aliases, which today's table
+        // resolves: the model names it gives directly can have changed, like
+        // the saved specifiers.
         let sameBuild = osBuild != nil && snapshot?.osBuild == osBuild
         let saved = (snapshot?.subscriptions ?? []).map { row in
             sameBuild ? row : AppleIntelligenceSavedSubscription(name: row.name, usageAliases: row.usageAliases, assetSetUsages: [:])
         }
         var rows: [AppleIntelligenceSavedSubscription] = []
-        for row in saved + live where !rows.contains(where: { $0.name == row.name }) {
+        for row in (sameBuild ? saved + live : live + saved) where !rows.contains(where: { $0.name == row.name }) {
             rows.append(row)
         }
-        let rowOptions = rows.map { (row: $0, models: $0.models(for: set.name, table: table)) }.filter { !$0.models.isEmpty }
+
+        // A row's language alias asks in the Siri language first (#179), then
+        // in the row's own value, which may be from before the user changed it.
+        func rowValues(_ alias: String, _ value: String) -> [String] {
+            guard value.hasPrefix("language_") else { return [value] }
+            var values = languageValues.filter { $0.hasPrefix("language_") && table.knows(alias: alias, value: $0) }
+            if !values.contains(value) { values.append(value) }
+            return values
+        }
+        // What a row brings into this set: its aliases that feed the set, at
+        // the value tried first, and the models it names in the set. Nothing
+        // else from the row, so one set's subscription never becomes the only
+        // holder of another set's models when Download Again later
+        // unsubscribes it.
+        func part(of row: AppleIntelligenceSavedSubscription) -> (aliases: [String: [String]], models: Set<String>) {
+            var aliases: [String: [String]] = [:]
+            var models = Set((row.assetSetUsages[set.name] ?? [:]).filter { $0.value == "ENABLED" }.keys)
+            for (alias, value) in row.usageAliases {
+                var values = rowValues(alias, value)
+                var named = table.models(alias: alias, value: values[0], set: set.name)
+                if named.isEmpty {
+                    values = [value]
+                    named = table.models(alias: alias, value: value, set: set.name)
+                }
+                guard !named.isEmpty else { continue }
+                aliases[alias] = values
+                models.formUnion(named)
+            }
+            return (aliases, models)
+        }
+        let rowOptions = rows.map { (row: $0, part: part(of: $0)) }.filter { !$0.part.models.isEmpty }
 
         let target: Set<String>
         if let fromSnapshot {
             target = Set(fromSnapshot.specifiers)
         } else {
-            var models = rowOptions.reduce(into: Set<String>()) { $0.formUnion($1.models) }
+            var models = rowOptions.reduce(into: Set<String>()) { $0.formUnion($1.part.models) }
             for (alias, values) in set.recovery.usageAliasCandidates(languageValues: languageValues) {
                 if let value = values.first(where: { table.knows(alias: alias, value: $0) }) {
                     models.formUnion(table.models(alias: alias, value: value, set: set.name))
@@ -136,27 +167,22 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         var usages: [String: [String: String]] = [:]
         var sources: [Source] = []
 
-        // 1. Apple's own subscriptions: the aliases of a row that feed this
-        // set, and the models it names in this set. Nothing else from the
-        // row, so one set's subscription never becomes the only holder of
-        // another set's models when Download Again later unsubscribes it.
-        // A row whose alias another chosen row sets to a different value is
-        // skipped: a subscription holds one value per alias.
+        // 1. Apple's own subscriptions, the part of each that feeds this set.
+        // A row whose alias another chosen row sets to other values is
+        // skipped: a subscription holds one value per alias. What it alone
+        // covered goes by name in step 3.
         var openRows = rowOptions
-        while let index = bestIndex(openRows.map(\.models), remaining: remaining) {
+        while let index = bestIndex(openRows.map(\.part.models), remaining: remaining) {
             let pick = openRows.remove(at: index)
-            let feeding = pick.row.usageAliases.filter { alias, value in
-                !table.models(alias: alias, value: value, set: set.name).isEmpty
-            }
-            let clashes = feeding.contains { alias, value in
-                candidates[alias].map { $0 != [value] } ?? false
+            let clashes = pick.part.aliases.contains { alias, values in
+                candidates[alias].map { $0 != values } ?? false
             }
             guard !clashes else { continue }
-            for (alias, value) in feeding { candidates[alias] = [value] }
+            for (alias, values) in pick.part.aliases { candidates[alias] = values }
             if let models = pick.row.assetSetUsages[set.name] {
                 usages[set.name, default: [:]].merge(models) { first, _ in first }
             }
-            remaining.subtract(pick.models)
+            remaining.subtract(pick.part.models)
             sources.append(.appleSubscription(pick.row.name))
         }
 
@@ -187,10 +213,12 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             aliasOptions.removeAll { $0.alias == pick.alias }
         }
 
-        // 3. Saved models nothing covered, by name.
-        if fromSnapshot != nil, !remaining.isEmpty {
+        // 3. Models in the target nothing above covered, by name. They are
+        // today's names: saved ones only on the build they were read on, the
+        // rest from today's table. The worker leaves out any macOS refuses.
+        if !remaining.isEmpty {
             for model in remaining { usages[set.name, default: [:]][model] = "ENABLED" }
-            sources.append(.savedModels(remaining.count))
+            sources.append(.byName(remaining.count))
         }
 
         // Without a snapshot from this build, pared's models by name go too,
@@ -230,17 +258,18 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         Request(modelSet: set,
                 usageAliasCandidates: [:],
                 assetSetUsages: [set.name: Dictionary(uniqueKeysWithValues: specifiers.map { ($0, "ENABLED") })],
-                sources: [.savedModels(specifiers.count)])
+                sources: [.byName(specifiers.count)])
     }
 }
 
 extension AppleIntelligenceRecoveryPlanner.Source {
-    /// One line for the details, in English like the rest of what macOS answers.
+    /// One line for the details. English, like the rest of the details: they
+    /// are for a bug report, beside what macOS answered.
     var detail: String {
         switch self {
         case .appleSubscription(let name): return "Apple's subscription \(name)"
         case .alias(let alias): return "usage alias \(alias)"
-        case .savedModels(let count): return "\(count) saved model names"
+        case .byName(let count): return "\(count) models by name"
         case .catalog: return "Purge's built-in list"
         }
     }

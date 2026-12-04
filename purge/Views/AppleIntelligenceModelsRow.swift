@@ -528,7 +528,7 @@ struct AppleIntelligenceReportButton: View {
         }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "Apple Intelligence report \(report.fileName)"
+        panel.nameFieldStringValue = String(localized: "Apple Intelligence report \(report.fileName)")
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
