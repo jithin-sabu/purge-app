@@ -240,6 +240,35 @@ struct AppleIntelligenceRecoveryTests {
         #expect(request.sources == [.catalog])
     }
 
+    /// A row saved on another build keeps its aliases, but the model names it
+    /// gives directly are not sent: they may have changed since.
+    @Test func rowsSavedOnAnotherBuildKeepOnlyTheirAliases() {
+        let byName = AppleIntelligenceSavedSubscription(
+            name: "explicit-code", usageAliases: [:],
+            assetSetUsages: [code.name: ["code.renamed_v9.base": "ENABLED"]])
+        let mixed = AppleIntelligenceSavedSubscription(
+            name: "mixed",
+            usageAliases: ["com.apple.modelcatalog.migration.18.2": "request-resources-key-codelm_small_v3"],
+            assetSetUsages: [code.name: ["code.renamed_v9.tokenizer": "ENABLED"]])
+        let request = Planner.plan(
+            for: code, snapshot: snapshot(["code.small_v3.base"], rows: [byName, mixed], build: "26B123"), live: [],
+            table: table, osBuild: "26C5035r", languageValues: english)
+        #expect(request.usageAliasCandidates == [
+            "com.apple.modelcatalog.migration.18.2": ["request-resources-key-codelm_small_v3"],
+        ])
+        #expect(request.sources == [.appleSubscription("mixed"), .catalog])
+        let sent = request.assetSetUsages[code.name] ?? [:]
+        #expect(sent["code.renamed_v9.base"] == nil)
+        #expect(sent["code.renamed_v9.tokenizer"] == nil)
+
+        // On the build it was saved on, the row goes whole.
+        let same = Planner.plan(
+            for: code, snapshot: snapshot(["code.renamed_v9.base"], rows: [byName], build: "26B123"), live: [],
+            table: table, osBuild: "26B123", languageValues: english)
+        #expect(same.assetSetUsages == [code.name: ["code.renamed_v9.base": "ENABLED"]])
+        #expect(same.sources == [.appleSubscription("explicit-code")])
+    }
+
     /// No snapshot, as after a removal by an older Purge: Apple's rows for
     /// the set, then pared's aliases where macOS still knows them.
     @Test func withoutASnapshotApplesRowsComeFirst() {

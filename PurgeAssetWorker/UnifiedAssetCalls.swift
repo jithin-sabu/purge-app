@@ -92,7 +92,9 @@ enum UnifiedAssetCalls {
     }
 
     /// Whether each class and method Purge calls is there, by name, for the
-    /// fingerprint of a macOS build (#387). Checks only; calls none of them.
+    /// fingerprint of a macOS build (#387). Every call goes through `message`,
+    /// which checks `responds(to:)` first, so a renamed method shows as false
+    /// instead of crashing the worker before it replies.
     static func interfaceReport(sampleSet: String?) -> [String: Bool] {
         _ = dlopen(frameworkPath, RTLD_NOW)
         var report: [String: Bool] = [:]
@@ -111,7 +113,7 @@ enum UnifiedAssetCalls {
             class_getClassMethod($0, Selector(("defaultInterface"))) != nil
         } ?? false
         if let interfaceClass,
-           let interface = (interfaceClass as AnyObject).perform(Selector(("defaultInterface")))?.takeUnretainedValue() as? NSXPCInterface {
+           let interface = message(interfaceClass as AnyObject, "defaultInterface") as? NSXPCInterface {
             let selector = Selector(("operationWithConfig:completion:"))
             report["operationWithConfig:completion:"] =
                 protocol_getMethodDescription(interface.protocol, selector, true, true).name != nil

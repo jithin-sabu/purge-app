@@ -104,8 +104,15 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         }
 
         // Saved rows first, then live ones Purge hadn't seen, each name once.
+        // A row saved on another build keeps its aliases, which today's table
+        // resolves, but not the model names it gives directly: those can have
+        // changed since, like the saved specifiers.
+        let sameBuild = osBuild != nil && snapshot?.osBuild == osBuild
+        let saved = (snapshot?.subscriptions ?? []).map { row in
+            sameBuild ? row : AppleIntelligenceSavedSubscription(name: row.name, usageAliases: row.usageAliases, assetSetUsages: [:])
+        }
         var rows: [AppleIntelligenceSavedSubscription] = []
-        for row in (snapshot?.subscriptions ?? []) + live where !rows.contains(where: { $0.name == row.name }) {
+        for row in saved + live where !rows.contains(where: { $0.name == row.name }) {
             rows.append(row)
         }
         let rowOptions = rows.map { (row: $0, models: $0.models(for: set.name, table: table)) }.filter { !$0.models.isEmpty }
