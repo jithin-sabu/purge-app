@@ -119,7 +119,8 @@ nonisolated enum AppleIntelligenceModelReader {
             recordsOnDisk: onDisk.count,
             eliminating: records.filter(\.isEliminating).count,
             latestBytes: bytes,
-            folder: folder
+            folder: folder,
+            specifiers: latest.keys.sorted()
         )
     }
 

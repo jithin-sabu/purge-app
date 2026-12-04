@@ -357,6 +357,13 @@ struct AppleIntelligenceModelStoreTests {
         var afterLookup: (() -> Void)?
         /// Runs inside each pause, as a click during it would.
         var duringPause: (() -> Void)?
+        /// The Mac's alias table and Apple's subscriptions (#387). No table by
+        /// default, so Download Again sends pared's copy as before.
+        var aliasTable: AppleIntelligenceAliasTable?
+        var appleSubscriptions: [AppleIntelligenceSavedSubscription] = []
+        var osBuild: String? = "26A428"
+        /// Each validate request's subscriptions, as sent.
+        var validated: [[[String: Any]]] = []
 
         func paused() { duringPause?() }
 
@@ -402,6 +409,9 @@ struct AppleIntelligenceModelStoreTests {
             services.recordRemoval = { [self] sets, _, _ in self.recorded.append(sets) }
             services.pause = { [self] _ in await self.paused() }
             services.serviceLog = { [serviceLog] _ in serviceLog }
+            services.aliasTable = { [aliasTable] in aliasTable }
+            services.subscriptions = { [appleSubscriptions] in appleSubscriptions }
+            services.osBuild = { [osBuild] in osBuild }
             services.runWorker = { [self] op, input, _ in
                 switch op {
                 case "asset-type":
@@ -493,6 +503,109 @@ struct AppleIntelligenceModelStoreTests {
         #expect(store.lastOutcome == .downloadRequested)
         // Set 1 is on the Mac, so the record let go of it at the reading.
         #expect(Store.loadRemovedSetNames(from: defaults.defaults) == [catalog[0].name, catalog[4].name])
+    }
+
+    // MARK: What each set held, for Download Again (#387)
+
+    /// The Mac with sets 0 and 3 present and their models named.
+    private func readingWithModels() -> AppleIntelligenceReading {
+        AppleIntelligenceReading(
+            sets: catalog.enumerated().map { index, set in
+                let present = index == 0 || index == 3
+                return AppleIntelligenceSetReading(
+                    set: set, recordsOnDisk: present ? 2 : 0, eliminating: 0, latestBytes: present ? 1_000 : 0,
+                    folder: present ? .holdsFiles : .empty,
+                    specifiers: index == 0 ? ["m.base", "m.tokenizer"] : index == 3 ? ["c.cleanup"] : [])
+            },
+            readAt: Date())
+    }
+
+    private var recoveryTable: AppleIntelligenceAliasTable {
+        var table = AppleIntelligenceAliasTable()
+        table.add(alias: "com.apple.Settings.AppleIntelligence",
+                  values: ["language_en": [catalog[0].name: ["m.base", "m.tokenizer"]]], deprecated: false)
+        table.add(alias: "GenerativeEdit.CleanUp",
+                  values: ["language_en": [catalog[3].name: ["c.cleanup"]]], deprecated: false)
+        return table
+    }
+
+    private let settingsRow = AppleIntelligenceSavedSubscription(
+        name: "com.apple.Settings.AppleIntelligence_language_en",
+        usageAliases: ["com.apple.Settings.AppleIntelligence": "language_en"], assetSetUsages: [:])
+
+    /// Set 0 goes and set 3 stays. Only set 0 keeps a snapshot, with its
+    /// models and Apple's row that fed it, read before the release.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func removeKeepsASnapshotOnlyForTheSetsThatWent() async throws {
+        let before = readingWithModels()
+        let mac = FakeMac(reading: before, blocks: catalog.map(\.assetType))
+        mac.aliasTable = recoveryTable
+        mac.appleSubscriptions = [settingsRow]
+        mac.readingAfterReset = without(catalog[0], from: before)
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+
+        await store.remove(sets: [catalog[0], catalog[3]])
+
+        let saved = Store.loadRecoverySnapshots(from: defaults.defaults)
+        #expect(saved.keys.sorted() == [catalog[0].name])
+        let snapshot = try #require(saved[catalog[0].name])
+        #expect(snapshot.osBuild == "26A428")
+        #expect(snapshot.specifiers == ["m.base", "m.tokenizer"])
+        #expect(snapshot.subscriptions == [settingsRow])
+        // Nothing read from the Mac reaches a release: one catalog set per request.
+        #expect(mac.resetRequests.allSatisfy { $0.count == 1 && catalog.map(\.name).contains($0[0]) })
+    }
+
+    /// Download Again asks from the snapshot: Apple's saved row, even after
+    /// the row has gone from the database, and nothing by name.
+    @Test(.enabled(if: Store.isSupported, "the download is gated to macOS 27 on Apple silicon"))
+    @MainActor func downloadAgainAsksFromTheSnapshot() async throws {
+        let before = readingWithModels()
+        let removing = FakeMac(reading: before, blocks: catalog.map(\.assetType))
+        removing.aliasTable = recoveryTable
+        removing.appleSubscriptions = [settingsRow]
+        removing.readingAfterReset = without(catalog[0], from: before)
+        await Store(defaults: defaults.defaults, services: removing.services).remove(sets: [catalog[0]])
+
+        let mac = FakeMac(reading: without(catalog[0], from: before), blocks: [])
+        mac.aliasTable = recoveryTable
+        mac.siriLanguage = "en-US"
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.downloadAgain()
+
+        #expect(mac.subscribed.compactMap { $0["name"] as? String } == [catalog[0].recovery.name])
+        let aliases = mac.subscribed.first?["usageAliasCandidates"] as? [String: [String]]
+        #expect(aliases == ["com.apple.Settings.AppleIntelligence": ["language_en"]])
+        let usages = mac.subscribed.first?["assetSetUsages"] as? [String: [String: String]]
+        #expect(usages?.isEmpty == true)
+        #expect(store.lastOutcome == .downloadRequested)
+    }
+
+    /// A set that is back on the Mac drops its snapshot with its record.
+    @Test(.enabled(if: Store.isSupported, "the download is gated to macOS 27 on Apple silicon"))
+    @MainActor func aSetThatIsBackDropsItsSnapshot() async throws {
+        let snapshot = AppleIntelligenceSetSnapshot(
+            osBuild: "26A428", savedAt: Date(), specifiers: ["m.base"], subscriptions: [])
+        Store.saveRemovedSetNames([catalog[0].name, catalog[3].name], to: defaults.defaults)
+        Store.saveRecoverySnapshots([catalog[0].name: snapshot, catalog[3].name: snapshot], to: defaults.defaults)
+        let mac = FakeMac(reading: without(catalog[3], from: readingWithModels()), blocks: [])
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+
+        await store.refresh()
+
+        #expect(Store.loadRemovedSetNames(from: defaults.defaults) == [catalog[3].name])
+        #expect(Store.loadRecoverySnapshots(from: defaults.defaults).keys.sorted() == [catalog[3].name])
+    }
+
+    /// A failed request names where each set's request came from.
+    @Test func sourceLinesNameEachSetsSources() {
+        let request = AppleIntelligenceRecoveryPlanner.Request(
+            modelSet: catalog[3], usageAliasCandidates: [:], assetSetUsages: [:],
+            sources: [.appleSubscription("a_language_en"), .alias("GenerativeEdit.CleanUp"), .savedModels(2), .catalog])
+        #expect(Store.sourceLines([request]) == [
+            "photosCleanup from Apple's subscription a_language_en, usage alias GenerativeEdit.CleanUp, "
+                + "2 saved model names, Purge's built-in list",
+        ])
     }
 
     // MARK: A failure the user can read and report (#343)

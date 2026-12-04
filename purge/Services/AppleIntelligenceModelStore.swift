@@ -62,7 +62,17 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// Again asks for those and no other, after a relaunch too (#179). A set
     /// that is on the Mac again is dropped at the next reading.
     private var removedSetNames: [String] {
-        didSet { Self.saveRemovedSetNames(removedSetNames, to: defaults) }
+        didSet {
+            Self.saveRemovedSetNames(removedSetNames, to: defaults)
+            let kept = recoverySnapshots.filter { removedSetNames.contains($0.key) }
+            if kept != recoverySnapshots { recoverySnapshots = kept }
+        }
+    }
+    /// What each removed set held right before Purge removed it, by set name,
+    /// so Download Again asks for that (#387). Only sets in `removedSetNames`
+    /// keep one, so a set that is back on the Mac drops its snapshot.
+    private var recoverySnapshots: [String: AppleIntelligenceSetSnapshot] {
+        didSet { Self.saveRecoverySnapshots(recoverySnapshots, to: defaults) }
     }
     /// Sets a removal left on the Mac, watched for a while afterwards: macOS
     /// can finish deleting after Purge has stopped watching, and the row
@@ -89,6 +99,13 @@ final class AppleIntelligenceModelStore: ObservableObject {
         var pause: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
         /// What the asset service logged since a moment, for a failure's details.
         var serviceLog: @Sendable (Date) async -> [String] = { await AppleIntelligenceServiceLog.lines(since: $0) }
+        /// The Mac's usage alias table and Apple's subscriptions, which
+        /// Download Again asks from (#387).
+        var aliasTable: @Sendable () -> AppleIntelligenceAliasTable? = { AppleIntelligenceAliasTable.read() }
+        var subscriptions: @Sendable () -> [AppleIntelligenceSavedSubscription] = {
+            AppleIntelligenceSubscriptionDatabase.read()
+        }
+        var osBuild: () -> String? = { AppleIntelligenceRecoveryPlanner.currentBuild() }
 
         init() {}
     }
@@ -98,6 +115,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         self.services = services
         downloadRequest = Self.loadDownloadRequest(from: defaults)
         removedSetNames = Self.loadRemovedSetNames(from: defaults)
+        recoverySnapshots = Self.loadRecoverySnapshots(from: defaults)
     }
 
     /// How long the user gets to act in System Settings before Purge gives up.
@@ -231,6 +249,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
         var sets: [AppleIntelligenceModelSet]
         let reading: AppleIntelligenceReading
         let since: Date
+        /// What each set held before the removal, kept once it goes.
+        let snapshots: [String: AppleIntelligenceSetSnapshot]
         /// Readings in a row that showed each set gone, by set name.
         var goneReadings: [String: Int] = [:]
     }
@@ -274,6 +294,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         leftWatch = watch.sets.isEmpty ? nil : watch
         lastOutcome = next
         removedSetNames = Self.remembering(removed: went.map(\.name), in: removedSetNames)
+        keepSnapshots(of: went, from: watch.snapshots)
         services.recordRemoval(went, watch.reading, nil)
     }
 
@@ -503,6 +524,11 @@ final class AppleIntelligenceModelStore: ObservableObject {
             return
         }
 
+        // What each set holds and which of Apple's subscriptions feed it, read
+        // before anything changes, for Download Again (#387). Kept only for
+        // the sets that go.
+        let snapshots = await snapshots(of: targets, in: before)
+
         // 1. The block first, so nothing comes back between release and the reading.
         // The profile replaces any earlier one of Purge's, so it carries every
         // block already installed as well as today's sets.
@@ -630,7 +656,9 @@ final class AppleIntelligenceModelStore: ObservableObject {
             lastOutcome = .removed(sets: removed, freedShownBytes: freedShown, freedRawBytes: freedRaw)
         } else if stopped, stayedDetails.isEmpty {
             lastOutcome = .stopped(removed: removed, left: stayed.count)
-            if !watched.isEmpty { leftWatch = LeftWatch(sets: watched, reading: before, since: Date()) }
+            if !watched.isEmpty {
+                leftWatch = LeftWatch(sets: watched, reading: before, since: Date(), snapshots: snapshots)
+            }
         } else {
             // The service's own words over Purge's generic one.
             let generic = String(localized: "macOS says these are still in use")
@@ -645,11 +673,14 @@ final class AppleIntelligenceModelStore: ObservableObject {
             lastOutcome = .someLeft(
                 removed: removed, left: stayed.count, reason: reason,
                 details: AppleIntelligenceWorker.details(stayedDetails, serviceLog: serviceLog))
-            if !watched.isEmpty { leftWatch = LeftWatch(sets: watched, reading: before, since: Date()) }
+            if !watched.isEmpty {
+                leftWatch = LeftWatch(sets: watched, reading: before, since: Date(), snapshots: snapshots)
+            }
         }
         phase = .idle
         if removed > 0 {
             removedSetNames = Self.remembering(removed: gone.map(\.name), in: removedSetNames)
+            keepSnapshots(of: gone, from: snapshots)
             services.recordRemoval(gone, before, freedShown)
         }
     }
@@ -790,14 +821,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
             "subscriber": AppleIntelligenceCatalog.subscriber,
             "names": AppleIntelligenceCatalog.sets.map(\.recovery.name),
         ], 60)
-        let languageValues = AppleIntelligenceAliasLanguage.values(siriLanguage: services.siriLanguage())
-        let subscriptions: [[String: Any]] = sets.map { set -> [String: Any] in
-            [
-                "name": set.recovery.name,
-                "usageAliasCandidates": set.recovery.usageAliasCandidates(languageValues: languageValues),
-                "assetSetUsages": set.recovery.assetSetUsages,
-            ]
-        }
+        let requests = await recoveryRequests(for: sets)
+        let subscriptions = requests.map(\.workerInput)
         let requestStarted = Date()
         let subscribe = await send("subscribe", [
             "subscriber": AppleIntelligenceCatalog.subscriber, "subscriptions": subscriptions,
@@ -809,7 +834,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
             let serviceLog = await services.serviceLog(requestStarted)
             lastOutcome = .downloadRequestFailed(
                 subscribe.outcome.problem,
-                details: AppleIntelligenceWorker.details(subscribe.failedLines, serviceLog: serviceLog))
+                details: AppleIntelligenceWorker.details(
+                    subscribe.failedLines + Self.sourceLines(requests), serviceLog: serviceLog))
         }
         phase = .idle
         lastArrivalChange = Date()
@@ -828,6 +854,76 @@ final class AppleIntelligenceModelStore: ObservableObject {
         let absent = sets.filter { !$0.isPresent }.map(\.set)
         if removed.isEmpty, blockedTypes.isEmpty { return absent }
         return absent.filter { removed.contains($0.name) || blockedTypes.contains($0.assetType) }
+    }
+
+    // MARK: Recovery
+
+    /// The snapshot of each target, from the reading taken before the removal.
+    private func snapshots(
+        of targets: [AppleIntelligenceModelSet],
+        in reading: AppleIntelligenceReading
+    ) async -> [String: AppleIntelligenceSetSnapshot] {
+        guard let build = services.osBuild() else { return [:] }
+        let setup = await readSetup()
+        var snapshots: [String: AppleIntelligenceSetSnapshot] = [:]
+        for set in targets {
+            guard let item = reading.sets.first(where: { $0.set == set }) else { continue }
+            snapshots[set.name] = AppleIntelligenceRecoveryPlanner.snapshot(
+                of: item, subscriptions: setup.subscriptions, table: setup.table, osBuild: build, at: Date())
+        }
+        return snapshots
+    }
+
+    /// The Mac's alias table and Apple's subscriptions, read off the main thread.
+    private func readSetup() async -> (table: AppleIntelligenceAliasTable?, subscriptions: [AppleIntelligenceSavedSubscription]) {
+        let readTable = services.aliasTable
+        let readSubscriptions = services.subscriptions
+        return await Task.detached(priority: .utility) { (readTable(), readSubscriptions()) }.value
+    }
+
+    /// Keeps the snapshots of the sets that went. Called after
+    /// `removedSetNames` has them, which is what keeps a snapshot.
+    private func keepSnapshots(of sets: [AppleIntelligenceModelSet], from snapshots: [String: AppleIntelligenceSetSnapshot]) {
+        var next = recoverySnapshots
+        for set in sets where removedSetNames.contains(set.name) {
+            if let snapshot = snapshots[set.name] { next[set.name] = snapshot }
+        }
+        if next != recoverySnapshots { recoverySnapshots = next }
+    }
+
+    /// The subscription Download Again sends for each set, from what the set
+    /// held before Purge removed it and from the Mac's own setup.
+    func recoveryRequests(for sets: [AppleIntelligenceModelSet]) async -> [AppleIntelligenceRecoveryPlanner.Request] {
+        let setup = await readSetup()
+        let build = services.osBuild()
+        let languageValues = AppleIntelligenceAliasLanguage.values(siriLanguage: services.siriLanguage())
+        return sets.map { set in
+            AppleIntelligenceRecoveryPlanner.plan(
+                for: set, snapshot: recoverySnapshots[set.name], live: setup.subscriptions,
+                table: setup.table, osBuild: build, languageValues: languageValues)
+        }
+    }
+
+    /// Where each request came from, for a failure's details.
+    nonisolated static func sourceLines(_ requests: [AppleIntelligenceRecoveryPlanner.Request]) -> [String] {
+        requests.map { request in
+            "\(request.name) from " + request.sources.map(\.detail).joined(separator: ", ")
+        }
+    }
+
+    nonisolated static let recoverySnapshotsKey = "appleIntelligence.recoverySnapshot"
+
+    nonisolated static func loadRecoverySnapshots(from defaults: UserDefaults) -> [String: AppleIntelligenceSetSnapshot] {
+        guard let data = defaults.data(forKey: recoverySnapshotsKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: AppleIntelligenceSetSnapshot].self, from: data)) ?? [:]
+    }
+
+    nonisolated static func saveRecoverySnapshots(_ snapshots: [String: AppleIntelligenceSetSnapshot], to defaults: UserDefaults) {
+        if !snapshots.isEmpty, let data = try? JSONEncoder().encode(snapshots) {
+            defaults.set(data, forKey: recoverySnapshotsKey)
+        } else {
+            defaults.removeObject(forKey: recoverySnapshotsKey)
+        }
     }
 
     // MARK: Removed sets
