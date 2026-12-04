@@ -478,7 +478,24 @@ enum YearRecapShareImage {
         let renderer = ImageRenderer(content: YearRecapShareCardView(recap: recap, kind: kind, width: size.width))
         renderer.proposedSize = ProposedViewSize(size)
         renderer.scale = scale
-        return renderer.nsImage
+        // Drawn into a bitmap of exactly the export size. The renderer's own
+        // image follows the display it is made on, and on one that is not
+        // Retina it came out at half the size: 540 by 675.
+        let pixels = AppStyle.Recap.exportSize
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8,
+                  bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        renderer.render(rasterizationScale: scale) { _, draw in draw(context) }
+        guard let drawn = context.makeImage() else { return nil }
+        let bitmap = NSBitmapImageRep(cgImage: drawn)
+        bitmap.size = size
+        let image = NSImage(size: size)
+        image.addRepresentation(bitmap)
+        return image
     }
 
     static func pngData(_ image: NSImage) -> Data? {
