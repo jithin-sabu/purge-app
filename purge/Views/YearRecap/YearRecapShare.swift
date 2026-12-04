@@ -376,9 +376,9 @@ struct YearRecapMorphCard: View, Animatable {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .lastTextBaseline, spacing: metrics.figureUnitGap) {
                     Text(verbatim: figure.value)
-                        .font(AppStyle.Recap.pixel(figureSize, tracking: -0.045))
+                        .font(AppStyle.Recap.pixelFigure(figureSize, tracking: -0.045))
                     Text(verbatim: figure.unit)
-                        .font(AppStyle.Recap.pixel(between(unit * 8.4, unit * 4.8), tracking: 0.03))
+                        .font(AppStyle.Recap.pixelFigure(between(unit * 8.4, unit * 4.8), tracking: 0.03))
                 }
                 .foregroundStyle(AppColors.Recap.ink)
                 .lineLimit(1)

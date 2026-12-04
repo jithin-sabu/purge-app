@@ -623,12 +623,12 @@ extension AppStyle {
             var cardShadowOffset: CGFloat { unit * 1.6 }
 
             // Type
-            var coverTitle: TextStyle { Recap.pixel(unit * 12) }
+            var coverTitle: TextStyle { Recap.pixelFigure(unit * 12) }
             var coverBrand: TextStyle { Recap.text(unit * 1.75, .semibold) }
             var coverTagline: TextStyle { Recap.text(unit * 1.6, .medium) }
             var coverHint: TextStyle { Recap.text(unit * 1.5, .semibold) }
             var figure: TextStyle { Recap.pixelFigure(unit * 17, tracking: -0.045) }
-            var figureUnit: TextStyle { Recap.pixel(unit * 5.1, tracking: 0.03) }
+            var figureUnit: TextStyle { Recap.pixelFigure(unit * 5.1, tracking: 0.03) }
             var headline: TextStyle { Recap.pixel(unit * 6.1) }
             var headlineSmall: TextStyle { Recap.pixel(unit * 5) }
             var headlineAfterFigure: TextStyle { Recap.pixel(unit * 4.4) }
@@ -641,7 +641,7 @@ extension AppStyle {
             var footerBrand: TextStyle { Recap.text(unit * 1.68, .semibold) }
             var footerBy: TextStyle { Recap.text(unit * 1.5, .regular) }
             /// Small pixel type needs air between its letters, where the headlines pull theirs in.
-            var footerTitle: TextStyle { Recap.pixel(unit * 1.65, tracking: 0.02) }
+            var footerTitle: TextStyle { Recap.pixelFigure(unit * 1.65, tracking: 0.02) }
             var mosaicLabel: TextStyle { Recap.text(unit * 1.15, .semibold) }
             var dayLabel: TextStyle { Recap.text(unit * 1.3, .semibold) }
             var tip: TextStyle { Recap.text(unit * 1.35, .semibold) }
@@ -701,16 +701,16 @@ extension AppStyle {
             var topIcon: CGFloat { unit * 6.4 }
             var topHairline: CGFloat { max(0.5, unit * 0.25) }
             var topFigure: TextStyle { Recap.pixelFigure(unit * 15, tracking: -0.045) }
-            var topFigureUnit: TextStyle { Recap.pixel(unit * 4.8, tracking: 0.03) }
+            var topFigureUnit: TextStyle { Recap.pixelFigure(unit * 4.8, tracking: 0.03) }
             var topCaption: TextStyle { Recap.text(unit * 3.4, .regular) }
             var topRank: TextStyle { Recap.pixelFigure(unit * 4.6) }
             var topRankWidth: CGFloat { unit * 4.4 }
             var topName: TextStyle { Recap.text(unit * 4, .medium) }
             var topSize: TextStyle { Recap.text(unit * 4, .semibold) }
 
-            var label: TextStyle { Recap.pixel(unit * 5) }
+            var label: TextStyle { Recap.pixelFigure(unit * 5) }
             var figure: TextStyle { Recap.pixelFigure(unit * 28, tracking: -0.045) }
-            var figureUnit: TextStyle { Recap.pixel(unit * 8.4, tracking: 0.03) }
+            var figureUnit: TextStyle { Recap.pixelFigure(unit * 8.4, tracking: 0.03) }
             var caption: TextStyle { Recap.text(unit * 4.3, .regular) }
             var brand: TextStyle { Recap.text(unit * 3.7, .semibold) }
             var address: TextStyle { Recap.text(unit * 3.2, .medium) }
