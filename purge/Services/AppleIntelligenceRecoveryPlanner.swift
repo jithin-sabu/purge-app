@@ -20,7 +20,8 @@ nonisolated struct AppleIntelligenceSetSnapshot: Equatable, Sendable, Codable {
 /// was taken on this build, otherwise what Apple's own subscriptions and
 /// pared's aliases for the set bring in. Then, fewest first:
 ///
-/// 1. Apple's subscriptions that feed the set, saved and live, as they are.
+/// 1. Apple's subscriptions that feed the set, saved and live: of each, only
+///    the aliases that feed the set and the models it names in the set.
 /// 2. Usage aliases from the Mac's alias table: language aliases with the Siri
 ///    language values (#179), then, from a snapshot, any other value that
 ///    names the saved models, such as Code generation's
@@ -135,19 +136,25 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         var usages: [String: [String: String]] = [:]
         var sources: [Source] = []
 
-        // 1. Apple's own subscriptions, whole. One whose alias another chosen
-        // row already sets to a different value is skipped: a subscription
-        // holds one value per alias.
+        // 1. Apple's own subscriptions: the aliases of a row that feed this
+        // set, and the models it names in this set. Nothing else from the
+        // row, so one set's subscription never becomes the only holder of
+        // another set's models when Download Again later unsubscribes it.
+        // A row whose alias another chosen row sets to a different value is
+        // skipped: a subscription holds one value per alias.
         var openRows = rowOptions
         while let index = bestIndex(openRows.map(\.models), remaining: remaining) {
             let pick = openRows.remove(at: index)
-            let clashes = pick.row.usageAliases.contains { alias, value in
+            let feeding = pick.row.usageAliases.filter { alias, value in
+                !table.models(alias: alias, value: value, set: set.name).isEmpty
+            }
+            let clashes = feeding.contains { alias, value in
                 candidates[alias].map { $0 != [value] } ?? false
             }
             guard !clashes else { continue }
-            for (alias, value) in pick.row.usageAliases { candidates[alias] = [value] }
-            for (usageSet, models) in pick.row.assetSetUsages {
-                usages[usageSet, default: [:]].merge(models) { first, _ in first }
+            for (alias, value) in feeding { candidates[alias] = [value] }
+            if let models = pick.row.assetSetUsages[set.name] {
+                usages[set.name, default: [:]].merge(models) { first, _ in first }
             }
             remaining.subtract(pick.models)
             sources.append(.appleSubscription(pick.row.name))

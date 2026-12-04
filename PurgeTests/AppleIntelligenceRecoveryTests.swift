@@ -76,12 +76,84 @@ struct AppleIntelligenceRecoveryTests {
         }
         sqlite3_close(handle)
 
+        // Another app's row, and Apple's own under another service, by name.
+        for (subscriber, blob) in [("dev.local.captions", Self.purgeCodeRow), ("com.apple.siri.uaf", Self.settingsRow)] {
+            var statement: OpaquePointer?
+            #expect(sqlite3_open(path, &handle) == SQLITE_OK)
+            sqlite3_prepare_v2(handle, "INSERT INTO Subscriptions (k0, k1, k2, k4) VALUES (?, 'n', ?, 'user-c')", -1, &statement, nil)
+            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+            sqlite3_bind_text(statement, 1, subscriber, -1, transient)
+            _ = blob.withUnsafeBytes { sqlite3_bind_blob(statement, 2, $0.baseAddress, Int32(blob.count), transient) }
+            #expect(sqlite3_step(statement) == SQLITE_DONE)
+            sqlite3_finalize(statement)
+            sqlite3_close(handle)
+        }
+
         let read = AppleIntelligenceSubscriptionDatabase.read(path: path)
         #expect(read.map(\.name) == [
             "com.apple.Settings.AppleIntelligence_language_en",
             "request-resources-key.codelm_small_v1",
         ])
         #expect(AppleIntelligenceSubscriptionDatabase.read(path: folder.appendingPathComponent("missing.db").path).isEmpty)
+    }
+
+    /// Only Apple's subscribers are copied, and model-catalog's row wins a
+    /// name another Apple service also uses.
+    @Test func onlyApplesRowsAreCopied() {
+        #expect(AppleIntelligenceSubscriptionDatabase.isApples("model-catalog"))
+        #expect(AppleIntelligenceSubscriptionDatabase.isApples("com.apple.siri.uaf"))
+        #expect(!AppleIntelligenceSubscriptionDatabase.isApples("io.getpurge.app"))
+        #expect(!AppleIntelligenceSubscriptionDatabase.isApples("dev.local.hindicaptions"))
+        #expect(!AppleIntelligenceSubscriptionDatabase.isApples("com.apple"))
+
+        let read = AppleIntelligenceSubscriptionDatabase.subscriptions(from: [
+            (subscriber: "com.apple.other", archive: Self.purgeCodeRow),
+            (subscriber: "dev.local.captions", archive: Self.settingsRow),
+            (subscriber: "model-catalog", archive: Self.purgeCodeRow),
+        ])
+        #expect(read.map(\.name) == ["codeIntelligence"])
+    }
+
+    /// The worker sends to the asset service only from `reset`,
+    /// `unsubscribe` and `subscribe`. `validate` runs when the confirmation
+    /// opens and `fingerprint` from Save Report, so either sending anything
+    /// would reach the service with no click (#387).
+    @Test func onlyThreeWorkerOpsSendAnything() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PurgeAssetWorker")
+        let main = try String(contentsOf: root.appendingPathComponent("PurgeAssetWorkerMain.swift"), encoding: .utf8)
+        var op: String?
+        var sendsByOp: [String: Int] = [:]
+        var opsSeen: [String] = []
+        for line in main.split(separator: "\n", omittingEmptySubsequences: false) {
+            let code = line.trimmingCharacters(in: .whitespaces)
+            guard !code.hasPrefix("//") else { continue }
+            if code.hasPrefix("case \""), let name = code.split(separator: "\"").dropFirst().first {
+                op = String(name)
+                opsSeen.append(String(name))
+            } else if code.hasPrefix("default:") || code.contains(" func ") {
+                op = nil
+            }
+            if code.contains("send(") {
+                sendsByOp[op ?? "outside an op", default: 0] += 1
+            }
+        }
+        #expect(opsSeen.contains("validate") && opsSeen.contains("fingerprint"))
+        #expect(Set(sendsByOp.keys) == ["reset", "unsubscribe", "subscribe"], "\(sendsByOp)")
+
+        // In the calls file, only `send` itself reaches a Mach service.
+        let calls = try String(contentsOf: root.appendingPathComponent("UnifiedAssetCalls.swift"), encoding: .utf8)
+        var function: String?
+        for line in calls.split(separator: "\n", omittingEmptySubsequences: false) {
+            let code = line.trimmingCharacters(in: .whitespaces)
+            guard !code.hasPrefix("//") else { continue }
+            if let range = code.range(of: "func ") {
+                function = String(code[range.upperBound...].prefix { $0 != "(" && $0 != "<" })
+            }
+            if code.contains("NSXPCConnection(") || code.contains("AppleIntelligenceModelRoute.send") {
+                #expect(function == "send", "\(function ?? "?") opens a connection: \(code)")
+            }
+        }
     }
 
     // MARK: Alias table
@@ -267,6 +339,22 @@ struct AppleIntelligenceRecoveryTests {
             table: table, osBuild: "26B123", languageValues: english)
         #expect(same.assetSetUsages == [code.name: ["code.renamed_v9.base": "ENABLED"]])
         #expect(same.sources == [.appleSubscription("explicit-code")])
+    }
+
+    /// A picked row brings only what feeds this set: its aliases that name
+    /// the set's models, and the models it names in the set. Its other
+    /// aliases and other sets' models stay out of this set's subscription.
+    @Test func aPickedRowBringsOnlyWhatFeedsTheSet() {
+        let wide = AppleIntelligenceSavedSubscription(
+            name: "wide",
+            usageAliases: ["com.apple.Settings.AppleIntelligence": "language_en", "GenerativeEdit.CleanUp": "language_en"],
+            assetSetUsages: [core.name: ["m.extra": "ENABLED"], cleanUp.name: ["c.other": "ENABLED"]])
+        let request = Planner.plan(
+            for: core, snapshot: snapshot(coreModels + ["m.extra"], rows: [wide]), live: [],
+            table: table, osBuild: "26A428", languageValues: english)
+        #expect(request.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_en"]])
+        #expect(request.assetSetUsages == [core.name: ["m.extra": "ENABLED"]])
+        #expect(request.sources == [.appleSubscription("wide")])
     }
 
     /// No snapshot, as after a removal by an older Purge: Apple's rows for

@@ -34,14 +34,15 @@ nonisolated struct AppleIntelligenceSavedSubscription: Equatable, Sendable, Coda
 nonisolated enum AppleIntelligenceSubscriptionDatabase {
     static let path = "/private/var/db/assetsubscriptiond/UAFAssetSubscriptions.db"
 
-    /// Subscribers whose rows are never copied: Purge's own, from Download
-    /// Again and from the spike.
-    static func isPurges(_ subscriber: String) -> Bool {
-        subscriber.hasPrefix("io.getpurge.")
+    /// Apple's own subscribers: `model-catalog`, which System Settings
+    /// subscribes through, and Apple's `com.apple.` services. Another app's
+    /// rows, and Purge's own, are never copied.
+    static func isApples(_ subscriber: String) -> Bool {
+        subscriber == "model-catalog" || subscriber.hasPrefix("com.apple.")
     }
 
-    /// Every subscription not of Purge's, one per name, sorted by name. Empty
-    /// when the file can't be read.
+    /// Apple's subscriptions, one per name, sorted by name. Empty when the
+    /// file can't be read.
     static func read(path: String = path) -> [AppleIntelligenceSavedSubscription] {
         // mode=ro first; immutable=1 when the journal files can't be opened.
         for query in ["mode=ro", "immutable=1"] {
@@ -77,7 +78,11 @@ nonisolated enum AppleIntelligenceSubscriptionDatabase {
 
     static func subscriptions(from rows: [(subscriber: String, archive: Data)]) -> [AppleIntelligenceSavedSubscription] {
         var byName: [String: AppleIntelligenceSavedSubscription] = [:]
-        for row in rows where !isPurges(row.subscriber) {
+        // model-catalog's row wins a name another Apple service also uses.
+        let ordered = rows.filter { isApples($0.subscriber) }.sorted {
+            ($0.subscriber == "model-catalog" ? 0 : 1) < ($1.subscriber == "model-catalog" ? 0 : 1)
+        }
+        for row in ordered {
             guard let subscription = decode(row.archive), byName[subscription.name] == nil else { continue }
             byName[subscription.name] = subscription
         }
