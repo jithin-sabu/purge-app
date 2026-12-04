@@ -764,7 +764,9 @@ struct SettingsView: View {
                     keepingTotal: store.totalMovedToTrashBytes,
                     firstSeenAt: UserDefaults.standard.object(forKey: FirstRunGate.firstSeenAtKey) as? Date
                 )
-                // The recaps are read from the ledger, so they go with it.
+                // The recaps are read from the ledger, so they go with it,
+                // at once and not when the next read gets round to it.
+                YearRecapStore.shared.forget()
                 Task { await YearRecapStore.shared.refresh() }
             },
             onOpenRecap: { recap in

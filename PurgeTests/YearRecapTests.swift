@@ -677,6 +677,40 @@ struct YearRecapTests {
     }
 
     @Test
+    func clearingHistoryTakesTheRecapsWithItAtOnce() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("YearRecapTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let lines = try Self.lightYear().map { String(decoding: try encoder.encode($0), as: UTF8.self) }
+        try lines.joined(separator: "\n").appending("\n")
+            .write(to: directory.appendingPathComponent("2026.jsonl"), atomically: true, encoding: .utf8)
+        let throwaway = ThrowawayDefaults()
+        defer { throwaway.remove() }
+        let ledger = CleanupLedgerStore(directory: directory, calendar: Self.utc)
+        let store = YearRecapStore(ledger: ledger, lifetimeBytes: { 0 }, defaults: throwaway.defaults, isEnabled: true)
+        await store.refresh()
+        let recap = try #require(store.recaps[2026])
+        store.open(recap)
+
+        // A read is under way when the history is cleared.
+        let reading = Task { await store.refresh() }
+        await Task.yield()
+        ledger.clear(keepingTotal: 0, firstSeenAt: nil)
+        store.forget()
+        // Gone straight away, and the open one is closed.
+        #expect(store.recaps.isEmpty)
+        #expect(store.presented == nil)
+        // The read that was under way does not bring it back.
+        await reading.value
+        #expect(store.recaps.isEmpty)
+        await store.refresh()
+        #expect(store.recaps.isEmpty)
+    }
+
+    @Test
     func aRetriedItemNamedAfterItselfIsNeverShown() {
         // A retry does not say which list it came from, so this could be a
         // Large File of the user's that happens to be called "node_modules".

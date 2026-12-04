@@ -32,6 +32,9 @@ final class YearRecapStore: ObservableObject {
     /// have read a ledger that has since been cleared, so it does not publish
     /// what it found, and reads again.
     private var refreshAgain = false
+    /// Goes up each time the recaps are forgotten. A pass that began before
+    /// then read a ledger that is gone, and publishes nothing.
+    private var generation = 0
 
     /// - Parameter isEnabled: `nil` reads the ledger unless Purge is hosting the
     ///   tests, which share the real user's files.
@@ -51,6 +54,17 @@ final class YearRecapStore: ObservableObject {
         self.isEnabled = isEnabled ?? !TestHost.isActive()
     }
 
+    /// Drops every recap at once, for when the history they are read from is
+    /// cleared. Nothing of the old history can be opened from then on, not
+    /// even for the moment the next read takes.
+    func forget() {
+        generation += 1
+        if !recaps.isEmpty {
+            recaps = [:]
+        }
+        presented = nil
+    }
+
     /// Reads every recorded year again. Cheap: a year is one small file.
     func refresh() async {
         guard isEnabled else { return }
@@ -62,6 +76,7 @@ final class YearRecapStore: ObservableObject {
         defer { isRefreshing = false }
         repeat {
             refreshAgain = false
+            let started = generation
             var read: [Int: YearRecap] = [:]
             for year in await ledger.recapYears() {
                 read[year] = await ledger.yearRecap(year)
@@ -83,6 +98,9 @@ final class YearRecapStore: ObservableObject {
                 read[first] = recap.leading(with: max(lifetime - since, recap.headlineBytes))
             }
             let found = read.filter { $0.value.isEligible }
+            if generation != started {
+                refreshAgain = true
+            }
             if refreshAgain { continue }
             if found != recaps {
                 recaps = found
