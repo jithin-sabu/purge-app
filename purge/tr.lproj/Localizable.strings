@@ -1503,6 +1503,7 @@
 "MB" = "MB";
 "KB" = "KB";
 "Details" = "Ayrıntılar";
+"Download Again may not work on this macOS yet. Removing the profile lets macOS download the models itself." = "Yeniden İndir bu macOS sürümünde henüz çalışmayabilir. Profili kaldırırsanız macOS modelleri kendisi indirir.";
 "If Remove or Download Again doesn't work, attach a report to your bug report." = "Kaldır veya Yeniden İndir çalışmazsa hata bildiriminize bir rapor ekleyin.";
 "Save Report..." = "Raporu Kaydet...";
 "Save a file that describes this Mac's Apple Intelligence setup" = "Bu Mac'teki Apple Intelligence kurulumunu anlatan bir dosya kaydet";

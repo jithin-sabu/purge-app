@@ -170,6 +170,7 @@ struct OverviewAppleIntelligenceRow: View {
         .popover(item: $plan, arrowEdge: .bottom) { plan in
             OverviewAppleIntelligenceConfirmation(
                 plan: plan,
+                downloadAgainCheck: { await store.downloadAgainLooksAvailable(for: plan.sets) },
                 onCancel: { self.plan = nil },
                 onConfirm: {
                     self.plan = nil
@@ -337,8 +338,14 @@ struct AppleIntelligenceBreakdown: View {
 /// confirmation says both, and names the other accounts that share the models.
 struct OverviewAppleIntelligenceConfirmation: View {
     let plan: AppleIntelligenceRemovalPlan
+    /// Whether this macOS would accept Download Again for the plan's sets.
+    /// Checked when the confirmation opens; it sends nothing (#387).
+    var downloadAgainCheck: (() async -> Bool)?
     let onCancel: () -> Void
     let onConfirm: () -> Void
+
+    /// Set once the check says Download Again may fail. A note, never a block.
+    @State private var downloadAgainMayFail = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
@@ -353,6 +360,14 @@ struct OverviewAppleIntelligenceConfirmation: View {
                 lead: String(localized: "macOS deletes the models permanently. They don't go to the Trash."),
                 detail: String(localized: "Download Again gets them back from Apple.")
             )
+
+            // The caution note follows the permanent one (#508).
+            if downloadAgainMayFail {
+                RemovalNotice(
+                    tone: .caution,
+                    lead: String(localized: "Download Again may not work on this macOS yet. Removing the profile lets macOS download the models itself.")
+                )
+            }
 
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
                 AppleIntelligenceBreakdown(reading: plan.reading)
@@ -394,6 +409,10 @@ struct OverviewAppleIntelligenceConfirmation: View {
         }
         .padding(AppStyle.Spacing.large)
         .frame(width: 480)
+        .task {
+            guard let downloadAgainCheck else { return }
+            downloadAgainMayFail = !(await downloadAgainCheck())
+        }
     }
 
     /// Under the breakdown, which shows Apple's figure.

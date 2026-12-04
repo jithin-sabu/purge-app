@@ -29,8 +29,9 @@ nonisolated struct AppleIntelligenceSetSnapshot: Equatable, Sendable, Codable {
 /// 4. pared's copy in `AppleIntelligenceCatalog`, when the Mac gives nothing.
 ///
 /// Without a snapshot from this build, pared's models by name are sent too,
-/// as before. The worker still checks every alias value with `isValid:error:`
-/// and leaves out one macOS doesn't know (#385). None of this changes what
+/// as before. The worker checks every alias value and every model name with
+/// `isValid:error:` and leaves out one macOS doesn't know (#385), since one
+/// refused name fails the whole request. None of this changes what
 /// Remove releases: only the five sets in the catalog, by name.
 nonisolated enum AppleIntelligenceRecoveryPlanner {
     /// Where a part of the request came from, for the details and the log.

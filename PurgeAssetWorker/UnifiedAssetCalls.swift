@@ -81,6 +81,16 @@ enum UnifiedAssetCalls {
         return try validationError(subscription) == nil
     }
 
+    /// Whether macOS knows `model` in `assetSet`, by a subscription that asks
+    /// for it alone. `isValid:error:` refuses a name it doesn't know ("unknown
+    /// usage type", checked on 27.0), and one refused name fails the whole
+    /// request, so names saved on disk are checked one by one first (#387).
+    static func accepts(model: String, inSet assetSet: String) throws -> Bool {
+        let subscription = try newSubscription(
+            name: "purge.modelCheck", assetSetUsages: [assetSet: [model: "ENABLED"]], usageAliases: [:])
+        return try validationError(subscription) == nil
+    }
+
     /// Whether each class and method Purge calls is there, by name, for the
     /// fingerprint of a macOS build (#387). Checks only; calls none of them.
     static func interfaceReport(sampleSet: String?) -> [String: Bool] {

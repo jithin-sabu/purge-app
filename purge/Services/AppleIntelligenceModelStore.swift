@@ -928,6 +928,27 @@ final class AppleIntelligenceModelStore: ObservableObject {
         }
     }
 
+    /// Whether Download Again would be accepted for `sets` after they are
+    /// removed, for a note on the confirmation (#387). It builds the request
+    /// from what the sets hold now and has the worker check it with
+    /// `isValid:error:`, which sends nothing and writes no row. Remove is
+    /// never blocked on it: people who remove the models don't want them, and
+    /// removing the profile lets macOS download them by itself.
+    func downloadAgainLooksAvailable(for sets: [AppleIntelligenceModelSet]) async -> Bool {
+        guard Self.isSupported, !sets.isEmpty, let reading else { return true }
+        let snapshots = await snapshots(of: sets, in: reading)
+        let setup = await readSetup()
+        let build = services.osBuild()
+        let languageValues = AppleIntelligenceAliasLanguage.values(siriLanguage: services.siriLanguage())
+        let requests = sets.map { set in
+            AppleIntelligenceRecoveryPlanner.plan(
+                for: set, snapshot: snapshots[set.name], live: setup.subscriptions,
+                table: setup.table, osBuild: build, languageValues: languageValues)
+        }
+        let check = await services.runWorker("validate", ["subscriptions": requests.map(\.workerInput)], 60)
+        return check.ok
+    }
+
     // MARK: Report
 
     /// The fingerprint of this Mac's setup, for the row's Save Report button

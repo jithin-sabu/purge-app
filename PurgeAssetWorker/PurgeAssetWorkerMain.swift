@@ -156,7 +156,18 @@ enum PurgeAssetWorkerMain {
         var leftOut: [String: [String]] = [:]
         for request in requests {
             let name = try string(request, "name")
-            let usages = request["assetSetUsages"] as? [String: [String: String]] ?? [:]
+            // A model this macOS doesn't know would fail the whole request,
+            // so it is left out like an unknown alias (#387).
+            var usages: [String: [String: String]] = [:]
+            for (set, models) in request["assetSetUsages"] as? [String: [String: String]] ?? [:] {
+                for model in models.keys.sorted() {
+                    if try UnifiedAssetCalls.accepts(model: model, inSet: set) {
+                        usages[set, default: [:]][model] = models[model]
+                    } else {
+                        leftOut[name, default: []].append("\(set) \(model)")
+                    }
+                }
+            }
             let candidates = request["usageAliasCandidates"] as? [String: [String]] ?? [:]
             // Each alias gets the first value this macOS knows. One it knows
             // no value for is left out rather than failing the whole request,
@@ -172,7 +183,8 @@ enum PurgeAssetWorkerMain {
             // A subscription with nothing left in it would ask for nothing.
             guard !aliases.isEmpty || !usages.isEmpty else {
                 throw UnifiedAssetCalls.CallError(
-                    "this macOS knows none of the usage aliases for \(name): \(candidates.keys.sorted().joined(separator: ", "))")
+                    "this macOS knows none of the usage aliases or models for \(name): "
+                        + (leftOut[name] ?? []).joined(separator: ", "))
             }
             sentAliases[name] = aliases
             subscriptions.append(try UnifiedAssetCalls.makeSubscription(name: name, assetSetUsages: usages, usageAliases: aliases))

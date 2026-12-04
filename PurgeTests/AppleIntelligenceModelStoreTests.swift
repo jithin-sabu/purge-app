@@ -436,6 +436,9 @@ struct AppleIntelligenceModelStoreTests {
                         return reply
                     }
                     return self.failingResets[name] ?? self.failing[op] ?? self.accepted
+                case "validate":
+                    self.validated.append(input["subscriptions"] as? [[String: Any]] ?? [])
+                    return self.failing[op] ?? self.accepted
                 case "subscribe":
                     self.subscribeCalls += 1
                     self.subscribed = input["subscriptions"] as? [[String: Any]] ?? []
@@ -596,6 +599,44 @@ struct AppleIntelligenceModelStoreTests {
 
         #expect(Store.loadRemovedSetNames(from: defaults.defaults) == [catalog[3].name])
         #expect(Store.loadRecoverySnapshots(from: defaults.defaults).keys.sorted() == [catalog[3].name])
+    }
+
+    /// The confirmation's check builds Download Again's request from what the
+    /// sets hold now and only validates it: nothing is released, subscribed
+    /// or unsubscribed.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func theConfirmationCheckOnlyValidates() async throws {
+        let mac = FakeMac(reading: readingWithModels(), blocks: [])
+        mac.aliasTable = recoveryTable
+        mac.appleSubscriptions = [settingsRow]
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+
+        #expect(await store.downloadAgainLooksAvailable(for: [catalog[0], catalog[3]]))
+
+        let sent = try #require(mac.validated.first)
+        #expect(sent.compactMap { $0["name"] as? String } == [catalog[0].recovery.name, catalog[3].recovery.name])
+        #expect(sent.first?["usageAliasCandidates"] as? [String: [String]]
+            == ["com.apple.Settings.AppleIntelligence": ["language_en"]])
+        #expect(mac.resets.isEmpty)
+        #expect(mac.subscribeCalls == 0)
+        // Nothing was removed, so nothing is kept for Download Again.
+        #expect(Store.loadRecoverySnapshots(from: defaults.defaults).isEmpty)
+    }
+
+    /// macOS refusing the request makes a note on the confirmation, not a block.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func aRefusedCheckMeansDownloadAgainMayFail() async throws {
+        let mac = FakeMac(reading: readingWithModels(), blocks: [])
+        mac.failing["validate"] = AppleIntelligenceWorker.Outcome(
+            ok: false, result: [:],
+            error: "com.apple.UnifiedAssetFramework -1: Subscription imageGeneration references unknown value language_en",
+            domain: "com.apple.UnifiedAssetFramework", code: -1)
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+
+        #expect(await store.downloadAgainLooksAvailable(for: [catalog[0]]) == false)
+        #expect(store.offersRemove)
     }
 
     /// A failed request names where each set's request came from.
