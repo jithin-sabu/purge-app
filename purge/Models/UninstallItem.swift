@@ -20,6 +20,9 @@ nonisolated enum UninstallCategory: String, CaseIterable, Identifiable, Hashable
     case logs
     case launchAgents
     case launchDaemons
+    /// `/Library/PrivilegedHelperTools`, where a helper installed with
+    /// `SMJobBless` keeps the program its launch daemon starts (#462).
+    case helperTools
     /// A hidden folder an app keeps in the home folder, named by the catalog in
     /// `app-dot-folders.json` (#224). Only the Leftovers scan produces it.
     case homeFolderData
@@ -41,6 +44,7 @@ nonisolated enum UninstallCategory: String, CaseIterable, Identifiable, Hashable
         case .logs: return String(localized: "Logs")
         case .launchAgents: return String(localized: "Launch Agents")
         case .launchDaemons: return String(localized: "Launch Daemons")
+        case .helperTools: return String(localized: "Helper Tools")
         case .homeFolderData: return String(localized: "Home Folder Data")
         case .other: return String(localized: "Other")
         }
@@ -60,6 +64,7 @@ nonisolated enum UninstallCategory: String, CaseIterable, Identifiable, Hashable
         case .logs: return "doc.text"
         case .launchAgents: return "bolt.badge.clock"
         case .launchDaemons: return "bolt.horizontal"
+        case .helperTools: return "wrench.and.screwdriver"
         case .homeFolderData: return "house"
         case .other: return "doc"
         }
@@ -82,7 +87,8 @@ nonisolated enum UninstallCategory: String, CaseIterable, Identifiable, Hashable
         case .preferences: return 10
         case .launchAgents: return 11
         case .launchDaemons: return 12
-        case .other: return 13
+        case .helperTools: return 13
+        case .other: return 14
         }
     }
 }
@@ -113,14 +119,22 @@ nonisolated enum MatchReason: Hashable {
     /// A hidden home folder the catalog in `app-dot-folders.json` names for an
     /// app that is no longer installed (#224).
     case dotFolderCatalog
+    /// A launchd job paired with the app by what its plist says rather than
+    /// its file name: the program it starts is inside the app, or it names
+    /// the app in `AssociatedBundleIdentifiers` (#462). Also a helper tool
+    /// such a job starts.
+    case launchJob
+    /// A launchd job whose program is no longer on this Mac, which no
+    /// installed app claims (#462). Only the Leftovers scan produces it.
+    case missingProgram
 
     /// Bundle-id and group-id anchoring are strong enough to preselect; a name
     /// match is offered but left for the user to confirm. Leftovers of removed
     /// apps are never preselected, whatever attributed them.
     var isHighConfidence: Bool {
         switch self {
-        case .appBundle, .bundleID, .groupID: return true
-        case .appName, .ownerLedger, .libraryCrossEvidence, .dotFolderCatalog: return false
+        case .appBundle, .bundleID, .groupID, .launchJob: return true
+        case .appName, .ownerLedger, .libraryCrossEvidence, .dotFolderCatalog, .missingProgram: return false
         }
     }
 
@@ -135,6 +149,8 @@ nonisolated enum MatchReason: Hashable {
         case .dotFolderCatalog: return 4
         case .libraryCrossEvidence: return 5
         case .appName: return 6
+        case .launchJob: return 7
+        case .missingProgram: return 8
         }
     }
 
@@ -147,6 +163,8 @@ nonisolated enum MatchReason: Hashable {
         case .dotFolderCatalog: return String(localized: "Hidden folders the app is known to keep")
         case .libraryCrossEvidence: return String(localized: "Named like a Preferences or Caches identifier")
         case .appName: return String(localized: "Matched by name, check each one belongs to the app")
+        case .launchJob: return String(localized: "Started by the app or listed under it")
+        case .missingProgram: return String(localized: "Startup items whose program is gone")
         }
     }
 
@@ -159,6 +177,8 @@ nonisolated enum MatchReason: Hashable {
         case .ownerLedger: return String(localized: "Seen in use by this app while it was installed")
         case .libraryCrossEvidence: return String(localized: "Named like this app's Preferences or Caches identifier")
         case .dotFolderCatalog: return String(localized: "A hidden folder this app is known to keep")
+        case .launchJob: return String(localized: "Starts a program in this app, or is listed under it")
+        case .missingProgram: return String(localized: "Starts a program that is no longer on this Mac")
         }
     }
 }

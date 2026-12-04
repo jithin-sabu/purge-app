@@ -1915,7 +1915,8 @@ final class PurgeStore: ObservableObject {
             category: category,
             ownerID: "",
             among: apps,
-            appGroupClaims: appGroupClaims
+            appGroupClaims: appGroupClaims,
+            path: url
         )
     }
 
@@ -1940,7 +1941,7 @@ final class PurgeStore: ObservableObject {
         case .webData:
             // `Cookies/<bundle id>.binarycookies`, or `WebKit/<bundle id>`.
             return name.hasSuffix(".binarycookies") ? String(name.dropLast(".binarycookies".count)) : name
-        case .bundle, .groupContainers, .launchAgents, .launchDaemons, .homeFolderData, .other:
+        case .bundle, .groupContainers, .launchAgents, .launchDaemons, .helperTools, .homeFolderData, .other:
             return nil
         }
     }
@@ -3834,7 +3835,8 @@ final class PurgeStore: ObservableObject {
             category: item.category,
             ownerID: owner.id,
             among: remaining,
-            appGroupClaims: appGroupClaims
+            appGroupClaims: appGroupClaims,
+            path: item.path
         )
     }
 

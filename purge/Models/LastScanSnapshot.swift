@@ -534,6 +534,8 @@ nonisolated struct SavedLeftover: Codable, Equatable, Sendable {
         case .ownerLedger: return "ownerLedger"
         case .libraryCrossEvidence: return "libraryCrossEvidence"
         case .dotFolderCatalog: return "dotFolderCatalog"
+        case .launchJob: return "launchJob"
+        case .missingProgram: return "missingProgram"
         }
     }
 
@@ -546,6 +548,8 @@ nonisolated struct SavedLeftover: Codable, Equatable, Sendable {
         case "ownerLedger": return .ownerLedger
         case "libraryCrossEvidence": return .libraryCrossEvidence
         case "dotFolderCatalog": return .dotFolderCatalog
+        case "launchJob": return .launchJob
+        case "missingProgram": return .missingProgram
         default: return nil
         }
     }

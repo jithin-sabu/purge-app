@@ -275,11 +275,13 @@ nonisolated final class AppUninstallScanner {
 
             for entry in entries {
                 let name = entry.lastPathComponent
+                // By name first, then a launch plist by what it says inside (#462).
                 guard let reason = AppUninstallScanPolicy.matchReason(
                     forLeftoverName: name,
                     category: root.category,
                     app: app
-                ) else { continue }
+                ) ?? AppUninstallScanPolicy.launchJobMatch(at: entry, category: root.category, app: app)
+                else { continue }
                 guard AppUninstallScanPolicy.offers(reason, in: root) else { continue }
                 let key = entry.standardizedFileURL.path
                 guard !seen.contains(key) else { continue }
@@ -292,6 +294,18 @@ nonisolated final class AppUninstallScanner {
                     url: entry, category: root.category, reason: reason, holdsAddedScripts: holdsAddedScripts
                 ))
             }
+        }
+
+        // The helper tools the app's startup items start (#462), when they sit
+        // in `/Library/PrivilegedHelperTools` under a name the gate accepts.
+        // One named after the app's bundle id was already matched by name.
+        for match in matches where AppUninstallScanPolicy.isLaunchCategory(match.category) {
+            guard let tool = AppUninstallScanPolicy.helperTool(startedBy: match.url) else { continue }
+            let key = tool.standardizedFileURL.path
+            guard !seen.contains(key), FileManager.default.fileExists(atPath: key) else { continue }
+            guard AppUninstallScanPolicy.isEligibleForUninstallDeletion(tool, home: home) else { continue }
+            seen.insert(key)
+            matches.append(Match(url: tool, category: .helperTools, reason: .launchJob))
         }
 
         // The hidden home folders the catalog names for this app (#228): a real

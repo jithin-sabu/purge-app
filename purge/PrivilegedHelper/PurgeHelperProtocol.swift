@@ -33,7 +33,10 @@ enum PurgeHelperConstants {
     /// identifier and refuses Apple's own and hidden entries (#352).
     /// v10 refuses the sound libraries Logic Pro and GarageBand share in
     /// `/Library`, and everything inside them (#476).
-    static let version = "10"
+    /// v11 also accepts helper tools in `/Library/PrivilegedHelperTools`, under
+    /// the same rule as the shared folders: a name shaped like a bundle
+    /// identifier, never Apple's and never hidden (#462).
+    static let version = "11"
 
     /// The authorization right the helper asks for before it moves anything for a
     /// standard account (#314). An administrator approves it in the macOS dialog.
@@ -127,10 +130,13 @@ enum PurgeHelperConstants {
     /// (#352): network settings sit in `/Library/Preferences`, crash reports in
     /// `/Library/Logs`. An entry there is a leftover only when
     /// `isAllowedSharedSystemLeftover` accepts its name.
+    /// `/Library/PrivilegedHelperTools` (#462) holds only other apps' tools,
+    /// but they run as root, so it takes the same strict rule.
     nonisolated static let sharedSystemLeftoverRoots = [
         "/Library/Caches",
         "/Library/Preferences",
-        "/Library/Logs"
+        "/Library/Logs",
+        "/Library/PrivilegedHelperTools"
     ]
 
     /// The sound libraries Logic Pro and GarageBand download into `/Library`
