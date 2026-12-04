@@ -520,16 +520,16 @@ final class AppleIntelligenceModelStore: ObservableObject {
                 return
             }
         }
+        // What each set holds and which of Apple's subscriptions feed it, read
+        // before anything changes, for Download Again (#387). Kept only for
+        // the sets that go. Read before the last Stop check, so a click
+        // during it still stops before the profile.
+        let snapshots = await snapshots(of: targets, in: before)
         guard !isStopping else {
             phase = .idle
             isStopping = false
             return
         }
-
-        // What each set holds and which of Apple's subscriptions feed it, read
-        // before anything changes, for Download Again (#387). Kept only for
-        // the sets that go.
-        let snapshots = await snapshots(of: targets, in: before)
 
         // 1. The block first, so nothing comes back between release and the reading.
         // The profile replaces any earlier one of Purge's, so it carries every
