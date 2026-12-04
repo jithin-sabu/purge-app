@@ -1618,3 +1618,62 @@
 "%@ may hold something you'd miss. If you're unsure about one, cancel and untick it." = "%@ podem guardar algo de que você sentiria falta. Se não tiver certeza de algum, cancele e desmarque.";
 "Runs each cask's own uninstall and Homebrew forgets those apps. It can also stop background services and permanently delete helper tools and installer files." = "Roda a desinstalação de cada cask, e o Homebrew esquece esses apps. Ela também pode parar serviços em segundo plano e apagar para sempre ferramentas auxiliares e arquivos de instalação.";
 "May hold something you'd miss. If you're unsure, cancel and untick it." = "Pode guardar algo de que você sentiria falta. Se não tiver certeza, cancele e desmarque.";
+
+/* Year recap (2026.zip) */
+"Computed on your Mac. Nothing uploaded." = "Calculado no seu Mac. Nada foi enviado.";
+"A year of junk, compressed" = "Um ano de tralha, compactado";
+"Apps" = "Apps";
+"Large files" = "Arquivos grandes";
+"Other caches" = "Outros caches";
+"gone, and you missed **none of it.**" = "a menos, e você **nem sentiu falta.**";
+"%@ lived here **rent-free.**" = "%@ morou aqui **sem pagar aluguel.**";
+"Evicted %lld times, and it moved back in every time. At this point it is on the lease." = "Despejado %lld vezes, e voltou todas as vezes. A esta altura, já assinou o contrato.";
+"of %@, gone in **one go.**" = "de %@, foram embora **de uma vez só.**";
+"It was the single biggest thing you threw out all year." = "Foi a maior coisa que você jogou fora no ano todo.";
+"Cleared %lld times, and back every time." = "Limpo %lld vezes, e voltou todas as vezes.";
+"You also did all %lld cleans by hand. There is a setting for that." = "Você também fez todas as %lld limpezas à mão. Tem um ajuste para isso.";
+"You and %@ are in a **situationship.**" = "Você e %@ estão num **rolo.**";
+"%lld apps did not make it **to %@.**" = "%1$lld apps não chegaram **até %2$@.**";
+"It is not you. It is them." = "O problema não é você. São eles.";
+"and %lld more." = "e mais %lld.";
+"You were one of Purge's **first-year users.**" = "Você usou o Purge **no primeiro ano dele.**";
+"Purge was not a finished product when it came out this year. You used it anyway with all the rough edges." = "O Purge não era um produto pronto quando saiu este ano. Você usou mesmo assim, com todas as arestas.";
+"Thank you for trusting it with your Mac, and for staying. There will only ever be one first year!" = "Obrigado por confiar seu Mac a ele e por ficar. Primeiro ano só existe um!";
+"This Mac only holds %@. You threw out the whole disk, and then some. It grows back." = "Este Mac só tem %@. Você jogou fora o disco inteiro, e mais um pouco. A tralha volta.";
+"That is %@ of this Mac's %@ disk. It grows back." = "Isso é %1$@ do disco de %2$@ deste Mac. A tralha volta.";
+"%lld cleans, start to finish. It grows back." = "%lld limpezas, do começo ao fim. A tralha volta.";
+"%@, %@. Before **coffee?**" = "%1$@, %2$@. Antes do **café?**";
+"%@, %@. Other people have **brunch.**" = "%1$@, %2$@. Tem gente que vai ao **brunch.**";
+"%@, %@. Procrastinating **already?**" = "%1$@, %2$@. Já está **procrastinando?**";
+"%@, %@. A lunch break, **well spent.**" = "%1$@, %2$@. Uma hora de almoço **bem gasta.**";
+"%@, %@. Other people have **plans.**" = "%1$@, %2$@. Tem gente que tem **planos.**";
+"%@, %@. Other people are **asleep.**" = "%1$@, %2$@. Tem gente **dormindo.**";
+"%lld of your cleans happened on a %@." = "Dia favorito: %2$@, com %1$lld limpezas.";
+"Your record is %lld cleans in one day, on %@. We are not asking." = "Seu recorde é de %1$lld limpezas em um dia, em %2$@. Não vamos perguntar.";
+"of junk, cleared with Purge in %@." = "de tralha, limpos com o Purge em %@.";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "Limpei %1$@ de tralha do meu Mac em %2$@ com o Purge.";
+"Share your year." = "Compartilhe seu ano.";
+"The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "O desenho é seu, feito a partir do seu ano. Cada faixa é algo que você limpou, e quanto mais larga a faixa, maior era. Feito neste Mac. Nada é enviado.";
+"Copy image" = "Copiar imagem";
+"Share on X" = "Compartilhar no X";
+"of junk, cleared with Purge in %@. The biggest:" = "de tralha, limpos com o Purge em %@. Os maiores:";
+"Top %lld" = "Top %lld";
+"Watch again" = "Ver de novo";
+"Pause" = "Pausar";
+"Play" = "Reproduzir";
+"Space" = "Espaço";
+"Save image" = "Salvar imagem";
+"Image copied. Press ⌘V in your post to add it." = "Imagem copiada. Pressione ⌘V no seu post para adicioná-la.";
+"Open %@, your year of cleaning" = "Abrir %@, seu ano de limpeza";
+"Next" = "Próximo";
+"Back" = "Voltar";
+"Screen %lld of %lld" = "Tela %1$lld de %2$lld";
+"Click to unzip" = "Clique para descompactar";
+"Unzip" = "Descompactar";
+"Hide from Sidebar" = "Ocultar da Barra Lateral";
+"Shows the stamp larger" = "Mostra o selo maior";
+
+/* 2026.zip: one row for every app's updater files */
+"App updates" = "Atualizações de apps";
+
+"The picture could not be made." = "Não foi possível criar a imagem.";

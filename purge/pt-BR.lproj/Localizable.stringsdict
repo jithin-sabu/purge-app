@@ -1126,5 +1126,149 @@
 			<string>%lld Itens</string>
 		</dict>
 	</dict>
+	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Despejado %#@n@, e voltou todas as vezes. A esta altura, já assinou o contrato.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld vezes</string>
+			<key>one</key>
+			<string>%lld vez</string>
+			<key>other</key>
+			<string>%lld vezes</string>
+		</dict>
+	</dict>
+	<key>Cleared %lld times, and back every time.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Limpo %#@n@, e voltou todas as vezes.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld vezes</string>
+			<key>one</key>
+			<string>%lld vez</string>
+			<key>other</key>
+			<string>%lld vezes</string>
+		</dict>
+	</dict>
+	<key>You also did all %lld cleans by hand. There is a setting for that.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Você também fez %#@n@ à mão. Tem um ajuste para isso.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>as %lld limpezas</string>
+			<key>one</key>
+			<string>sua %lld limpeza</string>
+			<key>other</key>
+			<string>todas as %lld limpezas</string>
+		</dict>
+	</dict>
+	<key>%lld apps did not make it **to %@.**</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ **até %2$@.**</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps não chegaram</string>
+			<key>one</key>
+			<string>%lld app não chegou</string>
+			<key>other</key>
+			<string>%lld apps não chegaram</string>
+		</dict>
+	</dict>
+	<key>and %lld more.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>e mais %#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld cleans, start to finish. It grows back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@, do começo ao fim. A tralha volta.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld limpezas</string>
+			<key>one</key>
+			<string>%lld limpeza</string>
+			<key>other</key>
+			<string>%lld limpezas</string>
+		</dict>
+	</dict>
+	<key>%lld of your cleans happened on a %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Dia favorito: %2$@, com %1$#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld limpezas</string>
+			<key>one</key>
+			<string>%lld limpeza</string>
+			<key>other</key>
+			<string>%lld limpezas</string>
+		</dict>
+	</dict>
+	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Seu recorde é de %1$#@n@ em um dia, em %2$@. Não vamos perguntar.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld limpezas</string>
+			<key>one</key>
+			<string>%lld limpeza</string>
+			<key>other</key>
+			<string>%lld limpezas</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
