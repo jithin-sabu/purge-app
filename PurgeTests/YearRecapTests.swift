@@ -677,36 +677,40 @@ struct YearRecapTests {
     }
 
     @Test
-    func theLifetimeFigureLeadsOnlyWhileTheFirstYearLasts() async throws {
+    func laterYearsNeverChangeTheFirstYearsTotal() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("YearRecapTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        let lines = try Self.lightYear().map { String(decoding: try encoder.encode($0), as: UTF8.self) }
-        try lines.joined(separator: "\n").appending("\n")
-            .write(to: directory.appendingPathComponent("2026.jsonl"), atomically: true, encoding: .utf8)
+        func write(_ sessions: [CleanupLedgerSession], year: Int) throws {
+            let lines = try sessions.map { String(decoding: try encoder.encode($0), as: UTF8.self) }
+            try lines.joined(separator: "\n").appending("\n")
+                .write(to: directory.appendingPathComponent("\(year).jsonl"), atomically: true, encoding: .utf8)
+        }
+        // Ten cleans of 490 MB: 4.9 GB on the record, under the 5 GB a recap needs.
+        let first = (0..<10).map { Self.session(Self.date(2 + $0, 3), [Self.item("Chrome", 490_000_000)]) }
+        try write(first, year: 2026)
         let throwaway = ThrowawayDefaults()
         defer { throwaway.remove() }
         let ledger = CleanupLedgerStore(directory: directory, calendar: Self.utc)
-        let lifetime = 900 * Self.gigabyte
-        func total(on date: Date) async -> Int64? {
-            let store = YearRecapStore(
-                ledger: ledger, lifetimeBytes: { lifetime }, defaults: throwaway.defaults, isEnabled: true, now: { date }
-            )
+        func recap(lifetime: Int64) async -> YearRecap? {
+            let store = YearRecapStore(ledger: ledger, lifetimeBytes: { lifetime }, defaults: throwaway.defaults, isEnabled: true)
             await store.refresh()
-            return store.recaps[2026]?.headlineBytes
+            return store.recaps[2026]
         }
-        let own = YearRecap.compute(year: 2026, sessions: Self.lightYear(), calendar: Self.utc).headlineBytes
-        #expect(await total(on: Self.date(12, 2)) == lifetime)
-        // In 2027 the counter holds 2027's cleans too, so the year's own record is its total.
-        let nextYear = try #require(Self.utc.date(from: DateComponents(year: 2027, month: 6, day: 15, hour: 12)))
-        #expect(await total(on: nextYear) == own)
-        // Only the year with cleans in it has a recap, though its neighbours were looked at.
-        let store = YearRecapStore(ledger: ledger, lifetimeBytes: { 0 }, defaults: throwaway.defaults, isEnabled: true)
-        await store.refresh()
-        #expect(store.allRecaps.map(\.year) == [2026])
+        // The lifetime counter says 5.1 GB, so the year has a recap, led by that figure.
+        #expect(await recap(lifetime: 5_100_000_000)?.headlineBytes == 5_100_000_000)
+
+        // 2027 adds 3 GB to the counter and to its own year's record.
+        let nextYear = try #require(Self.utc.date(from: DateComponents(year: 2027, month: 3, day: 4, hour: 12)))
+        try write([Self.session(nextYear, [Self.item("Chrome", 3 * Self.gigabyte)])], year: 2027)
+        // 2026 still has its recap, with the figure it had in December.
+        #expect(await recap(lifetime: 8_100_000_000)?.headlineBytes == 5_100_000_000)
+
+        // A year that was under the line in December stays under it.
+        #expect(await recap(lifetime: 4_900_000_000 + 3 * Self.gigabyte) == nil)
     }
 
     @Test
