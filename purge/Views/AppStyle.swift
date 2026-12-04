@@ -75,6 +75,9 @@ enum AppStyle {
             case monospaced
             /// Geist Pixel, for the year recap's title, figures and headlines.
             case pixel
+            /// Geist Pixel in every language, for the "2026.zip" wordmark. It is
+            /// a name set in Latin letters and digits, which the face always has.
+            case wordmark
             /// A handwriting face, for the name signed under the year recap's
             /// thank-you until a drawn signature replaces it.
             case signature
@@ -96,6 +99,7 @@ enum AppStyle {
             case .rounded: .system(size: size, weight: weight, design: .rounded)
             case .monospaced: .system(size: size, weight: weight, design: .monospaced)
             case .pixel: AppFonts.pixel(size: size, localization: localization)
+            case .wordmark: AppFonts.pixel(size: size, localization: nil)
             case .signature: .custom("SnellRoundhand-Bold", size: size)
             }
         }
@@ -623,7 +627,7 @@ extension AppStyle {
             var cardShadowOffset: CGFloat { unit * 1.6 }
 
             // Type
-            var coverTitle: TextStyle { Recap.pixelFigure(unit * 12) }
+            var coverTitle: TextStyle { Recap.wordmark(unit * 12) }
             var coverBrand: TextStyle { Recap.text(unit * 1.75, .semibold) }
             var coverTagline: TextStyle { Recap.text(unit * 1.6, .medium) }
             var coverHint: TextStyle { Recap.text(unit * 1.5, .semibold) }
@@ -641,7 +645,7 @@ extension AppStyle {
             var footerBrand: TextStyle { Recap.text(unit * 1.68, .semibold) }
             var footerBy: TextStyle { Recap.text(unit * 1.5, .regular) }
             /// Small pixel type needs air between its letters, where the headlines pull theirs in.
-            var footerTitle: TextStyle { Recap.pixelFigure(unit * 1.65, tracking: 0.02) }
+            var footerTitle: TextStyle { Recap.wordmark(unit * 1.65, tracking: 0.02) }
             var mosaicLabel: TextStyle { Recap.text(unit * 1.15, .semibold) }
             var dayLabel: TextStyle { Recap.text(unit * 1.3, .semibold) }
             var tip: TextStyle { Recap.text(unit * 1.35, .semibold) }
@@ -708,7 +712,7 @@ extension AppStyle {
             var topName: TextStyle { Recap.text(unit * 4, .medium) }
             var topSize: TextStyle { Recap.text(unit * 4, .semibold) }
 
-            var label: TextStyle { Recap.pixelFigure(unit * 5) }
+            var label: TextStyle { Recap.wordmark(unit * 5) }
             var figure: TextStyle { Recap.pixelFigure(unit * 28, tracking: -0.045) }
             var figureUnit: TextStyle { Recap.pixelFigure(unit * 8.4, tracking: 0.03) }
             var caption: TextStyle { Recap.text(unit * 4.3, .regular) }
@@ -720,6 +724,11 @@ extension AppStyle {
         /// face is wide, so headlines pull in a little and the big figures more.
         static func pixel(_ size: CGFloat, tracking: CGFloat = -0.03) -> TextStyle {
             TextStyle(family: .pixel, size: size, weight: .regular, tracking: size * tracking)
+        }
+
+        /// The "2026.zip" wordmark, in Geist Pixel whatever the language.
+        static func wordmark(_ size: CGFloat, tracking: CGFloat = -0.03) -> TextStyle {
+            TextStyle(family: .wordmark, size: size, weight: .regular, tracking: size * tracking)
         }
 
         /// A number in Geist Pixel. Where the pixel face cannot set the
