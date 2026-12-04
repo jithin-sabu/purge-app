@@ -3193,7 +3193,8 @@ final class PurgeStore: ObservableObject {
                 category: item.category,
                 evidence: item.matchReason,
                 installed: installed,
-                presentOwners: present
+                presentOwners: present,
+                path: item.path
             )
         }
         let keptIDs = Set(kept.map(\.id))

@@ -119,6 +119,22 @@ enum OrphanLeftoverScanPolicy {
             return false
         }
 
+        /// Whether an installed or running app owns this bundle id, by exact
+        /// match or as a parent of it, without the code evidence (#462). A
+        /// startup item's own label is part of that evidence, read from the
+        /// launchd folders, so a stale job would vouch for itself there.
+        func ownsByApp(bundleID: String) -> Bool {
+            var components = bundleID.lowercased().split(separator: ".").map(String.init)
+            while components.count >= 2 {
+                let candidate = components.joined(separator: ".")
+                if diskBundleIDs.contains(candidate) { return true }
+                if NSWorkspace.shared.urlForApplication(withBundleIdentifier: candidate) != nil { return true }
+                if !NSRunningApplication.runningApplications(withBundleIdentifier: candidate).isEmpty { return true }
+                components.removeLast()
+            }
+            return false
+        }
+
         /// Whether installed code owns the `<team id>.<name>` app group
         /// `identifier`. The name after the team id is chosen freely by the
         /// developer and is not a bundle id (#197), so a name match is only one
@@ -602,14 +618,24 @@ enum OrphanLeftoverScanPolicy {
     /// (`presentOwners`), or when a human-named folder's name is now carried by
     /// an installed app, whatever its id. Rows with no owner id (app groups)
     /// have nothing to re-check.
+    ///
+    /// A startup item whose program was gone (#462) is read again from `path`:
+    /// it is kept unless its program is still missing and still no app claims
+    /// it (`orphanLaunchItem`). Without a path it is kept.
     nonisolated static func keepsAtConfirm(
         ownerBundleIDs: [String],
         folderName: String,
         category: UninstallCategory,
         evidence: MatchReason,
         installed: InstalledAppIndex,
-        presentOwners: Set<String>
+        presentOwners: Set<String>,
+        path: URL? = nil
     ) -> Bool {
+        if evidence == .missingProgram {
+            guard installed.looksComplete, let path else { return true }
+            if ownerBundleIDs.contains(where: presentOwners.contains) { return true }
+            return orphanLaunchItem(at: path, installed: installed) == nil
+        }
         guard !ownerBundleIDs.isEmpty else { return false }
         guard installed.looksComplete else { return true }
         if ownerBundleIDs.contains(where: { presentOwners.contains($0) || !isOrphan(.bundleID($0), installed: installed) }) {
@@ -621,6 +647,63 @@ enum OrphanLeftoverScanPolicy {
             return true
         }
         return false
+    }
+
+    // MARK: Startup items (#462)
+
+    /// The launchd folders the Leftovers scan reads for startup items whose
+    /// program is gone: the user's LaunchAgents, and `/Library`'s LaunchAgents
+    /// and LaunchDaemons. Picked from the uninstaller's roots, so the delete
+    /// gate accepts every entry.
+    nonisolated static func launchItemRoots(home: URL) -> [OrphanRoot] {
+        AppUninstallScanPolicy.leftoverSearchRoots(home: home).filter {
+            AppUninstallScanPolicy.isLaunchCategory($0.category)
+        }
+    }
+
+    /// A startup item a removed app left, as the Leftovers list names it.
+    nonisolated struct OrphanLaunchItem: Equatable {
+        /// The job's label, or the file's name without `.plist`.
+        let name: String
+        /// The label, the file's name and `AssociatedBundleIdentifiers`,
+        /// lowercased, so the confirm step can check none of them came back.
+        let ownerIDs: [String]
+    }
+
+    /// The startup item at `url` when a removed app left it (#462), else nil.
+    /// All of these must hold:
+    ///
+    /// - It is a regular plist (`LaunchJobPlist.read`).
+    /// - Its program is written as an absolute path and nothing is there, not
+    ///   even a broken link (`programIsMissing`). A program on another volume
+    ///   never counts, the drive may only be unplugged. A job that runs
+    ///   `/bin/bash` or another program that is there is never offered,
+    ///   whatever it hands that program.
+    /// - None of its label, its file's name or the apps it names is Apple's or
+    ///   Purge's, and no installed or running app owns any of them, as itself
+    ///   or as a parent id (`ownsByApp`).
+    ///
+    /// A shared updater whose program is still there (Microsoft AutoUpdate,
+    /// Google's Keystone) is never offered, even after every app it served is
+    /// gone. The row is Check First and starts unticked.
+    nonisolated static func orphanLaunchItem(at url: URL, installed: InstalledAppIndex) -> OrphanLaunchItem? {
+        guard let job = LaunchJobPlist.read(at: url), job.programIsMissing else { return nil }
+        var stem = url.deletingPathExtension().lastPathComponent
+        if stem.hasPrefix(".") { stem.removeFirst() }
+        var ids: [String] = []
+        for id in [job.label?.lowercased(), stem.lowercased()].compactMap({ $0 }) + job.associatedBundleIDs
+        where !id.isEmpty && !ids.contains(id) {
+            ids.append(id)
+        }
+        guard !ids.isEmpty else { return nil }
+        let protected = Set(AppUninstallScanPolicy.protectedBundleIDs.map { $0.lowercased() })
+        for id in ids {
+            if id == "com.apple" || isAppleIdentifier(id) { return nil }
+            if id == "io.getpurge" || id.hasPrefix("io.getpurge.") || protected.contains(id) { return nil }
+            if installed.ownsByApp(bundleID: id) { return nil }
+        }
+        let label = job.label?.isEmpty == false ? job.label! : stem
+        return OrphanLaunchItem(name: label, ownerIDs: ids)
     }
 
     // MARK: Dot folders (#224)
@@ -876,9 +959,18 @@ enum OrphanLeftoverScanPolicy {
         appName: String,
         category: UninstallCategory
     ) -> SafetyInfo {
-        let explanation = category == .homeFolderData
-            ? String(localized: "This hidden folder in your home folder was written by \(appName), which is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app.")
-            : String(localized: "This \(category.displayName.lowercased()) folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app.")
+        let explanation: String
+        switch category {
+        case .homeFolderData:
+            explanation = String(localized: "This hidden folder in your home folder was written by \(appName), which is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app.")
+        // The Leftovers scan offers a startup item only when its program is
+        // gone (#462).
+        case .launchAgents, .launchDaemons:
+            explanation = String(localized: "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it.")
+        case .bundle, .applicationSupport, .caches, .preferences, .containers, .groupContainers,
+             .applicationScripts, .webData, .savedState, .logs, .helperTools, .other:
+            explanation = String(localized: "This \(category.displayName.lowercased()) folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app.")
+        }
         return SafetyInfo(
             level: .medium,
             // No "leftover from a removed app" suffix here: the section and the
