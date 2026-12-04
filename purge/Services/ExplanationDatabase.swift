@@ -133,13 +133,28 @@ enum ExplanationDatabase {
         if let key = index.keyByLowercasedKey[lower], let record = index.records[key] {
             return record
         }
-        return index.recordByAlias[lower] ?? index.recordByBundleID[lower]
+        if let record = index.recordByAlias[lower] ?? index.recordByBundleID[lower] {
+            return record
+        }
+        return updaterKey(forLowercasedFolderName: lower).flatMap { index.records[$0] }
+    }
+
+    /// An app that updates itself with Squirrel keeps the update in a folder
+    /// named after itself with ".ShipIt" on the end. Only a few are listed by
+    /// name. The rest were shown under the folder's own name, such as
+    /// "com.figma.Desktop.ShipIt", which tells nobody what it is.
+    private nonisolated static let updaterFolderSuffix = ".shipit"
+    private nonisolated static let updaterAlias = "shipit"
+
+    private nonisolated static func updaterKey(forLowercasedFolderName lower: String) -> String? {
+        lower.hasSuffix(updaterFolderSuffix) ? index.keyByAlias[updaterAlias] : nil
     }
 
     /// Canonical `explanations.json` key for a folder name, alias, or bundle ID (case-insensitive).
     nonisolated static func definitionKey(forFolderName folderName: String) -> String? {
         let lower = folderName.lowercased()
         return index.keyByLowercasedKey[lower] ?? index.keyByAlias[lower] ?? index.keyByBundleID[lower]
+            ?? updaterKey(forLowercasedFolderName: lower)
     }
 
     /// All bundle IDs declared under a definition key.

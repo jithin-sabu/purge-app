@@ -1237,5 +1237,165 @@
 			<string>%lld элементов</string>
 		</dict>
 	</dict>
+	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Очищено %#@n@, и каждый раз появляется снова.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld раз</string>
+			<key>few</key>
+			<string>%lld раза</string>
+			<key>many</key>
+			<string>%lld раз</string>
+			<key>other</key>
+			<string>%lld раза</string>
+		</dict>
+	</dict>
+	<key>Cleared %lld times, and back every time.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Очищено %#@n@, и каждый раз возвращалось.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld раз</string>
+			<key>few</key>
+			<string>%lld раза</string>
+			<key>many</key>
+			<string>%lld раз</string>
+			<key>other</key>
+			<string>%lld раза</string>
+		</dict>
+	</dict>
+	<key>You also did all %lld cleans by hand. There is a setting for that.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>И все очистки (%#@n@) вы запускали вручную. Для этого есть настройка.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>few</key>
+			<string>%lld</string>
+			<key>many</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld apps did not make it **to %@.**</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>До %2$@ **удалено: %1$#@n@.**</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld приложение</string>
+			<key>few</key>
+			<string>%lld приложения</string>
+			<key>many</key>
+			<string>%lld приложений</string>
+			<key>other</key>
+			<string>%lld приложения</string>
+		</dict>
+	</dict>
+	<key>and %lld more.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>и ещё %#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>few</key>
+			<string>%lld</string>
+			<key>many</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld cleans, start to finish. It grows back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ за год. Мусор появится снова.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld очистка</string>
+			<key>few</key>
+			<string>%lld очистки</string>
+			<key>many</key>
+			<string>%lld очисток</string>
+			<key>other</key>
+			<string>%lld очистки</string>
+		</dict>
+	</dict>
+	<key>%lld of your cleans happened on a %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ на этот день недели: %2$@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld очистка пришлась</string>
+			<key>few</key>
+			<string>%lld очистки пришлись</string>
+			<key>many</key>
+			<string>%lld очисток пришлось</string>
+			<key>other</key>
+			<string>%lld очистки пришлись</string>
+		</dict>
+	</dict>
+	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Ваш рекорд: %1$#@n@ за один день, %2$@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld очистка</string>
+			<key>few</key>
+			<string>%lld очистки</string>
+			<key>many</key>
+			<string>%lld очисток</string>
+			<key>other</key>
+			<string>%lld очистки</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

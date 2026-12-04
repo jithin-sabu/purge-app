@@ -13,6 +13,7 @@ struct ContentView: View {
 
     @EnvironmentObject private var store: PurgeStore
     @EnvironmentObject private var diskStore: DiskSummaryStore
+    @ObservedObject private var recapStore = YearRecapStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(PurgeStore.pendingOnboardingCelebrationKey) private var pendingOnboardingCelebration = false
     // Same defaults as the tabs, so the subtitle counts what the list shows.
@@ -76,6 +77,17 @@ struct ContentView: View {
         .sheet(isPresented: $store.isLookDeeperPresented) {
             LookDeeperSheet()
         }
+        // The recap fades in over the window. A sheet would slide down from
+        // the title bar, and the recap is meant to simply appear.
+        .overlay {
+            if let recap = recapStore.presented {
+                YearRecapOverlay(recap: recap, diskBytes: diskStore.totalDiskBytes) {
+                    recapStore.presented = nil
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: AppStyle.Recap.overlayFade), value: recapStore.presented != nil)
         .sheet(isPresented: $store.showDeletionSheet) {
             DeletionConfirmSheet(
                 candidates: store.deletionCandidatesForSheet,
@@ -310,7 +322,21 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 AppBrandMark()
                     .padding(.top, SidebarLayout.topContentInset)
-                    .padding(.bottom, AppStyle.Spacing.large)
+                    .padding(.bottom, recapInSidebar == nil ? AppStyle.Spacing.large : AppStyle.Spacing.small)
+
+                // The year recap's file, while the year turns (see YearRecapSidebar).
+                if let recap = recapInSidebar {
+                    YearRecapSidebarCard(
+                        recap: recap,
+                        action: { recapStore.open(recap) },
+                        onDismiss: {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                                recapStore.dismissFromSidebar(recap)
+                            }
+                        }
+                    )
+                        .padding(.bottom, AppStyle.Spacing.small)
+                }
 
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
                     navRow(.overview)
@@ -340,9 +366,24 @@ struct ContentView: View {
             alignment: .topLeading
         )
         .frame(width: SidebarLayout.width)
+        .background(alignment: .top) {
+            if let recap = recapInSidebar {
+                YearRecapSidebarWash(recap: recap)
+            }
+        }
         .background(AppColors.surfaceCard)
         .sidebarCompactTop()
+        .task {
+            await recapStore.refresh()
+            // The recap the sidebar offers is made ready now, so opening it
+            // later has nothing left to set up.
+            if let recap = recapStore.seasonalRecap(), !isRunningPreview, !isRunningAsTestHost {
+                await YearRecapWarmUp.run(recap, diskBytes: diskStore.totalDiskBytes)
+            }
+        }
     }
+
+    private var recapInSidebar: YearRecap? { recapStore.seasonalRecap() }
 
     private func navRow(_ tab: PurgeStore.Tab) -> some View {
         AppNavRow(

@@ -1622,3 +1622,62 @@
 "Sync with iCloud. Trashing them also removes them from your other devices." = "تتزامن مع iCloud. نقلها إلى سلة المهملات يزيلها أيضًا من أجهزتك الأخرى.";
 "Xcode can download it again" = "يمكن لـXcode تنزيله مجددًا";
 "Xcode can download them again" = "يمكن لـXcode تنزيلها مجددًا";
+
+/* Year recap (2026.zip) */
+"Computed on your Mac. Nothing uploaded." = "حُسب على Mac الخاص بك. لم يُرفع أي شيء.";
+"A year of junk, compressed" = "سنة من الملفات غير المرغوبة، مضغوطة";
+"Apps" = "التطبيقات";
+"Large files" = "الملفات الكبيرة";
+"Other caches" = "ذاكرات مؤقتة أخرى";
+"gone, and you missed **none of it.**" = "من الملفات غير الضرورية **نُظّفت هذا العام.**";
+"%@ lived here **rent-free.**" = "%@ **يعود في كل مرة.**";
+"Evicted %lld times, and it moved back in every time. At this point it is on the lease." = "عدد مرات التنظيف: %lld. وفي كل مرة يعود من جديد.";
+"of %@, gone in **one go.**" = "من %@، حُذفت **في مرة واحدة.**";
+"It was the single biggest thing you threw out all year." = "كان أكبر شيء تخلصت منه طوال السنة.";
+"Cleared %lld times, and back every time." = "نُظّف %lld مرة، وعاد في كل مرة.";
+"You also did all %lld cleans by hand. There is a setting for that." = "وقد أجريت كل عمليات التنظيف (%lld) يدويًا. يوجد إعداد لذلك.";
+"You and %@ are in a **situationship.**" = "%@ **في المركز الثاني.**";
+"%lld apps did not make it **to %@.**" = "التطبيقات المحذوفة **قبل %2$@: %1$lld.**";
+"It is not you. It is them." = "لم تعد موجودة على هذا الـ Mac.";
+"and %lld more." = "و%lld أخرى.";
+"You were one of Purge's **first-year users.**" = "كنت من مستخدمي Purge **في عامه الأول.**";
+"Purge was not a finished product when it came out this year. You used it anyway with all the rough edges." = "عندما صدر Purge هذا العام لم يكن منتجًا مكتملًا. ومع ذلك استخدمته رغم عيوبه.";
+"Thank you for trusting it with your Mac, and for staying. There will only ever be one first year!" = "شكرًا لأنك ائتمنته على جهاز Mac وبقيت معه. لن يكون هناك سوى عام أول واحد!";
+"This Mac only holds %@. You threw out the whole disk, and then some. It grows back." = "سعة قرص هذا الـ Mac هي %@. لقد نظّفت أكثر من سعة القرص كله. الملفات غير الضرورية تعود من جديد.";
+"That is %@ of this Mac's %@ disk. It grows back." = "هذا يساوي %1$@ من قرص هذا الـ Mac البالغ %2$@. الملفات غير الضرورية تعود من جديد.";
+"%lld cleans, start to finish. It grows back." = "عدد عمليات التنظيف هذا العام: %lld. الملفات غير الضرورية تعود من جديد.";
+"%@, %@. Before **coffee?**" = "%1$@، %2$@. **أكثر وقت تنظّف فيه.**";
+"%@, %@. Other people have **brunch.**" = "%1$@، %2$@. **أكثر وقت تنظّف فيه.**";
+"%@, %@. Procrastinating **already?**" = "%1$@، %2$@. **أكثر وقت تنظّف فيه.**";
+"%@, %@. A lunch break, **well spent.**" = "%1$@، %2$@. **أكثر وقت تنظّف فيه.**";
+"%@, %@. Other people have **plans.**" = "%1$@، %2$@. **أكثر وقت تنظّف فيه.**";
+"%@, %@. Other people are **asleep.**" = "%1$@، %2$@. **أكثر وقت تنظّف فيه.**";
+"%lld of your cleans happened on a %@." = "%1$lld عملية تنظيف جرت يوم %2$@.";
+"Your record is %lld cleans in one day, on %@. We are not asking." = "رقمك القياسي في يوم واحد: %1$lld، بتاريخ %2$@.";
+"of junk, cleared with Purge in %@." = "من الملفات غير المرغوبة، نُظّفت باستخدام Purge في %@.";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "أزلت في %2$@ ما مقداره %1$@ من الملفات غير المرغوبة من Mac الخاص بي باستخدام Purge.";
+"Share your year." = "شارك سنتك.";
+"The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "هذا النمط لك، مرسوم من سنتك. كل شريط هو شيء نظّفته، وكلما كان الشريط أعرض كان ما أُزيل أكثر. أُنشئ على هذا الـ Mac. لم يُرفع أي شيء.";
+"Copy image" = "نسخ الصورة";
+"Share on X" = "شارك على X";
+"of junk, cleared with Purge in %@. The biggest:" = "من الملفات غير المرغوبة، نُظّفت باستخدام Purge في %@. الأكبر:";
+"Top %lld" = "أعلى %lld";
+"Watch again" = "شاهد مرة أخرى";
+"Pause" = "إيقاف مؤقت";
+"Play" = "تشغيل";
+"Space" = "مسافة";
+"Save image" = "حفظ الصورة";
+"Image copied. Press ⌘V in your post to add it." = "تم نسخ الصورة. اضغط ⌘V في منشورك لإضافتها.";
+"Open %@, your year of cleaning" = "فتح %@، سنتك في التنظيف";
+"Next" = "التالي";
+"Back" = "رجوع";
+"Screen %lld of %lld" = "الشاشة %1$lld من %2$lld";
+"Click to unzip" = "انقر لفك الضغط";
+"Unzip" = "فك الضغط";
+"Hide from Sidebar" = "إخفاء من الشريط الجانبي";
+"Shows the stamp larger" = "يعرض الختم بحجم أكبر";
+
+/* 2026.zip: one row for every app's updater files */
+"App updates" = "تحديثات التطبيقات";
+
+"The picture could not be made." = "تعذّر إنشاء الصورة.";

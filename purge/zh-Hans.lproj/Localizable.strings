@@ -1688,3 +1688,62 @@
 "Sync with iCloud. Trashing them also removes them from your other devices." = "与 iCloud 同步。移到废纸篓后，它们也会从你的其他设备上移除。";
 "Xcode can download it again" = "Xcode 可以重新下载";
 "Xcode can download them again" = "Xcode 可以重新下载";
+
+/* Year recap (2026.zip) */
+"Computed on your Mac. Nothing uploaded." = "在你的 Mac 上计算，没有上传任何内容。";
+"A year of junk, compressed" = "一年的垃圾，压缩成一个文件";
+"Apps" = "应用";
+"Large files" = "大文件";
+"Other caches" = "其他缓存";
+"gone, and you missed **none of it.**" = "的垃圾，**今年已清理。**";
+"%@ lived here **rent-free.**" = "%@ **总是会回来。**";
+"Evicted %lld times, and it moved back in every time. At this point it is on the lease." = "清理了 %lld 次，每次都又出现了。";
+"of %@, gone in **one go.**" = "的 %@，**一次清空。**";
+"It was the single biggest thing you threw out all year." = "这是你全年扔掉的最大的一件东西。";
+"Cleared %lld times, and back every time." = "清了 %lld 次，每次都回来。";
+"You also did all %lld cleans by hand. There is a setting for that." = "这 %lld 次清理全是你手动完成的。其实有个设置可以代劳。";
+"You and %@ are in a **situationship.**" = "%@ **排在第二位。**";
+"%lld apps did not make it **to %@.**" = "%2$@ 年之前，**卸载了 %1$lld 个应用。**";
+"It is not you. It is them." = "它们已从这台 Mac 上移除。";
+"and %lld more." = "还有 %lld 个。";
+"You were one of Purge's **first-year users.**" = "你是 Purge **第一年的用户之一。**";
+"Purge was not a finished product when it came out this year. You used it anyway with all the rough edges." = "Purge 今年刚推出时还不完善。尽管有不少问题，你还是选择了使用它。";
+"Thank you for trusting it with your Mac, and for staying. There will only ever be one first year!" = "谢谢你放心把 Mac 交给它，也谢谢你一直都在。第一年，只此一次！";
+"This Mac only holds %@. You threw out the whole disk, and then some. It grows back." = "这台 Mac 的硬盘容量是 %@。你清理的总量比整块硬盘还多。垃圾文件还会再出现。";
+"That is %@ of this Mac's %@ disk. It grows back." = "相当于这台 Mac %2$@ 硬盘的 %1$@。垃圾文件还会再出现。";
+"%lld cleans, start to finish. It grows back." = "今年共清理了 %lld 次。垃圾文件还会再出现。";
+"%@, %@. Before **coffee?**" = "%1$@，%2$@。你最常清理的**时间。**";
+"%@, %@. Other people have **brunch.**" = "%1$@，%2$@。你最常清理的**时间。**";
+"%@, %@. Procrastinating **already?**" = "%1$@，%2$@。你最常清理的**时间。**";
+"%@, %@. A lunch break, **well spent.**" = "%1$@，%2$@。你最常清理的**时间。**";
+"%@, %@. Other people have **plans.**" = "%1$@，%2$@。你最常清理的**时间。**";
+"%@, %@. Other people are **asleep.**" = "%1$@，%2$@。你最常清理的**时间。**";
+"%lld of your cleans happened on a %@." = "有 %1$lld 次清理发生在%2$@。";
+"Your record is %lld cleans in one day, on %@. We are not asking." = "你的纪录是一天清理 %1$lld 次，在 %2$@。";
+"of junk, cleared with Purge in %@." = "的垃圾，%@ 年由 Purge 清理。";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "%2$@ 年用 Purge 从我的 Mac 上清掉了 %1$@ 垃圾。";
+"Share your year." = "分享你的这一年。";
+"The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "这个图案属于你，由你这一年的数据画成。每条色带代表你清理过的一样东西，色带越宽，清掉的越多。在这台 Mac 上生成，没有上传任何内容。";
+"Copy image" = "复制图片";
+"Share on X" = "分享到 X";
+"of junk, cleared with Purge in %@. The biggest:" = "的垃圾，%@ 年由 Purge 清理。最大的几项：";
+"Top %lld" = "前 %lld 名";
+"Watch again" = "再看一遍";
+"Pause" = "暂停";
+"Play" = "播放";
+"Space" = "空格键";
+"Save image" = "保存图片";
+"Image copied. Press ⌘V in your post to add it." = "图片已复制。在帖子里按 ⌘V 即可添加。";
+"Open %@, your year of cleaning" = "打开 %@，你这一年的清理回顾";
+"Next" = "下一页";
+"Back" = "返回";
+"Screen %lld of %lld" = "第 %1$lld 屏，共 %2$lld 屏";
+"Click to unzip" = "点按解压";
+"Unzip" = "解压";
+"Hide from Sidebar" = "从边栏隐藏";
+"Shows the stamp larger" = "放大显示印章";
+
+/* 2026.zip: one row for every app's updater files */
+"App updates" = "应用更新";
+
+"The picture could not be made." = "无法生成图片。";
