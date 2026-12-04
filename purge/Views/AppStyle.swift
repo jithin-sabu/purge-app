@@ -108,7 +108,9 @@ enum AppStyle {
         /// SF Rounded at this style's size and weight, for sizes, units and
         /// percentages. System styles, such as `display`, come back unchanged.
         var numbers: TextStyle {
-            TextStyle(family: .rounded, size: size, weight: weight, tracking: 0)
+            // A pixel style stands in as semibold where the pixel face can't
+            // set the language, and its figures match that weight.
+            TextStyle(family: .rounded, size: size, weight: family == .pixel ? .semibold : weight, tracking: 0)
         }
 
         /// The system monospaced font at this style's size and weight, for
@@ -625,7 +627,7 @@ extension AppStyle {
             var coverBrand: TextStyle { Recap.text(unit * 1.75, .semibold) }
             var coverTagline: TextStyle { Recap.text(unit * 1.6, .medium) }
             var coverHint: TextStyle { Recap.text(unit * 1.5, .semibold) }
-            var figure: TextStyle { Recap.pixel(unit * 17, tracking: -0.045) }
+            var figure: TextStyle { Recap.pixelFigure(unit * 17, tracking: -0.045) }
             var figureUnit: TextStyle { Recap.pixel(unit * 5.1, tracking: 0.03) }
             var headline: TextStyle { Recap.pixel(unit * 6.1) }
             var headlineSmall: TextStyle { Recap.pixel(unit * 5) }
@@ -698,16 +700,16 @@ extension AppStyle {
             var topChip: CGFloat { unit * 4.2 }
             var topIcon: CGFloat { unit * 6.4 }
             var topHairline: CGFloat { max(0.5, unit * 0.25) }
-            var topFigure: TextStyle { Recap.pixel(unit * 15, tracking: -0.045) }
+            var topFigure: TextStyle { Recap.pixelFigure(unit * 15, tracking: -0.045) }
             var topFigureUnit: TextStyle { Recap.pixel(unit * 4.8, tracking: 0.03) }
             var topCaption: TextStyle { Recap.text(unit * 3.4, .regular) }
-            var topRank: TextStyle { Recap.pixel(unit * 4.6) }
+            var topRank: TextStyle { Recap.pixelFigure(unit * 4.6) }
             var topRankWidth: CGFloat { unit * 4.4 }
             var topName: TextStyle { Recap.text(unit * 4, .medium) }
             var topSize: TextStyle { Recap.text(unit * 4, .semibold) }
 
             var label: TextStyle { Recap.pixel(unit * 5) }
-            var figure: TextStyle { Recap.pixel(unit * 28, tracking: -0.045) }
+            var figure: TextStyle { Recap.pixelFigure(unit * 28, tracking: -0.045) }
             var figureUnit: TextStyle { Recap.pixel(unit * 8.4, tracking: 0.03) }
             var caption: TextStyle { Recap.text(unit * 4.3, .regular) }
             var brand: TextStyle { Recap.text(unit * 3.7, .semibold) }
@@ -718,6 +720,15 @@ extension AppStyle {
         /// face is wide, so headlines pull in a little and the big figures more.
         static func pixel(_ size: CGFloat, tracking: CGFloat = -0.03) -> TextStyle {
             TextStyle(family: .pixel, size: size, weight: .regular, tracking: size * tracking)
+        }
+
+        /// A number in Geist Pixel. Where the pixel face cannot set the
+        /// language (Chinese, Russian, Arabic), numbers are SF Rounded as they
+        /// are everywhere else in Purge, not the interface font.
+        static func pixelFigure(_ size: CGFloat, tracking: CGFloat = -0.03) -> TextStyle {
+            AppFonts.usesPixel(for: Bundle.main.preferredLocalizations.first)
+                ? pixel(size, tracking: tracking)
+                : TextStyle(family: .rounded, size: size, weight: .semibold, tracking: 0)
         }
 
         static func text(_ size: CGFloat, _ weight: Font.Weight) -> TextStyle {

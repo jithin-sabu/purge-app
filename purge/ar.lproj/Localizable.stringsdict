@@ -1488,7 +1488,7 @@
 	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>طُرد %#@n@، وعاد في كل مرة. بهذا المعدل سيُضاف اسمه إلى عقد الإيجار.</string>
+		<string>نُظّف %#@n@، وعاد في كل مرة.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1560,7 +1560,7 @@
 	<key>%lld apps did not make it **to %@.**</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@n@ **إلى %2$@.**</string>
+		<string>قبل %2$@ **حُذف %1$#@n@.**</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1568,17 +1568,17 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>zero</key>
-			<string>%lld تطبيق لم يصل</string>
+			<string>%lld تطبيق</string>
 			<key>one</key>
-			<string>%lld تطبيق لم يصل</string>
+			<string>%lld تطبيق</string>
 			<key>two</key>
-			<string>%lld تطبيقان لم يصلا</string>
+			<string>%lld تطبيقان</string>
 			<key>few</key>
-			<string>%lld تطبيقات لم تصل</string>
+			<string>%lld تطبيقات</string>
 			<key>many</key>
-			<string>%lld تطبيقًا لم يصل</string>
+			<string>%lld تطبيقًا</string>
 			<key>other</key>
-			<string>%lld تطبيق لم يصل</string>
+			<string>%lld تطبيق</string>
 		</dict>
 	</dict>
 	<key>and %lld more.</key>
@@ -1608,7 +1608,7 @@
 	<key>%lld cleans, start to finish. It grows back.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ من البداية إلى النهاية. ستعود.</string>
+		<string>%#@n@ هذا العام. الملفات غير الضرورية تعود من جديد.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1656,7 +1656,7 @@
 	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>رقمك القياسي %1$#@n@ في يوم واحد، في %2$@. لن نسأل.</string>
+		<string>رقمك القياسي %1$#@n@ في يوم واحد، في %2$@.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

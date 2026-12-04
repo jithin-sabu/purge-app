@@ -573,6 +573,9 @@ struct YearRecapShareScreen: View {
         HStack(alignment: .center, spacing: 0) {
             // One card, which rearranges itself between the two.
             YearRecapMorphCard(recap: recap, width: metrics.shareCardWidth, progress: kind == .top ? 1 : 0)
+                // The picture that is saved is always laid out left to right,
+                // so the card on screen is too, and the two match.
+                .environment(\.layoutDirection, .leftToRight)
                 .shadow(
                     color: AppColors.Recap.cardShadow,
                     radius: metrics.cardShadowRadius, x: 0, y: metrics.cardShadowOffset

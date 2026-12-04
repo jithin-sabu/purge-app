@@ -28,9 +28,14 @@ nonisolated enum YearRecapLineBreaker {
             guard !part.isEmpty else { return nil }
             let isPunchline = index % 2 == 1
             guard isPunchline else { return Piece(text: part, isPunchline: false) }
-            let joined = part
+            var joined = part
                 .replacingOccurrences(of: " ", with: "\u{00A0}")
                 .replacingOccurrences(of: "-", with: "-\u{2060}")
+            // Chinese breaks between any two characters, so a word joiner
+            // goes between each pair to keep the punchline in one piece.
+            if joined.unicodeScalars.contains(where: \.properties.isIdeographic) {
+                joined = joined.map(String.init).joined(separator: "\u{2060}")
+            }
             return Piece(text: joined, isPunchline: true)
         }
     }
@@ -46,13 +51,34 @@ nonisolated enum YearRecapLineBreaker {
     ) -> Result {
         let pieces = pieces(marked)
         let regular = balanced(pieces, font: font, tracking: tracking, width: width)
-        if regular.count <= maxLines {
+        // A word too wide for the column at this size is cut in two. The
+        // smaller size is there for that as much as for too many lines.
+        if regular.count <= maxLines, !hasWordTooWide(pieces, font: font, tracking: tracking, width: width) {
             return Result(lines: regular, usesSmallSize: false)
         }
         return Result(
             lines: balanced(pieces, font: smallFont, tracking: smallTracking, width: width),
             usesSmallSize: true
         )
+    }
+
+    /// A letter of a script that writes words with spaces between them. Chinese
+    /// has none, and a line may end between any two of its characters.
+    private static func isLetter(_ unit: UInt16) -> Bool {
+        guard let scalar = Unicode.Scalar(unit) else { return false }
+        return scalar.properties.isAlphabetic && !scalar.properties.isIdeographic
+    }
+
+    /// Whether some word is wider than the column, so that it could only be
+    /// set by cutting it in two. The punchline counts as one word.
+    static func hasWordTooWide(_ pieces: [Piece], font: NSFont, tracking: CGFloat, width: CGFloat) -> Bool {
+        pieces.map(\.text).joined().split(separator: " ").contains { word in
+            // Chinese outside the punchline may break anywhere.
+            guard !word.unicodeScalars.contains(where: \.properties.isIdeographic) || word.contains("\u{2060}")
+            else { return false }
+            let set = NSAttributedString(string: String(word), attributes: [.font: font, .kern: tracking])
+            return set.size().width > width
+        }
     }
 
     /// The fewest lines `width` allows, then the narrowest width that still
@@ -82,11 +108,8 @@ nonisolated enum YearRecapLineBreaker {
         func splitsWord(_ ranges: [CFRange]) -> Bool {
             ranges.dropLast().contains { range in
                 let end = range.location + range.length
-                guard end > 0, end < characters.count,
-                      let before = Unicode.Scalar(characters[end - 1]), let after = Unicode.Scalar(characters[end])
-                else { return false }
-                let breakable = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-/"))
-                return !breakable.contains(before) && !CharacterSet.whitespacesAndNewlines.contains(after)
+                guard end > 0, end < characters.count else { return false }
+                return isLetter(characters[end - 1]) && isLetter(characters[end])
             }
         }
 
@@ -237,6 +260,8 @@ struct YearRecapHeadline: View {
     /// broken for the whole sentence either way, so nothing moves as it types.
     var reveal: Double = 1
 
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
         let localization = Bundle.main.preferredLocalizations.first
         let result = YearRecapLineBreaker.lines(
@@ -253,9 +278,13 @@ struct YearRecapHeadline: View {
         // interface font, and its figures are SF Rounded like any other.
         let usesPixel = AppFonts.usesPixel(for: localization)
         let shown = Self.splitting(result.lines, shownCharacters: reveal)
+        // A line of Arabic that begins with a Latin name, such as "Purge",
+        // would be laid out left to right and leave its full stop at the wrong
+        // end. A right-to-left mark at the start of each line settles it.
+        let lineStart = layoutDirection == .rightToLeft ? "\u{200F}" : ""
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.offset) { _, line in
-                line.reduce(Text(verbatim: "")) { text, piece in
+                line.reduce(Text(verbatim: lineStart)) { text, piece in
                     let part = usesPixel
                         ? Text(verbatim: piece.text).font(used)
                         : Text(figures: piece.text, style: used)

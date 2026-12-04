@@ -18,6 +18,12 @@ struct YearRecapTests {
     }
 
     private static let english = Locale(identifier: "en_US")
+    /// The way the language the tests run in is written, since a picture drawn
+    /// off screen does not pick it up from the app.
+    private static var direction: LayoutDirection {
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        return Locale.Language(identifier: language).characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
+    }
     private static let gigabyte: Int64 = 1_000_000_000
 
     private static func date(_ month: Int, _ day: Int, hour: Int = 11, minute: Int = 0) -> Date {
@@ -759,7 +765,7 @@ struct YearRecapTests {
         for (name, sessions, disk) in Self.edgeYears() {
             let recap = YearRecap.compute(year: 2026, sessions: sessions, calendar: Self.utc)
             for screen in 0..<YearRecapView.screenCount(for: recap) {
-                let renderer = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: screen) {})
+                let renderer = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: screen) {}.environment(\.layoutDirection, Self.direction))
                 renderer.scale = 1
                 let image = try #require(renderer.nsImage)
                 if let data = YearRecapShareImage.pngData(image) {
@@ -787,7 +793,7 @@ struct YearRecapTests {
         }
         for (name, recap, disk) in recaps {
             for screen in 0..<YearRecapView.screenCount(for: recap) {
-                let renderer = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: screen) {})
+                let renderer = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: screen) {}.environment(\.layoutDirection, Self.direction))
                 renderer.scale = 2
                 let image = try #require(renderer.nsImage)
                 #expect(image.size.width == AppStyle.Recap.sheetWidth)

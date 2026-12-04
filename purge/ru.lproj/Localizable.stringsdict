@@ -1240,7 +1240,7 @@
 	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Выселяли %#@n@, и каждый раз он возвращался. Пора вписывать его в договор аренды.</string>
+		<string>Очищено %#@n@, и каждый раз появляется снова.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1260,7 +1260,7 @@
 	<key>Cleared %lld times, and back every time.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Очищено %#@n@ — и каждый раз возвращалось.</string>
+		<string>Очищено %#@n@, и каждый раз возвращалось.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1300,7 +1300,7 @@
 	<key>%lld apps did not make it **to %@.**</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@n@ **до %2$@.**</string>
+		<string>До %2$@ **удалено: %1$#@n@.**</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1308,13 +1308,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld приложение не дожило</string>
+			<string>%lld приложение</string>
 			<key>few</key>
-			<string>%lld приложения не дожили</string>
+			<string>%lld приложения</string>
 			<key>many</key>
-			<string>%lld приложений не дожили</string>
+			<string>%lld приложений</string>
 			<key>other</key>
-			<string>%lld приложения не дожили</string>
+			<string>%lld приложения</string>
 		</dict>
 	</dict>
 	<key>and %lld more.</key>
@@ -1340,7 +1340,7 @@
 	<key>%lld cleans, start to finish. It grows back.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ за год. Оно вернётся.</string>
+		<string>%#@n@ за год. Мусор появится снова.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1380,7 +1380,7 @@
 	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Ваш рекорд — %1$#@n@ за один день, %2$@. Мы не спрашиваем.</string>
+		<string>Ваш рекорд: %1$#@n@ за один день, %2$@.</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
