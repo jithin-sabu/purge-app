@@ -200,14 +200,15 @@ nonisolated struct YearRecap: Equatable {
                     bucketBytes[.largeFiles, default: 0] += item.bytes
                 case .leftovers:
                     bucketBytes[.leftovers, default: 0] += item.bytes
-                    let row = YearRecapGrouping.row(label: label, path: item.path)
+                    let row = YearRecapGrouping.row(label: label, recorded: item.label, path: item.path)
                     if row != .unnamed, item.bytes > (biggest?.bytes ?? 0) {
                         biggest = (row, item.bytes, item.path)
                         rows[row, default: NamedRow()].note(label: label)
                     }
                 case .clean, .retry, .commandLineTools:
                     let row = YearRecapGrouping.row(
-                        label: label, path: item.path, mayBeTheUsersFile: session.source == .retry
+                        label: label, recorded: item.label, path: item.path,
+                        mayBeTheUsersFile: session.source == .retry
                     )
                     guard row != .unnamed else {
                         // The user's own file, cleaned from the main list.
@@ -489,13 +490,20 @@ nonisolated enum YearRecapGrouping {
     /// - Parameter mayBeTheUsersFile: The entry is a retry. A retry does not
     ///   record which list it came from, so it may be a Large File, and one
     ///   named after the very thing it removed is never shown by name.
-    static func row(label: String, path: String, mayBeTheUsersFile: Bool = false) -> Row {
+    ///   - recorded: The name as the ledger has it, before it is put into
+    ///     today's language. Whether a row is named after the thing it
+    ///     removed is asked of this one: a file of the user's called "应用日志"
+    ///     must not pass as "Application Logs".
+    static func row(
+        label: String, recorded: String? = nil, path: String, mayBeTheUsersFile: Bool = false
+    ) -> Row {
+        let recorded = recorded ?? label
         let components = (path as NSString).pathComponents
         let last = components.last ?? ""
         if label.lowercased() == updaterLabel || last.lowercased().hasSuffix(updaterSuffix) {
             return .updates
         }
-        if mayBeTheUsersFile, label == last {
+        if mayBeTheUsersFile, recorded == last {
             return .unnamed
         }
         // Rows named after the user's own folder or branch.
@@ -509,8 +517,8 @@ nonisolated enum YearRecapGrouping {
         // things make such a name Purge's to show: Purge has a definition for
         // it, or it is an app's own folder in the Library.
         let ownedByAnApp = inLibrary.count == 2 && appFolders.contains(inLibrary[0])
-        if label == last, !ownedByAnApp {
-            guard let key = ExplanationDatabase.definitionKey(forFolderName: label) else { return .unnamed }
+        if recorded == last, !ownedByAnApp {
+            guard let key = ExplanationDatabase.definitionKey(forFolderName: recorded) else { return .unnamed }
             // Outside the Library a definition only vouches for a folder a
             // tool makes, such as `node_modules`. A file of the user's that is
             // called "Telegram" is not Telegram's.
@@ -523,12 +531,13 @@ nonisolated enum YearRecapGrouping {
         // A hidden folder is a tool's own, and so is what it keeps inside: a
         // row such as "uv Python cpython-3.12" names the tool's folder.
         if library == nil {
-            let words = Set(label.split(separator: " ").map(String.init))
+            let words = Set((label + " " + recorded).split(separator: " ").map(String.init))
             let chosen = components.prefix { !$0.hasPrefix(".") }
             let namesAFolder = chosen.contains { folder in
                 folder.count >= shortestFolderName
                     && ExplanationDatabase.definitionKey(forFolderName: folder) == nil
-                    && (words.contains(folder) || (folder.contains(" ") && label.contains(folder)))
+                    && (words.contains(folder)
+                        || (folder.contains(" ") && (label.contains(folder) || recorded.contains(folder))))
             }
             if namesAFolder {
                 return .unnamed

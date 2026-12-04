@@ -720,15 +720,20 @@ struct YearRecapTests {
             ])
         }
         sessions.append(Self.session(Self.date(6, 6), source: .retry, [
-            Self.item("node_modules", 30 * Self.gigabyte, path: "~/Movies/node_modules"),
+            Self.item("node_modules", 15 * Self.gigabyte, path: "~/Movies/node_modules"),
+            // A file whose name is a translation of one of Purge's own row names.
+            Self.item("应用日志", 15 * Self.gigabyte, path: "~/Movies/应用日志"),
             Self.item("Xcode Build Files", Self.gigabyte, path: "~/Library/Developer/Xcode/DerivedData"),
         ]))
+        // The same file from the main list is the user's too.
+        sessions.append(Self.session(Self.date(6, 7), [Self.item("应用日志", Self.gigabyte, path: "~/Movies/应用日志")]))
         let recap = YearRecap.compute(year: 2026, sessions: sessions, calendar: Self.utc)
         // The retried cache keeps its name: it was not named after what it removed.
         #expect(recap.named.map(\.name) == ["Xcode"])
         #expect(recap.named.first?.bytes == 13 * Self.gigabyte)
         #expect(recap.biggestItem?.name != "node_modules")
-        #expect(recap.bands.first { $0.kind == .otherCaches }?.bytes == 30 * Self.gigabyte)
+        #expect(recap.biggestItem?.name != "Application Logs")
+        #expect(recap.bands.first { $0.kind == .otherCaches }?.bytes == 31 * Self.gigabyte)
     }
 
     @Test
