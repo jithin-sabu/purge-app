@@ -283,7 +283,7 @@ extension AppStyle {
         /// The card lets a little of the pattern through.
         static let sidebarCardOpacity: Double = 0.72
         /// The recap's name on its card in the sidebar.
-        static let sidebarTitle = pixel(18, tracking: 0.02)
+        static let sidebarTitle = wordmark(18, tracking: 0.02)
         /// The stamp's artwork is drawn tilted by this much, so turning it back
         /// the same amount sets its lettering level.
         static let stampLevelAngle: Double = 15
