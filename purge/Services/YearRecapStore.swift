@@ -68,14 +68,18 @@ final class YearRecapStore: ObservableObject {
             }
             // The first year leads with the lifetime counter About shows.
             // The counter goes on growing with every clean after that year,
-            // so what later years cleared is taken back off it. The figure
+            // so what later years added to it is taken back off. The figure
             // is then the same in December as it is the January after, and
             // a later clean changes neither it nor whether the year has a
-            // recap at all.
+            // recap at all. The counter counts what went to the Trash and
+            // not what was removed outright, so only that is taken off.
             let first = YearRecap.firstYear()
             let lifetime = lifetimeBytes()
             if let recap = read[first], lifetime > 0 {
-                let since = read.filter { $0.key > first }.values.reduce(Int64(0)) { $0 + $1.headlineBytes }
+                var since: Int64 = 0
+                for year in read.keys where year > first {
+                    since += await ledger.yearTotals(year).bytesMovedToTrash
+                }
                 read[first] = recap.leading(with: max(lifetime - since, recap.headlineBytes))
             }
             let found = read.filter { $0.value.isEligible }

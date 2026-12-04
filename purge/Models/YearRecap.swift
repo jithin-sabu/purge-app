@@ -206,7 +206,9 @@ nonisolated struct YearRecap: Equatable {
                         rows[row, default: NamedRow()].note(label: label)
                     }
                 case .clean, .retry, .commandLineTools:
-                    let row = YearRecapGrouping.row(label: label, path: item.path)
+                    let row = YearRecapGrouping.row(
+                        label: label, path: item.path, mayBeTheUsersFile: session.source == .retry
+                    )
                     guard row != .unnamed else {
                         // The user's own file, cleaned from the main list.
                         bucketBytes[.otherCaches, default: 0] += item.bytes
@@ -484,11 +486,17 @@ nonisolated enum YearRecapGrouping {
         }
     }
 
-    static func row(label: String, path: String) -> Row {
+    /// - Parameter mayBeTheUsersFile: The entry is a retry. A retry does not
+    ///   record which list it came from, so it may be a Large File, and one
+    ///   named after the very thing it removed is never shown by name.
+    static func row(label: String, path: String, mayBeTheUsersFile: Bool = false) -> Row {
         let components = (path as NSString).pathComponents
         let last = components.last ?? ""
         if label.lowercased() == updaterLabel || last.lowercased().hasSuffix(updaterSuffix) {
             return .updates
+        }
+        if mayBeTheUsersFile, label == last {
+            return .unnamed
         }
         // Rows named after the user's own folder or branch.
         if carries(label, .worktree) || carries(label, .gitEntry) {

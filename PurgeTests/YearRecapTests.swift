@@ -677,6 +677,27 @@ struct YearRecapTests {
     }
 
     @Test
+    func aRetriedItemNamedAfterItselfIsNeverShown() {
+        // A retry does not say which list it came from, so this could be a
+        // Large File of the user's that happens to be called "node_modules".
+        var sessions = (0..<12).map { index in
+            Self.session(Self.date(1 + index % 9, 1 + index), [
+                Self.item("Xcode", Self.gigabyte, path: "~/Library/Developer/Xcode/DerivedData"),
+            ])
+        }
+        sessions.append(Self.session(Self.date(6, 6), source: .retry, [
+            Self.item("node_modules", 30 * Self.gigabyte, path: "~/Movies/node_modules"),
+            Self.item("Xcode Build Files", Self.gigabyte, path: "~/Library/Developer/Xcode/DerivedData"),
+        ]))
+        let recap = YearRecap.compute(year: 2026, sessions: sessions, calendar: Self.utc)
+        // The retried cache keeps its name: it was not named after what it removed.
+        #expect(recap.named.map(\.name) == ["Xcode"])
+        #expect(recap.named.first?.bytes == 13 * Self.gigabyte)
+        #expect(recap.biggestItem?.name != "node_modules")
+        #expect(recap.bands.first { $0.kind == .otherCaches }?.bytes == 30 * Self.gigabyte)
+    }
+
+    @Test
     func laterYearsNeverChangeTheFirstYearsTotal() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("YearRecapTests-\(UUID().uuidString)", isDirectory: true)
@@ -707,6 +728,14 @@ struct YearRecapTests {
         let nextYear = try #require(Self.utc.date(from: DateComponents(year: 2027, month: 3, day: 4, hour: 12)))
         try write([Self.session(nextYear, [Self.item("Chrome", 3 * Self.gigabyte)])], year: 2027)
         // 2026 still has its recap, with the figure it had in December.
+        #expect(await recap(lifetime: 8_100_000_000)?.headlineBytes == 5_100_000_000)
+
+        // Something removed outright in 2027 is on that year's record but never
+        // reached the counter, so it takes nothing off 2026.
+        let removed = Self.session(nextYear.addingTimeInterval(3600), [
+            Self.item("iOS 26.5 Runtime", 300_000_000, path: "/Library/Developer/CoreSimulator/Volumes/iOS_23F77", trashed: false),
+        ])
+        try write([Self.session(nextYear, [Self.item("Chrome", 3 * Self.gigabyte)]), removed], year: 2027)
         #expect(await recap(lifetime: 8_100_000_000)?.headlineBytes == 5_100_000_000)
 
         // A year that was under the line in December stays under it.
