@@ -6,7 +6,7 @@ import Foundation
 enum BrandIconMapping {
     // MARK: - App Caches (explanations.json keys)
 
-    private static let definitionKeyToSlug: [String: String] = [
+    private nonisolated static let definitionKeyToSlug: [String: String] = [
         "cursor": "cursor",
         "slack": "slack",
         "discord": "discord",
@@ -323,6 +323,18 @@ enum BrandIconMapping {
         ("git", "git"),
         ("maven", "openjdk"),
     ]
+
+    /// Brands that are a way of building an app, not an app.
+    private nonisolated static let brandsOfNoOneApp: Set<String> = ["electron"]
+
+    /// The brand an app cache belongs to, for putting everything of one app
+    /// on one row of the year's recap. Developer tools are left apart: npm's
+    /// cache and a project's `node_modules` are not one thing.
+    nonisolated static func appBrand(forDefinitionKey key: String) -> String? {
+        guard let brand = definitionKeyToSlug[key.lowercased()] ?? definitionKeyToSlug[key],
+              !brandsOfNoOneApp.contains(brand) else { return nil }
+        return brand
+    }
 
     static func slug(forDefinitionKey key: String) -> String? {
         let lower = key.lowercased()

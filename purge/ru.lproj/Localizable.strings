@@ -1647,3 +1647,62 @@
 "Sync with iCloud. Trashing them also removes them from your other devices." = "Синхронизируются с iCloud. При перемещении в Корзину удаляются и с других ваших устройств.";
 "Xcode can download it again" = "Xcode может скачать его снова";
 "Xcode can download them again" = "Xcode может скачать их снова";
+
+/* Year recap (2026.zip) */
+"Computed on your Mac. Nothing uploaded." = "Посчитано на вашем Mac. Ничего не отправлено.";
+"A year of junk, compressed" = "Год мусора в одном архиве";
+"Apps" = "Приложения";
+"Large files" = "Большие файлы";
+"Other caches" = "Другой кэш";
+"gone, and you missed **none of it.**" = "мусора **очищено за год.**";
+"%@ lived here **rent-free.**" = "%@: возвращается **снова и снова.**";
+"Evicted %lld times, and it moved back in every time. At this point it is on the lease." = "Очисток: %lld. И каждый раз появляется снова.";
+"of %@, gone in **one go.**" = "%@: удалено **за один раз.**";
+"It was the single biggest thing you threw out all year." = "Это самое большое, что вы выбросили за весь год.";
+"Cleared %lld times, and back every time." = "Очисток: %lld. И каждый раз возвращалось.";
+"You also did all %lld cleans by hand. There is a setting for that." = "И все очистки (%lld) вы запускали вручную. Для этого есть настройка.";
+"You and %@ are in a **situationship.**" = "%@: **второе место.**";
+"%lld apps did not make it **to %@.**" = "До %2$@ **удалено приложений: %1$lld.**";
+"It is not you. It is them." = "Их больше нет на этом Mac.";
+"and %lld more." = "и ещё %lld.";
+"You were one of Purge's **first-year users.**" = "Вы были с Purge **в его первый год.**";
+"Purge was not a finished product when it came out this year. You used it anyway with all the rough edges." = "Когда Purge вышел в этом году, он ещё не был готовым продуктом. Вы всё равно им пользовались, несмотря на недостатки.";
+"Thank you for trusting it with your Mac, and for staying. There will only ever be one first year!" = "Спасибо, что доверили ему свой Mac и остались. Первый год бывает только один!";
+"This Mac only holds %@. You threw out the whole disk, and then some. It grows back." = "Диск этого Mac: %@. Вы очистили больше, чем вмещает весь диск. Мусор появится снова.";
+"That is %@ of this Mac's %@ disk. It grows back." = "Это %1$@ диска этого Mac на %2$@. Мусор появится снова.";
+"%lld cleans, start to finish. It grows back." = "Очисток за год: %lld. Мусор появится снова.";
+"%@, %@. Before **coffee?**" = "%1$@, %2$@. Ваше **самое частое время.**";
+"%@, %@. Other people have **brunch.**" = "%1$@, %2$@. Ваше **самое частое время.**";
+"%@, %@. Procrastinating **already?**" = "%1$@, %2$@. Ваше **самое частое время.**";
+"%@, %@. A lunch break, **well spent.**" = "%1$@, %2$@. Ваше **самое частое время.**";
+"%@, %@. Other people have **plans.**" = "%1$@, %2$@. Ваше **самое частое время.**";
+"%@, %@. Other people are **asleep.**" = "%1$@, %2$@. Ваше **самое частое время.**";
+"%lld of your cleans happened on a %@." = "%1$lld очисток пришлось на этот день недели: %2$@.";
+"Your record is %lld cleans in one day, on %@. We are not asking." = "Рекорд за один день: %1$lld, %2$@.";
+"of junk, cleared with Purge in %@." = "мусора очищено с Purge в %@ году.";
+"Cleared %@ of junk off my Mac in %@ with Purge." = "В %2$@ году я очистил свой Mac от %1$@ мусора с помощью Purge.";
+"Share your year." = "Поделитесь своим годом.";
+"The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "Этот узор ваш, он нарисован по вашему году. Каждая полоса — то, что вы очистили, и чем она шире, тем больше было удалено. Создано на этом Mac. Ничего не отправлено.";
+"Copy image" = "Скопировать изображение";
+"Share on X" = "Поделиться в X";
+"of junk, cleared with Purge in %@. The biggest:" = "мусора очищено с Purge в %@ году. Самое крупное:";
+"Top %lld" = "Топ-%lld";
+"Watch again" = "Посмотреть ещё раз";
+"Pause" = "Пауза";
+"Play" = "Продолжить";
+"Space" = "Пробел";
+"Save image" = "Сохранить изображение";
+"Image copied. Press ⌘V in your post to add it." = "Изображение скопировано. Нажмите ⌘V в публикации, чтобы добавить его.";
+"Open %@, your year of cleaning" = "Открыть %@, ваш год очистки";
+"Next" = "Далее";
+"Back" = "Назад";
+"Screen %lld of %lld" = "Экран %1$lld из %2$lld";
+"Click to unzip" = "Нажмите, чтобы распаковать";
+"Unzip" = "Распаковать";
+"Hide from Sidebar" = "Скрыть из бокового меню";
+"Shows the stamp larger" = "Показывает штамп крупнее";
+
+/* 2026.zip: one row for every app's updater files */
+"App updates" = "Обновления приложений";
+
+"The picture could not be made." = "Не удалось создать изображение.";

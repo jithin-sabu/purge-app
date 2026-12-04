@@ -144,6 +144,7 @@ Settings is a tab in the sidebar (⌘,) with five groups:
 - **Languages**: the app is in English, Simplified Chinese, Russian, Turkish and Arabic, and follows your system language
 - **Disk summary**: the Overview shows used and free space; the sidebar shows what is already in the Trash, and each scan tab's size
 - **In-app updates**: the About screen checks for, downloads, and installs new versions
+- **Year recap**: from 1 December to the end of January, a file named after the year (`2026.zip`) sits at the top of the sidebar, over a band of its pattern. It opens a short recap of what you cleared that year: the total, what kept coming back, the biggest single item, the apps you removed, and when you tend to clean, then a picture you can copy, save or post. It needs at least 10 cleans and 5 GB in the year, and shows only the screens your year can support. Afterwards each year's file stays in **Cleaning history**. Nothing opens by itself
 
 ## Keyboard shortcuts
 
@@ -213,6 +214,8 @@ Purge runs entirely on your Mac. Your excluded folders, cleaning history and las
 Purge goes online only for updates: the daily update check, and update downloads, whether you install an update yourself or let Purge install it automatically. Once a day the check fetches a small XML file (the appcast) from updates.purgemac.com, a small server that passes on the file from this repo. That server counts checks and downloads in aggregate, as daily totals by Purge version, and stores no IP address or anything else that identifies you. Update downloads still come from GitHub releases. If the server is down, the next check gets the file straight from GitHub. Apart from the Purge version, the check sends nothing about you or your Mac, and you can turn it off in **Settings → Updates and History**.
 
 Purge reads some file contents, on your Mac only. To find duplicates it compares files of the same size byte for byte. To work out which app or tool a file belongs to, it reads small files such as an app's `Info.plist`, LaunchAgent plists, and the scripts that start command-line tools. It never sends file contents anywhere.
+
+The year recap is worked out on your Mac from your cleaning history, and nothing in it is uploaded. The picture it makes shows your total and a pattern, and no name of an app or a file. A second picture, which you pick yourself, adds the names and sizes of up to five of the biggest things you cleared. It never names a file of your own, and nothing from Large Files. **Share on X** copies that picture and opens X's compose page in your browser with a line of text. Purge sends nothing itself, and you paste the picture in.
 
 Purge does not use AI. Nothing you scan or clean is sent to an AI service.
 

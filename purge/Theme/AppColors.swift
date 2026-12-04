@@ -132,6 +132,86 @@ enum AppColors {
         static let managedByMacOSLabel = Color(light: 0x171615, dark: 0xF4F2EE)
     }
 
+    // MARK: - Year recap
+
+    /// The year recap (`2026.zip`). It has one look in both appearances, so a
+    /// shared card is the same picture from every Mac, and each value is given
+    /// twice. The bands start from the Overview chart colours and add tints of
+    /// them, so twelve bands stay apart.
+    enum Recap {
+        static let paper = fixed(0xF6F5F3)
+        static let ink = fixed(0x2E2D2B)
+        static let secondary = fixed(0x64625E)
+        /// Struck-out names, which sit below the headline.
+        static let faded = fixed(0x9F9D99)
+        /// Quiet squares on the day graph.
+        static let quietMark = fixed(0xB4B1AC)
+        /// The panel behind the day graph, and the idle part of the progress bar.
+        static let panel = fixed(0xEBE9E5)
+        static let hairline = fixed(0xDCDAD6)
+        /// The stamp's disc. The lettering is part of the artwork.
+        static let stampDisc = fixed(0xFFFFFF)
+        /// The underside of the stamp, where its edge peels up: off-white,
+        /// darker along the fold, with a faint edge.
+        static let stampBack = fixed(0xD4D4D8)
+        /// Along the curl: dark where it leaves the surface, bright on its
+        /// crest, and deeper again toward the lifted tip.
+        static let stampBackShade = fixed(0x8E8E96)
+        static let stampBackLight = fixed(0xF4F4F6)
+        static let stampBackDeep = fixed(0xBDBDC4)
+        /// Light on the stamp's glossy face under the pointer.
+        static let stampGlossLight = Color.white.opacity(0.5)
+        static let stampGlossHot = Color.white.opacity(0.22)
+        /// The shade the curl throws on the stamp beside the fold.
+        static let stampCurlShade = Color.black.opacity(0.28)
+
+        struct BandColor {
+            let fill: Color
+            /// Pale fills carry a dark label, the rest a white one.
+            let usesDarkLabel: Bool
+        }
+
+        static let apps = BandColor(fill: fixed(0xD55E00), usesDarkLabel: false)
+        static let largeFiles = BandColor(fill: fixed(0xE69F00), usesDarkLabel: true)
+        static let leftovers = BandColor(fill: fixed(0xCC79A7), usesDarkLabel: true)
+        static let otherCaches = BandColor(fill: fixed(0xBFE0F5), usesDarkLabel: true)
+        /// Named caches and tools, by rank. As many as the recap ever names.
+        /// The heart beside the signature on the thank-you.
+        static let heart = fixed(0xD02B25)
+        /// The light that runs along the busiest day's row: a pale orange.
+        static let shine = fixed(0xFFBE78)
+        /// A block's place in the mosaic before it has filled.
+        static let emptyBlock = fixed(0xDDDAD4).opacity(0.55)
+        /// One name marked out inside "Other caches", on the screen about it.
+        static let carved = BandColor(fill: fixed(0x3F8FC9), usesDarkLabel: false)
+        static let named: [BandColor] = [
+            BandColor(fill: fixed(0x0072B2), usesDarkLabel: false),
+            BandColor(fill: fixed(0x56B4E9), usesDarkLabel: true),
+            BandColor(fill: fixed(0x009E73), usesDarkLabel: false),
+            BandColor(fill: fixed(0x7CCBB2), usesDarkLabel: true),
+            BandColor(fill: fixed(0x004B76), usesDarkLabel: false),
+            BandColor(fill: fixed(0xF2C866), usesDarkLabel: true),
+            BandColor(fill: fixed(0x5AA7D6), usesDarkLabel: true),
+            BandColor(fill: fixed(0xF0E442), usesDarkLabel: true),
+        ]
+        /// The busiest day's row, and the label over a dark band.
+        static let highlight = apps.fill
+        static let labelOnDarkBand = Color.white
+        static let labelOnPaleBand = fixed(0x2E2D2B).opacity(0.8)
+        /// The fold across each band: lighter at the top, darker at the bottom,
+        /// so rows of the same colour stay apart.
+        static let foldLight = Color.white.opacity(0.13)
+        static let foldDark = Color.black.opacity(0.07)
+        static let cardShadow = Color.black.opacity(0.13)
+        /// Under the recap where it lies over the app's window.
+        static let overlayShadow = Color.black.opacity(0.32)
+        static let stampShadow = Color.black.opacity(0.25)
+
+        private static func fixed(_ value: UInt32) -> Color {
+            Color(light: value, dark: value)
+        }
+    }
+
     // MARK: - AppKit
 
     /// AppKit checkbox / control accent, the same colour as `actionPrimary`.

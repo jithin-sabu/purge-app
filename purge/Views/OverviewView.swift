@@ -11,6 +11,7 @@ struct OverviewView: View {
     @ObservedObject private var schedule = ScheduledCleaningPreferenceStore.shared
     @ObservedObject private var snapshotStore = LocalSnapshotStore.shared
     @ObservedObject private var appleIntelligenceStore = AppleIntelligenceModelStore.shared
+    @ObservedObject private var recapStore = YearRecapStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The bar segment under the pointer. Its row lifts and the others fade.
     @State private var highlightedID: String?
@@ -26,6 +27,10 @@ struct OverviewView: View {
             content(now: context.date)
         }
         .task { await refreshReadings() }
+        // A clean adds to the year, so the recap is read again after one.
+        .onChange(of: store.totalMovedToTrashBytes) { _ in
+            Task { await recapStore.refresh() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await refreshReadings() }
         }
@@ -35,7 +40,8 @@ struct OverviewView: View {
         guard !isRunningAsTestHost else { return }
         async let snapshots: Void = snapshotStore.refresh()
         async let models: Void = appleIntelligenceStore.refresh()
-        _ = await (snapshots, models)
+        async let recaps: Void = recapStore.refresh()
+        _ = await (snapshots, models, recaps)
     }
 
     @ViewBuilder

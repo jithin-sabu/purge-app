@@ -3,6 +3,28 @@
   <channel>
     <title>Purge</title>
     <item>
+      <title>Version 1.20.0</title>
+      <pubDate>Fri, 04 Dec 2026 01:25:58 +0000</pubDate>
+      <sparkle:version>51</sparkle:version>
+      <sparkle:shortVersionString>1.20.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>2026.zip</strong>: A year-end recap of what Purge cleared this year, made on your Mac. Open it from Overview or Cleaning history.</li>
+          <li><strong>Xcode device logs</strong>: Logs Xcode copies from your devices are offered in Dev Tools as Check First.</li>
+          <li><strong>Sound libraries</strong>: Everything else shows the Logic Pro and GarageBand sound libraries, with how to remove them.</li>
+          <li><strong>Clearer warnings</strong>: Removal confirmations show warnings next to the items they're about. Return never confirms a permanent removal.</li>
+          <li><strong>Safer removals</strong>: Removing Time Machine snapshots touches only the startup disk, and uninstalling GarageBand keeps Logic Pro's sounds.</li>
+          <li><strong>Cleaning history</strong>: A clean's details open inside the history sheet, with easier-to-read sizes and times.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/jithin-sabu/purge-app/releases/download/v1.20.0/Purgev1.20.0.dmg"
+        sparkle:edSignature="ie7y7h3hcfBEQwGwCzjE7BD/lu+BalcgDJl7JV3FgMqodnXLdUXULCXifnXLXz2lx5AhAV7Nx1ygumMcCI0dBg=="
+        length="15265834"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.19.0</title>
       <pubDate>Mon, 30 Nov 2026 22:07:57 +0000</pubDate>
       <sparkle:version>50</sparkle:version>

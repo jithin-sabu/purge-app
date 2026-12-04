@@ -8,11 +8,15 @@ import SwiftUI
 /// the sheet from the list. Command-[ goes back, as on the Everything else page.
 struct CleanupHistorySheet: View {
     @ObservedObject private var history = CleanupHistoryStore.shared
+    @ObservedObject private var recapStore = YearRecapStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let onDone: () -> Void
     /// Runs after the user confirms Clear history.
     let onClear: () -> Void
+    /// Opens a year's recap. The recaps sit above the list of cleans, one file
+    /// per year, long after they have left Overview.
+    var onOpenRecap: (YearRecap) -> Void = { _ in }
 
     /// The clean whose details show in place of the list. `nil` shows the list.
     @State private var openEntry: CleanupHistoryEntry?
@@ -52,6 +56,7 @@ struct CleanupHistorySheet: View {
         .frame(width: 560, height: 480)
         .background(AppColors.surfaceBase)
         .background { escapeButton }
+        .task { await recapStore.refresh() }
         .confirmationDialog(
             "Clear cleaning history?",
             isPresented: $showClearConfirmation,
@@ -107,6 +112,18 @@ struct CleanupHistorySheet: View {
 
     private var historyList: some View {
         ScrollView {
+            if !recapStore.allRecaps.isEmpty {
+                InsetCard {
+                    ForEach(Array(recapStore.allRecaps.enumerated()), id: \.element.id) { index, recap in
+                        if index > 0 {
+                            InsetCardDivider()
+                        }
+                        YearRecapFileRow(recap: recap) { onOpenRecap(recap) }
+                    }
+                }
+                .padding(.bottom, AppStyle.Spacing.xSmall)
+            }
+
             InsetCard {
                 if history.archive.entries.isEmpty {
                     Text("No cleans recorded yet. Automatic and manual cleans will show up here.")
