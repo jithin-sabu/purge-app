@@ -13,7 +13,7 @@ Newest first.
 
 ## 2026-12-02: Uninstalling GarageBand offered the instruments Logic Pro uses
 
-**Found internally** while building [#476](https://github.com/jithin-sabu/purge-app/issues/476), no report. **Fixed:** in the change for #476, not shipped yet. **Affected:** v1.5.0 to v1.19.0.
+**Found internally** while building [#476](https://github.com/jithin-sabu/purge-app/issues/476), no report. **Fixed:** [#521](https://github.com/jithin-sabu/purge-app/pull/521), shipped in v1.20.0 (2026-12-04). **Affected:** v1.5.0 to v1.19.0.
 
 ### What happened
 
@@ -64,7 +64,7 @@ would have found it when the root was added.
 
 ## 2026-12-02: Removing a Time Machine snapshot reached every mounted disk
 
-**Found internally** in an audit of the snapshot removal ([#519](https://github.com/jithin-sabu/purge-app/issues/519)), no report. **Fixed:** [#520](https://github.com/jithin-sabu/purge-app/pull/520), not released yet. **Affected:** v1.8.2 to v1.19.0.
+**Found internally** in an audit of the snapshot removal ([#519](https://github.com/jithin-sabu/purge-app/issues/519)), no report. **Fixed:** [#520](https://github.com/jithin-sabu/purge-app/pull/520), shipped in v1.20.0 (2026-12-04). **Affected:** v1.8.2 to v1.19.0.
 
 ### What happened
 
