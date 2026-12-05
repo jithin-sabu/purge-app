@@ -1,24 +1,27 @@
 import SwiftUI
 
-/// The finished worktrees card in Dev Tools (#483) is drawn like the Xcode
-/// build folders card: a header with the card's checkbox, then, open, one row
-/// per worktree. A worktree with build folders opens on its own, and its
-/// folders sit on short lines below it. The elbows follow the same rule as the
+/// The git worktrees card in Dev Tools (#483, #530) is drawn like the Xcode
+/// build folders card: a header with the card's checkbox, then, open, a row
+/// per pull request state with its own checkbox, and under each the
+/// worktrees in that state. A worktree with build folders opens on its own,
+/// and its folders sit on short lines below it. The worktrees that stay come
+/// last, under a header of their own. The elbows follow the same rule as the
 /// build folders card: a child's checkbox sits as far to the right of its
 /// parent's as it sits below it, centre to centre.
 enum FinishedWorktreeTree {
+    /// A pull request state's row: one line.
+    static let stateHeight: CGFloat = 36
     /// A worktree's row: its name on one line, its branch on the next, with
     /// room around them so 78 rows don't run together.
     static let worktreeHeight: CGFloat = 50
     /// A build folder's line under its worktree.
     static let folderHeight: CGFloat = 28
-    /// From the card's checkbox to a worktree's, centre to centre, both ways.
-    static let worktreeIndent = XcodeBuildFolderTree.headerContentHeight / 2 + worktreeHeight / 2
+    /// From the card's checkbox to a state's, centre to centre, both ways.
+    static let stateIndent = XcodeBuildFolderTree.headerContentHeight / 2 + stateHeight / 2
+    /// From a state's checkbox to a worktree's, centre to centre, both ways.
+    static let worktreeIndent = stateHeight / 2 + worktreeHeight / 2
     /// From a worktree's checkbox to its folders' hammers, centre to centre.
     static let folderIndent = worktreeHeight / 2 + folderHeight / 2
-
-    /// The select bar between the header and the first worktree (#530).
-    static let selectBarHeight: CGFloat = 36
 
     /// The second line of a worktree's row: the branch and what happened to
     /// its work. Shorter than the policy's detail, which the review sheet
@@ -112,6 +115,7 @@ struct FinishedWorktreeRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
             XcodeBuildFolderIndent(width: FinishedWorktreeTree.worktreeIndent, showsElbow: showsElbow)
             HStack(spacing: AppStyle.Spacing.small) {
                 // Non-interactive, as on scan rows: the row's tap publishes it.
@@ -162,7 +166,9 @@ struct FinishedWorktreeRow: View {
         .frame(height: FinishedWorktreeTree.worktreeHeight)
         .overlay {
             if hasFolders && isExpanded {
-                XcodeBuildFolderStub(checkboxX: XcodeBuildFolderTree.leading + FinishedWorktreeTree.worktreeIndent)
+                XcodeBuildFolderStub(
+                    checkboxX: XcodeBuildFolderTree.leading + FinishedWorktreeTree.stateIndent + FinishedWorktreeTree.worktreeIndent
+                )
                     .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
                     .accessibilityHidden(true)
             }
@@ -182,17 +188,109 @@ struct FinishedWorktreeRow: View {
     }
 }
 
-/// A worktree that stays (#530), below the ones that can go: a checkbox that
-/// can't be ticked, its state, its name, and its branch with why it stays. A
-/// click does nothing: it is not a scan row.
+/// A pull request state's row in the open card (#530): a checkbox that ticks
+/// every worktree in that state or clears them, the state's icon and name,
+/// how many, and their size. Its worktrees sit under it. A click on the name
+/// does what the checkbox does.
+struct FinishedWorktreeStateRow: View {
+    let state: FinishedWorktreeScanPolicy.PullRequestState
+    let count: Int
+    let formattedSize: String
+    let selection: SelectAllTriState
+    let showsElbow: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: showsElbow)
+            HStack(spacing: AppStyle.Spacing.small) {
+                TriStateCheckbox(title: "", state: selection, action: onToggle)
+                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
+                    .accessibilityLabel(Text(verbatim: String(
+                        localized: "Select all \(FinishedWorktreeTree.name(of: state)) worktrees, \(count)"
+                    )))
+
+                HStack(spacing: AppStyle.Spacing.small) {
+                    PullRequestStateIcon(state: state)
+                    Text(FinishedWorktreeTree.name(of: state))
+                        .font(AppStyle.Typography.headline)
+                    Text(verbatim: "\(count)")
+                        .font(AppStyle.Typography.metadata.numbers)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onToggle)
+                .accessibilityHidden(true)
+
+                Text(formattedSize)
+                    .font(AppStyle.Typography.metadata.weight(.medium).numbers)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, XcodeBuildFolderTree.leading)
+        .frame(height: FinishedWorktreeTree.stateHeight)
+        .overlay {
+            XcodeBuildFolderStub(checkboxX: XcodeBuildFolderTree.leading + FinishedWorktreeTree.stateIndent)
+                .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Over the worktrees that stay (#530), at the states' level: a lock where
+/// the checkbox goes, since none of them can be ticked.
+struct KeptWorktreesHeader: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 0) {
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
+            HStack(spacing: AppStyle.Spacing.small) {
+                Image(systemName: "lock")
+                    .font(AppStyle.Typography.metadata.weight(.semibold))
+                    .foregroundStyle(AppColors.textTertiary)
+                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
+                    .accessibilityHidden(true)
+                Text("Can't go yet")
+                    .font(AppStyle.Typography.headline)
+                    .foregroundStyle(AppColors.textSecondary)
+                Text(verbatim: "\(count)")
+                    .font(AppStyle.Typography.metadata.numbers)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .monospacedDigit()
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, XcodeBuildFolderTree.leading)
+        .frame(height: FinishedWorktreeTree.stateHeight)
+        .overlay {
+            XcodeBuildFolderStub(checkboxX: XcodeBuildFolderTree.leading + FinishedWorktreeTree.stateIndent)
+                .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: String(localized: "Can't go yet") + ", \(count)"))
+    }
+}
+
+/// A worktree that stays (#530), under the header of its own at the end: a
+/// checkbox that can't be ticked, its state, its name, and its branch with
+/// why it stays. A click does nothing: it is not a scan row.
 struct KeptWorktreeRow: View {
     let name: String
     let detail: String
     let state: FinishedWorktreeScanPolicy.PullRequestState
+    let showsElbow: Bool
 
     var body: some View {
         HStack(spacing: 0) {
-            XcodeBuildFolderIndent(width: FinishedWorktreeTree.worktreeIndent, showsElbow: false)
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.worktreeIndent, showsElbow: showsElbow)
             HStack(spacing: AppStyle.Spacing.small) {
                 Toggle("", isOn: .constant(false))
                     .labelsHidden()
@@ -225,74 +323,6 @@ struct KeptWorktreeRow: View {
         .accessibilityLabel(Text(verbatim: [
             name, FinishedWorktreeTree.name(of: state), detail, String(localized: "Can't be selected"),
         ].joined(separator: ", ")))
-    }
-}
-
-/// Under the card's header (#530): a checkbox for each pull request state
-/// that has a worktree, which ticks them all or clears them. The card's line
-/// from its checkbox to the first worktree runs through it.
-struct FinishedWorktreeSelectBar: View {
-    struct Item: Identifiable {
-        let state: FinishedWorktreeScanPolicy.PullRequestState
-        let count: Int
-        let selection: SelectAllTriState
-        var id: FinishedWorktreeScanPolicy.PullRequestState { state }
-    }
-
-    let items: [Item]
-    let onToggle: (FinishedWorktreeScanPolicy.PullRequestState) -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Color.clear
-                .frame(width: FinishedWorktreeTree.worktreeIndent)
-                .overlay {
-                    // Straight down under the card's checkbox.
-                    SelectBarTrunk()
-                        .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
-                }
-                .accessibilityHidden(true)
-            HStack(spacing: AppStyle.Spacing.medium) {
-                ForEach(items) { item in
-                    HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
-                        TriStateCheckbox(title: "", state: item.selection) { onToggle(item.state) }
-                            .frame(width: XcodeBuildFolderTree.checkboxSlot)
-                            .accessibilityLabel(Text(verbatim: String(
-                                localized: "Select all \(FinishedWorktreeTree.name(of: item.state)) worktrees, \(item.count)"
-                            )))
-                        HStack(spacing: AppStyle.Spacing.xxSmall) {
-                            PullRequestStateIcon(state: item.state)
-                            Text(FinishedWorktreeTree.name(of: item.state))
-                                .font(AppStyle.Typography.callout)
-                            Text(verbatim: "\(item.count)")
-                                .font(AppStyle.Typography.callout.numbers)
-                                .foregroundStyle(AppColors.textSecondary)
-                                .monospacedDigit()
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { onToggle(item.state) }
-                        .accessibilityHidden(true)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.horizontal, XcodeBuildFolderTree.leading)
-        .frame(height: FinishedWorktreeTree.selectBarHeight)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Select by pull request"))
-    }
-}
-
-/// The line from the card's checkbox through the select bar, at the same x as
-/// the elbows.
-private struct SelectBarTrunk: Shape {
-    func path(in rect: CGRect) -> Path {
-        let x = XcodeBuildFolderTree.checkboxSlot / 2
-        var path = Path()
-        path.move(to: CGPoint(x: x, y: rect.minY))
-        path.addLine(to: CGPoint(x: x, y: rect.maxY))
-        return path
     }
 }
 
@@ -340,6 +370,7 @@ struct FinishedWorktreeBuildFolderLine: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
             XcodeBuildFolderIndent(width: FinishedWorktreeTree.worktreeIndent, showsElbow: false)
             XcodeBuildFolderIndent(width: FinishedWorktreeTree.folderIndent, showsElbow: showsElbow)
             HStack(spacing: AppStyle.Spacing.small) {

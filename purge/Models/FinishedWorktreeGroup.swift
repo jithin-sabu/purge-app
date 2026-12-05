@@ -1,8 +1,8 @@
 import Foundation
 
 /// How Dev Tools shows the git worktree rows (#483, #530): one card that opens
-/// in place, with a checkbox for the card, one for each worktree, and a select
-/// control for each pull request state. Display only: every worktree stays its
+/// in place, with a checkbox for the card, one for each pull request state's
+/// group, and one for each worktree. Display only: every worktree stays its
 /// own Dev Tools row, picked and cleaned like any other, so nothing here
 /// reaches a deletion gate.
 struct FinishedWorktreeGroup: Equatable {
@@ -42,7 +42,12 @@ struct FinishedWorktreeGroup: Equatable {
         members.count(where: { $0.state == state })
     }
 
-    /// The states that have a worktree, in the order the controls show them.
+    /// The size of the worktrees in `state`.
+    func bytes(of state: FinishedWorktreeScanPolicy.PullRequestState) -> Int64 {
+        members.filter { $0.state == state }.reduce(0) { $0 + $1.bytes }
+    }
+
+    /// The states that have a worktree, in the order the card shows them.
     var presentStates: [FinishedWorktreeScanPolicy.PullRequestState] {
         FinishedWorktreeScanPolicy.PullRequestState.allCases.filter { count(of: $0) > 0 }
     }

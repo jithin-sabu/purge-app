@@ -1691,7 +1691,7 @@
 "Still open" = "ما زالت مفتوحة";
 "No pull request" = "بلا طلب سحب";
 "Can't be selected" = "لا يمكن تحديده";
-"Select by pull request" = "التحديد حسب طلب السحب";
+"Can't go yet" = "لا يمكن إزالته بعد";
 "Select all %@ worktrees, %lld" = "تحديد كل مسارات العمل «%1$@»، %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "طلب السحب #%lld مفتوح";

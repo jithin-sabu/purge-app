@@ -37,6 +37,8 @@ struct FinishedWorktreeGroupTests {
         #expect(group.presentStates == [.merged, .closed, .open])
         #expect(group.count(of: .merged) == 2)
         #expect(group.count(of: .noPullRequest) == 0)
+        #expect(group.bytes(of: .merged) == 2)
+        #expect(group.bytes(of: .noPullRequest) == 0)
         #expect(group.selectionState(of: .merged) == .mixed)
         #expect(group.toggled(.merged) == .init(select: ["m1"]))
         #expect(group.selectionState(of: .closed) == .all)

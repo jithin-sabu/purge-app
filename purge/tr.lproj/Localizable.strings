@@ -1757,7 +1757,7 @@
 "Still open" = "Hâlâ açık";
 "No pull request" = "Pull request yok";
 "Can't be selected" = "Seçilemez";
-"Select by pull request" = "Pull request'e göre seç";
+"Can't go yet" = "Henüz gidemez";
 "Select all %@ worktrees, %lld" = "Tüm “%1$@” çalışma ağaçlarını seç, %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "pull request #%lld açık";
