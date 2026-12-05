@@ -18,7 +18,8 @@ nonisolated enum AgentWorktreeScanPolicy {
         ".cursor/worktrees",    // Cursor
         ".codex/worktrees",     // Codex app
         "conductor/workspaces", // Conductor
-        ".t3/worktrees"         // T3 Code
+        ".t3/worktrees",        // T3 Code
+        ".grok/worktrees"       // Grok Build's terminal app (#528)
     ]
 
     /// Claude Code puts them inside the project: `<project>/.claude/worktrees/<name>`.

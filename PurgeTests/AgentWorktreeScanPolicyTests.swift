@@ -38,12 +38,14 @@ struct AgentWorktreeScanPolicyTests {
         try orphan(at: home.appendingPathComponent(".codex/worktrees/1f2e/app"))
         try orphan(at: home.appendingPathComponent("conductor/workspaces/app/lisbon"))
         try orphan(at: home.appendingPathComponent(".t3/worktrees/app/feature"))
+        try orphan(at: home.appendingPathComponent(".grok/worktrees/app/feat"))
         let project = home.appendingPathComponent("Documents/app", isDirectory: true)
         try orphan(at: project.appendingPathComponent(".claude/worktrees/brave-turing"))
 
         #expect(found(home, projects: [project]).sorted() == [
             ".codex/worktrees/1f2e/app",
             ".cursor/worktrees/app/abc",
+            ".grok/worktrees/app/feat",
             ".t3/worktrees/app/feature",
             "Documents/app/.claude/worktrees/brave-turing",
             "conductor/workspaces/app/lisbon"
@@ -76,6 +78,23 @@ struct AgentWorktreeScanPolicyTests {
         try orphan(at: project.appendingPathComponent(".claude/worktrees/brave-turing"))
 
         #expect(found(home).isEmpty)
+    }
+
+    /// Grok keeps its worktree list in `~/.grok/worktrees.db`, next to the root, and
+    /// real Git checkouts in its plugin cache. Only `~/.grok/worktrees` is walked.
+    @Test
+    func groksOwnFilesBesideItsWorktreesAreNeverFound() throws {
+        let fm = FileManager.default
+        let home = try makeHome()
+        defer { try? fm.removeItem(at: home) }
+        let grok = home.appendingPathComponent(".grok", isDirectory: true)
+        try fm.createDirectory(at: grok, withIntermediateDirectories: true)
+        try Data().write(to: grok.appendingPathComponent("worktrees.db"))
+        try orphan(at: grok.appendingPathComponent("marketplace-cache/c6b314fa"))
+        try orphan(at: grok.appendingPathComponent("sessions/app/abc"))
+        try orphan(at: grok.appendingPathComponent("worktrees/app/feat"))
+
+        #expect(found(home) == [".grok/worktrees/app/feat"])
     }
 
     @Test
@@ -193,7 +212,7 @@ struct AgentWorktreeScanPolicyTests {
         defer { folders.remove() }
         let home = folders.home
         let token = "purge-test-\(UUID().uuidString.prefix(8))"
-        for root in [".cursor/worktrees", ".codex/worktrees", ".t3/worktrees"] {
+        for root in [".cursor/worktrees", ".codex/worktrees", ".t3/worktrees", ".grok/worktrees"] {
             let group = try folders.make("\(root)/\(token)")
             let leaf = group.appendingPathComponent("leaf", isDirectory: true)
             try fm.createDirectory(at: leaf, withIntermediateDirectories: false)
@@ -207,6 +226,10 @@ struct AgentWorktreeScanPolicyTests {
         #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".codex")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".t3")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent("conductor")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok/worktrees")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok/worktrees.db")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok/config.toml")) != .allow)
     }
 
     @Test
