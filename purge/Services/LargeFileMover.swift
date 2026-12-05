@@ -195,14 +195,16 @@ nonisolated final class LargeFileMover: Sendable {
         let direct = !Self.supportsExclusiveRename(in: folder)
         var partial = folder
         var made: PartialFile?
+        var checkedCopy: MoveSourceIdentity?
         for _ in 0..<20 {
             let target = direct
                 ? LargeFileMovePolicy.freeName(for: source.lastPathComponent, in: folder)
                 : folder.appendingPathComponent(".purge-move-\(UUID().uuidString).partial", isDirectory: false)
             switch copy(source, to: target, hidden: direct, counter: counter) {
-            case .copied(let file):
+            case .copied(let written):
                 partial = target
-                made = file
+                made = PartialFile(device: written.device, inode: written.inode)
+                checkedCopy = written
             case .nameTaken:
                 continue
             case .stopped(let leftover):
@@ -223,7 +225,9 @@ nonisolated final class LargeFileMover: Sendable {
         // The copy is Purge's own file, but it is checked as the original
         // is: changed anywhere after the read-back, it is not proof. A file
         // that took its place is not Purge's, and is left alone.
-        guard let copied = MoveSourceIdentity(partial), made.matches(copied) else {
+        // Exactly as it stood when its attributes were checked: an attribute
+        // changed since moves its change time.
+        guard let copied = MoveSourceIdentity(partial), copied == checkedCopy else {
             return skip(Self.mismatchKey, copy: partial)
         }
 
@@ -293,7 +297,9 @@ nonisolated final class LargeFileMover: Sendable {
     // MARK: Copy
 
     private enum CopyResult {
-        case copied(PartialFile)
+        /// The copy's identity as it stood once written, synced and its
+        /// extended attributes checked, read from the open file.
+        case copied(MoveSourceIdentity)
         /// The name was taken first: pick the next.
         case nameTaken
         /// Each carries the copy when it is left on the drive: it could not
@@ -383,8 +389,10 @@ nonisolated final class LargeFileMover: Sendable {
             return fail(Self.copyFailedKey)
         }
         // Read last, once the data and its clusters are written.
-        guard let made = current() else { return .failed(Self.copyFailedKey, leftover: partial) }
-        return .copied(made)
+        guard let written = MoveSourceIdentity(descriptor: output) else {
+            return .failed(Self.copyFailedKey, leftover: partial)
+        }
+        return .copied(written)
     }
 
     private enum CompareResult {
@@ -571,6 +579,17 @@ nonisolated struct MoveSourceIdentity: Equatable, Sendable {
     init?(_ url: URL) {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return nil }
+        self.init(info)
+    }
+
+    /// From an open file, as it stands at that moment.
+    init?(descriptor: Int32) {
+        var info = stat()
+        guard fstat(descriptor, &info) == 0 else { return nil }
+        self.init(info)
+    }
+
+    private init(_ info: stat) {
         device = info.st_dev
         inode = info.st_ino
         size = Int64(info.st_size)
