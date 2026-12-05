@@ -657,6 +657,58 @@ struct AppleIntelligenceModelStoreTests {
         #expect(Store.leftOutModels([:]).isEmpty)
     }
 
+    /// The planner counts the first candidate's models, but the worker sends
+    /// the first value macOS accepts. When macOS refuses a first candidate
+    /// the alias plists name and the worker falls back to a later value with
+    /// other models, the note shows.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func aRefusedPlannedValueMeansDownloadAgainMayFail() async throws {
+        var table = AppleIntelligenceAliasTable()
+        table.add(alias: "com.apple.Settings.AppleIntelligence", values: [
+            "language_en": [catalog[0].name: ["m.en.base"]],
+            // What the reading has on disk for the core set.
+            "language_zh": [catalog[0].name: ["m.base", "m.tokenizer"]],
+        ], deprecated: false)
+        let mac = FakeMac(reading: readingWithModels(), blocks: [])
+        mac.aliasTable = table
+        mac.siriLanguage = "zh-TW"
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+
+        // macOS takes language_zh, the first candidate: no note.
+        mac.failing["validate"] = AppleIntelligenceWorker.Outcome(
+            ok: true, result: ["usageAliases": ["foundationModels": ["com.apple.Settings.AppleIntelligence": "language_zh"]]],
+            error: nil)
+        #expect(await store.downloadAgainLooksAvailable(for: [catalog[0]]))
+        let planned = try #require(mac.validated.last?.first?["usageAliasCandidates"] as? [String: [String]])
+        #expect(planned["com.apple.Settings.AppleIntelligence"]?.first == "language_zh")
+
+        // macOS refuses it and the worker sends language_en: the note shows.
+        mac.failing["validate"] = AppleIntelligenceWorker.Outcome(
+            ok: true, result: ["usageAliases": ["foundationModels": ["com.apple.Settings.AppleIntelligence": "language_en"]]],
+            error: nil)
+        #expect(await store.downloadAgainLooksAvailable(for: [catalog[0]]) == false)
+    }
+
+    /// A first candidate the plists don't name, as in pared's copy, is
+    /// expected to fall back and is not counted.
+    @Test func aFallbackFromAValueThePlistsDontNameIsNotCounted() {
+        var table = AppleIntelligenceAliasTable()
+        table.add(alias: "GenerativeEdit.CleanUp", values: ["language_zh": [catalog[3].name: ["c.cleanup"]]], deprecated: false)
+        let request = AppleIntelligenceRecoveryPlanner.Request(
+            modelSet: catalog[3], usageAliasCandidates: ["GenerativeEdit.CleanUp": ["language_zh_TW", "language_zh"]],
+            assetSetUsages: [:], sources: [.catalog])
+        let result: [String: Any] = ["usageAliases": ["photosCleanup": ["GenerativeEdit.CleanUp": "language_zh"]]]
+        #expect(Store.refusedPlannedValues(result, requests: [request], table: table).isEmpty)
+        #expect(Store.refusedPlannedValues(result, requests: [request], table: nil).isEmpty)
+        let named = AppleIntelligenceRecoveryPlanner.Request(
+            modelSet: catalog[3], usageAliasCandidates: ["GenerativeEdit.CleanUp": ["language_zh"]],
+            assetSetUsages: [:], sources: [.catalog])
+        #expect(Store.refusedPlannedValues([:], requests: [named], table: table).isEmpty)
+        let fellBack: [String: Any] = ["usageAliases": ["photosCleanup": ["GenerativeEdit.CleanUp": "default"]]]
+        #expect(Store.refusedPlannedValues(fellBack, requests: [named], table: table) == ["photosCleanup GenerativeEdit.CleanUp"])
+    }
+
     /// A failed request names where each set's request came from.
     @Test func sourceLinesNameEachSetsSources() {
         let request = AppleIntelligenceRecoveryPlanner.Request(

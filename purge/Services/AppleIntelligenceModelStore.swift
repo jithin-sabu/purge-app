@@ -947,6 +947,37 @@ final class AppleIntelligenceModelStore: ObservableObject {
         }
         let check = await services.runWorker("validate", ["subscriptions": requests.map(\.workerInput)], 60)
         return check.ok && Self.leftOutModels(check.result).isEmpty
+            && Self.refusedPlannedValues(check.result, requests: requests, table: setup.table).isEmpty
+    }
+
+    /// Aliases where macOS refused the value the planner counted on and the
+    /// worker fell back to a later one, as "<subscription> <alias>". The
+    /// planner counts the first candidate's models as asked for, but the
+    /// worker sends the first value `isValid:error:` accepts, which only it
+    /// can run. A first candidate the alias plists name is one macOS should
+    /// accept (every one did on 27.0), so a fallback there means the plists
+    /// and the service disagree, and some models may not be asked for. A
+    /// first candidate the plists don't name, as in pared's copy, proves
+    /// nothing and is not counted.
+    nonisolated static func refusedPlannedValues(
+        _ result: [String: Any],
+        requests: [AppleIntelligenceRecoveryPlanner.Request],
+        table: AppleIntelligenceAliasTable?
+    ) -> [String] {
+        guard let table else { return [] }
+        let sent = result["usageAliases"] as? [String: [String: String]] ?? [:]
+        var refused: [String] = []
+        for request in requests {
+            for (alias, candidates) in request.usageAliasCandidates {
+                guard let first = candidates.first, table.knows(alias: alias, value: first) else { continue }
+                // An alias macOS took no value for is left out, as after
+                // 27.2 dropped GenerativePlayground (#385), and is not this.
+                if let chosen = sent[request.name]?[alias], chosen != first {
+                    refused.append("\(request.name) \(alias)")
+                }
+            }
+        }
+        return refused.sorted()
     }
 
     /// The model names `validate` or `subscribe` left out because macOS
