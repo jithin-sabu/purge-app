@@ -212,7 +212,11 @@ struct LaunchItemLeftoverTests {
         #expect(startedItem.isSelected)
         #expect(startedItem.safetyInfo.level == .safe)
 
-        #expect(byPath[named.standardizedFileURL.path]?.matchReason == .launchJob)
+        // Named as the owner, with its program outside the app: Check First.
+        let namedItem = try #require(byPath[named.standardizedFileURL.path])
+        #expect(namedItem.matchReason == .launchJobListing)
+        #expect(!namedItem.isSelected)
+        #expect(namedItem.safetyInfo.level == .medium)
         #expect(byPath[hidden.standardizedFileURL.path]?.matchReason == .bundleID)
         #expect(byPath[shared.standardizedFileURL.path] == nil)
         #expect(byPath[script.standardizedFileURL.path] == nil)
@@ -262,11 +266,17 @@ struct LaunchItemLeftoverTests {
         }
     }
 
-    @Test("A tool matches by the app's id or the id as a prefix, never by name")
+    @Test("A tool matches by the app's id or the id as a prefix, never by name, and is Check First")
     func helperToolNameMatch() {
         let app = makeApp(name: "Vendor", bundlePath: "/Applications/Vendor.app", bundleID: "com.vendor.App")
-        #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: "com.vendor.App", category: .helperTools, app: app) == .bundleID)
-        #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: "com.vendor.App.helper", category: .helperTools, app: app) == .bundleID)
+        #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: "com.vendor.App", category: .helperTools, app: app) == .helperTool)
+        #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: "com.vendor.App.helper", category: .helperTools, app: app) == .helperTool)
+        #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: ".com.vendor.App.helper", category: .helperTools, app: app) == nil)
+        // A kept product of the same developer can use a tool named this way,
+        // so it is never Safe or ticked.
+        #expect(!MatchReason.helperTool.isHighConfidence)
+        let url = URL(fileURLWithPath: "/Library/PrivilegedHelperTools/com.vendor.App.UpdaterDaemon")
+        #expect(AppUninstallScanPolicy.safetyInfo(for: .helperTool, category: .helperTools, url: url, appName: "Vendor").level == .medium)
         #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: "com.vendor.AppHelper", category: .helperTools, app: app) == nil)
         #expect(AppUninstallScanPolicy.matchReason(forLeftoverName: "Vendor", category: .helperTools, app: app) == nil)
         let root = AppUninstallScanPolicy.leftoverSearchRoots(home: home).first { $0.category == .helperTools }!
@@ -298,7 +308,7 @@ struct LaunchItemLeftoverTests {
                 path: url
             )
         }
-        #expect(AppUninstallScanPolicy.launchJobMatch(at: both, category: .launchAgents, app: removing) == .launchJob)
+        #expect(AppUninstallScanPolicy.launchJobMatch(at: both, category: .launchAgents, app: removing) == .launchJobListing)
         #expect(claimant(both, among: [removing, kept])?.id == kept.id)
         #expect(claimant(both, among: [removing]) == nil)
 
@@ -314,6 +324,87 @@ struct LaunchItemLeftoverTests {
         ) == nil)
     }
 
+    @Test("A kept app keeps a helper tool through a /Library job that starts it, read off the main actor")
+    func keptAppClaimsHelperToolThroughItsJob() throws {
+        let folder = try temporaryFolder()
+        defer { try? fm.removeItem(at: folder) }
+        let daemons = folder.appendingPathComponent("LaunchDaemons", isDirectory: true)
+        // The removed app's id is a prefix of the tool's name, and the tool is
+        // the kept product's.
+        let removing = makeApp(name: "Vendor", bundlePath: "/Applications/Vendor.app", bundleID: "com.vendor.app")
+        let kept = makeApp(name: "Vendor 2", bundlePath: "/Applications/Vendor 2.app", bundleID: "com.vendor.app2")
+        let tool = URL(fileURLWithPath: "/Library/PrivilegedHelperTools/com.vendor.app.UpdaterDaemon")
+        try writePlist([
+            "Label": "com.vendor.app.UpdaterDaemon",
+            "Program": tool.path,
+            "AssociatedBundleIdentifiers": ["com.vendor.app2"]
+        ], to: daemons.appendingPathComponent("com.vendor.app.UpdaterDaemon.plist"))
+        let row = UninstallItem(
+            path: tool,
+            sizeBytes: 0,
+            category: .helperTools,
+            safetyInfo: AppUninstallScanPolicy.safetyInfo(for: .helperTool, category: .helperTools, url: tool, appName: "Vendor"),
+            matchReason: .helperTool,
+            isSelected: false
+        )
+        let claims = AppGroupClaims.gather(
+            for: [kept], leftovers: [row], readSignature: { _ in nil }, remembered: [], launchRoots: [daemons]
+        )
+        #expect(claims.launchEvidence[tool.standardizedFileURL.path]?.starters.count == 1)
+        // What was read is what counts, even once the folder is gone.
+        try fm.removeItem(at: daemons)
+        func claimant(_ apps: [InstalledApp]) -> InstalledApp? {
+            AppUninstallScanPolicy.claimant(
+                forLeftoverName: tool.lastPathComponent,
+                category: .helperTools,
+                ownerID: removing.id,
+                among: apps,
+                appGroupClaims: claims,
+                path: tool
+            )
+        }
+        #expect(claimant([removing, kept])?.id == kept.id)
+        #expect(claimant([removing]) == nil)
+    }
+
+    @Test("A helper tool is one file, never a folder or a link named like one")
+    func helperToolMustBeARegularFile() throws {
+        let folder = try temporaryFolder()
+        defer { try? fm.removeItem(at: folder) }
+        let root = "/Library/PrivilegedHelperTools"
+        let file = folder.appendingPathComponent("com.vendor.helper")
+        try Data([0x01]).write(to: file)
+        let directory = folder.appendingPathComponent("com.vendor.folder", isDirectory: true)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        let link = folder.appendingPathComponent("com.vendor.link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: file)
+        #expect(PurgeHelperConstants.isAllowedSharedSystemLeftoverEntry(file, inRootAt: root))
+        #expect(!PurgeHelperConstants.isAllowedSharedSystemLeftoverEntry(directory, inRootAt: root))
+        #expect(!PurgeHelperConstants.isAllowedSharedSystemLeftoverEntry(link, inRootAt: root))
+        // Other shared folders still take a folder.
+        #expect(PurgeHelperConstants.isAllowedSharedSystemLeftoverEntry(directory, inRootAt: "/Library/Caches"))
+    }
+
+    @Test("A program that is there, on this Mac's own disk, is present; a drive's never is")
+    func programPresence() throws {
+        let folder = try temporaryFolder()
+        defer { try? fm.removeItem(at: folder) }
+        #expect(LaunchJobPlist(label: "x", program: "/usr/bin/true").programIsPresent)
+        #expect(!LaunchJobPlist(label: "x", program: "/Volumes/Gone-\(UUID().uuidString)/agent").programIsPresent)
+        #expect(!LaunchJobPlist(label: "x", program: "true").programIsPresent)
+        #expect(!LaunchJobPlist(label: "x", program: folder.appendingPathComponent("none").path).programIsPresent)
+
+        // A folder on the way that links to an unplugged drive: not missing.
+        let drive = folder.appendingPathComponent("drive")
+        try fm.createSymbolicLink(atPath: drive.path, withDestinationPath: "/Volumes/Gone-\(UUID().uuidString)")
+        #expect(!LaunchJobPlist(label: "x", program: drive.appendingPathComponent("bin/agent").path).programIsMissing)
+        #expect(LaunchJobPlist(label: "x", program: folder.appendingPathComponent("bin/agent").path).programIsMissing)
+
+        let job = LaunchJobPlist(label: "x", program: "/Applications/Outer.app/Contents/Helpers/Inner.app/Contents/MacOS/x")
+        #expect(job.enclosingAppBundle?.path == "/Applications/Outer.app")
+        #expect(LaunchJobPlist(label: "x", program: "/usr/bin/true").enclosingAppBundle == nil)
+    }
+
     @Test("The removed-app review ticks a matched agent at home and leaves /Library ones for the user")
     func reviewTicksOnlyHomeLaunchJobs() {
         let app = makeApp()
@@ -327,15 +418,19 @@ struct LaunchItemLeftoverTests {
                 isSelected: true
             )
         }
+        let items = [
+            item("/Users/example/Library/LaunchAgents/us.zoom.updater.plist", .launchAgents),
+            item("/Library/LaunchDaemons/us.zoom.ZoomDaemon.plist", .launchDaemons),
+            item("/Library/PrivilegedHelperTools/us.zoom.ZoomDaemon", .helperTools)
+        ]
+        // Read evidence handed in, so nothing reads this Mac's /Library.
+        var claims = AppGroupClaims()
+        for row in items { claims.launchEvidence[row.path.standardizedFileURL.path] = AppUninstallScanPolicy.LaunchEvidence() }
         let reviewed = RemovedAppReviewFiltering.reviewItems(
-            from: [
-                item("/Users/example/Library/LaunchAgents/us.zoom.updater.plist", .launchAgents),
-                item("/Library/LaunchDaemons/us.zoom.ZoomDaemon.plist", .launchDaemons),
-                item("/Library/PrivilegedHelperTools/us.zoom.ZoomDaemon", .helperTools)
-            ],
+            from: items,
             owner: app,
             survivors: [],
-            appGroupClaims: AppGroupClaims(),
+            appGroupClaims: claims,
             home: home
         )
         #expect(reviewed.map(\.isSelected) == [true, false, false])
@@ -385,8 +480,8 @@ struct StartupItemCleanupTests {
     @Test("Only the jobs launchd stopped are kept to start again")
     func stopKeepsStoppedJobs() {
         let jobs = ["a", "b", "c"].map { LaunchAgentJob(label: $0, plist: URL(fileURLWithPath: "/tmp/\($0).plist")) }
-        let stopped = StartupItemCleanup.stop(jobs) { label in
-            switch label {
+        let stopped = StartupItemCleanup.stop(jobs) { job in
+            switch job.label {
             case "a": return .stopped
             case "b": return .notLoaded
             default: return .failed("no")
@@ -435,5 +530,6 @@ struct StartupItemCleanupTests {
             ["/Users/example/Library/Caches/com.v", "/Applications/V.app"], home: home
         ))
         #expect(!StartupItemCleanup.restartNote.isEmpty)
+        #expect(StartupItemCleanup.notRestartedNote(["com.vendor.a", "com.vendor.b"]).contains("com.vendor.a, com.vendor.b"))
     }
 }

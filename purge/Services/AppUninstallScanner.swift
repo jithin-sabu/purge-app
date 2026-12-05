@@ -305,7 +305,7 @@ nonisolated final class AppUninstallScanner {
             guard !seen.contains(key), FileManager.default.fileExists(atPath: key) else { continue }
             guard AppUninstallScanPolicy.isEligibleForUninstallDeletion(tool, home: home) else { continue }
             seen.insert(key)
-            matches.append(Match(url: tool, category: .helperTools, reason: .launchJob))
+            matches.append(Match(url: tool, category: .helperTools, reason: .helperTool))
         }
 
         // The hidden home folders the catalog names for this app (#228): a real
@@ -350,8 +350,11 @@ nonisolated final class AppUninstallScanner {
                     // settings and extensions, not a cache, so it starts unticked
                     // and the user opts in (#228). So does an Application Scripts
                     // folder with scripts in it, which the user may have written
-                    // (#352).
-                    isSelected: match.category != .homeFolderData && !match.holdsAddedScripts,
+                    // (#352). So do a root helper tool and a startup item that
+                    // only names the app as its owner, which another app of
+                    // the same developer can use (#462).
+                    isSelected: match.category != .homeFolderData && !match.holdsAddedScripts
+                        && match.reason != .helperTool && match.reason != .launchJobListing,
                     holdsAddedScripts: match.holdsAddedScripts
                 )
             )

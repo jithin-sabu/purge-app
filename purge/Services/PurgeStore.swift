@@ -2106,7 +2106,7 @@ final class PurgeStore: ObservableObject {
                 pathToExpectedSizeBytes: sizes,
                 privilegedEligiblePaths: eligible
             )
-            await restartStartupJobs(stoppedJobs)
+            await restartStartupJobs(stoppedJobs, session: session)
             if let leftoverReport, movedStartupItems(leftoverReport) { addRestartNote(to: session) }
         }
 
@@ -2749,7 +2749,9 @@ final class PurgeStore: ObservableObject {
         source: CleanupSource,
         removeRows: (Set<String>) -> Void,
         failureMessage: String,
-        beforeFailureCloses: () -> Void = {}
+        beforeFailureCloses: () -> Void = {},
+        beforeDelete: () async -> Void = {},
+        afterDelete: () async -> Void = {}
     ) async {
         let progressBuffer = DeletionProgressBuffer()
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
@@ -2763,6 +2765,9 @@ final class PurgeStore: ObservableObject {
             progressPoller.cancel()
         }
 
+        // Inside the clean lock, so a second clean can't start while startup
+        // jobs are stopped or being started again (#462).
+        await beforeDelete()
         let engineStart = Date()
         do {
             let report = try await fileDeleter.deleteUserSelectedFiles(
@@ -2795,6 +2800,7 @@ final class PurgeStore: ObservableObject {
             manualDeletionSession = nil
             errorMessage = failureMessage
         }
+        await afterDelete()
     }
 
     /// Takes rows whose files are now in the Trash off the tab. While the area is
@@ -3325,8 +3331,7 @@ final class PurgeStore: ObservableObject {
         }
 
         leftoverCleanupFailed = false
-        // Each startup item's job stops before its plist moves (#462).
-        let stoppedJobs = await stopStartupJobs(among: urls)
+        var stoppedJobs: [LaunchAgentJob] = []
         var movedPaths = Set<String>()
         await runUserSelectedDeletion(
             urls: urls,
@@ -3342,9 +3347,12 @@ final class PurgeStore: ObservableObject {
             },
             failureMessage: String(localized: "Unable to remove the selected leftovers. Please try again."),
             // Before the session clears: the monitor reads this as it does.
-            beforeFailureCloses: { leftoverCleanupFailed = true }
+            beforeFailureCloses: { leftoverCleanupFailed = true },
+            // Each startup item's job stops before its plist moves, and starts
+            // again if the plist stayed, both inside the clean lock (#462).
+            beforeDelete: { stoppedJobs = await stopStartupJobs(among: urls) },
+            afterDelete: { await restartStartupJobs(stoppedJobs, session: manualDeletionSession) }
         )
-        await restartStartupJobs(stoppedJobs)
         if let session = manualDeletionSession,
            StartupItemCleanup.includesStartupItems(Array(movedPaths), home: FileManager.default.homeDirectoryForCurrentUser) {
             addRestartNote(to: session)
@@ -3363,13 +3371,16 @@ final class PurgeStore: ObservableObject {
         }.value
     }
 
-    /// Starts again each stopped job whose plist did not move.
-    private func restartStartupJobs(_ stopped: [LaunchAgentJob]) async {
+    /// Starts again each stopped job whose plist did not move. The ones that
+    /// would not start are named on `session`'s completion screen.
+    private func restartStartupJobs(_ stopped: [LaunchAgentJob], session: DeletionSession?) async {
         guard !stopped.isEmpty else { return }
         let starter = startupJobStarter
-        _ = await Task.detached(priority: .userInitiated) {
+        let notStarted = await Task.detached(priority: .userInitiated) {
             StartupItemCleanup.restartUnmoved(stopped, starter: starter)
         }.value
+        guard !notStarted.isEmpty, let session else { return }
+        session.addNote(StartupItemCleanup.notRestartedNote(notStarted))
     }
 
     private func movedStartupItems(_ report: DeletionReport) -> Bool {
@@ -4248,7 +4259,7 @@ final class PurgeStore: ObservableObject {
                 privilegedEligiblePaths: eligible,
                 onProgress: { @Sendable event in progressBuffer.ingest(event) }
             )
-            await restartStartupJobs(stoppedJobs)
+            await restartStartupJobs(stoppedJobs, session: liveSession)
         }
 
         let elapsedSeconds = Date().timeIntervalSince(engineStart)

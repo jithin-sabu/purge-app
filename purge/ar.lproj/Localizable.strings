@@ -1684,12 +1684,19 @@
 
 /* Startup items and helper tools (#462) */
 "Helper Tools" = "أدوات مساعدة";
-"Started by the app or listed under it" = "يشغّله التطبيق أو مدرج تحته";
+"Startup items that run the app" = "عناصر بدء تشغيل تشغّل التطبيق";
+"Startup items listed under the app, check each one" = "عناصر بدء تشغيل مدرجة تحت التطبيق، تحقق من كل واحد";
+"Helper tools that run as root, check each one" = "أدوات مساعدة تعمل بصلاحيات الجذر، تحقق من كل واحدة";
+"Starts a program inside this app" = "يشغّل برنامجًا داخل هذا التطبيق";
+"Listed under this app, but runs a program outside it" = "مدرج تحت هذا التطبيق، لكنه يشغّل برنامجًا خارجه";
+"Runs as root for a startup item of this app" = "تعمل بصلاحيات الجذر لعنصر بدء تشغيل خاص بهذا التطبيق";
+"A startup item that runs part of %@ in the background. It stops working once the app is gone." = "عنصر بدء تشغيل يشغّل جزءًا من %@ في الخلفية. يتوقف عن العمل بعد إزالة التطبيق.";
+"A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "عنصر بدء تشغيل يدرجه macOS تحت %@ في عناصر تسجيل الدخول والملحقات. البرنامج الذي يشغّله خارج التطبيق، لذا قد يستخدمه تطبيق آخر من المطوّر نفسه. تحقق منه قبل الإزالة.";
+"A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "أداة مساعدة تعمل بصلاحيات الجذر لعنصر بدء تشغيل خاص بـ %@. قد يستخدمها تطبيق آخر من المطوّر نفسه. تحقق منها قبل الإزالة.";
+"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "تنتقل العناصر المُزالة إلى سلة المهملات، فيمكنك إعادتها إلى أن تفرغها. وإعادة تثبيت %@ تعيدها أيضًا.";
+"Purge stopped these startup items but couldn't start them again after they stayed: %@. They start again when you restart your Mac." = "أوقف Purge عناصر بدء التشغيل هذه لكنه لم يتمكن من تشغيلها مجددًا بعد أن بقيت في مكانها: %@. ستعمل مجددًا عند إعادة تشغيل الـ Mac.";
 "Startup items whose program is gone" = "عناصر بدء التشغيل التي لم يعد برنامجها موجودًا";
-"Starts a program in this app, or is listed under it" = "يشغّل برنامجًا داخل هذا التطبيق، أو مدرج تحته";
 "Starts a program that is no longer on this Mac" = "يشغّل برنامجًا لم يعد موجودًا على هذا الـ Mac";
-"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "أداة مساعدة يشغّلها عنصر بدء تشغيل خاص بـ %@ في الخلفية. لا يستخدمها سوى %@.";
-"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "عنصر بدء تشغيل يشغّل جزءًا من %@ في الخلفية، أو يدرجه macOS تحت %@ في عناصر تسجيل الدخول والملحقات. يتوقف عن العمل بعد إزالة التطبيق.";
 "Reinstalling %@ puts it back." = "إعادة تثبيت %@ تعيده.";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "يشغّل عنصر بدء التشغيل هذا برنامجًا لم يعد موجودًا على هذا الـ Mac، ولا يطالب به أي تطبيق مثبّت، لذا لا يفعل شيئًا الآن. تحقّق من الاسم قبل إزالته.";
 "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "أعد تشغيل الـ Mac للتأكد من توقف عناصر بدء التشغيل التي أُزيلت. إذا ظل التطبيق مدرجًا في إعدادات النظام ▸ عام ▸ عناصر تسجيل الدخول والملحقات، فأفرغ سلة المهملات وأعد التشغيل مرة أخرى.";

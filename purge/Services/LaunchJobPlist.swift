@@ -82,15 +82,62 @@ nonisolated struct LaunchJobPlist: Equatable, Sendable {
     }
 
     /// Whether the program is gone from this Mac (#462). Only an absolute path
-    /// counts, and only when nothing at all is there, a broken link included.
-    /// A program on another volume (`/Volumes/…`) is never gone: the drive
-    /// may only be unplugged.
+    /// counts, and only when nothing at all is there. A broken link is
+    /// something: a package manager's `opt` link dangles for a moment during
+    /// an upgrade, and it isn't proof the app was removed. A program on
+    /// another volume (`/Volumes/…`) is never gone, the drive may only be
+    /// unplugged, and neither is one whose folders lead there through a link.
     var programIsMissing: Bool {
         guard let url = programURL else { return false }
         let path = url.path
-        if path.hasPrefix("/Volumes/") { return false }
+        if Self.isOnOtherVolume(path) { return false }
         var info = stat()
-        return lstat(path, &info) != 0 && errno == ENOENT
+        guard lstat(path, &info) != 0, errno == ENOENT else { return false }
+        return !Self.runsThroughOtherVolume(path)
+    }
+
+    /// Whether the program is there now, on this Mac's own disk (#462): an
+    /// absolute path to something that exists once links are followed, and
+    /// not on another volume. A program on a drive can vanish when the drive
+    /// is unplugged, so it never counts as present.
+    var programIsPresent: Bool {
+        guard let url = programURL, FileManager.default.fileExists(atPath: url.path) else { return false }
+        return !Self.isOnOtherVolume(url.resolvingSymlinksInPath().path)
+    }
+
+    /// The outermost `.app` the program's path runs through, whether or not
+    /// it is there now. Nil when the path names no app bundle.
+    var enclosingAppBundle: URL? {
+        guard let url = programURL else { return nil }
+        var bundle = URL(fileURLWithPath: "/")
+        for component in url.pathComponents.dropFirst() {
+            bundle.appendPathComponent(component)
+            if component.lowercased().hasSuffix(".app") { return bundle }
+        }
+        return nil
+    }
+
+    private static func isOnOtherVolume(_ path: String) -> Bool {
+        path.hasPrefix("/Volumes/")
+    }
+
+    /// Whether a folder on the way to `path` is a link into `/Volumes`, read
+    /// without following it, so a link to a drive that is unplugged counts.
+    private static func runsThroughOtherVolume(_ path: String) -> Bool {
+        var prefix = ""
+        for component in URL(fileURLWithPath: path).pathComponents.dropFirst().dropLast() {
+            prefix += "/" + component
+            var info = stat()
+            guard lstat(prefix, &info) == 0 else { return false }
+            guard (info.st_mode & S_IFMT) == S_IFLNK else { continue }
+            guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: prefix) else { return true }
+            let resolved = destination.hasPrefix("/")
+                ? destination
+                : URL(fileURLWithPath: prefix).deletingLastPathComponent().appendingPathComponent(destination).path
+            if isOnOtherVolume(URL(fileURLWithPath: resolved).standardizedFileURL.path + "/") { return true }
+            prefix = URL(fileURLWithPath: prefix).resolvingSymlinksInPath().path
+        }
+        return false
     }
 
     /// The plists directly in `roots` whose job starts the program at

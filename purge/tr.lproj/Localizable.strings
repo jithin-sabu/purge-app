@@ -1750,12 +1750,19 @@
 
 /* Startup items and helper tools (#462) */
 "Helper Tools" = "Yardımcı Araçlar";
-"Started by the app or listed under it" = "Uygulama tarafından başlatılan veya altında listelenen";
+"Startup items that run the app" = "Uygulamayı çalıştıran başlangıç öğeleri";
+"Startup items listed under the app, check each one" = "Uygulamanın altında listelenen başlangıç öğeleri, her birini denetleyin";
+"Helper tools that run as root, check each one" = "Root olarak çalışan yardımcı araçlar, her birini denetleyin";
+"Starts a program inside this app" = "Bu uygulamanın içindeki bir programı başlatır";
+"Listed under this app, but runs a program outside it" = "Bu uygulamanın altında listelenir ama uygulamanın dışındaki bir programı çalıştırır";
+"Runs as root for a startup item of this app" = "Bu uygulamanın bir başlangıç öğesi için root olarak çalışır";
+"A startup item that runs part of %@ in the background. It stops working once the app is gone." = "%@ uygulamasının bir bölümünü arka planda çalıştıran başlangıç öğesi. Uygulama kaldırıldığında çalışmayı bırakır.";
+"A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "macOS'in Giriş Öğeleri ve Uzantılar'da %@ altında listelediği başlangıç öğesi. Çalıştırdığı program uygulamanın dışında olduğundan aynı geliştiricinin başka bir uygulaması da onu kullanıyor olabilir. Kaldırmadan önce denetleyin.";
+"A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "%@ uygulamasının bir başlangıç öğesi için root olarak çalışan yardımcı araç. Aynı geliştiricinin başka bir uygulaması da onu kullanıyor olabilir. Kaldırmadan önce denetleyin.";
+"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "Kaldırılan öğeler Çöp Sepeti'ne gider, sepeti boşaltana kadar geri koyabilirsiniz. %@ uygulamasını yeniden yüklemek de onu geri getirir.";
+"Purge stopped these startup items but couldn't start them again after they stayed: %@. They start again when you restart your Mac." = "Purge bu başlangıç öğelerini durdurdu ama yerlerinde kaldıktan sonra yeniden başlatamadı: %@. Mac'inizi yeniden başlattığınızda tekrar çalışırlar.";
 "Startup items whose program is gone" = "Programı artık olmayan başlangıç öğeleri";
-"Starts a program in this app, or is listed under it" = "Bu uygulamadaki bir programı başlatır veya bu uygulamanın altında listelenir";
 "Starts a program that is no longer on this Mac" = "Artık bu Mac'te olmayan bir programı başlatır";
-"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "%@ uygulamasının bir başlangıç öğesinin arka planda çalıştırdığı yardımcı araç. Yalnızca %@ kullanır.";
-"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "%@ uygulamasının bir bölümünü arka planda çalıştıran veya macOS'in Giriş Öğeleri ve Uzantılar'da %@ altında listelediği başlangıç öğesi. Uygulama kaldırıldığında çalışmayı bırakır.";
 "Reinstalling %@ puts it back." = "%@ uygulamasını yeniden yüklemek onu geri getirir.";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "Bu başlangıç öğesi artık bu Mac'te olmayan bir programı başlatıyor ve hiçbir yüklü uygulama onu sahiplenmiyor, bu yüzden şu an hiçbir şey yapmıyor. Kaldırmadan önce adını kontrol edin.";
 "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "Kaldırılan başlangıç öğelerinin durduğundan emin olmak için Mac'inizi yeniden başlatın. Uygulama hâlâ Sistem Ayarları ▸ Genel ▸ Giriş Öğeleri ve Uzantılar'da listeleniyorsa Çöp Sepeti'ni boşaltın ve yeniden başlatın.";

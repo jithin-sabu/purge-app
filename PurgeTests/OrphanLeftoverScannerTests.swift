@@ -348,6 +348,43 @@ extension OrphanLeftoverScannerTests {
         #expect(keeps(back))
     }
 
+    @Test("A startup item stays while its app's bundle is here, its program is on a drive, or an app extends its label")
+    func startupItemsThatStay() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("purgetest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+        let tag = UUID().uuidString.prefix(8).lowercased()
+        func offered(_ url: URL, _ installed: OrphanLeftoverScanPolicy.InstalledAppIndex = Self.installed) -> MatchReason? {
+            OrphanLeftoverScanPolicy.orphanLaunchItem(at: url, installed: installed)?.reason
+        }
+
+        // The program moved inside an app that is still here.
+        let bundle = home.appendingPathComponent("Apps/Kept-\(tag).app", isDirectory: true)
+        try fm.createDirectory(at: bundle.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        let inKept = try writeAgent(["Label": "com.purgetest.\(tag).inkept",
+                                     "Program": bundle.appendingPathComponent("Contents/Library/LoginItems/Agent.app/Contents/MacOS/Agent").path],
+                                    named: "in-kept.plist", in: home)
+        #expect(offered(inKept) == nil)
+        try fm.removeItem(at: bundle)
+        #expect(offered(inKept) == .missingProgram)
+
+        // Names only gone apps, but its program is on a drive.
+        let onDrive = try writeAgent(["Label": "com.purgetest.\(tag).drive", "Program": "/Volumes/Gone-\(tag)/agent",
+                                      "AssociatedBundleIdentifiers": ["com.purgetest.\(tag).app"]],
+                                     named: "on-drive.plist", in: home)
+        #expect(offered(onDrive) == nil)
+
+        // An installed app whose id extends the label owns the label.
+        let child = try writeAgent(["Label": "com.purgetest.\(tag).agent", "Program": "/gone/\(tag)/agent"],
+                                   named: "child.plist", in: home)
+        #expect(offered(child) == .missingProgram)
+        let withChild = OrphanLeftoverScanPolicy.InstalledAppIndex(
+            diskBundleIDs: Self.installed.diskBundleIDs.union(["com.purgetest.\(tag).agent.app"]),
+            evidence: InstalledCodeEvidence()
+        )
+        #expect(offered(child, withChild) == nil)
+    }
+
     @Test("A helper tool is offered only when every job that starts it names only gone apps")
     func helperToolOfGoneApps() throws {
         let fm = FileManager.default

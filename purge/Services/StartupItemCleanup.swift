@@ -6,8 +6,10 @@ import Foundation
 /// A job in `~/Library/LaunchAgents` or `/Library/LaunchAgents` runs in the
 /// user's own launchd domain, so Purge stops it with `launchctl bootout`
 /// before its plist moves, as command-line tool removal does (#225), with no
-/// password. A job that stays where it was, because its move failed or was
-/// held back, is started again. A daemon in `/Library/LaunchDaemons` runs in
+/// password. Only when launchd loaded the job from that plist: a stale plist
+/// can share its label with a live job loaded from elsewhere
+/// (`LaunchAgentStopper.stop(label:loadedFrom:)`). A job that stays where it
+/// was, because its move failed or was held back, is started again. A daemon in `/Library/LaunchDaemons` runs in
 /// the system domain, which only root can change. Purge doesn't stop it: the
 /// plist and its helper tool move, and the daemon ends at the next restart.
 ///
@@ -15,10 +17,10 @@ import Foundation
 /// `sfltool resetbtm`. System Settings can go on listing a removed item until
 /// the Mac restarts, which the completion note says.
 nonisolated enum StartupItemCleanup {
-    typealias Stopper = @Sendable (_ label: String) -> LaunchAgentStopper.Outcome
+    typealias Stopper = @Sendable (_ job: LaunchAgentJob) -> LaunchAgentStopper.Outcome
     typealias Starter = @Sendable (_ plist: URL) -> Bool
 
-    static let liveStopper: Stopper = { LaunchAgentStopper.stop(label: $0) }
+    static let liveStopper: Stopper = { LaunchAgentStopper.stop(label: $0.label, loadedFrom: $0.plist) }
     static let liveStarter: Starter = { LaunchAgentStopper.start(plist: $0) }
 
     /// The folders whose jobs run in the user's launchd domain.
@@ -55,7 +57,7 @@ nonisolated enum StartupItemCleanup {
     /// the move back: once its plist is gone it doesn't start again, and the
     /// completion note asks for a restart.
     static func stop(_ jobs: [LaunchAgentJob], stopper: Stopper = liveStopper) -> [LaunchAgentJob] {
-        jobs.filter { stopper($0.label) == .stopped }
+        jobs.filter { stopper($0) == .stopped }
     }
 
     /// Starts again each stopped job whose plist is still where it was.
@@ -80,6 +82,12 @@ nonisolated enum StartupItemCleanup {
                 return false
             }
         }
+    }
+
+    /// The completion screen's note when stopped jobs whose plists stayed
+    /// would not start again. They start at the next login or restart.
+    static func notRestartedNote(_ labels: [String]) -> String {
+        String(localized: "Purge stopped these startup items but couldn't start them again after they stayed: \(labels.joined(separator: ", ")). They start again when you restart your Mac.")
     }
 
     /// The completion screen's note after startup items moved.

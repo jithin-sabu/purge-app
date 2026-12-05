@@ -1750,12 +1750,19 @@
 
 /* Startup items and helper tools (#462) */
 "Helper Tools" = "辅助工具";
-"Started by the app or listed under it" = "由该 App 启动或列在其名下";
+"Startup items that run the app" = "运行该 App 的启动项";
+"Startup items listed under the app, check each one" = "列在该 App 名下的启动项，请逐一检查";
+"Helper tools that run as root, check each one" = "以 root 身份运行的辅助工具，请逐一检查";
+"Starts a program inside this app" = "启动此 App 中的程序";
+"Listed under this app, but runs a program outside it" = "列在此 App 名下，但运行的程序在 App 之外";
+"Runs as root for a startup item of this app" = "以 root 身份为此 App 的启动项运行";
+"A startup item that runs part of %@ in the background. It stops working once the app is gone." = "在后台运行 %@ 一部分的启动项。App 移除后它就不再起作用。";
+"A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "macOS 在“登录项与扩展”中列在 %@ 名下的启动项。它运行的程序在 App 之外，同一开发者的其他 App 可能也在使用它。移除前请先检查。";
+"A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "以 root 身份为 %@ 的启动项运行的辅助工具。同一开发者的其他 App 可能也在使用它。移除前请先检查。";
+"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "移除的项目会进入废纸篓，在清倒废纸篓之前都可以放回原处。重新安装 %@ 也会把它装回来。";
+"Purge stopped these startup items but couldn't start them again after they stayed: %@. They start again when you restart your Mac." = "Purge 停止了这些启动项，但它们留在原处后未能再次启动：%@。重新启动 Mac 后它们会再次运行。";
 "Startup items whose program is gone" = "程序已不存在的启动项";
-"Starts a program in this app, or is listed under it" = "启动此 App 中的程序，或列在此 App 名下";
 "Starts a program that is no longer on this Mac" = "启动的程序已不在这台 Mac 上";
-"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "%@ 的启动项在后台运行的辅助工具。只有 %@ 使用它。";
-"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "在后台运行 %@ 一部分的启动项，或 macOS 在“登录项与扩展”中列在 %@ 名下的项目。App 移除后它就不再起作用。";
 "Reinstalling %@ puts it back." = "重新安装 %@ 会将其放回。";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "此启动项启动的程序已不在这台 Mac 上，且没有已安装的 App 认领它，因此它现在不起任何作用。移除前请先检查名称。";
 "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "请重新启动 Mac，以确保已移除的启动项已经停止。如果“系统设置 ▸ 通用 ▸ 登录项与扩展”中仍列出该 App，请清空废纸篓后再重新启动一次。";

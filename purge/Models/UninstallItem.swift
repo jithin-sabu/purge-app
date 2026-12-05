@@ -120,10 +120,18 @@ nonisolated enum MatchReason: Hashable {
     /// app that is no longer installed (#224).
     case dotFolderCatalog
     /// A launchd job paired with the app by what its plist says rather than
-    /// its file name: the program it starts is inside the app, or it names
-    /// the app in `AssociatedBundleIdentifiers` (#462). Also a helper tool
-    /// such a job starts.
+    /// its file name: the program it starts is inside the app's bundle (#462).
     case launchJob
+    /// A launchd job that names the app in `AssociatedBundleIdentifiers` but
+    /// starts a program outside it (#462). That key says where System
+    /// Settings lists the job, not that only this app uses it, so the row is
+    /// Check First and starts unticked.
+    case launchJobListing
+    /// A helper tool in `/Library/PrivilegedHelperTools`, named after the app
+    /// or started by one of its startup items (#462). It runs as root and
+    /// another app from the same developer can use it, so the row is Check
+    /// First and starts unticked.
+    case helperTool
     /// A launchd job whose program is no longer on this Mac, which no
     /// installed app claims (#462). Only the Leftovers scan produces it.
     case missingProgram
@@ -139,7 +147,8 @@ nonisolated enum MatchReason: Hashable {
     var isHighConfidence: Bool {
         switch self {
         case .appBundle, .bundleID, .groupID, .launchJob: return true
-        case .appName, .ownerLedger, .libraryCrossEvidence, .dotFolderCatalog, .missingProgram, .ownerAppsGone:
+        case .appName, .ownerLedger, .libraryCrossEvidence, .dotFolderCatalog, .launchJobListing, .helperTool,
+             .missingProgram, .ownerAppsGone:
             return false
         }
     }
@@ -156,8 +165,10 @@ nonisolated enum MatchReason: Hashable {
         case .libraryCrossEvidence: return 5
         case .appName: return 6
         case .launchJob: return 7
-        case .missingProgram: return 8
-        case .ownerAppsGone: return 9
+        case .launchJobListing: return 8
+        case .helperTool: return 9
+        case .missingProgram: return 10
+        case .ownerAppsGone: return 11
         }
     }
 
@@ -170,7 +181,9 @@ nonisolated enum MatchReason: Hashable {
         case .dotFolderCatalog: return String(localized: "Hidden folders the app is known to keep")
         case .libraryCrossEvidence: return String(localized: "Named like a Preferences or Caches identifier")
         case .appName: return String(localized: "Matched by name, check each one belongs to the app")
-        case .launchJob: return String(localized: "Started by the app or listed under it")
+        case .launchJob: return String(localized: "Startup items that run the app")
+        case .launchJobListing: return String(localized: "Startup items listed under the app, check each one")
+        case .helperTool: return String(localized: "Helper tools that run as root, check each one")
         case .missingProgram: return String(localized: "Startup items whose program is gone")
         case .ownerAppsGone: return String(localized: "Startup items whose apps are gone")
         }
@@ -185,7 +198,9 @@ nonisolated enum MatchReason: Hashable {
         case .ownerLedger: return String(localized: "Seen in use by this app while it was installed")
         case .libraryCrossEvidence: return String(localized: "Named like this app's Preferences or Caches identifier")
         case .dotFolderCatalog: return String(localized: "A hidden folder this app is known to keep")
-        case .launchJob: return String(localized: "Starts a program in this app, or is listed under it")
+        case .launchJob: return String(localized: "Starts a program inside this app")
+        case .launchJobListing: return String(localized: "Listed under this app, but runs a program outside it")
+        case .helperTool: return String(localized: "Runs as root for a startup item of this app")
         case .missingProgram: return String(localized: "Starts a program that is no longer on this Mac")
         case .ownerAppsGone: return String(localized: "Names only apps that are no longer on this Mac")
         }

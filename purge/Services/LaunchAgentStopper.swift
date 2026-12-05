@@ -31,6 +31,47 @@ nonisolated enum LaunchAgentStopper {
         return .failed(message.isEmpty ? String(localized: "launchctl stopped with an error.") : message)
     }
 
+    /// Stops the job `label` only when launchd loaded it from `plist` (#462).
+    /// A plist can claim any label, and a stale one can share its label with
+    /// a live job loaded from somewhere else, such as an app's `SMAppService`
+    /// agent inside its bundle. `launchctl print` names the plist a loaded job
+    /// came from, and a job loaded from another plist, or from none, counts as
+    /// not loaded: this plist's job isn't running.
+    static func stop(label: String, loadedFrom plist: URL, uid: uid_t = getuid(), runner: Runner = liveRunner) -> Outcome {
+        guard let output = runner(launchctlPath, ["print", "gui/\(uid)/\(label)"]) else {
+            return .failed(String(localized: "Purge couldn't run launchctl."))
+        }
+        if !output.succeeded {
+            if !output.timedOut, notLoadedStatuses.contains(output.status) { return .notLoaded }
+            let message = output.stderrText.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .failed(message.isEmpty ? String(localized: "launchctl stopped with an error.") : message)
+        }
+        guard let loaded = loadedPlistPath(fromPrint: output.stdoutText),
+              samePath(loaded, plist.path) else { return .notLoaded }
+        return stop(label: label, uid: uid, runner: runner)
+    }
+
+    /// The `path = …` line at the top level of `launchctl print` output: the
+    /// plist the job was loaded from. Nested blocks are indented further and
+    /// never count.
+    static func loadedPlistPath(fromPrint text: String) -> String? {
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            guard line.hasPrefix("\tpath = "), !line.hasPrefix("\t\t") else { continue }
+            let path = line.dropFirst("\tpath = ".count).trimmingCharacters(in: .whitespaces)
+            return path.isEmpty ? nil : path
+        }
+        return nil
+    }
+
+    /// Whether two absolute paths name the same file, compared without case
+    /// as the startup disk compares names, and with links resolved.
+    static func samePath(_ lhs: String, _ rhs: String) -> Bool {
+        func key(_ path: String) -> String {
+            URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path.lowercased()
+        }
+        return key(lhs) == key(rhs)
+    }
+
     /// Starts a job Purge stopped again, from its plist, when the removal it
     /// was stopped for did not go ahead. True when launchd took it.
     static func start(plist: URL, uid: uid_t = getuid(), runner: Runner = liveRunner) -> Bool {

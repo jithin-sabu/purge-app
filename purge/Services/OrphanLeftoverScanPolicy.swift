@@ -119,12 +119,14 @@ enum OrphanLeftoverScanPolicy {
             return false
         }
 
-        /// Whether an installed or running app owns this bundle id, by exact
-        /// match or as a parent of it, without the code evidence (#462). A
+        /// Whether an installed or running app owns this bundle id, without
+        /// the code evidence (#462): the id itself, a parent of it, or a child
+        /// of it (`com.vendor.agent.app` owns the label `com.vendor.agent`). A
         /// startup item's own label is part of that evidence, read from the
         /// launchd folders, so a stale job would vouch for itself there.
         func ownsByApp(bundleID: String) -> Bool {
-            var components = bundleID.lowercased().split(separator: ".").map(String.init)
+            let lower = bundleID.lowercased()
+            var components = lower.split(separator: ".").map(String.init)
             while components.count >= 2 {
                 let candidate = components.joined(separator: ".")
                 if diskBundleIDs.contains(candidate) { return true }
@@ -132,7 +134,11 @@ enum OrphanLeftoverScanPolicy {
                 if !NSRunningApplication.runningApplications(withBundleIdentifier: candidate).isEmpty { return true }
                 components.removeLast()
             }
-            return false
+            let childPrefix = lower + "."
+            if diskBundleIDs.contains(where: { $0.lowercased().hasPrefix(childPrefix) }) { return true }
+            return NSWorkspace.shared.runningApplications.contains {
+                $0.bundleIdentifier?.lowercased().hasPrefix(childPrefix) == true
+            }
         }
 
         /// Whether installed code owns the `<team id>.<name>` app group
@@ -680,11 +686,14 @@ enum OrphanLeftoverScanPolicy {
     /// It must be a regular plist (`LaunchJobPlist.read`), and one of these
     /// must hold:
     ///
-    /// - Its program is written as an absolute path and nothing is there, not
-    ///   even a broken link (`programIsMissing`): `.missingProgram`. A program
-    ///   on another volume never counts, the drive may only be unplugged.
-    /// - Its program is there, and it names at least one app in
-    ///   `AssociatedBundleIdentifiers`: `.ownerAppsGone`. Zoom's daemon stays
+    /// - Its program is written as an absolute path and nothing is there, or
+    ///   only a link to nothing (`programIsMissing`): `.missingProgram`. A
+    ///   program on another volume never counts, the drive may only be
+    ///   unplugged. Neither does one inside an app bundle that is still on
+    ///   this Mac: an update can move the program, and the app is there.
+    /// - Its program is there, on this Mac's own disk (`programIsPresent`),
+    ///   and it names at least one app in `AssociatedBundleIdentifiers`:
+    ///   `.ownerAppsGone`. Zoom's daemon stays
     ///   when Zoom is dragged to the Trash, because its program lives in
     ///   `/Library/PrivilegedHelperTools`. When the program is inside a bundle
     ///   (`.app`, `.xpc` …), no installed app may own that bundle's id either.
@@ -703,8 +712,9 @@ enum OrphanLeftoverScanPolicy {
         guard let job = LaunchJobPlist.read(at: url) else { return nil }
         let reason: MatchReason
         if job.programIsMissing {
+            if let bundle = job.enclosingAppBundle, FileManager.default.fileExists(atPath: bundle.path) { return nil }
             reason = .missingProgram
-        } else if let program = job.programURL, !job.associatedBundleIDs.isEmpty {
+        } else if job.programIsPresent, let program = job.programURL, !job.associatedBundleIDs.isEmpty {
             if let bundle = InstalledCodeEvidence.outermostCodeBundle(containing: program),
                let id = InstalledCodeEvidence.bundleIdentifier(of: bundle),
                id.lowercased() == "com.apple" || isAppleIdentifier(id.lowercased()) || installed.ownsByApp(bundleID: id) {

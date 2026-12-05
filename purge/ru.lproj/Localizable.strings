@@ -1709,12 +1709,19 @@
 
 /* Startup items and helper tools (#462) */
 "Helper Tools" = "Вспомогательные инструменты";
-"Started by the app or listed under it" = "Запускается приложением или указан под ним";
+"Startup items that run the app" = "Объекты запуска, которые запускают приложение";
+"Startup items listed under the app, check each one" = "Объекты запуска, указанные под приложением, проверьте каждый";
+"Helper tools that run as root, check each one" = "Вспомогательные инструменты с правами root, проверьте каждый";
+"Starts a program inside this app" = "Запускает программу внутри этого приложения";
+"Listed under this app, but runs a program outside it" = "Указан под этим приложением, но запускает программу вне его";
+"Runs as root for a startup item of this app" = "Работает с правами root для объекта запуска этого приложения";
+"A startup item that runs part of %@ in the background. It stops working once the app is gone." = "Объект запуска, который выполняет часть %@ в фоне. После удаления приложения он перестаёт работать.";
+"A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "Объект запуска, который macOS показывает под %@ в разделе «Объекты входа и расширения». Программа, которую он запускает, находится вне приложения, поэтому её может использовать и другое приложение того же разработчика. Проверьте перед удалением.";
+"A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "Вспомогательный инструмент, который работает с правами root для объекта запуска %@. Его может использовать и другое приложение того же разработчика. Проверьте перед удалением.";
+"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "Удалённые объекты попадают в Корзину, и их можно вернуть, пока вы её не очистите. Переустановка %@ тоже вернёт их.";
+"Purge stopped these startup items but couldn't start them again after they stayed: %@. They start again when you restart your Mac." = "Purge остановил эти объекты запуска, но не смог запустить их снова, когда они остались на месте: %@. Они запустятся снова после перезагрузки Mac.";
 "Startup items whose program is gone" = "Объекты запуска, программы которых больше нет";
-"Starts a program in this app, or is listed under it" = "Запускает программу из этого приложения или указан под ним";
 "Starts a program that is no longer on this Mac" = "Запускает программу, которой больше нет на этом Mac";
-"A helper tool that a startup item of %@ runs in the background. Only %@ uses it." = "Вспомогательный инструмент, который объект запуска %@ выполняет в фоне. Им пользуется только %@.";
-"A startup item that runs part of %@ in the background, or that macOS lists under %@ in Login Items & Extensions. It stops working once the app is gone." = "Объект запуска, который выполняет часть %@ в фоне или который macOS показывает под %@ в разделе «Объекты входа и расширения». После удаления приложения он перестаёт работать.";
 "Reinstalling %@ puts it back." = "Переустановка %@ вернёт его.";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "Этот объект запуска запускает программу, которой больше нет на этом Mac, и ни одно установленное приложение его не использует, поэтому сейчас он ничего не делает. Проверьте название, прежде чем удалять его.";
 "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "Перезагрузите Mac, чтобы удалённые объекты запуска точно остановились. Если в «Системных настройках» ▸ «Основные» ▸ «Объекты входа и расширения» приложение всё ещё указано, очистите Корзину и перезагрузите Mac ещё раз.";
