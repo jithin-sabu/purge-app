@@ -876,6 +876,12 @@ nonisolated final class FileDeleter: Sendable {
     /// `privilegedBundlePaths` are the `.app` bundles the user chose to uninstall,
     /// also in `privilegedEligiblePaths`. They may go to the helper after any
     /// permission error, not only one macOS gave no reason for (#299).
+    ///
+    /// `largeFilesOnly` makes `LargeFileScanPolicy` the only gate, for Move
+    /// to… (#434), whose originals are always Large Files rows. `beforeTrash`
+    /// is asked about each path right before it moves, after every gate, and
+    /// a no leaves it where it is: Move to… uses it to check the original is
+    /// still the file whose copy it checked.
     @concurrent func deleteUserSelectedFiles(
         at urls: [URL],
         pathToDisplayName: [String: String] = [:],
@@ -883,6 +889,8 @@ nonisolated final class FileDeleter: Sendable {
         aiModelPaths: Set<String> = [],
         privilegedEligiblePaths: Set<String> = [],
         privilegedBundlePaths: Set<String> = [],
+        largeFilesOnly: Bool = false,
+        beforeTrash: (@Sendable (URL) -> Bool)? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
         var bytesMovedToTrash: Int64 = 0
@@ -915,7 +923,9 @@ nonisolated final class FileDeleter: Sendable {
             // an app root, or a leftover inside a known Library location. The
             // fourth is a command-line tool's folder, shims and job plists.
             let isAIModel = aiModelPaths.contains(standardizedPath)
-            let isEligible = isAIModel
+            let isEligible = largeFilesOnly
+                ? !isAIModel && LargeFileScanPolicy.isEligibleForDeletion(url, home: home, addedRoots: addedScanRoots)
+                : isAIModel
                 ? AIModelScanPolicy.isEligibleForDeletion(url, home: home, environment: modelEnvironment)
                 : LargeFileScanPolicy.isEligibleForDeletion(url, home: home, addedRoots: addedScanRoots)
                     || AIModelScanPolicy.isEligibleForDeletion(url, home: home, environment: modelEnvironment)
@@ -932,6 +942,19 @@ nonisolated final class FileDeleter: Sendable {
                     path: url.path,
                     displayName: friendlyTitle,
                     reason: "This file was skipped for safety",
+                    isUserVisible: true,
+                    route: route
+                ))
+                continue
+            }
+
+            // Last, right before the move: the gates above read launchd and
+            // walk folders, which takes time an app may use to save the file.
+            if let beforeTrash, !beforeTrash(url) {
+                skippedItems.append(SkippedDeletionItem(
+                    path: url.path,
+                    displayName: friendlyTitle,
+                    reason: "This file changed, so it was left in place",
                     isUserVisible: true,
                     route: route
                 ))
