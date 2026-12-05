@@ -160,6 +160,40 @@ struct GitWorktreeListingTests {
         #expect(unreadable.kept.map(\.reason) == [.unknown])
     }
 
+    /// GitHub is asked after git's checks, with its own budget, so a slow
+    /// `gh` can never cost a worktree its checks. The open-files listing is
+    /// the last of git's steps, so it must come first.
+    @Test func gitHubIsAskedAfterGitsChecksWithItsOwnBudget() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let fixture = try TemporaryGitRepository(root: home.appendingPathComponent("Developer", isDirectory: true))
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "work\n", in: worktree)
+        final class Log: @unchecked Sendable {
+            private let lock = NSLock()
+            private var steps: [String] = []
+            func add(_ step: String) { lock.withLock { steps.append(step) } }
+            var all: [String] { lock.withLock { steps } }
+        }
+        let log = Log()
+
+        let listed = Policy.worktrees(
+            home: home, access: .full,
+            lister: { log.add("lsof"); return "" },
+            budget: 30,
+            pullRequests: { _, deadline in
+                log.add("github")
+                // Its own budget, not what git left over.
+                #expect(deadline.timeIntervalSinceNow > Policy.pullRequestBudget - 5)
+                return .init(byBranch: ["feature": .init(number: 8, state: .open)])
+            }
+        )
+
+        #expect(log.all == ["lsof", "github"])
+        #expect(listed.offered.first.map { Policy.state(of: $0.facts) } == .open)
+    }
+
     /// A listing cut off at `gh`'s limit names the pull requests it found
     /// but can't show that a branch has none.
     @Test func aCutOffListingNeverSaysABranchHasNoPullRequest() throws {

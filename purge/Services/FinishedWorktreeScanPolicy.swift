@@ -186,6 +186,9 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// How many repositories ask GitHub at once.
     static let pullRequestWidth = 4
 
+    /// How long the GitHub lookups may take in all, after git's checks.
+    static let pullRequestBudget = GitHubPullRequests.timeout
+
     /// Every linked worktree inside home, in path order: the ones that may
     /// go (#530: merged or not, since a branch keeps its commits), and the
     /// ones that stay, with why. Nothing is offered when the processes or the
@@ -228,18 +231,36 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: home)
         guard live.processWorkingDirectories != nil else { return ([], []) }
 
-        // GitHub once per repository that has linked worktrees, before git
-        // runs in them, and never past the inspection's deadline.
-        var repositoryPaths: [String] = []
-        for (repository, _) in pairs where repositoryPaths.last != repository.path {
-            repositoryPaths.append(repository.path)
-        }
-        let lookups = ConcurrentMap.values(repositoryPaths, width: pullRequestWidth) { path in autoreleasepool {
-            isCancelled() ? nil : pullRequests(path, deadline)
-        } }
-        var pullRequestsByRepository: [String: GitHubPullRequests.Listing] = [:]
-        for (path, found) in zip(repositoryPaths, lookups) {
-            if let found { pullRequestsByRepository[path] = found }
+        // GitHub is asked last, with a budget of its own, so a slow `gh` never
+        // costs a worktree its git checks: what may go is git's answer alone.
+        var repositoryByWorktree: [String: String] = [:]
+        for (repository, entry) in pairs { repositoryByWorktree[entry.path] = repository.path }
+        func withPullRequests(_ result: (offered: [Found], kept: [Kept])) -> (offered: [Found], kept: [Kept]) {
+            let worktrees = result.offered.map(\.worktree.path) + result.kept.map(\.worktree.path)
+            let repositoryPaths = Set(worktrees.compactMap { repositoryByWorktree[$0] }).sorted()
+            guard !repositoryPaths.isEmpty, !isCancelled() else { return result }
+            let lookupDeadline = Date().addingTimeInterval(pullRequestBudget)
+            let lookups = ConcurrentMap.values(repositoryPaths, width: pullRequestWidth) { path in autoreleasepool {
+                isCancelled() ? nil : pullRequests(path, lookupDeadline)
+            } }
+            var byRepository: [String: GitHubPullRequests.Listing] = [:]
+            for (path, found) in zip(repositoryPaths, lookups) {
+                if let found { byRepository[path] = found }
+            }
+            guard !byRepository.isEmpty else { return result }
+            func filled(_ facts: Facts, of worktree: URL) -> Facts {
+                guard let known = repositoryByWorktree[worktree.path].flatMap({ byRepository[$0] }) else { return facts }
+                var facts = facts
+                facts.pullRequest = facts.branch.flatMap { known.byBranch[$0] }
+                // A listing cut off at its limit can't show that a branch has
+                // no pull request, only which ones it found.
+                facts.pullRequestsKnown = facts.pullRequest != nil || known.isComplete
+                return facts
+            }
+            return (
+                result.offered.map { Found(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree)) },
+                result.kept.map { Kept(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree), reason: $0.reason) }
+            )
         }
 
         enum Outcome {
@@ -255,19 +276,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
             let (repository, entry) = pair
             let url = URL(fileURLWithPath: entry.path, isDirectory: true)
             guard !isCancelled(), GitWorktreeRegistration.state(of: url) == .registered else { return nil }
-            let known = pullRequestsByRepository[repository.path]
-            let pullRequest = entry.branch.flatMap { known?.byBranch[$0] }
             func facts(_ work: GitWorktreeInspector.Work?) -> Facts {
-                Facts(
-                    name: url.lastPathComponent,
-                    branch: entry.branch,
-                    defaultBranch: repository.defaultName,
-                    work: work,
-                    pullRequest: pullRequest,
-                    // A listing cut off at its limit can't show that a branch
-                    // has no pull request, only which ones it found.
-                    pullRequestsKnown: known.map { pullRequest != nil || $0.isComplete } ?? false
-                )
+                Facts(name: url.lastPathComponent, branch: entry.branch, defaultBranch: repository.defaultName, work: work)
             }
             func kept(_ reason: GitWorktreeInspector.KeptReason, _ work: GitWorktreeInspector.Work? = nil) -> Outcome {
                 .kept(Kept(worktree: url, facts: facts(work), reason: reason))
@@ -307,7 +317,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         if !offered.isEmpty {
             guard let listing = ignoringGitFileWatchers(lister)() else {
                 kept += offered.map { Kept(worktree: $0.worktree, facts: $0.facts, reason: .unknown) }
-                return ([], sortedUnique(kept))
+                return withPullRequests(([], sortedUnique(kept)))
             }
             var worktreeBySpelling: [String: String] = [:]
             for item in offered {
@@ -326,7 +336,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let unique = offered
             .filter { seen.insert($0.worktree.path).inserted }
             .sorted { $0.worktree.path < $1.worktree.path }
-        return (unique, sortedUnique(kept.filter { !seen.contains($0.worktree.path) }))
+        return withPullRequests((unique, sortedUnique(kept.filter { !seen.contains($0.worktree.path) })))
     }
 
     private static func sortedUnique(_ kept: [Kept]) -> [Kept] {
