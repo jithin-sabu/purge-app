@@ -16,6 +16,12 @@ struct CleanupHistoryDetailView: View {
                     // Not "Moved to Trash": the files are where they were, as
                     // cloud placeholders, and the Trash has nothing of them (#106).
                     itemsSection(String(localized: "Removed from this Mac, still in iCloud Drive"), items: entry.deletedItems)
+                case .movedToAnotherDrive?:
+                    // The originals are in the Trash and the copies on the
+                    // drive, so the list says both (#434).
+                    if !entry.deletedItems.isEmpty {
+                        itemsSection(String(localized: "Copied to the drive, originals moved to Trash"), items: entry.deletedItems)
+                    }
                 case nil:
                     // Simulators and runtimes never reach the Trash, so they get
                     // their own list instead of sitting under "Moved to Trash" (#170).
@@ -74,6 +80,12 @@ struct CleanupHistoryDetailView: View {
             return [SummaryFact(label: String(localized: "Apple counted"), value: formatBytes(apple))]
         case .iCloudDownloadsRemoved?:
             return []
+        case .movedToAnotherDrive?:
+            guard let destination = entry.destination else { return [] }
+            return [SummaryFact(
+                label: String(localized: "Copies are in"),
+                value: displayDirectoryPath(for: URL(fileURLWithPath: destination, isDirectory: true))
+            )]
         case nil:
             guard let reclaimed = entry.bytesReclaimedOnVolume else { return [] }
             return [SummaryFact(label: String(localized: "Reclaimed on disk"), value: formatBytes(reclaimed))]

@@ -368,6 +368,23 @@ nonisolated struct LargeFile: Identifiable, Hashable {
 
     var displayName: String { displayNameOverride ?? path.lastPathComponent }
     var formattedSize: String { formatBytes(sizeBytes) }
+
+    /// Whether Move to… offers this row (#434): one plain file the Trash can
+    /// take. Not an AI model (a manifest plus blobs its app expects in place),
+    /// a virtual machine (its app keeps a list of them), or an unfinished
+    /// download. A hint for the buttons only: the mover checks the file again,
+    /// from disk, before it copies anything.
+    var canMoveToAnotherDrive: Bool {
+        guard canMoveToTrash, sourceLabel == nil, componentPaths.count == 1, componentPaths[0].path == id else {
+            return false
+        }
+        switch kind {
+        case nil, .restoreImage?:
+            return true
+        case .virtualMachine?, .unfinishedDownload?, .aiModel?:
+            return false
+        }
+    }
     /// "iCloud Drive/Projects" for a folder inside iCloud Drive's own folder,
     /// which Finder shows as iCloud Drive. Nil anywhere else.
     static func iCloudDriveLocation(

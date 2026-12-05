@@ -530,6 +530,8 @@ struct SettingsView: View {
             removedNothing = latest.bytesMovedToTrash + latest.bytesDeletedPermanently == 0
         case .appleIntelligenceModels?, .iCloudDownloadsRemoved?:
             removedNothing = false
+        case .movedToAnotherDrive?:
+            removedNothing = latest.deletedItems.isEmpty
         }
         guard !removedNothing else {
             return String(localized: "Last: nothing moved, \(relative)")

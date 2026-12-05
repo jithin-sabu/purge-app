@@ -121,6 +121,30 @@ final class CleanupHistoryStore: ObservableObject {
         persist()
     }
 
+    /// A Move to… run (#434). The items are the originals that went to the
+    /// Trash once their copies on the drive were checked. A file whose copy is
+    /// on the drive but whose original stayed is listed as skipped, with why.
+    func appendLargeFileMove(_ report: LargeFileMoveReport) {
+        archive.append(Self.entry(for: report), maxEntries: maxEntries)
+        persist()
+    }
+
+    static func entry(for report: LargeFileMoveReport) -> CleanupHistoryEntry {
+        CleanupHistoryEntry(
+            date: report.date,
+            trigger: .manual,
+            bytesMovedToTrash: report.bytesMovedToTrash,
+            deletedItems: report.moved.map {
+                CleanupHistoryDeletedItemDTO(path: $0.sourcePath, sizeBytes: $0.sizeBytes, movedToTrash: true)
+            },
+            skippedItems: report.skipped.filter { $0.copyPath != nil }.map {
+                CleanupHistorySkippedItemDTO(path: $0.path, reason: $0.reasonKey, isUserVisible: true)
+            },
+            kind: .movedToAnotherDrive,
+            destination: report.destination.path
+        )
+    }
+
     func clear() {
         archive.clear()
         persist()

@@ -74,6 +74,11 @@ nonisolated enum CleanupHistoryKind: String, Codable, Hashable {
     /// the Trash and every file is still in iCloud. `deletedItems` holds each
     /// file with the space it freed here, measured.
     case iCloudDownloadsRemoved
+    /// Files Move to… copied to a folder on another drive (#434). Each copy was
+    /// checked, then its original went to the Trash. `deletedItems` holds the
+    /// originals, `destination` the folder, and `skippedItems` any file whose
+    /// copy is on the drive although its original stayed.
+    case movedToAnotherDrive
 }
 
 /// One persisted cleanup session (manual or scheduled).
@@ -92,6 +97,8 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
     let skippedItems: [CleanupHistorySkippedItemDTO]
     /// Empty on entries written before #303, which did not keep them.
     let failedItems: [CleanupHistoryFailedItemDTO]
+    /// The folder a Move to… copied into (#434). Nil for every other entry.
+    let destination: String?
 
     init(
         id: UUID = UUID(),
@@ -102,7 +109,8 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         deletedItems: [CleanupHistoryDeletedItemDTO],
         skippedItems: [CleanupHistorySkippedItemDTO] = [],
         failedItems: [CleanupHistoryFailedItemDTO] = [],
-        kind: CleanupHistoryKind? = nil
+        kind: CleanupHistoryKind? = nil,
+        destination: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -113,6 +121,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         self.deletedItems = deletedItems
         self.skippedItems = skippedItems
         self.failedItems = failedItems
+        self.destination = destination
     }
 
     /// An ordinary clean's items, split by where they went (#170).
@@ -143,6 +152,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, date, trigger, bytesMovedToTrash, bytesReclaimedOnVolume, deletedItems, skippedItems, failedItems, kind
+        case destination
         /// Pre-measurement field. Held a sum of moved sizes that was labelled as freed
         /// space, so it decodes into `bytesMovedToTrash` and never into reclaimed.
         case totalFreedBytes
@@ -164,6 +174,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         self.deletedItems = try container.decode([CleanupHistoryDeletedItemDTO].self, forKey: .deletedItems)
         self.skippedItems = try container.decodeIfPresent([CleanupHistorySkippedItemDTO].self, forKey: .skippedItems) ?? []
         self.failedItems = try container.decodeIfPresent([CleanupHistoryFailedItemDTO].self, forKey: .failedItems) ?? []
+        self.destination = try container.decodeIfPresent(String.self, forKey: .destination)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -177,6 +188,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         try container.encode(deletedItems, forKey: .deletedItems)
         try container.encode(skippedItems, forKey: .skippedItems)
         try container.encode(failedItems, forKey: .failedItems)
+        try container.encodeIfPresent(destination, forKey: .destination)
     }
 }
 
