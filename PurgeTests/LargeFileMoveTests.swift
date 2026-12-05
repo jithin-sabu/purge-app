@@ -306,7 +306,10 @@ struct LargeFileMoverTests {
             trash: trash.trash,
             availableBytes: { _ in free },
             destinationRefusal: { _, _ in refusal },
-            chunkBytes: chunk
+            chunkBytes: chunk,
+            // A copy given up on would go to the drive's Trash; here it goes
+            // nowhere real, and the test only sees it leave its folder.
+            trashCopy: { unlink($0.path) == 0 }
         )
     }
 
@@ -706,7 +709,8 @@ struct LargeFileMoveStoreTests {
                 isEligible: { _ in true },
                 listOpenFiles: { "" },
                 trash: storeTrash,
-                destinationRefusal: { _, _ in nil }
+                destinationRefusal: { _, _ in nil },
+                trashCopy: { unlink($0.path) == 0 }
             )
         }
 

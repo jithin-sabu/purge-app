@@ -99,6 +99,9 @@ nonisolated final class LargeFileMover: Sendable {
     private let destinationRefusal: @Sendable (URL, URL) -> String?
     private let now: @Sendable () -> Date
     private let chunkBytes: Int
+    /// Moves a copy Purge gives up on to the Trash on its drive. Tests swap
+    /// it, so nothing they make reaches a real Trash.
+    private let trashCopy: @Sendable (URL) -> Bool
 
     init(
         isEligible: @escaping IsEligible = { LargeFileScanPolicy.isEligibleForDeletion($0) },
@@ -109,7 +112,10 @@ nonisolated final class LargeFileMover: Sendable {
             LargeFileMovePolicy.destinationRefusalKey(for: $0, sources: [$1])
         },
         now: @escaping @Sendable () -> Date = { Date() },
-        chunkBytes: Int = 8 * 1024 * 1024
+        chunkBytes: Int = 8 * 1024 * 1024,
+        trashCopy: @escaping @Sendable (URL) -> Bool = { url in
+            (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) != nil
+        }
     ) {
         self.isEligible = isEligible
         self.listOpenFiles = listOpenFiles
@@ -118,6 +124,7 @@ nonisolated final class LargeFileMover: Sendable {
         self.destinationRefusal = destinationRefusal
         self.now = now
         self.chunkBytes = max(chunkBytes, 1)
+        self.trashCopy = trashCopy
     }
 
     @concurrent func move(
@@ -219,7 +226,7 @@ nonisolated final class LargeFileMover: Sendable {
         // Removes the copy when it is still Purge's own file. A copy that
         // can't be removed that way is reported, so the user can find it.
         func discard(_ key: String) -> Outcome {
-            skip(key, copy: Self.removePartial(partial, made) ? nil : partial)
+            skip(key, copy: removePartial(partial, made) ? nil : partial)
         }
 
         // The copy is Purge's own file, but it is checked as the original
@@ -343,7 +350,7 @@ nonisolated final class LargeFileMover: Sendable {
         }
         func remove() -> URL? {
             guard let made = current() else { return partial }
-            return Self.removePartial(partial, made) ? nil : partial
+            return removePartial(partial, made) ? nil : partial
         }
         func fail(_ key: String) -> CopyResult {
             .failed(key, leftover: remove())
@@ -467,18 +474,17 @@ nonisolated final class LargeFileMover: Sendable {
         return nil
     }
 
-    /// Removes Purge's own copy: only while the path is still the file it
-    /// made with `O_EXCL`, by device and file number. Anything else there is
-    /// left alone. Clears its flags first, in case the original's carried
-    /// over. The check and the removal are two steps, so a file swapped in
-    /// between them could still go; nothing narrower exists. Returns whether
-    /// Purge's copy is gone.
+    /// Gives up on Purge's own copy: moves it to the Trash on its drive, only
+    /// while the path is still the file it made with `O_EXCL`, by device and
+    /// file number. Anything else there is left alone. The check and the move
+    /// are two steps, so a file swapped in between could still be moved, but
+    /// only to the Trash, where it can be put back. Purge deletes nothing
+    /// here. Returns whether Purge's copy is gone from its folder.
     @discardableResult
-    static func removePartial(_ partial: URL, _ made: PartialFile) -> Bool {
-        guard let now = MoveSourceIdentity(partial) else { return isGone(partial) }
+    func removePartial(_ partial: URL, _ made: PartialFile) -> Bool {
+        guard let now = MoveSourceIdentity(partial) else { return Self.isGone(partial) }
         guard made.matches(now) else { return false }
-        _ = lchflags(partial.path, 0)
-        return unlink(partial.path) == 0 || errno == ENOENT
+        return trashCopy(partial) || Self.isGone(partial)
     }
 
     /// Syncs a folder's entries to the drive, so a name given in it lasts.
