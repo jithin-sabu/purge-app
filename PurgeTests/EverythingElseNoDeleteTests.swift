@@ -124,6 +124,8 @@ struct EverythingElseNoDeleteTests {
             "everythingElseOpenLevel",
             "sizeEverythingElseFolder",
             "resizeEverythingElseFolders",
+            "resizeOpenEverythingElseFoldersFirst",
+            "landResizedEverythingElseFolders",
             "cancelEverythingElseFolderSizing",
             "everythingElseLevel",
             "showPendingEverythingElseFolders",
