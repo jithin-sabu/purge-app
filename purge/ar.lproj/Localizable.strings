@@ -1706,7 +1706,8 @@
 "Has a stash on its branch" = "فيه تخزين مؤقت (stash) على فرعه";
 "Has commits not pushed to its upstream" = "فيه إيداعات لم تُدفع إلى المصدر";
 "Has uncommitted or untracked changes" = "فيه تغييرات غير مودعة أو غير متتبعة";
-"Detached, with commits no branch keeps" = "منفصل، وفيه إيداعات لا يحتفظ بها أي فرع";
+"Has commits no branch keeps" = "فيه إيداعات لا يحتفظ بها أي فرع";
 "Couldn't be checked in time" = "تعذّر فحصه في الوقت المحدد";
 "In use" = "قيد الاستخدام";
 "Holds another repository" = "يحتوي على مستودع آخر";
+"Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "يبقى فرعه. ويُنقل معه سجله في مجلد ‎.git الخاص بالمستودع. أعد الاثنين لاستعادته.";

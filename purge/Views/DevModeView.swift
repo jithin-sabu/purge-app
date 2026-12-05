@@ -2260,16 +2260,20 @@ struct DevToolsView: View {
                 .accessibilityElement(children: .contain)
             }
         case .selectBar:
-            if let group = finishedWorktreeGroup() {
-                FinishedWorktreeSelectBar(
-                    items: group.presentStates.map {
-                        .init(state: $0, count: group.count(of: $0), selection: group.selectionState(of: $0))
-                    },
-                    onToggle: { state in
-                        keyboard.highlight(DevRowKey.finishedWorktrees)
-                        if let group = finishedWorktreeGroup() { apply(group.toggled(state)) }
-                    }
-                )
+            // In a selection scope, like the header, so its checkboxes follow
+            // every tick and clear made anywhere else.
+            ScanSelectionScope(selection: store.scanSelection, isSelected: { _ in false }) { _ in
+                if let group = finishedWorktreeGroup() {
+                    FinishedWorktreeSelectBar(
+                        items: group.presentStates.map {
+                            .init(state: $0, count: group.count(of: $0), selection: group.selectionState(of: $0))
+                        },
+                        onToggle: { state in
+                            keyboard.highlight(DevRowKey.finishedWorktrees)
+                            if let group = finishedWorktreeGroup() { apply(group.toggled(state)) }
+                        }
+                    )
+                }
             }
         case .worktree(let tool):
             finishedWorktreeRow(tool, isFirst: row.isFirstChild, folderCount: row.folderCount, isExpanded: row.isExpanded)

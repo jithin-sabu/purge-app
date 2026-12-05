@@ -1772,7 +1772,8 @@
 "Has a stash on its branch" = "Dalında bir stash var";
 "Has commits not pushed to its upstream" = "Upstream'e gönderilmemiş commit'leri var";
 "Has uncommitted or untracked changes" = "Commit edilmemiş ya da izlenmeyen değişiklikleri var";
-"Detached, with commits no branch keeps" = "Ayrık, hiçbir dalın tutmadığı commit'leri var";
+"Has commits no branch keeps" = "Hiçbir dalın tutmadığı commit'leri var";
 "Couldn't be checked in time" = "Zamanında denetlenemedi";
 "In use" = "Kullanımda";
 "Holds another repository" = "Başka bir depo içeriyor";
+"Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Dalı kalır. Deponun .git klasöründeki kaydı da gider. Geri yüklemek için ikisini de geri koyun.";

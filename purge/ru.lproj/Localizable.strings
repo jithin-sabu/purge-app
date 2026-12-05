@@ -1731,7 +1731,8 @@
 "Has a stash on its branch" = "Есть stash на его ветке";
 "Has commits not pushed to its upstream" = "Есть коммиты, не отправленные в upstream";
 "Has uncommitted or untracked changes" = "Есть незакоммиченные или неотслеживаемые изменения";
-"Detached, with commits no branch keeps" = "Отсоединённый HEAD с коммитами, которых нет ни в одной ветке";
+"Has commits no branch keeps" = "Есть коммиты, которых нет ни в одной ветке";
 "Couldn't be checked in time" = "Не удалось проверить вовремя";
 "In use" = "Используется";
 "Holds another repository" = "Содержит другой репозиторий";
+"Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Его ветка остаётся. Его запись в папке .git репозитория тоже уходит. Верните обе, чтобы восстановить его.";

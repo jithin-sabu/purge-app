@@ -668,7 +668,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         case .stash: String(localized: "Has a stash on its branch")
         case .unpushed: String(localized: "Has commits not pushed to its upstream")
         case .uncommitted: String(localized: "Has uncommitted or untracked changes")
-        case .detachedNotMerged: String(localized: "Detached, with commits no branch keeps")
+        case .detachedNotMerged: String(localized: "Has commits no branch keeps")
         case .unknown: String(localized: "Couldn't be checked in time")
         case .inUse: String(localized: "In use")
         case .holdsAnotherRepository: String(localized: "Holds another repository")

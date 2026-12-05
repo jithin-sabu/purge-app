@@ -45,40 +45,43 @@ enum FinishedWorktreeTree {
     }
 }
 
-/// A worktree's pull request state as GitHub draws it (#530): a merge for
-/// merged, a pull request for open, the same with a cross for closed, and a
-/// plain branch when there is none. Each has its own shape, so the colour is
+/// A worktree's pull request state in GitHub's own Octicons (#530, MIT, see
+/// `Resources/Octicons-LICENSE.txt`): git-merge for merged,
+/// git-pull-request for open, git-pull-request-closed for closed, and
+/// git-branch when there is none. Each has its own shape, so the colour is
 /// never all that tells them apart.
 struct PullRequestStateIcon: View {
     let state: FinishedWorktreeScanPolicy.PullRequestState
 
-    var body: some View {
-        Group {
-            switch state {
-            case .merged:
-                Image(systemName: "arrow.triangle.merge")
-                    .foregroundStyle(AppColors.PullRequest.merged)
-            case .open:
-                Image(systemName: "arrow.triangle.pull")
-                    .foregroundStyle(AppColors.PullRequest.open)
-            case .closed:
-                Image(systemName: "arrow.triangle.pull")
-                    .foregroundStyle(AppColors.PullRequest.closed)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(AppStyle.Typography.micro.weight(.bold))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(AppColors.surfaceCard, AppColors.PullRequest.closed)
-                            .offset(x: AppStyle.Spacing.xxxSmall, y: AppStyle.Spacing.xxxSmall)
-                    }
-            case .noPullRequest:
-                Image(systemName: "arrow.triangle.branch")
-                    .foregroundStyle(AppColors.textTertiary)
-            }
+    /// Octicons are drawn on a 16-point grid, the checkbox's own width.
+    static let size = XcodeBuildFolderTree.checkboxSlot
+
+    private var asset: String {
+        switch state {
+        case .merged: "OcticonGitMerge"
+        case .open: "OcticonGitPullRequest"
+        case .closed: "OcticonGitPullRequestClosed"
+        case .noPullRequest: "OcticonGitBranch"
         }
-        .font(AppStyle.Typography.rowTitle)
-        .frame(width: XcodeBuildFolderTree.checkboxSlot)
-        .accessibilityHidden(true)
+    }
+
+    private var color: Color {
+        switch state {
+        case .merged: AppColors.PullRequest.merged
+        case .open: AppColors.PullRequest.open
+        case .closed: AppColors.PullRequest.closed
+        case .noPullRequest: AppColors.textTertiary
+        }
+    }
+
+    var body: some View {
+        Image(asset)
+            .renderingMode(.template)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: Self.size, height: Self.size)
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
     }
 }
 
