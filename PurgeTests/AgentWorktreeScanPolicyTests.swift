@@ -286,7 +286,11 @@ struct AgentWorktreeScanPolicyTests {
         defer { folders.remove() }
         let home = folders.home
         let token = "purge-test-\(UUID().uuidString.prefix(8))"
-        for root in [".cursor/worktrees", ".codex/worktrees", ".t3/worktrees", ".grok/worktrees"] {
+        // `evaluate` reads the real home, so these leaves are made there. Grok is
+        // left out: `~/.grok` holds a real user's sessions and settings, and
+        // `linkedToolFolderRootOrGroupIsRefusedForEveryTool` proves its leaf passes
+        // the same path rule in a throwaway home (#528).
+        for root in [".cursor/worktrees", ".codex/worktrees", ".t3/worktrees"] {
             let group = try folders.make("\(root)/\(token)")
             let leaf = group.appendingPathComponent("leaf", isDirectory: true)
             try fm.createDirectory(at: leaf, withIntermediateDirectories: false)
