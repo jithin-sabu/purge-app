@@ -271,6 +271,9 @@ PLURAL_CATEGORIES = {
     "en": {"one", "other"},
     "ru": {"one", "few", "many", "other"},
     "ar": {"zero", "one", "two", "few", "many", "other"},
+    # CLDR puts 0 in Portuguese's "one", so pt-BR also gives a zero form that
+    # Foundation picks for 0, to read "0 itens" rather than "0 item".
+    "pt-BR": {"zero", "one", "other"},
 }
 PLURAL_VARIABLE = re.compile(r"%(?:(\d+)\$)?#@(\w+)@")
 

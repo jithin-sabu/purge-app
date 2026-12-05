@@ -1090,7 +1090,8 @@ nonisolated enum RemovedAppPresence {
                 category: item.category,
                 ownerID: plan.app.id,
                 among: survivors,
-                appGroupClaims: appGroupClaims
+                appGroupClaims: appGroupClaims,
+                path: item.path
             ) == nil
         }
         return checked
