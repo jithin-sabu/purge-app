@@ -403,8 +403,13 @@ struct AppleIntelligenceRecoveryTests {
 
         let alone = Planner.plan(for: core, snapshot: saved, live: [], table: table, osBuild: "26A428", languageValues: chinese)
         #expect(alone.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
+        // The worker sends language_zh, which asks for the Chinese models.
+        // The saved English ones are left out on purpose, and the request
+        // says so rather than count them as covered.
+        #expect(table.models(alias: "com.apple.Settings.AppleIntelligence", value: "language_zh", set: core.name)
+            == ["m.zh.base", "m.zh.adapter"])
         #expect(alone.assetSetUsages.isEmpty)
-        #expect(alone.sources == [.appleSubscription(settingsRow.name)])
+        #expect(alone.sources == [.appleSubscription(settingsRow.name), .otherLanguage(2)])
 
         let today = AppleIntelligenceSavedSubscription(
             name: "com.apple.Settings.AppleIntelligence_language_zh",
@@ -412,6 +417,7 @@ struct AppleIntelligenceRecoveryTests {
         let withLive = Planner.plan(for: core, snapshot: saved, live: [today], table: table, osBuild: "26A428", languageValues: chinese)
         #expect(withLive.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
         #expect(withLive.assetSetUsages.isEmpty)
+        #expect(withLive.sources.last == .otherLanguage(2))
 
         // No row at all: the table's alias is picked the same way.
         let fromTable = Planner.plan(
@@ -419,6 +425,14 @@ struct AppleIntelligenceRecoveryTests {
             osBuild: "26A428", languageValues: chinese)
         #expect(fromTable.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
         #expect(fromTable.assetSetUsages.isEmpty)
+        #expect(fromTable.sources == [.alias("com.apple.Settings.AppleIntelligence"), .otherLanguage(2)])
+
+        // A saved model no language value names still goes by name.
+        let extra = Planner.plan(
+            for: core, snapshot: snapshot(["m.en.base", "m.direct"], rows: [settingsRow]), live: [], table: table,
+            osBuild: "26A428", languageValues: chinese)
+        #expect(extra.assetSetUsages == [core.name: ["m.direct": "ENABLED"]])
+        #expect(extra.sources == [.appleSubscription(settingsRow.name), .byName(1), .otherLanguage(1)])
     }
 
     /// Two rows set one alias to different values, so only one can go. What

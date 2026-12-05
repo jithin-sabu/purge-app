@@ -40,6 +40,10 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         case appleSubscription(String)
         case alias(String)
         case byName(Int)
+        /// Saved models of a language the Siri language has since replaced:
+        /// left out on purpose, since System Settings now asks for the
+        /// models of today's language, and the worker sends that one.
+        case otherLanguage(Int)
         case catalog
     }
 
@@ -126,10 +130,20 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             if !values.contains(value) { values.append(value) }
             return values
         }
-        // The models an alias brings into this set across the values it may
-        // be sent with. A language alias counts every one, so a row saved in
-        // English still covers the English models it brought in, and is still
-        // picked, when today's Siri language comes first and names others.
+        // Picking and covering are apart. An alias is picked by the models
+        // of every value it may be sent with, so a row saved in English is
+        // still picked when today's Siri language comes first and names other
+        // models. It covers only the models of the value it is sent with,
+        // the first: the worker sends one value per alias. The saved models
+        // of its other values are left out on purpose and counted.
+        struct Part {
+            var aliases: [String: [String]] = [:]
+            /// What picking goes by.
+            var reach = Set<String>()
+            /// What the request asks for once the worker sends each alias's
+            /// first value.
+            var sent = Set<String>()
+        }
         func models(_ alias: String, _ values: [String]) -> Set<String> {
             values.reduce(into: Set<String>()) { $0.formUnion(table.models(alias: alias, value: $1, set: set.name)) }
         }
@@ -137,25 +151,28 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         // the models it names in the set. Nothing else from the row, so one
         // set's subscription never becomes the only holder of another set's
         // models when Download Again later unsubscribes it.
-        func part(of row: AppleIntelligenceSavedSubscription) -> (aliases: [String: [String]], models: Set<String>) {
-            var aliases: [String: [String]] = [:]
-            var covered = Set((row.assetSetUsages[set.name] ?? [:]).filter { $0.value == "ENABLED" }.keys)
+        func part(of row: AppleIntelligenceSavedSubscription) -> Part {
+            var part = Part()
+            let named = Set((row.assetSetUsages[set.name] ?? [:]).filter { $0.value == "ENABLED" }.keys)
+            part.reach = named
+            part.sent = named
             for (alias, value) in row.usageAliases {
                 let values = rowValues(alias, value)
-                let named = models(alias, values)
-                guard !named.isEmpty else { continue }
-                aliases[alias] = values
-                covered.formUnion(named)
+                let reach = models(alias, values)
+                guard !reach.isEmpty else { continue }
+                part.aliases[alias] = values
+                part.reach.formUnion(reach)
+                part.sent.formUnion(table.models(alias: alias, value: values[0], set: set.name))
             }
-            return (aliases, covered)
+            return part
         }
-        let rowOptions = rows.map { (row: $0, part: part(of: $0)) }.filter { !$0.part.models.isEmpty }
+        let rowOptions = rows.map { (row: $0, part: part(of: $0)) }.filter { !$0.part.reach.isEmpty }
 
         let target: Set<String>
         if let fromSnapshot {
             target = Set(fromSnapshot.specifiers)
         } else {
-            var models = rowOptions.reduce(into: Set<String>()) { $0.formUnion($1.part.models) }
+            var models = rowOptions.reduce(into: Set<String>()) { $0.formUnion($1.part.sent) }
             for (alias, values) in set.recovery.usageAliasCandidates(languageValues: languageValues) {
                 if let value = values.first(where: { table.knows(alias: alias, value: $0) }) {
                     models.formUnion(table.models(alias: alias, value: value, set: set.name))
@@ -165,6 +182,15 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         }
 
         var remaining = target
+        var otherLanguage = 0
+        // Takes what a pick asks for off `remaining`, and the saved models
+        // only its other language values name, which it leaves out on purpose.
+        func cover(sent: Set<String>, reach: Set<String>) {
+            remaining.subtract(sent)
+            let replaced = remaining.intersection(reach.subtracting(sent))
+            otherLanguage += replaced.count
+            remaining.subtract(replaced)
+        }
         var candidates: [String: [String]] = [:]
         var usages: [String: [String: String]] = [:]
         var sources: [Source] = []
@@ -174,7 +200,7 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         // skipped: a subscription holds one value per alias. What it alone
         // covered goes by name in step 3.
         var openRows = rowOptions
-        while let index = bestIndex(openRows.map(\.part.models), remaining: remaining) {
+        while let index = bestIndex(openRows.map(\.part.reach), remaining: remaining) {
             let pick = openRows.remove(at: index)
             let clashes = pick.part.aliases.contains { alias, values in
                 candidates[alias].map { $0 != values } ?? false
@@ -184,30 +210,32 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             if let models = pick.row.assetSetUsages[set.name] {
                 usages[set.name, default: [:]].merge(models) { first, _ in first }
             }
-            remaining.subtract(pick.part.models)
+            cover(sent: pick.part.sent, reach: pick.part.reach)
             sources.append(.appleSubscription(pick.row.name))
         }
 
         // 2. Aliases from the table. A language alias takes the Siri language
         // values macOS knows, in order. Other values only cover saved models.
-        var aliasOptions: [(alias: String, values: [String], models: Set<String>)] = []
+        var aliasOptions: [(alias: String, values: [String], reach: Set<String>, sent: Set<String>)] = []
         for alias in table.aliases(naming: set.name) where candidates[alias] == nil {
             let language = languageValues.filter { table.knows(alias: alias, value: $0) }
-            let named = models(alias, language)
-            if !named.isEmpty { aliasOptions.append((alias, language, named)) }
+            let reach = models(alias, language)
+            if let first = language.first, !reach.isEmpty {
+                aliasOptions.append((alias, language, reach, table.models(alias: alias, value: first, set: set.name)))
+            }
         }
         if fromSnapshot != nil {
             for alias in table.aliases(naming: set.name) where candidates[alias] == nil {
                 for value in (table.current[alias] ?? [:]).keys.sorted() where !languageValues.contains(value) {
-                    let models = table.models(alias: alias, value: value, set: set.name)
-                    if !models.isEmpty { aliasOptions.append((alias, [value], models)) }
+                    let named = table.models(alias: alias, value: value, set: set.name)
+                    if !named.isEmpty { aliasOptions.append((alias, [value], named, named)) }
                 }
             }
         }
-        while let index = bestIndex(aliasOptions.map(\.models), remaining: remaining) {
+        while let index = bestIndex(aliasOptions.map(\.reach), remaining: remaining) {
             let pick = aliasOptions[index]
             candidates[pick.alias] = pick.values
-            remaining.subtract(pick.models)
+            cover(sent: pick.sent, reach: pick.reach)
             sources.append(.alias(pick.alias))
             // One value per alias.
             aliasOptions.removeAll { $0.alias == pick.alias }
@@ -220,6 +248,7 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             for model in remaining { usages[set.name, default: [:]][model] = "ENABLED" }
             sources.append(.byName(remaining.count))
         }
+        if otherLanguage > 0 { sources.append(.otherLanguage(otherLanguage)) }
 
         // Without a snapshot from this build, pared's models by name go too,
         // as they did before #387.
@@ -270,6 +299,7 @@ extension AppleIntelligenceRecoveryPlanner.Source {
         case .appleSubscription(let name): return "Apple's subscription \(name)"
         case .alias(let alias): return "usage alias \(alias)"
         case .byName(let count): return "\(count) models by name"
+        case .otherLanguage(let count): return "\(count) models of an earlier Siri language left out"
         case .catalog: return "Purge's built-in list"
         }
     }
