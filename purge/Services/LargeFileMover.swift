@@ -238,8 +238,16 @@ nonisolated final class LargeFileMover: Sendable {
         // Asked again inside the Trash step, right before the move: an app
         // that saves by writing a new file and renaming it over this one
         // keeps nothing open, so only the file's identity shows it.
+        // The copy too: its name changed, so its change time did, and on
+        // exFAT its file number may have; size and modified date may not.
+        guard let named = MoveSourceIdentity(copy), let copied, named.size == copied.size,
+              named.modifiedSeconds == copied.modifiedSeconds,
+              named.modifiedNanoseconds == copied.modifiedNanoseconds else {
+            return skip(Self.mismatchKey, copy: copy)
+        }
         let stillChecked: StillChecked = { url in
             LargeFileMovePolicy.isMovableFile(url) && MoveSourceIdentity(url) == before
+                && MoveSourceIdentity(copy) == named
         }
         guard let trashed = await trash(source, size, stillChecked) else {
             return skip(Self.trashFailedKey, copy: copy)
@@ -312,7 +320,8 @@ nonisolated final class LargeFileMover: Sendable {
         // Some content lives in extended attributes, a resource fork above
         // all. When the drive didn't keep every one, the copy is not the
         // file, whatever the data comparison says.
-        let attributes = Self.extendedAttributeNames(input)
+        // A list that can't be read is no proof the original has none.
+        guard let attributes = Self.extendedAttributeNames(input) else { return .failed(Self.copyFailedKey) }
         if !attributes.isEmpty, !metadataCopied || !Self.extendedAttributesMatch(input, output) {
             return .failed(Self.copyFailedKey)
         }
@@ -395,10 +404,19 @@ nonisolated final class LargeFileMover: Sendable {
                     if errno == EEXIST { continue }
                     return nil
                 }
-                close(placeholder)
+                defer { close(placeholder) }
+                // Held open, so the name can be checked to still be this
+                // empty file, the one made above, right before the rename and
+                // before any cleanup. Anything else there is left alone.
+                func stillPlaceholder() -> Bool {
+                    var held = stat(), named = stat()
+                    guard fstat(placeholder, &held) == 0, lstat(target.path, &named) == 0 else { return false }
+                    return held.st_dev == named.st_dev && held.st_ino == named.st_ino
+                        && (named.st_mode & S_IFMT) == S_IFREG && named.st_size == 0
+                }
+                guard stillPlaceholder() else { return nil }
                 if rename(partial.path, target.path) == 0 { return target }
-                // Still the empty file made above, so it is Purge's to remove.
-                if Self.fileSize(at: target) == 0 { unlink(target.path) }
+                if stillPlaceholder() { unlink(target.path) }
                 return nil
             default:
                 return nil
@@ -415,12 +433,15 @@ nonisolated final class LargeFileMover: Sendable {
     }
 
     /// The names of a file's extended attributes, less the ones macOS keeps
-    /// for itself and sets on a copy on its own.
-    static func extendedAttributeNames(_ fd: Int32) -> Set<String> {
+    /// for itself and sets on a copy on its own. Nil when the list can't be
+    /// read; empty only when the file has none.
+    static func extendedAttributeNames(_ fd: Int32) -> Set<String>? {
         let size = flistxattr(fd, nil, 0, 0)
+        guard size >= 0 else { return nil }
         guard size > 0 else { return [] }
         var buffer = [CChar](repeating: 0, count: size)
         let read = flistxattr(fd, &buffer, size, 0)
+        guard read >= 0 else { return nil }
         guard read > 0 else { return [] }
         let names = buffer[..<read].split(separator: 0).map {
             String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self)
@@ -430,10 +451,14 @@ nonisolated final class LargeFileMover: Sendable {
 
     /// Whether the copy holds every extended attribute of the original, each
     /// with the same value.
+    /// A list or a value that can't be read counts as a mismatch.
     static func extendedAttributesMatch(_ source: Int32, _ copy: Int32) -> Bool {
-        let names = extendedAttributeNames(source)
-        guard names.isSubset(of: extendedAttributeNames(copy)) else { return false }
-        return names.allSatisfy { attributeValue(source, $0) == attributeValue(copy, $0) }
+        guard let names = extendedAttributeNames(source), let copied = extendedAttributeNames(copy),
+              names.isSubset(of: copied) else { return false }
+        return names.allSatisfy { name in
+            guard let original = attributeValue(source, name), let copy = attributeValue(copy, name) else { return false }
+            return original == copy
+        }
     }
 
     private static func attributeValue(_ fd: Int32, _ name: String) -> [UInt8]? {

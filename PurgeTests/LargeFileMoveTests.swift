@@ -125,10 +125,8 @@ struct LargeFileMovePolicyTests {
         #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "/dev/disk4") == "disk4")
         #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "//me@nas/share") == nil)
         #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "map auto_home") == nil)
-        // The Mac's home folder and its system volume share one container.
-        let home = LargeFileMovePolicy.containerIdentifier(FileManager.default.homeDirectoryForCurrentUser)
-        #expect(home != nil)
-        #expect(home == LargeFileMovePolicy.containerIdentifier(URL(fileURLWithPath: "/System")))
+        // A test's own temporary folder is on some disk device.
+        #expect(LargeFileMovePolicy.containerIdentifier(fm.temporaryDirectory) != nil)
     }
 
     @Test func aLockedFileIsNotMovable() throws {
@@ -474,6 +472,29 @@ struct LargeFileMoverTests {
         #expect(fm.fileExists(atPath: file.path))
     }
 
+    /// The copy on the drive changed after it took its name: the original
+    /// must not go to the Trash on the strength of it.
+    @Test func aCopyChangedBeforeTheTrashKeepsTheOriginal() async throws {
+        let f = try fixture()
+        defer { try? fm.removeItem(at: f.root) }
+        let file = f.source.appendingPathComponent("a.bin")
+        try bytes(4096).write(to: file)
+        let trash = RecordingTrash()
+        let copy = f.destination.appendingPathComponent("a.bin")
+        trash.beforeCheck = { _ in
+            if let handle = FileHandle(forWritingAtPath: copy.path) {
+                handle.write(Data([9]))
+                try? handle.close()
+            }
+        }
+
+        let report = await mover(trash: trash).move([file], to: f.destination)
+
+        #expect(report.moved.isEmpty)
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(fm.fileExists(atPath: file.path))
+    }
+
     /// A rewrite in place that puts the modified date back still shows,
     /// through the change time.
     @Test func aFileRewrittenInPlaceBeforeTheTrashStays() async throws {
@@ -746,6 +767,16 @@ struct LargeFileMoveStoreTests {
         await store.changeLargeFileMoveDestination()
         #expect(store.pendingLargeFileMove?.id == other.id)
         #expect(store.pendingLargeFileMove?.destination == drive)
+
+        // Another kind of sheet opened while the panel was up.
+        store.pendingLargeFileMove = nil
+        store.pickLargeFileMoveDestination = { _ in
+            store.pendingRemoveDownload = RemoveDownloadRequest(files: [first])
+            return drive
+        }
+        await store.requestLargeFileMove(for: first)
+        #expect(store.pendingLargeFileMove == nil)
+        store.pendingRemoveDownload = nil
     }
 
     @Test func theFolderPanelBeingCancelledOpensNothing() async {

@@ -2714,8 +2714,9 @@ final class PurgeStore: ObservableObject {
         guard !files.isEmpty else { return }
         guard let destination = await pickLargeFileMoveDestination(lastLargeFileMoveDestination) else { return }
         // The panel isn't modal: a second Move to… or another sheet may have
-        // opened meanwhile, and a move may be running.
-        guard pendingLargeFileMove == nil, !isDeleting else { return }
+        // opened meanwhile, and a move may be running. SwiftUI shows one
+        // sheet at a time, so none may be open.
+        guard pendingLargeFileMove == nil, !isAnotherSheetOpen, !isDeleting else { return }
         defaults.set(destination.standardizedFileURL.path, forKey: StorageKeys.largeFileMoveLastDestination)
         pendingLargeFileMove = LargeFileMoveRequest(
             files: files,
