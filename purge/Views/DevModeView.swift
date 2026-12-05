@@ -2298,7 +2298,7 @@ struct DevToolsView: View {
             }
         case .gitHubHint:
             GitHubPullRequestHintRow(
-                onAsk: { store.selectedTab = .settings },
+                onAsk: { store.openSettings(at: .pullRequestsFromGitHub) },
                 onDismiss: { withoutAnimation { pullRequestHintDismissed = true } }
             )
         case .state(let state):

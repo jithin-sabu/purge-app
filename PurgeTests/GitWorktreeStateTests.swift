@@ -270,6 +270,20 @@ struct GitHubPullRequestsTests {
         #expect(FinishedWorktreeScanPolicy.state(of: facts) == .notMerged)
     }
 
+    /// The card's Ask GitHub… opens Settings with the switch picked out, and
+    /// only then: Settings opened any other way has nothing to flash.
+    @Test @MainActor func askingOpensSettingsAtTheSwitch() {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        #expect(store.settingsSpotlight == nil)
+
+        store.openSettings(at: .pullRequestsFromGitHub)
+
+        #expect(store.selectedTab == .settings)
+        #expect(store.settingsSpotlight == .pullRequestsFromGitHub)
+    }
+
     @Test func ghRunsWithoutTheAppsGitOrGitHubVariables() {
         let environment = GitHubPullRequests.environment()
         #expect(!environment.keys.contains { $0.hasPrefix("GIT_") || $0 == "GITHUB_TOKEN" })
