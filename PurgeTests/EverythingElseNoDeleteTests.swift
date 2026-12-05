@@ -25,6 +25,7 @@ struct EverythingElseNoDeleteTests {
         "purge/Models/EverythingElseFolderHint.swift",
         "purge/Models/EverythingElseFolderContents.swift",
         "purge/Services/EverythingElseFolderSizer.swift",
+        "purge/Services/EverythingElsePreSizing.swift",
         "purge/Models/TreemapLayout.swift",
         "purge/Models/SavedEverythingElse.swift",
         "purge/Models/SoundLibraryFolders.swift"

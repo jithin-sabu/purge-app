@@ -201,9 +201,12 @@ extension PurgeStore {
         everythingElseMeasurementRevision &+= 1
         if previous != nil {
             // Folders opened while the walk ran, or waiting to open, stay open,
-            // claimed against the new figures, and are sized again so their
-            // tiles add up to the new ones. Any other folder is sized again when
-            // next opened. A folder sized just before this walk is not.
+            // claimed against the new figures. Those with contents from
+            // before the walk are sized again so their tiles add up to the new
+            // ones. A folder still on its first sizing is not: that sizing ran
+            // during the walk, as it did before #527. Nor is a folder sized
+            // just before this walk. Any other folder is sized again when next
+            // opened.
             let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
             let openPaths = Set(openFolders.map { OverviewSizedItem.normalized($0.path) })
             everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
@@ -354,6 +357,11 @@ extension PurgeStore {
         if let sizing = everythingElseFolderSizing,
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == sizing.path }) {
             cancelEverythingElseFolderSizing()
+        }
+        // A folder sized before a walk that closes: the walk stops waiting.
+        if let preSizing = everythingElsePreSizing,
+           !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == preSizing.path }) {
+            preSizing.abandon()
         }
     }
 
@@ -517,28 +525,41 @@ extension PurgeStore {
 
     /// Before a walk runs behind the map (#527): sizes the open folders again,
     /// the one on screen first and then each folder above it, and shows each
-    /// as soon as it is sized. Folders closed meanwhile are skipped; one that
-    /// can no longer be read closes, as it does after a walk. Returns the
-    /// folders it sized, by normalized path. A Stop or a newer walk ends it,
-    /// and the folders it had not reached keep the contents they had, which
-    /// were sized against the walk still on screen.
+    /// as soon as it is sized. A folder closed before or during its sizing is
+    /// skipped at once, so going back up never leaves the walk waiting for a
+    /// sizing nobody will see. One that can no longer be read closes, as it
+    /// does after a walk. Returns the folders it sized, by normalized path. A
+    /// Stop or a newer walk ends it, and the folders it had not reached keep
+    /// the contents they had, which were sized against the walk still on
+    /// screen.
     private func resizeOpenEverythingElseFoldersFirst(generation: Int, access: ScanAccess) async -> Set<String> {
         // A folder waiting to open with no contents yet is being sized now.
         let folders = (everythingElseOpenFolders + everythingElsePendingFolders)
             .filter { everythingElseFolderContents[OverviewSizedItem.normalized($0.path)] != nil }
+        let sources = scanSources
         var sized: Set<String> = []
         for folder in folders.reversed() {
             let path = OverviewSizedItem.normalized(folder.path)
             let isOpen = (everythingElseOpenFolders + everythingElsePendingFolders)
                 .contains { OverviewSizedItem.normalized($0.path) == path }
             guard isOpen else { continue }
-            let contents = await scanSources.everythingElseFolder(folder.url, folder.group, access, { _ in })
+            let preSizing = EverythingElsePreSizing(path: path)
+            everythingElsePreSizing = preSizing
+            let outcome = await withTaskCancellationHandler {
+                await preSizing.run { await sources.everythingElseFolder(folder.url, folder.group, access, { _ in }) }
+            } onCancel: {
+                Task { @MainActor in preSizing.abandon() }
+            }
+            if everythingElsePreSizing === preSizing { everythingElsePreSizing = nil }
             // A stopped sizing returns nothing, which must not read as a folder
             // that can't be read.
             guard !Task.isCancelled, everythingElseMeasureGeneration == generation else { return sized }
-            if let contents {
+            switch outcome {
+            case .abandoned:
+                continue
+            case .sized(let contents?):
                 sized.formUnion(landResizedEverythingElseFolders([path: contents], unreadable: []))
-            } else {
+            case .sized(nil):
                 landResizedEverythingElseFolders([:], unreadable: [path])
             }
         }

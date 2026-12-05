@@ -844,6 +844,68 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
+    /// Going back up while the open folder is sized before the walk: the walk
+    /// starts at once, without waiting for a sizing nobody will see, and that
+    /// sizing's result is dropped when it comes. Stop is just as quick.
+    @Test func closingTheFolderSizedBeforeTheWalkStartsTheWalkAtOnce() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        let before = store.everythingElseFolderContents["\(base)/Work"]
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [
+                OverviewSizedItem(path: "\(base)/Work/Renders", bytes: 10 * gb),
+                OverviewSizedItem(path: "\(base)/Work/Source", bytes: 8 * gb)
+            ],
+            openablePaths: ["\(base)/Work/Renders"],
+            looseFileBytes: 0
+        )
+
+        // The sizing is held and never released until the end.
+        fake.holdsEverythingElseFolders = true
+        var requests = fake.everythingElseFolderRequests.count
+        var walks = fake.everythingElseAccesses.count
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(fake.everythingElseAccesses.count == walks)
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(await eventually { fake.everythingElseAccesses.count == walks + 1 })
+        #expect(await eventually { isIdle(store) })
+        #expect(store.everythingElseOpenFolders.isEmpty)
+        #expect(store.everythingElsePreSizing == nil)
+
+        // Stop while the sizing is held: the page is idle again with the
+        // hold still in place, and Work keeps the tiles it had.
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        let reopened = try #require(store.everythingElseFolderContents["\(base)/Work"])
+        #expect(reopened.folders.first?.bytes == 10 * gb)
+        fake.everythingElseFolders["\(base)/Work"] = before
+        fake.holdsEverythingElseFolders = true
+        requests = fake.everythingElseFolderRequests.count
+        walks = fake.everythingElseAccesses.count
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        store.stopEverythingElse()
+        #expect(await eventually { isIdle(store) })
+        #expect(fake.everythingElseAccesses.count == walks)
+        #expect(store.everythingElseOpenFolders.map(\.path) == ["\(base)/Work"])
+        #expect(store.everythingElseFolderContents["\(base)/Work"] == reopened)
+
+        // A held sizing released late changes nothing.
+        fake.everythingElseFolders["\(base)/Work"] = nil
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        #expect(store.everythingElseOpenFolders.map(\.path) == ["\(base)/Work"])
+        #expect(store.everythingElseFolderContents["\(base)/Work"] == reopened)
+        fake.cleanUp()
+    }
+
     private func isIdle(_ store: PurgeStore) -> Bool {
         store.scanQueueTask == nil && !store.scanQueue.isRunning && !store.isScanningAll && !store.isMeasuringEverythingElse
     }
