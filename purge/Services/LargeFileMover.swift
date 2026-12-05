@@ -182,6 +182,9 @@ nonisolated final class LargeFileMover: Sendable {
         func skip(_ key: String, copy: URL? = nil, confirmed: Bool = false) -> Outcome {
             .skipped(LargeFileMoveSkip(path: source.path, reasonKey: key, copyPath: copy?.path, copyConfirmed: confirmed))
         }
+        // The drive the folder is on as this file starts, to tell later
+        // whether a missing copy is really gone or its drive went away.
+        let destinationVolume = LargeFileMovePolicy.volumeIdentifier(folder)
 
         // The drive can be unplugged or fill up between files.
         if let refusal = destinationRefusal(folder, source) {
@@ -283,10 +286,13 @@ nonisolated final class LargeFileMover: Sendable {
         // The reason for a copy that is no longer as checked says only what
         // is known: it is gone, it can't be read, or it changed.
         func copyProblem() -> Outcome {
-            // Gone only while its folder is still there: an unplugged drive
-            // takes the whole path with it, copy and all.
+            // Gone only while its folder is still there on the same drive: an
+            // unplugged drive takes the path with it, and a mount point's
+            // folder can stay behind on the Mac, empty.
             if Self.isGone(copy) {
-                return LargeFileMovePolicy.anythingExists(folder) ? skip(Self.copyGoneKey) : skip(Self.copyUnconfirmedKey, copy: copy)
+                let sameDrive = destinationVolume != nil && LargeFileMovePolicy.anythingExists(folder)
+                    && LargeFileMovePolicy.volumeIdentifier(folder) == destinationVolume
+                return sameDrive ? skip(Self.copyGoneKey) : skip(Self.copyUnconfirmedKey, copy: copy)
             }
             return skip(MoveSourceIdentity(copy) == nil ? Self.copyUnconfirmedKey : Self.copyChangedKey, copy: copy)
         }
