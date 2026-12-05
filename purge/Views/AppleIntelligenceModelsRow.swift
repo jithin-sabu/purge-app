@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Apple Intelligence models
 
@@ -84,7 +85,7 @@ struct OverviewAppleIntelligenceRow: View {
             .buttonStyle(.purge(.quiet, size: .small))
             .help("Show what to try and everything macOS answered")
             .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
-                AppleIntelligenceFailureDetails(nextSteps: store.nextSteps, details: failureDetails)
+                AppleIntelligenceFailureDetails(nextSteps: store.nextSteps, details: failureDetails, store: store)
             }
     }
 
@@ -106,6 +107,16 @@ struct OverviewAppleIntelligenceRow: View {
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                // Always here, not only after a failure, so a report can say
+                // what a new macOS changed before anything breaks (#387).
+                HStack(alignment: .firstTextBaseline, spacing: AppStyle.Spacing.small) {
+                    Text("If Remove or Download Again doesn't work, attach a report to your bug report.")
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    AppleIntelligenceReportButton(store: store)
+                }
             }
             .padding(AppStyle.Spacing.medium)
             .frame(width: 400)
@@ -159,6 +170,7 @@ struct OverviewAppleIntelligenceRow: View {
         .popover(item: $plan, arrowEdge: .bottom) { plan in
             OverviewAppleIntelligenceConfirmation(
                 plan: plan,
+                downloadAgainCheck: { await store.downloadAgainLooksAvailable(for: plan.sets) },
                 onCancel: { self.plan = nil },
                 onConfirm: {
                     self.plan = nil
@@ -326,8 +338,14 @@ struct AppleIntelligenceBreakdown: View {
 /// confirmation says both, and names the other accounts that share the models.
 struct OverviewAppleIntelligenceConfirmation: View {
     let plan: AppleIntelligenceRemovalPlan
+    /// Whether this macOS would accept Download Again for the plan's sets.
+    /// Checked when the confirmation opens; it sends nothing (#387).
+    var downloadAgainCheck: (() async -> Bool)?
     let onCancel: () -> Void
     let onConfirm: () -> Void
+
+    /// Set once the check says Download Again may fail. A note, never a block.
+    @State private var downloadAgainMayFail = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
@@ -342,6 +360,14 @@ struct OverviewAppleIntelligenceConfirmation: View {
                 lead: String(localized: "macOS deletes the models permanently. They don't go to the Trash."),
                 detail: String(localized: "Download Again gets them back from Apple.")
             )
+
+            // The caution note follows the permanent one (#508).
+            if downloadAgainMayFail {
+                RemovalNotice(
+                    tone: .caution,
+                    lead: String(localized: "Download Again may not work on this macOS yet. Removing the profile lets macOS download the models itself.")
+                )
+            }
 
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
                 AppleIntelligenceBreakdown(reading: plan.reading)
@@ -383,6 +409,10 @@ struct OverviewAppleIntelligenceConfirmation: View {
         }
         .padding(AppStyle.Spacing.large)
         .frame(width: 480)
+        .task {
+            guard let downloadAgainCheck else { return }
+            downloadAgainMayFail = !(await downloadAgainCheck())
+        }
     }
 
     /// Under the breakdown, which shows Apple's figure.
@@ -415,6 +445,8 @@ struct AppleIntelligenceFailureDetails: View {
     /// service worded them, then what the service logged. Nil when macOS
     /// accepted every request and simply hasn't finished.
     let details: String?
+    /// Offers Save Report beside Copy when set (#387).
+    var store: AppleIntelligenceModelStore?
 
     @State private var copied = false
 
@@ -449,6 +481,9 @@ struct AppleIntelligenceFailureDetails: View {
                 .frame(maxHeight: 280)
                 HStack {
                     Spacer()
+                    if let store {
+                        AppleIntelligenceReportButton(store: store)
+                    }
                     Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
                         FinderReveal.copyText(details)
                         copied = true
@@ -459,5 +494,48 @@ struct AppleIntelligenceFailureDetails: View {
         }
         .padding(AppStyle.Spacing.medium)
         .frame(width: 440)
+    }
+}
+
+/// Saves the fingerprint of this Mac's Apple Intelligence setup as a file to
+/// attach to a bug report (#387). It is about 200 KB, too big to paste into an
+/// issue. Building it sends nothing to Apple's asset service.
+struct AppleIntelligenceReportButton: View {
+    @ObservedObject var store: AppleIntelligenceModelStore
+    @State private var isPreparing = false
+
+    var body: some View {
+        Button(isPreparing ? String(localized: "Preparing...") : String(localized: "Save Report...")) {
+            isPreparing = true
+            Task { @MainActor in
+                let report = await store.makeReport()
+                isPreparing = false
+                save(report)
+            }
+        }
+        .buttonStyle(.purge(.secondary, size: .small))
+        .disabled(isPreparing || store.isBusy)
+        .help("Save a file that describes this Mac's Apple Intelligence setup")
+    }
+
+    private func save(_ report: AppleIntelligenceFingerprint) {
+        let data: Data
+        do {
+            data = try report.encoded()
+        } catch {
+            NSAlert(error: error).runModal()
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = String(localized: "Apple Intelligence report \(report.fileName)")
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            // A folder that can't be written to, or a full disk.
+            NSAlert(error: error).runModal()
+        }
     }
 }

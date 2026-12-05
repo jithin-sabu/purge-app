@@ -955,6 +955,11 @@
 "macOS's asset service couldn't be reached" = "无法连接 macOS 的资源服务";
 "macOS's asset service sent an answer Purge couldn't read" = "macOS 的资源服务返回了 Purge 无法读取的回应";
 "Details" = "详细信息";
+"Apple Intelligence report %@" = "Apple 智能报告 %@";
+"Download Again may not work on this macOS yet. Removing the profile lets macOS download the models itself." = "“重新下载”在此版本的 macOS 上可能还无法使用。移除描述文件后，macOS 会自行下载这些模型。";
+"If Remove or Download Again doesn't work, attach a report to your bug report." = "如果“移除”或“重新下载”不起作用，请在错误报告中附上一份报告。";
+"Save Report..." = "保存报告…";
+"Save a file that describes this Mac's Apple Intelligence setup" = "保存一个文件，描述这台 Mac 上的 Apple 智能设置";
 "Show what to try and everything macOS answered" = "显示可以尝试的办法和 macOS 的完整回应";
 "What you can try" = "可以尝试的办法";
 "Restart your Mac, then click Remove again." = "重新启动 Mac，然后再次点按“移除”。";
