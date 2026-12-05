@@ -1,0 +1,1274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%@ %lld Check First items (%@)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ %#@n@ (%@)</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens para verificar antes</string>
+			<key>one</key>
+			<string>%lld item para verificar antes</string>
+			<key>other</key>
+			<string>%lld itens para verificar antes</string>
+		</dict>
+	</dict>
+	<key>%lld apps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
+	<key>%lld files over %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ acima de %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld files over %@ not used in %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ acima de %@ sem uso há %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld files · %@ to review</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %@ para revisar</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld items</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld itens</string>
+		</dict>
+	</dict>
+	<key>%lld items · %@ recoverable</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %@ recuperáveis</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld itens</string>
+		</dict>
+	</dict>
+	<key>%lld other copies</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld outras cópias</string>
+			<key>one</key>
+			<string>%lld outra cópia</string>
+			<key>other</key>
+			<string>%lld outras cópias</string>
+		</dict>
+	</dict>
+	<key>%lld other identical copies found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld outras cópias idênticas encontradas</string>
+			<key>one</key>
+			<string>%lld outra cópia idêntica encontrada</string>
+			<key>other</key>
+			<string>%lld outras cópias idênticas encontradas</string>
+		</dict>
+	</dict>
+	<key>%lld worktrees</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld worktrees</string>
+			<key>one</key>
+			<string>%lld worktree</string>
+			<key>other</key>
+			<string>%lld worktrees</string>
+		</dict>
+	</dict>
+	<key>%lld tools</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld ferramentas</string>
+			<key>one</key>
+			<string>%lld ferramenta</string>
+			<key>other</key>
+			<string>%lld ferramentas</string>
+		</dict>
+	</dict>
+	<key>Moved %lld items to Trash, about %@. Empty the trash to reclaim the space.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ para o Lixo, cerca de %@. Esvazie o Lixo para recuperar o espaço.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens movidos</string>
+			<key>one</key>
+			<string>%lld item movido</string>
+			<key>other</key>
+			<string>%lld itens movidos</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld groups</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld de %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld grupos</string>
+			<key>one</key>
+			<string>%lld grupo</string>
+			<key>other</key>
+			<string>%lld grupos</string>
+		</dict>
+	</dict>
+	<key>%lld items couldn't be cleaned</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Não foi possível limpar %lld itens</string>
+			<key>one</key>
+			<string>Não foi possível limpar %lld item</string>
+			<key>other</key>
+			<string>Não foi possível limpar %lld itens</string>
+		</dict>
+	</dict>
+	<key>%lld other selected files can't be kept only in iCloud right now, so they stay.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Agora não dá para manter só no iCloud %lld outros arquivos selecionados, então eles ficam.</string>
+			<key>one</key>
+			<string>Agora não dá para manter só no iCloud %lld outro arquivo selecionado, então ele fica.</string>
+			<key>other</key>
+			<string>Agora não dá para manter só no iCloud %lld outros arquivos selecionados, então eles ficam.</string>
+		</dict>
+	</dict>
+	<key>%lld identical copies</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld cópias idênticas</string>
+			<key>one</key>
+			<string>%lld cópia idêntica</string>
+			<key>other</key>
+			<string>%lld cópias idênticas</string>
+		</dict>
+	</dict>
+	<key>%lld other files are still selected.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld outros arquivos continuam selecionados.</string>
+			<key>one</key>
+			<string>%lld outro arquivo continua selecionado.</string>
+			<key>other</key>
+			<string>%lld outros arquivos continuam selecionados.</string>
+		</dict>
+	</dict>
+	<key>Last used %lld months ago. %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Último uso há %#@n@. %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld meses</string>
+			<key>one</key>
+			<string>%lld mês</string>
+			<key>other</key>
+			<string>%lld meses</string>
+		</dict>
+	</dict>
+	<key>Keep %lld files only in iCloud?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Manter %#@n@ só no iCloud?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld commands</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld comandos</string>
+			<key>one</key>
+			<string>%lld comando</string>
+			<key>other</key>
+			<string>%lld comandos</string>
+		</dict>
+	</dict>
+	<key>%lld not opened in 90 days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld não abertos há 90 dias</string>
+			<key>one</key>
+			<string>%lld não aberto há 90 dias</string>
+			<key>other</key>
+			<string>%lld não abertos há 90 dias</string>
+		</dict>
+	</dict>
+	<key>%lld runtimes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld runtimes</string>
+			<key>one</key>
+			<string>%lld runtime</string>
+			<key>other</key>
+			<string>%lld runtimes</string>
+		</dict>
+	</dict>
+	<key>%lld files kept only in iCloud</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos mantidos só no iCloud</string>
+			<key>one</key>
+			<string>%lld arquivo mantido só no iCloud</string>
+			<key>other</key>
+			<string>%lld arquivos mantidos só no iCloud</string>
+		</dict>
+	</dict>
+	<key>%@, %lld apps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@, %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
+	<key>%lld of %lld items cleaned</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld de %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens limpos</string>
+			<key>one</key>
+			<string>%lld item limpo</string>
+			<key>other</key>
+			<string>%lld itens limpos</string>
+		</dict>
+	</dict>
+	<key>Last scan: %lld files, %@, %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Última análise: %#@n@, %@, %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>from %lld folders</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>de %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld pastas</string>
+			<key>one</key>
+			<string>%lld pasta</string>
+			<key>other</key>
+			<string>%lld pastas</string>
+		</dict>
+	</dict>
+	<key>%lld bytes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld bytes</string>
+			<key>one</key>
+			<string>%lld byte</string>
+			<key>other</key>
+			<string>%lld bytes</string>
+		</dict>
+	</dict>
+	<key>%lld other selected files aren't in iCloud, so they stay.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld outros arquivos selecionados não estão no iCloud, então eles ficam.</string>
+			<key>one</key>
+			<string>%lld outro arquivo selecionado não está no iCloud, então ele fica.</string>
+			<key>other</key>
+			<string>%lld outros arquivos selecionados não estão no iCloud, então eles ficam.</string>
+		</dict>
+	</dict>
+	<key>%lld model sets</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld conjuntos de modelos</string>
+			<key>one</key>
+			<string>%lld conjunto de modelos</string>
+			<key>other</key>
+			<string>%lld conjuntos de modelos</string>
+		</dict>
+	</dict>
+	<key>%lld of these files sync with iCloud, so they also leave your other devices.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld destes arquivos sincronizam com o iCloud, então também saem dos seus outros dispositivos.</string>
+			<key>one</key>
+			<string>%lld destes arquivos sincroniza com o iCloud, então também sai dos seus outros dispositivos.</string>
+			<key>other</key>
+			<string>%lld destes arquivos sincronizam com o iCloud, então também saem dos seus outros dispositivos.</string>
+		</dict>
+	</dict>
+	<key>%lld folders</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld pastas</string>
+			<key>one</key>
+			<string>%lld pasta</string>
+			<key>other</key>
+			<string>%lld pastas</string>
+		</dict>
+	</dict>
+	<key>%lld apps · %lld selected</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %#@s@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+		<key>s</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld selecionados</string>
+			<key>one</key>
+			<string>%lld selecionado</string>
+			<key>other</key>
+			<string>%lld selecionados</string>
+		</dict>
+	</dict>
+	<key>%@, %lld items</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@, %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld itens</string>
+		</dict>
+	</dict>
+	<key>Clean %lld Items</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Limpar %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld Itens</string>
+			<key>one</key>
+			<string>%lld Item</string>
+			<key>other</key>
+			<string>%lld Itens</string>
+		</dict>
+	</dict>
+	<key>%lld files · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ · %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld other selected files stay: %lld aren't in iCloud, %lld can't be kept only there right now.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@: %lld fora do iCloud, %lld que agora não dá para manter só lá.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld outros arquivos selecionados ficam</string>
+			<key>one</key>
+			<string>%lld outro arquivo selecionado fica</string>
+			<key>other</key>
+			<string>%lld outros arquivos selecionados ficam</string>
+		</dict>
+	</dict>
+	<key>%lld files in this scan have identical contents, including this one.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ conteúdo idêntico nesta análise, incluindo este.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos têm</string>
+			<key>one</key>
+			<string>%lld arquivo tem</string>
+			<key>other</key>
+			<string>%lld arquivos têm</string>
+		</dict>
+	</dict>
+	<key>You're deleting all %lld copies of %@. No copy will remain.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Você está apagando %#@n@ de %@. Nenhuma cópia vai sobrar.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>todas as %lld cópias</string>
+			<key>one</key>
+			<string>%lld cópia</string>
+			<key>other</key>
+			<string>todas as %lld cópias</string>
+		</dict>
+	</dict>
+	<key>You picked %lld of %lld apps in %@. Removing only some of them can stop its own uninstaller from removing the rest.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Você escolheu %lld de %#@n@ em %@. Remover só alguns pode impedir o desinstalador dele de remover o resto.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
+	<key>Last scan found %lld files, %@, %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>A última análise encontrou %#@n@, %@, %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld seconds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld segundos</string>
+			<key>one</key>
+			<string>%lld segundo</string>
+			<key>other</key>
+			<string>%lld segundos</string>
+		</dict>
+	</dict>
+	<key>%lld files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>Remove %lld apps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Remover %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
+	<key>%lld simulators use it. %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld simuladores usam isto.</string>
+			<key>one</key>
+			<string>%lld simulador usa isto.</string>
+			<key>other</key>
+			<string>%lld simuladores usam isto.</string>
+		</dict>
+	</dict>
+	<key>%lld items couldn't be removed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Não foi possível remover %lld itens</string>
+			<key>one</key>
+			<string>Não foi possível remover %lld item</string>
+			<key>other</key>
+			<string>Não foi possível remover %lld itens</string>
+		</dict>
+	</dict>
+	<key>Purge kept %lld items to stay on the safe side.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Por segurança, o Purge manteve %#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld itens</string>
+		</dict>
+	</dict>
+	<key>All %lld files sync with iCloud, so they also leave your other devices.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Todos os %lld arquivos sincronizam com o iCloud, então também saem dos seus outros dispositivos.</string>
+			<key>one</key>
+			<string>%lld arquivo sincroniza com o iCloud, então também sai dos seus outros dispositivos.</string>
+			<key>other</key>
+			<string>Todos os %lld arquivos sincronizam com o iCloud, então também saem dos seus outros dispositivos.</string>
+		</dict>
+	</dict>
+	<key>Remove %lld items</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Remover %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld itens</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld itens</string>
+		</dict>
+	</dict>
+	<key>%lld percent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld por cento</string>
+			<key>one</key>
+			<string>%lld por cento</string>
+			<key>other</key>
+			<string>%lld por cento</string>
+		</dict>
+	</dict>
+	<key>Uninstall %lld apps?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Desinstalar %#@n@?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
+	<key>Remove %lld command-line tools?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Remover %#@n@?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld ferramentas de linha de comando</string>
+			<key>one</key>
+			<string>%lld ferramenta de linha de comando</string>
+			<key>other</key>
+			<string>%lld ferramentas de linha de comando</string>
+		</dict>
+	</dict>
+	<key> %lld items couldn't be moved.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string> %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Não foi possível mover %lld itens.</string>
+			<key>one</key>
+			<string>Não foi possível mover %lld item.</string>
+			<key>other</key>
+			<string>Não foi possível mover %lld itens.</string>
+		</dict>
+	</dict>
+	<key>…and %lld more sets where every copy is selected.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>…e mais %#@n@ com todas as cópias selecionadas.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld conjuntos</string>
+			<key>one</key>
+			<string>%lld conjunto</string>
+			<key>other</key>
+			<string>%lld conjuntos</string>
+		</dict>
+	</dict>
+	<key>%lld smaller folders</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld pastas menores</string>
+			<key>one</key>
+			<string>%lld pasta menor</string>
+			<key>other</key>
+			<string>%lld pastas menores</string>
+		</dict>
+	</dict>
+	<key>%lld not removed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld não removidos</string>
+			<key>one</key>
+			<string>%lld não removido</string>
+			<key>other</key>
+			<string>%lld não removidos</string>
+		</dict>
+	</dict>
+	<key>%lld moved to trash, %lld deleted permanently</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@a@, %#@b@</string>
+		<key>a</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld movidos para o Lixo</string>
+			<key>one</key>
+			<string>%lld movido para o Lixo</string>
+			<key>other</key>
+			<string>%lld movidos para o Lixo</string>
+		</dict>
+		<key>b</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apagados para sempre</string>
+			<key>one</key>
+			<string>%lld apagado para sempre</string>
+			<key>other</key>
+			<string>%lld apagados para sempre</string>
+		</dict>
+	</dict>
+	<key>Every %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>A cada %lld dias</string>
+			<key>one</key>
+			<string>A cada %lld dia</string>
+			<key>other</key>
+			<string>A cada %lld dias</string>
+		</dict>
+	</dict>
+	<key>Every %lld months</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>A cada %lld meses</string>
+			<key>one</key>
+			<string>A cada %lld mês</string>
+			<key>other</key>
+			<string>A cada %lld meses</string>
+		</dict>
+	</dict>
+	<key>Every %lld weeks</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>A cada %lld semanas</string>
+			<key>one</key>
+			<string>A cada %lld semana</string>
+			<key>other</key>
+			<string>A cada %lld semanas</string>
+		</dict>
+	</dict>
+	<key>Retry %lld items</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Tentar de Novo %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld Itens</string>
+			<key>one</key>
+			<string>%lld Item</string>
+			<key>other</key>
+			<string>%lld Itens</string>
+		</dict>
+	</dict>
+	<key>Evicted %lld times, and it moved back in every time. At this point it is on the lease.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Despejado %#@n@, e voltou todas as vezes. A esta altura, já assinou o contrato.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld vezes</string>
+			<key>one</key>
+			<string>%lld vez</string>
+			<key>other</key>
+			<string>%lld vezes</string>
+		</dict>
+	</dict>
+	<key>Cleared %lld times, and back every time.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Limpo %#@n@, e voltou todas as vezes.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld vezes</string>
+			<key>one</key>
+			<string>%lld vez</string>
+			<key>other</key>
+			<string>%lld vezes</string>
+		</dict>
+	</dict>
+	<key>You also did all %lld cleans by hand. There is a setting for that.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Você também fez %#@n@ à mão. Tem um ajuste para isso.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>as %lld limpezas</string>
+			<key>one</key>
+			<string>sua %lld limpeza</string>
+			<key>other</key>
+			<string>todas as %lld limpezas</string>
+		</dict>
+	</dict>
+	<key>%lld apps did not make it **to %@.**</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ **até %2$@.**</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld apps não chegaram</string>
+			<key>one</key>
+			<string>%lld app não chegou</string>
+			<key>other</key>
+			<string>%lld apps não chegaram</string>
+		</dict>
+	</dict>
+	<key>and %lld more.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>e mais %#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld</string>
+			<key>one</key>
+			<string>%lld</string>
+			<key>other</key>
+			<string>%lld</string>
+		</dict>
+	</dict>
+	<key>%lld cleans, start to finish. It grows back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@, do começo ao fim. A tralha volta.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld limpezas</string>
+			<key>one</key>
+			<string>%lld limpeza</string>
+			<key>other</key>
+			<string>%lld limpezas</string>
+		</dict>
+	</dict>
+	<key>%lld of your cleans happened on a %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Dia favorito: %2$@, com %1$#@n@.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld limpezas</string>
+			<key>one</key>
+			<string>%lld limpeza</string>
+			<key>other</key>
+			<string>%lld limpezas</string>
+		</dict>
+	</dict>
+	<key>Your record is %lld cleans in one day, on %@. We are not asking.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Seu recorde é de %1$#@n@ em um dia, em %2$@. Não vamos perguntar.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld limpezas</string>
+			<key>one</key>
+			<string>%lld limpeza</string>
+			<key>other</key>
+			<string>%lld limpezas</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
