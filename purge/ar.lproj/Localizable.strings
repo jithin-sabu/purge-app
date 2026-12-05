@@ -1794,3 +1794,4 @@
 "Copy: %@" = "النسخة: %@";
 "The copy on the drive changed after Purge checked it, so the original stays." = "تغيّرت النسخة على القرص بعد أن تحقق منها Purge، لذا يبقى الأصلي.";
 "A file may still be on the drive: %@" = "قد يبقى ملف على القرص: %@";
+"Purge couldn't confirm the copy on the drive, so the original stays." = "تعذّر على Purge التأكد من النسخة على القرص، لذا يبقى الأصلي.";

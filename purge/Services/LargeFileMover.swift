@@ -295,7 +295,9 @@ nonisolated final class LargeFileMover: Sendable {
         guard let trashed = await trash(source, size, stillChecked) else {
             // Said only while the checked copy is still there as it was.
             if MoveSourceIdentity(copy) == named { return skip(Self.trashFailedKey, copy: copy, confirmed: true) }
-            return skip(Self.copyChangedKey, copy: Self.isGone(copy) ? nil : copy)
+            // Changed only when it could be read; otherwise unconfirmed.
+            if Self.isGone(copy) { return skip(Self.copyChangedKey) }
+            return skip(MoveSourceIdentity(copy) == nil ? Self.copyUnconfirmedKey : Self.copyChangedKey, copy: copy)
         }
         return .moved(LargeFileMoveItem(
             sourcePath: source.path,
@@ -581,6 +583,7 @@ nonisolated final class LargeFileMover: Sendable {
     static let mismatchKey = "The copy on the drive didn't match the original, so the original stays."
     static let changedKey = "This file changed while Purge copied it, so it stays."
     static let copyChangedKey = "The copy on the drive changed after Purge checked it, so the original stays."
+    static let copyUnconfirmedKey = "Purge couldn't confirm the copy on the drive, so the original stays."
     static let trashFailedKey = "The copy is on the drive, but the original couldn't be moved to the Trash."
     static let driveGoneKey = "Purge can't reach the folder on the drive. Check that the drive is still connected."
     static let openInAppKey = ICloudDownloadRemover.openInAppReasonKey

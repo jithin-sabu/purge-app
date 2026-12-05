@@ -1786,3 +1786,4 @@
 "Hide" = "Ocultar";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "O branch dela fica. A entrada dela na pasta .git do repositório também vai. Coloque as duas de volta para restaurá-la.";
 "A file may still be on the drive: %@" = "Pode ter ficado um arquivo no disco: %@";
+"Purge couldn't confirm the copy on the drive, so the original stays." = "O Purge não conseguiu confirmar a cópia no disco, então o original fica.";

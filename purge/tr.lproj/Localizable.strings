@@ -1860,3 +1860,4 @@
 "Copy: %@" = "Kopya: %@";
 "The copy on the drive changed after Purge checked it, so the original stays." = "Sürücüdeki kopya, Purge denetledikten sonra değişti, bu yüzden asıl dosya kalıyor.";
 "A file may still be on the drive: %@" = "Sürücüde hâlâ bir dosya olabilir: %@";
+"Purge couldn't confirm the copy on the drive, so the original stays." = "Purge sürücüdeki kopyayı doğrulayamadı, bu yüzden asıl dosya kalıyor.";

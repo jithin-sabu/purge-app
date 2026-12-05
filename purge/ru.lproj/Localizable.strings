@@ -1819,3 +1819,4 @@
 "Copy: %@" = "Копия: %@";
 "The copy on the drive changed after Purge checked it, so the original stays." = "Копия на диске изменилась после проверки Purge, поэтому оригинал останется.";
 "A file may still be on the drive: %@" = "На диске может остаться файл: %@";
+"Purge couldn't confirm the copy on the drive, so the original stays." = "Purge не удалось подтвердить копию на диске, поэтому оригинал останется.";
