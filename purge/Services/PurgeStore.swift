@@ -631,6 +631,9 @@ final class PurgeStore: ObservableObject {
     /// Sizes the open folders again after a walk lands behind them. A new walk
     /// or closing every folder stops it.
     var everythingElseResizeTask: Task<Void, Never>?
+    /// The open folder sized again before a walk starts (#527). Closing that
+    /// folder ends the walk's wait for it.
+    var everythingElsePreSizing: EverythingElsePreSizing?
     /// Folders whose contents in `everythingElseFolderContents` are from the
     /// walk before the one on screen, by normalized path. Opening one sizes it
     /// again; sizing it takes it off. However a sizing was stopped (a folder
