@@ -198,6 +198,53 @@ struct AgentWorktreeScanPolicyTests {
         #expect(!passes(openInCursor))
     }
 
+    /// A Git lock that appears after the scan keeps the worktree out of the Trash.
+    /// The leaf's admin folder names another checkout, so it reads as orphaned and
+    /// the lock is the only thing in the way.
+    @Test
+    func aGitLockAfterTheScanFailsTheMoveCheck() throws {
+        let fm = FileManager.default
+        let home = try makeHome().resolvingSymlinksInPath()
+        defer { try? fm.removeItem(at: home) }
+        let leaf = home.appendingPathComponent(".grok/worktrees/app/feat", isDirectory: true)
+        let adminDir = home.appendingPathComponent("repo/.git/worktrees/feat", isDirectory: true)
+        let other = home.appendingPathComponent("other", isDirectory: true)
+        try fm.createDirectory(at: leaf, withIntermediateDirectories: true)
+        try fm.createDirectory(at: adminDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data().write(to: other.appendingPathComponent(".git"))
+        try "\(other.path)/.git\n".write(to: adminDir.appendingPathComponent("gitdir"), atomically: true, encoding: .utf8)
+        try "gitdir: \(adminDir.path)\n".write(to: leaf.appendingPathComponent(".git"), atomically: true, encoding: .utf8)
+        #expect(AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home, live: idle))
+
+        try Data().write(to: adminDir.appendingPathComponent("index.lock"))
+        #expect(!AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home, live: idle))
+    }
+
+    /// `FileDeleter` asks the agent worktree check once before sizing and again in
+    /// its last move check, after sizing (#528). The last check must refuse an
+    /// orphan that a process entered in between, and leave other paths alone.
+    @Test
+    func theDeletersLastMoveCheckRefusesAnOrphanThatBecameBusy() throws {
+        let fm = FileManager.default
+        let home = try makeHome().resolvingSymlinksInPath()
+        defer { try? fm.removeItem(at: home) }
+        let leaf = try orphan(at: home.appendingPathComponent(".grok/worktrees/app/feat"))
+        let check = { (live: AgentWorktreeScanPolicy.LiveContext) in
+            FileDeleter.defaultImmediateMoveCheck(home: home.path, openFiles: { "" }, agentWorktreeLive: live)
+        }
+        #expect(check(idle)(leaf))
+
+        var working = idle
+        working.processWorkingDirectories = [leaf.path]
+        #expect(!check(working)(leaf))
+
+        // A path that is not an agent worktree is not this check's to refuse.
+        let other = home.appendingPathComponent("Documents/notes", isDirectory: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        #expect(AgentWorktreeScanPolicy.passesMoveCheck(other, home: home.path, live: working))
+    }
+
     // MARK: - Claude Code project list
 
     @Test

@@ -184,6 +184,20 @@ nonisolated enum AgentWorktreeScanPolicy {
         return !isLive(worktree, live: live ?? .current(home: home))
     }
 
+    /// The part of `FileDeleter`'s move check that is this policy's, run again
+    /// right before the move, after sizing, which can take a while (#528). A path
+    /// shaped like an agent worktree must pass `passesImmediateTrashBoundary`,
+    /// unless git lists it: a finished worktree (#483) has its own check. Any
+    /// other path is not this policy's and passes.
+    static func passesMoveCheck(_ url: URL, home: String, live: LiveContext? = nil) -> Bool {
+        let homeURL = URL(fileURLWithPath: home, isDirectory: true)
+        guard looksLikeAgentWorktreePath(url, home: homeURL),
+              !FinishedWorktreeScanPolicy.isRegisteredWorktree(url) else {
+            return true
+        }
+        return passesImmediateTrashBoundary(url, home: homeURL, live: live)
+    }
+
     // MARK: - Layout
 
     /// `<root>/<a>/<b>` leaves with a `.git`; `<root>/<a>` itself when it has one
