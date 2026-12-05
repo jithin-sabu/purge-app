@@ -2727,7 +2727,7 @@ final class PurgeStore: ObservableObject {
         // The panel isn't modal: a second Move to… or another sheet may have
         // opened meanwhile, and a move may be running. SwiftUI shows one
         // sheet at a time, so none may be open.
-        guard pendingLargeFileMove == nil, !isAnotherSheetOpen, !isDeleting else { return }
+        guard pendingLargeFileMove == nil, !isAnotherSheetOpen, !isSelfUninstallPresented, !isDeleting else { return }
         defaults.set(destination.standardizedFileURL.path, forKey: StorageKeys.largeFileMoveLastDestination)
         pendingLargeFileMove = LargeFileMoveRequest(
             files: files,

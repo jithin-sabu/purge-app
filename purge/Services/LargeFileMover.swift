@@ -263,6 +263,9 @@ nonisolated final class LargeFileMover: Sendable {
             }
             copy = named
         }
+        // The folder too, so the copy's name is on the drive before the
+        // original can go, not only its data.
+        guard Self.syncFolder(folder) else { return skip(Self.copyFailedKey, copy: copy) }
 
         // The copy as it now stands must be the file that was checked: same
         // file number, size and modified date. Taking its name or showing it
@@ -280,7 +283,9 @@ nonisolated final class LargeFileMover: Sendable {
                 && MoveSourceIdentity(copy) == named
         }
         guard let trashed = await trash(source, size, stillChecked) else {
-            return skip(Self.trashFailedKey, copy: copy)
+            // Said only while the checked copy is still there as it was.
+            if MoveSourceIdentity(copy) == named { return skip(Self.trashFailedKey, copy: copy) }
+            return skip(Self.copyChangedKey, copy: Self.isGone(copy) ? nil : copy)
         }
         return .moved(LargeFileMoveItem(
             sourcePath: source.path,
@@ -474,6 +479,15 @@ nonisolated final class LargeFileMover: Sendable {
         guard made.matches(now) else { return false }
         _ = lchflags(partial.path, 0)
         return unlink(partial.path) == 0 || errno == ENOENT
+    }
+
+    /// Syncs a folder's entries to the drive, so a name given in it lasts.
+    /// A drive that refuses the full sync gets an ordinary one.
+    static func syncFolder(_ folder: URL) -> Bool {
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        return fcntl(fd, F_FULLFSYNC) == 0 || fsync(fd) == 0
     }
 
     /// Whether nothing is at `url`. Only "no such file" says so: a path that

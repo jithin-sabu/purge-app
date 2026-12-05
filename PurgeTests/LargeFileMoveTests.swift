@@ -167,6 +167,10 @@ struct LargeFileMovePolicyTests {
         #expect(LargeFileMover.isGone(folder.appendingPathComponent("missing.bin")))
         #expect(!LargeFileMover.isGone(inside))
         #expect(chmod(locked.path, 0) == 0)
+        // The error branch only, so a run as root, which can search any
+        // folder, fails here instead of passing without testing it.
+        var info = stat()
+        #expect(lstat(inside.path, &info) != 0 && errno == EACCES)
         #expect(!LargeFileMover.isGone(inside))
     }
 
@@ -178,7 +182,8 @@ struct LargeFileMovePolicyTests {
         try Data([1]).write(to: source)
         try Data([1]).write(to: copy)
         func set(_ url: URL, _ name: String, _ value: String) {
-            _ = value.withCString { setxattr(url.path, name, $0, strlen($0), 0, 0) }
+            let result = value.withCString { setxattr(url.path, name, $0, strlen($0), 0, 0) }
+            #expect(result == 0, "setxattr \(name) failed: \(String(cString: strerror(errno)))")
         }
         func matches() -> Bool {
             let left = open(source.path, O_RDONLY)
@@ -194,8 +199,9 @@ struct LargeFileMovePolicyTests {
         #expect(!matches())
         set(copy, "com.apple.ResourceFork", "fork")
         #expect(matches())
-        // macOS sets this one on a copy itself.
-        set(copy, "com.apple.provenance", "x")
+        // macOS sets this one on any new file itself, so the original's need
+        // not arrive.
+        set(source, "com.apple.provenance", "x")
         #expect(matches())
     }
 
@@ -521,19 +527,31 @@ struct LargeFileMoverTests {
         let file = f.source.appendingPathComponent("a.bin")
         try bytes(4096).write(to: file)
         let trash = RecordingTrash()
+        let identities = Locked<(before: MoveSourceIdentity?, after: MoveSourceIdentity?)>((nil, nil))
         trash.beforeCheck = { url in
-            let modified = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else { return }
+            let before = MoveSourceIdentity(url)
+            // Same length, new bytes, and the modified date put back exactly.
             if let handle = FileHandle(forWritingAtPath: url.path) {
-                handle.write(Data([9]))
+                handle.write(Data([0xEE]))
                 try? handle.close()
             }
-            if let modified {
-                try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
-            }
+            var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), info.st_mtimespec]
+            _ = utimensat(AT_FDCWD, url.path, &times, AT_SYMLINK_NOFOLLOW)
+            identities.withValue { $0 = (before, MoveSourceIdentity(url)) }
         }
 
         let report = await mover(trash: trash).move([file], to: f.destination)
 
+        // Only the change time tells the files apart.
+        let seen = identities.value
+        let before = try #require(seen.before)
+        let after = try #require(seen.after)
+        #expect(after.inode == before.inode && after.size == before.size)
+        #expect(after.modifiedSeconds == before.modifiedSeconds && after.modifiedNanoseconds == before.modifiedNanoseconds)
+        #expect(after.changedSeconds != before.changedSeconds || after.changedNanoseconds != before.changedNanoseconds)
+        #expect(try Data(contentsOf: file) != bytes(4096))
         #expect(report.moved.isEmpty)
         #expect(trash.trashedPaths.isEmpty)
     }
