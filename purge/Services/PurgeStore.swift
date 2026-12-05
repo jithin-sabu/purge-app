@@ -2066,8 +2066,10 @@ final class PurgeStore: ObservableObject {
         var keptSharedFailures: [CleanFailureItem] = []
         let owner = pending.app
         let survivors = installedApps
-        let appGroupClaims = await AppGroupClaims.gatherOffMain(for: survivors, leftovers: leftovers)
         let claimants = await survivorsWithProtectedApps(survivors, removing: [bundleKey])
+        // Read last, after every other await, so the startup items' plists it
+        // reads are as fresh as the move that follows (#462).
+        let appGroupClaims = await AppGroupClaims.gatherOffMain(for: survivors, leftovers: leftovers)
         let deletableLeftovers = leftovers.filter { leftover in
             if let otherApp = Self.appStillUsing(
                 leftover: leftover,
@@ -3372,15 +3374,21 @@ final class PurgeStore: ObservableObject {
     }
 
     /// Starts again each stopped job whose plist did not move. The ones that
-    /// would not start are named on `session`'s completion screen.
+    /// would not start are named on `session`'s completion screen, or, when
+    /// the clean failed and there is no screen, in its error message.
     private func restartStartupJobs(_ stopped: [LaunchAgentJob], session: DeletionSession?) async {
         guard !stopped.isEmpty else { return }
         let starter = startupJobStarter
         let notStarted = await Task.detached(priority: .userInitiated) {
             StartupItemCleanup.restartUnmoved(stopped, starter: starter)
         }.value
-        guard !notStarted.isEmpty, let session else { return }
-        session.addNote(StartupItemCleanup.notRestartedNote(notStarted))
+        guard !notStarted.isEmpty else { return }
+        let note = StartupItemCleanup.notRestartedNote(notStarted)
+        if let session {
+            session.addNote(note)
+        } else {
+            errorMessage = [errorMessage, note].compactMap { $0 }.joined(separator: "\n\n")
+        }
     }
 
     private func movedStartupItems(_ report: DeletionReport) -> Bool {
@@ -4213,11 +4221,13 @@ final class PurgeStore: ObservableObject {
 
         var leftoverReport: DeletionReport?
         if !leftoverBatch.isEmpty {
+            let claimants = await survivorsWithProtectedApps(remainingApps, removing: movedBundlePaths)
+            // Read last, after every other await, so the startup items' plists
+            // it reads are as fresh as the move that follows (#462).
             let appGroupClaims = await AppGroupClaims.gatherOffMain(
                 for: remainingApps,
                 leftovers: leftoverBatch.flatMap { $0.1 }
             )
-            let claimants = await survivorsWithProtectedApps(remainingApps, removing: movedBundlePaths)
             var urls: [URL] = []
             var names: [String: String] = [:]
             var sizes: [String: Int64] = [:]

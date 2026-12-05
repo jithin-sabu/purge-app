@@ -391,6 +391,9 @@ struct LaunchItemLeftoverTests {
         defer { try? fm.removeItem(at: folder) }
         #expect(LaunchJobPlist(label: "x", program: "/usr/bin/true").programIsPresent)
         #expect(!LaunchJobPlist(label: "x", program: "/Volumes/Gone-\(UUID().uuidString)/agent").programIsPresent)
+        // The startup disk finds `/volumes` too, so it is a drive as well.
+        #expect(!LaunchJobPlist(label: "x", program: "/volumes/Gone-\(UUID().uuidString)/agent").programIsMissing)
+        #expect(!LaunchJobPlist(label: "x", program: "/volumes/Gone-\(UUID().uuidString)/agent").programIsPresent)
         #expect(!LaunchJobPlist(label: "x", program: "true").programIsPresent)
         #expect(!LaunchJobPlist(label: "x", program: folder.appendingPathComponent("none").path).programIsPresent)
 

@@ -746,8 +746,10 @@ enum OrphanLeftoverScanPolicy {
     /// startup items whose apps are gone (#462), else nil. At least one job in
     /// `jobRoots` must start it, and every one that does must pass
     /// `orphanLaunchItem` as `.ownerAppsGone`. A tool no job starts is never
-    /// offered: nothing says whose it is. `jobRoots` are `/Library`'s
-    /// launchd folders; tests hand in others.
+    /// offered: nothing says whose it is. Neither is one while a folder in
+    /// `jobRoots` can't be listed or a plist in it can't be read, since that
+    /// plist could start the tool for an app that is still here. `jobRoots`
+    /// are `/Library`'s launchd folders; tests hand in others.
     nonisolated static func orphanHelperTool(
         at tool: URL,
         installed: InstalledAppIndex,
@@ -758,6 +760,7 @@ enum OrphanLeftoverScanPolicy {
         let name = tool.lastPathComponent.lowercased()
         guard name != "com.apple", !isAppleIdentifier(name), !name.hasPrefix("io.getpurge"),
               !installed.ownsByApp(bundleID: name) else { return nil }
+        guard LaunchJobPlist.everyPlistReads(in: jobRoots) else { return nil }
         let starters = LaunchJobPlist.plists(startingProgramAt: tool, in: jobRoots)
         guard !starters.isEmpty else { return nil }
         var ids: [String] = []

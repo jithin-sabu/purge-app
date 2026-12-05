@@ -47,7 +47,7 @@ nonisolated enum LaunchAgentStopper {
             return .failed(message.isEmpty ? String(localized: "launchctl stopped with an error.") : message)
         }
         guard let loaded = loadedPlistPath(fromPrint: output.stdoutText),
-              samePath(loaded, plist.path) else { return .notLoaded }
+              isSameFile(loaded, plist.path) else { return .notLoaded }
         return stop(label: label, uid: uid, runner: runner)
     }
 
@@ -63,13 +63,15 @@ nonisolated enum LaunchAgentStopper {
         return nil
     }
 
-    /// Whether two absolute paths name the same file, compared without case
-    /// as the startup disk compares names, and with links resolved.
-    static func samePath(_ lhs: String, _ rhs: String) -> Bool {
-        func key(_ path: String) -> String {
-            URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path.lowercased()
-        }
-        return key(lhs) == key(rhs)
+    /// Whether two paths name the same file on disk: the same device and
+    /// file number, links followed. So two spellings of one file on a
+    /// case-insensitive disk match, and two files whose names differ only in
+    /// case on a case-sensitive one don't. False when either can't be read.
+    static func isSameFile(_ lhs: String, _ rhs: String) -> Bool {
+        var left = stat()
+        var right = stat()
+        guard stat(lhs, &left) == 0, stat(rhs, &right) == 0 else { return false }
+        return left.st_dev == right.st_dev && left.st_ino == right.st_ino
     }
 
     /// Starts a job Purge stopped again, from its plist, when the removal it

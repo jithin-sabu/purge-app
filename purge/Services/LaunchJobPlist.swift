@@ -117,8 +117,9 @@ nonisolated struct LaunchJobPlist: Equatable, Sendable {
         return nil
     }
 
+    /// Compared without case: the startup disk finds `/volumes/…` too.
     private static func isOnOtherVolume(_ path: String) -> Bool {
-        path.hasPrefix("/Volumes/")
+        path.lowercased().hasPrefix("/volumes/")
     }
 
     /// Whether a folder on the way to `path` is a link into `/Volumes`, read
@@ -138,6 +139,22 @@ nonisolated struct LaunchJobPlist: Equatable, Sendable {
             prefix = URL(fileURLWithPath: prefix).resolvingSymlinksInPath().path
         }
         return false
+    }
+
+    /// Whether every root that exists can be listed and every `.plist`
+    /// directly in it is a regular file `read` can parse. A link, a folder or
+    /// a file Purge can't read or parse makes it false. A root that isn't
+    /// there has nothing to hide.
+    static func everyPlistReads(in roots: [URL]) -> Bool {
+        let fm = FileManager.default
+        for root in roots where fm.fileExists(atPath: root.path) {
+            guard let entries = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [])
+            else { return false }
+            for entry in entries where entry.pathExtension.lowercased() == "plist" {
+                if read(at: entry) == nil { return false }
+            }
+        }
+        return true
     }
 
     /// The plists directly in `roots` whose job starts the program at

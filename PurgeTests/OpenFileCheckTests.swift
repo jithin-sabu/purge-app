@@ -98,8 +98,15 @@ struct OpenFileCheckTests {
     /// plist, such as an app's `SMAppService` agent (#462). Only the job
     /// launchd loaded from this plist is booted out.
     @Test
-    func stopsOnlyTheJobLoadedFromThisPlist() {
-        let plist = URL(fileURLWithPath: "/Users/a/Library/LaunchAgents/com.example.helper.plist")
+    func stopsOnlyTheJobLoadedFromThisPlist() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("loaded-from-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let plist = folder.appendingPathComponent("com.example.helper.plist")
+        try Data("<plist/>".utf8).write(to: plist)
+        let other = folder.appendingPathComponent("other.plist")
+        try Data("<plist/>".utf8).write(to: other)
         func printing(_ loadedFrom: String) -> String {
             """
             gui/501/com.example.helper = {
@@ -128,12 +135,18 @@ struct OpenFileCheckTests {
             ["/bin/launchctl", "print", "gui/501/com.example.helper"],
             ["/bin/launchctl", "bootout", "gui/501/com.example.helper"]
         ])
-        // Compared without case, as the startup disk compares names.
-        #expect(run(loadedFrom: plist.path.uppercased()).0 == .stopped)
+        // The same file under another spelling, as the case-insensitive
+        // startup disk finds it.
+        let respelled = folder.path + "/COM.example.helper.plist"
+        if FileManager.default.fileExists(atPath: respelled) {
+            #expect(run(loadedFrom: respelled).0 == .stopped)
+        }
 
-        let inBundle = run(loadedFrom: "/Applications/Example.app/Contents/Library/LaunchAgents/com.example.helper.plist")
-        #expect(inBundle.0 == .notLoaded)
-        #expect(inBundle.1 == [["/bin/launchctl", "print", "gui/501/com.example.helper"]])
+        // Another file, or one inside an app's bundle that isn't there.
+        let elsewhere = run(loadedFrom: other.path)
+        #expect(elsewhere.0 == .notLoaded)
+        #expect(elsewhere.1 == [["/bin/launchctl", "print", "gui/501/com.example.helper"]])
+        #expect(run(loadedFrom: "/Applications/Example.app/Contents/Library/LaunchAgents/com.example.helper.plist").0 == .notLoaded)
 
         // Not loaded at all, or a print with no path: nothing is booted out.
         #expect(LaunchAgentStopper.stop(label: "x", loadedFrom: plist, uid: 501) { _, _ in output(113) } == .notLoaded)

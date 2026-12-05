@@ -421,6 +421,14 @@ extension OrphanLeftoverScannerTests {
         try fm.removeItem(at: daemons.appendingPathComponent("com.purgetest.\(tag).other.plist"))
         #expect(offered() != nil)
 
+        // A plist in the job folders that can't be read could start it for
+        // an app that is still here, so the tool stays.
+        let unreadable = daemons.appendingPathComponent("com.purgetest.\(tag).broken.plist")
+        try Data("not a plist".utf8).write(to: unreadable)
+        #expect(offered() == nil)
+        try fm.removeItem(at: unreadable)
+        #expect(offered() != nil)
+
         // A link in the tools folder is never a tool.
         let link = tools.appendingPathComponent("com.purgetest.\(tag).link")
         try fm.createSymbolicLink(at: link, withDestinationURL: tool)
