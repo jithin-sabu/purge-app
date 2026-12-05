@@ -71,40 +71,114 @@ struct LargeFileMovePolicyTests {
             try? fm.removeItem(at: sources)
         }
         let file = sources.appendingPathComponent("a.bin")
-        let otherDrive: (URL) -> AnyHashable? = { url in
-            url.path.hasPrefix(destination.resolvingSymlinksInPath().path) ? "drive" : "mac"
+        let onDrive: (URL) -> Bool = { $0.path.hasPrefix(destination.resolvingSymlinksInPath().path) }
+        let otherDrive: (URL) -> AnyHashable? = { onDrive($0) ? "drive" : "mac" }
+        let otherContainer: (URL) -> String? = { onDrive($0) ? "disk9" : "disk3" }
+        func refusal(
+            _ folder: URL,
+            sources: [URL]? = nil,
+            volume: @escaping (URL) -> AnyHashable? = otherDrive,
+            container: @escaping (URL) -> String? = otherContainer,
+            readOnly: Bool = false,
+            local: Bool = true
+        ) -> String? {
+            LargeFileMovePolicy.destinationRefusalKey(
+                for: folder, sources: sources ?? [file], volumeID: volume, containerID: container,
+                isReadOnly: { _ in readOnly }, isLocalDisk: { _ in local }
+            )
         }
 
-        #expect(LargeFileMovePolicy.destinationRefusalKey(
-            for: destination, sources: [file], volumeID: otherDrive, isReadOnly: { _ in false }
-        ) == nil)
+        #expect(refusal(destination) == nil)
 
         // The same disk: copying there frees nothing.
-        #expect(LargeFileMovePolicy.destinationRefusalKey(
-            for: destination, sources: [file], volumeID: { _ in "mac" }, isReadOnly: { _ in false }
-        ) == LargeFileMovePolicy.sameDiskKey)
+        #expect(refusal(destination, volume: { _ in "mac" }) == LargeFileMovePolicy.sameDiskKey)
 
-        // The live rule on a temporary folder: it shares the files' disk.
+        // Another APFS volume in the same container shares its free space.
+        #expect(refusal(destination, container: { _ in "disk3" }) == LargeFileMovePolicy.sameDiskKey)
+        // A container that can't be read doesn't stand in for a match.
+        #expect(refusal(destination, container: { _ in nil }) == nil)
+
+        // A network share or a macFUSE mount can't prove the copy is stored.
+        #expect(refusal(destination, local: false) == LargeFileMovePolicy.notLocalDiskKey)
+
+        // The live rules on a temporary folder: it shares the files' disk.
         #expect(LargeFileMovePolicy.destinationRefusalKey(for: destination, sources: [file]) == LargeFileMovePolicy.sameDiskKey)
         // A file whose folder is gone is still judged by the disk it was on,
         // through the nearest folder that exists.
         let orphan = sources.appendingPathComponent("gone/deeper/a.bin")
         #expect(LargeFileMovePolicy.destinationRefusalKey(for: destination, sources: [orphan]) == LargeFileMovePolicy.sameDiskKey)
 
-        #expect(LargeFileMovePolicy.destinationRefusalKey(
-            for: destination, sources: [file], volumeID: otherDrive, isReadOnly: { _ in true }
-        ) == LargeFileMovePolicy.readOnlyDestinationKey)
-
-        #expect(LargeFileMovePolicy.destinationRefusalKey(
-            for: destination.appendingPathComponent("gone", isDirectory: true), sources: [file],
-            volumeID: otherDrive, isReadOnly: { _ in false }
-        ) == LargeFileMovePolicy.missingDestinationKey)
+        #expect(refusal(destination, readOnly: true) == LargeFileMovePolicy.readOnlyDestinationKey)
+        #expect(refusal(destination.appendingPathComponent("gone", isDirectory: true)) == LargeFileMovePolicy.missingDestinationKey)
 
         let trash = destination.appendingPathComponent(".Trashes/501", isDirectory: true)
         try fm.createDirectory(at: trash, withIntermediateDirectories: true)
-        #expect(LargeFileMovePolicy.destinationRefusalKey(
-            for: trash, sources: [file], volumeID: otherDrive, isReadOnly: { _ in false }
-        ) == LargeFileMovePolicy.trashDestinationKey)
+        #expect(refusal(trash) == LargeFileMovePolicy.trashDestinationKey)
+    }
+
+    @Test func aVolumeIsNamedAfterItsContainersDisk() {
+        #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "/dev/disk3s5") == "disk3")
+        #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "/dev/disk3s1s1") == "disk3")
+        #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "/dev/rdisk12s2") == "disk12")
+        #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "/dev/disk4") == "disk4")
+        #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "//me@nas/share") == nil)
+        #expect(LargeFileMovePolicy.wholeDisk(ofDevice: "map auto_home") == nil)
+        // The Mac's home folder and its system volume share one container.
+        let home = LargeFileMovePolicy.containerIdentifier(FileManager.default.homeDirectoryForCurrentUser)
+        #expect(home != nil)
+        #expect(home == LargeFileMovePolicy.containerIdentifier(URL(fileURLWithPath: "/System")))
+    }
+
+    @Test func aLockedFileIsNotMovable() throws {
+        let folder = try makeFolder()
+        defer {
+            for name in ["locked.bin", "append.bin"] { _ = lchflags(folder.appendingPathComponent(name).path, 0) }
+            try? fm.removeItem(at: folder)
+        }
+        let locked = folder.appendingPathComponent("locked.bin")
+        try Data([1]).write(to: locked)
+        #expect(chflags(locked.path, UInt32(UF_IMMUTABLE)) == 0)
+        #expect(!LargeFileMovePolicy.isMovableFile(locked))
+
+        let appendOnly = folder.appendingPathComponent("append.bin")
+        try Data([1]).write(to: appendOnly)
+        #expect(chflags(appendOnly.path, UInt32(UF_APPEND)) == 0)
+        #expect(!LargeFileMovePolicy.isMovableFile(appendOnly))
+
+        // A hidden file is not locked.
+        let hidden = folder.appendingPathComponent("hidden.bin")
+        try Data([1]).write(to: hidden)
+        #expect(chflags(hidden.path, UInt32(UF_HIDDEN)) == 0)
+        #expect(LargeFileMovePolicy.isMovableFile(hidden))
+    }
+
+    @Test func everyExtendedAttributeMustArriveIntact() throws {
+        let folder = try makeFolder()
+        defer { try? fm.removeItem(at: folder) }
+        let source = folder.appendingPathComponent("source.bin")
+        let copy = folder.appendingPathComponent("copy.bin")
+        try Data([1]).write(to: source)
+        try Data([1]).write(to: copy)
+        func set(_ url: URL, _ name: String, _ value: String) {
+            _ = value.withCString { setxattr(url.path, name, $0, strlen($0), 0, 0) }
+        }
+        func matches() -> Bool {
+            let left = open(source.path, O_RDONLY)
+            let right = open(copy.path, O_RDONLY)
+            defer { close(left); close(right) }
+            return LargeFileMover.extendedAttributesMatch(left, right)
+        }
+
+        #expect(matches())
+        set(source, "com.apple.ResourceFork", "fork")
+        #expect(!matches())
+        set(copy, "com.apple.ResourceFork", "frok")
+        #expect(!matches())
+        set(copy, "com.apple.ResourceFork", "fork")
+        #expect(matches())
+        // macOS sets this one on a copy itself.
+        set(copy, "com.apple.provenance", "x")
+        #expect(matches())
     }
 
     @Test func onlyPlainFileRowsOfferMoveTo() {
@@ -149,11 +223,16 @@ private final class RecordingTrash: @unchecked Sendable {
     private var paths: [String] = []
     var refuses = false
 
+    /// Runs inside the Trash step before the check, like an app saving.
+    var beforeCheck: (@Sendable (URL) -> Void)?
+
+    /// Asks the mover's check right before the move, as `FileDeleter` does.
     var trash: LargeFileMover.Trash {
-        { [self] url, size in
+        { [self] url, size, stillChecked in
+            beforeCheck?(url)
             lock.lock()
             defer { lock.unlock() }
-            guard !refuses else { return nil }
+            guard !refuses, stillChecked(url) else { return nil }
             paths.append(url.standardizedFileURL.path)
             return size
         }
@@ -371,6 +450,53 @@ struct LargeFileMoverTests {
         #expect(try Data(contentsOf: file) == bytes(8192))
     }
 
+    /// An app that saves by writing a new file and renaming it over the old
+    /// one keeps nothing open. If that happens after the check, the newer
+    /// file must not go to the Trash.
+    @Test func aFileReplacedBeforeTheTrashStays() async throws {
+        let f = try fixture()
+        defer { try? fm.removeItem(at: f.root) }
+        let file = f.source.appendingPathComponent("doc.pages")
+        try bytes(4096).write(to: file)
+        let trash = RecordingTrash()
+        trash.beforeCheck = { url in
+            // Same bytes, new file: only its identity tells.
+            try? Data((0..<4096).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ 7) }).write(to: url, options: .atomic)
+        }
+
+        let report = await mover(trash: trash).move([file], to: f.destination)
+
+        #expect(report.moved.isEmpty)
+        #expect(report.skipped.map(\.reasonKey) == [LargeFileMover.trashFailedKey])
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(fm.fileExists(atPath: file.path))
+    }
+
+    /// A rewrite in place that puts the modified date back still shows,
+    /// through the change time.
+    @Test func aFileRewrittenInPlaceBeforeTheTrashStays() async throws {
+        let f = try fixture()
+        defer { try? fm.removeItem(at: f.root) }
+        let file = f.source.appendingPathComponent("a.bin")
+        try bytes(4096).write(to: file)
+        let trash = RecordingTrash()
+        trash.beforeCheck = { url in
+            let modified = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+            if let handle = FileHandle(forWritingAtPath: url.path) {
+                handle.write(Data([9]))
+                try? handle.close()
+            }
+            if let modified {
+                try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+            }
+        }
+
+        let report = await mover(trash: trash).move([file], to: f.destination)
+
+        #expect(report.moved.isEmpty)
+        #expect(trash.trashedPaths.isEmpty)
+    }
+
     @Test func aLinkIsNotMoved() async throws {
         let f = try fixture()
         defer { try? fm.removeItem(at: f.root) }
@@ -540,6 +666,34 @@ struct LargeFileMoveStoreTests {
         #expect(store.pendingLargeFileMove != nil)
     }
 
+    /// The panel isn't modal. A second Move to… that opened meanwhile, or a
+    /// running move, must not be replaced by the first panel's answer.
+    @Test func aLatePanelAnswerReplacesNothing() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        let first = LargeFile(path: URL(fileURLWithPath: "/tmp/purge-434-\(UUID().uuidString)/a.mov"), sizeBytes: 1, lastUsed: Date(), category: .video)
+        let second = LargeFile(path: URL(fileURLWithPath: "/tmp/purge-434-\(UUID().uuidString)/b.mov"), sizeBytes: 1, lastUsed: Date(), category: .video)
+        store.largeFiles = [first, second]
+        let drive = URL(fileURLWithPath: "/tmp", isDirectory: true)
+        let other = LargeFileMoveRequest(files: [second], destination: drive)
+        store.pickLargeFileMoveDestination = { _ in
+            store.pendingLargeFileMove = other
+            return drive
+        }
+        await store.requestLargeFileMove(for: first)
+        #expect(store.pendingLargeFileMove?.id == other.id)
+
+        // Change… answered after Move started.
+        store.pickLargeFileMoveDestination = { _ in
+            store.pendingLargeFileMove?.session.phase = .moving(nil)
+            return URL(fileURLWithPath: "/private", isDirectory: true)
+        }
+        await store.changeLargeFileMoveDestination()
+        #expect(store.pendingLargeFileMove?.id == other.id)
+        #expect(store.pendingLargeFileMove?.destination == drive)
+    }
+
     @Test func theFolderPanelBeingCancelledOpensNothing() async {
         let scans = FakeScans()
         defer { scans.cleanUp() }
@@ -549,6 +703,50 @@ struct LargeFileMoveStoreTests {
         store.largeFiles = [row]
         await store.requestLargeFileMove(for: row)
         #expect(store.pendingLargeFileMove == nil)
+    }
+}
+
+@Suite("Move to another drive: the Trash step (#434)")
+struct LargeFileMoveTrashStepTests {
+    private let fm = FileManager.default
+
+    private func home() throws -> URL {
+        let url = fm.temporaryDirectory.appendingPathComponent("purge-434-trash-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: url.appendingPathComponent("Downloads"), withIntermediateDirectories: true)
+        return url
+    }
+
+    @Test func aNoRightBeforeTheMoveLeavesTheFile() async throws {
+        let home = try home()
+        defer { try? fm.removeItem(at: home) }
+        let file = home.appendingPathComponent("Downloads/Film.mov")
+        try Data(repeating: 1, count: 100).write(to: file)
+        let trash = FakeTrash()
+        let deleter = FileDeleter(home: home, trash: trash.trash)
+
+        let refused = try await deleter.deleteUserSelectedFiles(at: [file], largeFilesOnly: true, beforeTrash: { _ in false })
+        #expect(refused.deletedItems.isEmpty)
+        #expect(refused.skippedItems.map(\.path) == [file.path])
+        #expect(trash.trashedPaths.isEmpty)
+
+        let allowed = try await deleter.deleteUserSelectedFiles(at: [file], largeFilesOnly: true, beforeTrash: { _ in true })
+        #expect(allowed.deletedItems.map(\.path) == [file.path])
+    }
+
+    /// Move to… answers to the Large Files gate alone: a leftover the
+    /// uninstaller's gate would take is refused.
+    @Test func largeFilesOnlyRefusesWhatAnotherGateWouldTake() async throws {
+        let home = try home()
+        defer { try? fm.removeItem(at: home) }
+        let leftover = home.appendingPathComponent("Library/Application Support/com.example.app/data.bin")
+        try fm.createDirectory(at: leftover.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 100).write(to: leftover)
+        let trash = FakeTrash()
+        let deleter = FileDeleter(home: home, trash: trash.trash)
+
+        let report = try await deleter.deleteUserSelectedFiles(at: [leftover], largeFilesOnly: true)
+        #expect(report.deletedItems.isEmpty)
+        #expect(trash.trashedPaths.isEmpty)
     }
 }
 

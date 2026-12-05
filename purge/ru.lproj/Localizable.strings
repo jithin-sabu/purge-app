@@ -1777,3 +1777,5 @@
 "This file changed while Purge copied it, so it stays." = "Этот файл изменился, пока Purge его копировал, поэтому он останется.";
 "The copy is on the drive, but the original couldn't be moved to the Trash." = "Копия на диске, но оригинал не удалось переместить в Корзину.";
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "Purge не может открыть папку на диске. Проверьте, подключён ли диск.";
+"This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac." = "Эта папка на сетевом или виртуальном диске, поэтому Purge не может убедиться, что копия сохранена. Выберите папку на диске, подключённом к этому Mac.";
+"This file changed, so it was left in place" = "Этот файл изменился, поэтому он оставлен на месте";

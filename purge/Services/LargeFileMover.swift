@@ -82,8 +82,11 @@ nonisolated struct LargeFileMoveProgress: Equatable, Sendable {
 /// never do.
 nonisolated final class LargeFileMover: Sendable {
     /// Moves one original to the Trash. Returns the bytes booked, or nil
-    /// when it stayed.
-    typealias Trash = @Sendable (URL, Int64) async -> Int64?
+    /// when it stayed. The third value answers whether the file is still the
+    /// one whose copy was checked; the Trash step asks it right before the
+    /// move and leaves the file when it says no.
+    typealias Trash = @Sendable (URL, Int64, @escaping StillChecked) async -> Int64?
+    typealias StillChecked = @Sendable (URL) -> Bool
     typealias IsEligible = @Sendable (URL) -> Bool
     typealias Progress = @Sendable (LargeFileMoveProgress) -> Void
 
@@ -195,33 +198,39 @@ nonisolated final class LargeFileMover: Sendable {
         case .same:
             break
         case .stopped:
-            unlink(partial.path)
+            Self.removePartial(partial)
             return skip(Self.stoppedKey)
         case .different:
-            unlink(partial.path)
+            Self.removePartial(partial)
             return skip(MoveSourceIdentity(source) == before ? Self.mismatchKey : Self.changedKey)
         case .unreadable:
-            unlink(partial.path)
+            Self.removePartial(partial)
             return skip(Self.copyFailedKey)
         }
 
         // The original must be the same file it was when the copy started.
         guard MoveSourceIdentity(source) == before else {
-            unlink(partial.path)
+            Self.removePartial(partial)
             return skip(Self.changedKey)
         }
         // An app that opened it meanwhile may be about to save it.
         if let openKey = openFileRefusal(source) {
-            unlink(partial.path)
+            Self.removePartial(partial)
             return skip(openKey)
         }
 
         guard let copy = giveRealName(partial, name: source.lastPathComponent, in: folder) else {
-            unlink(partial.path)
+            Self.removePartial(partial)
             return skip(Self.copyFailedKey)
         }
 
-        guard let trashed = await trash(source, size) else {
+        // Asked again inside the Trash step, right before the move: an app
+        // that saves by writing a new file and renaming it over this one
+        // keeps nothing open, so only the file's identity shows it.
+        let stillChecked: StillChecked = { url in
+            LargeFileMovePolicy.isMovableFile(url) && MoveSourceIdentity(url) == before
+        }
+        guard let trashed = await trash(source, size, stillChecked) else {
             return skip(Self.trashFailedKey, copy: copy)
         }
         return .moved(LargeFileMoveItem(
@@ -257,7 +266,7 @@ nonisolated final class LargeFileMover: Sendable {
         var keep = false
         defer {
             close(output)
-            if !keep { unlink(partial.path) }
+            if !keep { Self.removePartial(partial) }
         }
         _ = fcntl(output, F_NOCACHE, 1)
 
@@ -288,7 +297,14 @@ nonisolated final class LargeFileMover: Sendable {
         // Permissions, dates and extended attributes. A drive that can't keep
         // some of them (exFAT has no ACLs) still gets the data, which is what
         // the check compares.
-        _ = fcopyfile(input, output, nil, copyfile_flags_t(COPYFILE_STAT | COPYFILE_ACL | COPYFILE_XATTR))
+        let metadataCopied = fcopyfile(input, output, nil, copyfile_flags_t(COPYFILE_STAT | COPYFILE_ACL | COPYFILE_XATTR)) == 0
+        // Some content lives in extended attributes, a resource fork above
+        // all. When the drive didn't keep every one, the copy is not the
+        // file, whatever the data comparison says.
+        let attributes = Self.extendedAttributeNames(input)
+        if !attributes.isEmpty, !metadataCopied || !Self.extendedAttributesMatch(input, output) {
+            return .failed(Self.copyFailedKey)
+        }
         // Onto the drive itself, not only its write cache, before the original
         // can go. A drive that refuses the full sync gets an ordinary one.
         if fcntl(output, F_FULLFSYNC) != 0, fsync(output) != 0 {
@@ -360,6 +376,46 @@ nonisolated final class LargeFileMover: Sendable {
         return nil
     }
 
+    /// Removes Purge's own partial copy, by the path it created with
+    /// `O_EXCL`. Clears its flags first, in case the original's carried over.
+    static func removePartial(_ partial: URL) {
+        _ = lchflags(partial.path, 0)
+        unlink(partial.path)
+    }
+
+    /// The names of a file's extended attributes, less the ones macOS keeps
+    /// for itself and sets on a copy on its own.
+    static func extendedAttributeNames(_ fd: Int32) -> Set<String> {
+        let size = flistxattr(fd, nil, 0, 0)
+        guard size > 0 else { return [] }
+        var buffer = [CChar](repeating: 0, count: size)
+        let read = flistxattr(fd, &buffer, size, 0)
+        guard read > 0 else { return [] }
+        let names = buffer[..<read].split(separator: 0).map {
+            String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+        return Set(names).subtracting(systemManagedAttributes)
+    }
+
+    /// Whether the copy holds every extended attribute of the original, each
+    /// with the same value.
+    static func extendedAttributesMatch(_ source: Int32, _ copy: Int32) -> Bool {
+        let names = extendedAttributeNames(source)
+        guard names.isSubset(of: extendedAttributeNames(copy)) else { return false }
+        return names.allSatisfy { attributeValue(source, $0) == attributeValue(copy, $0) }
+    }
+
+    private static func attributeValue(_ fd: Int32, _ name: String) -> [UInt8]? {
+        let size = fgetxattr(fd, name, nil, 0, 0, 0)
+        guard size >= 0 else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard size == 0 || fgetxattr(fd, name, &buffer, size, 0, 0) == size else { return nil }
+        return buffer
+    }
+
+    /// Set by macOS itself, on the copy as on any new file.
+    static let systemManagedAttributes: Set<String> = ["com.apple.provenance"]
+
     static func fileSize(at url: URL) -> Int64? {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return nil }
@@ -388,6 +444,10 @@ nonisolated private struct MoveSourceIdentity: Equatable {
     let size: Int64
     let modifiedSeconds: Int
     let modifiedNanoseconds: Int
+    /// Changes on every write, rename and attribute change, and can't be set
+    /// back by hand the way the modified date can.
+    let changedSeconds: Int
+    let changedNanoseconds: Int
 
     init?(_ url: URL) {
         var info = stat()
@@ -397,6 +457,8 @@ nonisolated private struct MoveSourceIdentity: Equatable {
         size = Int64(info.st_size)
         modifiedSeconds = info.st_mtimespec.tv_sec
         modifiedNanoseconds = info.st_mtimespec.tv_nsec
+        changedSeconds = info.st_ctimespec.tv_sec
+        changedNanoseconds = info.st_ctimespec.tv_nsec
     }
 }
 

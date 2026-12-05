@@ -1818,3 +1818,5 @@
 "This file changed while Purge copied it, so it stays." = "Purge kopyalarken bu dosya değişti, bu yüzden yerinde kalıyor.";
 "The copy is on the drive, but the original couldn't be moved to the Trash." = "Kopya sürücüde, ancak asıl dosya Çöp Sepeti'ne taşınamadı.";
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "Purge sürücüdeki klasöre ulaşamıyor. Sürücünün hâlâ bağlı olduğunu kontrol edin.";
+"This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac." = "Bu klasör bir ağ ya da sanal sürücüde, bu yüzden Purge kopyanın saklandığından emin olamıyor. Bu Mac'e bağlı bir sürücüde bir klasör seçin.";
+"This file changed, so it was left in place" = "Bu dosya değişti, bu yüzden yerinde bırakıldı";

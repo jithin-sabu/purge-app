@@ -17,7 +17,9 @@ nonisolated enum LargeFileMovePolicy {
         for destination: URL,
         sources: [URL],
         volumeID: (URL) -> AnyHashable? = Self.volumeIdentifier,
-        isReadOnly: (URL) -> Bool = Self.isReadOnlyVolume
+        containerID: (URL) -> String? = Self.containerIdentifier,
+        isReadOnly: (URL) -> Bool = Self.isReadOnlyVolume,
+        isLocalDisk: (URL) -> Bool = { AppFolders.isOnLocalDisk($0) }
     ) -> String? {
         let fm = FileManager.default
         let real = destination.resolvingSymlinksInPath().standardizedFileURL
@@ -29,20 +31,53 @@ nonisolated enum LargeFileMovePolicy {
         if components.contains(".Trash") || components.contains(".Trashes") {
             return trashDestinationKey
         }
+        // A network share or a macFUSE mount can take the write and the sync,
+        // answer the read-back from its own cache, and fail to store the file
+        // later, after the original went to the Trash. Only a disk plugged
+        // into this Mac, of a file system macOS keeps itself, proves the copy.
+        guard isLocalDisk(real) else { return notLocalDiskKey }
         if isReadOnly(real) || access(real.path, W_OK) != 0 {
             return readOnlyDestinationKey
         }
         // A copy on the same disk frees nothing, and a copy inside a folder
-        // being moved would be moved with it.
+        // being moved would be moved with it. APFS volumes in one container
+        // share its free space, so another volume there frees nothing either.
         guard let destinationVolume = volumeID(real) else { return missingDestinationKey }
+        let destinationContainer = containerID(real)
         for source in sources {
             // The nearest folder that exists, so a file whose folder is gone
             // still counts as on its disk, never as on no disk.
             let folder = nearestExistingFolder(above: source)
-            guard let sourceVolume = volumeID(folder) else { continue }
-            if sourceVolume == destinationVolume { return sameDiskKey }
+            if let sourceVolume = volumeID(folder), sourceVolume == destinationVolume { return sameDiskKey }
+            if let destinationContainer, let sourceContainer = containerID(folder),
+               sourceContainer == destinationContainer {
+                return sameDiskKey
+            }
         }
         return nil
+    }
+
+    /// The whole disk a volume lives on, such as `disk3` for `/dev/disk3s5`
+    /// or for the snapshot `/dev/disk3s1s1`. APFS names each volume after its
+    /// container's disk, so two volumes in one container give the same name.
+    /// Nil for a mount that isn't a disk device.
+    static func containerIdentifier(_ url: URL) -> String? {
+        var info = statfs()
+        guard statfs(url.path, &info) == 0 else { return nil }
+        let device = withUnsafePointer(to: &info.f_mntfromname) {
+            $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+        }
+        return wholeDisk(ofDevice: device)
+    }
+
+    /// `disk3` from `/dev/disk3s5`, `/dev/disk3s1s1` or `/dev/rdisk3s2`.
+    static func wholeDisk(ofDevice device: String) -> String? {
+        guard device.hasPrefix("/dev/") else { return nil }
+        var name = device.dropFirst("/dev/".count)
+        if name.hasPrefix("r") { name = name.dropFirst() }
+        guard name.hasPrefix("disk") else { return nil }
+        let digits = name.dropFirst("disk".count).prefix { $0.isNumber }
+        return digits.isEmpty ? nil : "disk" + digits
     }
 
     /// `url`'s folder, or the first folder above it that exists, links resolved.
@@ -55,12 +90,15 @@ nonisolated enum LargeFileMovePolicy {
     }
 
     /// Whether `file` is something Move to… takes: one regular file with one
-    /// name. A link would be copied as a link and free nothing, and trashing
-    /// one name of a hard-linked file frees nothing either.
+    /// name, not locked. A link would be copied as a link and free nothing,
+    /// and trashing one name of a hard-linked file frees nothing either. A
+    /// locked file's flags would carry over to the copy and stop it taking
+    /// its name, and the user locked it to keep it where it is.
     static func isMovableFile(_ file: URL) -> Bool {
         var info = stat()
         guard lstat(file.path, &info) == 0 else { return false }
-        return (info.st_mode & S_IFMT) == S_IFREG && info.st_nlink == 1
+        let locked = UInt32(UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)
+        return (info.st_mode & S_IFMT) == S_IFREG && info.st_nlink == 1 && info.st_flags & locked == 0
     }
 
     /// A name in `folder` that nothing has yet, Finder style: `Film.mov`,
@@ -110,5 +148,6 @@ nonisolated enum LargeFileMovePolicy {
     static let missingDestinationKey = "Purge can't find this folder. Pick another one."
     static let trashDestinationKey = "This folder is in the Trash. Pick another one."
     static let readOnlyDestinationKey = "Purge can't write to this folder. Pick another one."
+    static let notLocalDiskKey = "This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac."
     static let sameDiskKey = "This folder is on the same disk as the files, so moving them frees no space. Pick a folder on another drive."
 }

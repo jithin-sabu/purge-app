@@ -2706,6 +2706,9 @@ final class PurgeStore: ObservableObject {
         }
         guard !files.isEmpty else { return }
         guard let destination = await pickLargeFileMoveDestination(lastLargeFileMoveDestination) else { return }
+        // The panel isn't modal: a second Move to… or another sheet may have
+        // opened meanwhile, and a move may be running.
+        guard pendingLargeFileMove == nil, !isDeleting else { return }
         defaults.set(destination.standardizedFileURL.path, forKey: StorageKeys.largeFileMoveLastDestination)
         pendingLargeFileMove = LargeFileMoveRequest(
             files: files,
@@ -2719,6 +2722,11 @@ final class PurgeStore: ObservableObject {
     func changeLargeFileMoveDestination() async {
         guard let request = pendingLargeFileMove, case .review = request.session.phase else { return }
         guard let destination = await pickLargeFileMoveDestination(request.destination) else { return }
+        // The sheet stayed clickable while the panel was open: Move may have
+        // started, or the sheet closed. Only the same review takes the folder.
+        guard let current = pendingLargeFileMove, current.id == request.id, case .review = current.session.phase else {
+            return
+        }
         defaults.set(destination.standardizedFileURL.path, forKey: StorageKeys.largeFileMoveLastDestination)
         pendingLargeFileMove = LargeFileMoveRequest(
             files: request.files,
@@ -2763,11 +2771,14 @@ final class PurgeStore: ObservableObject {
         errorMessage = nil
 
         let deleter = fileDeleter
-        let mover = largeFileMoverFactory { url, size in
-            // The same gate and Trash move as Move to Trash in Large Files.
+        let mover = largeFileMoverFactory { url, size, stillChecked in
+            // The Large Files gate alone, the same as Move to Trash there, and
+            // the original checked once more right before it moves.
             guard let report = try? await deleter.deleteUserSelectedFiles(
                 at: [url],
-                pathToExpectedSizeBytes: [url.standardizedFileURL.path: size]
+                pathToExpectedSizeBytes: [url.standardizedFileURL.path: size],
+                largeFilesOnly: true,
+                beforeTrash: stillChecked
             ), !report.deletedItems.isEmpty else { return nil }
             return report.bytesMovedToTrash
         }
