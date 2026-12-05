@@ -1677,3 +1677,27 @@
 "App updates" = "Atualizações de apps";
 
 "The picture could not be made." = "Não foi possível criar a imagem.";
+
+/* Startup items and helper tools left after an uninstall (#462) */
+"Helper Tools" = "Ferramentas Auxiliares";
+"Startup items that run the app" = "Itens de início que executam o app";
+"Startup items listed under the app, check each one" = "Itens de início listados sob o app, verifique cada um";
+"Helper tools that run as root, check each one" = "Ferramentas auxiliares que rodam como root, verifique cada uma";
+"Startup items whose program is gone" = "Itens de início cujo programa não existe mais";
+"Startup items whose apps are gone" = "Itens de início cujos apps não existem mais";
+"Starts a program inside this app" = "Inicia um programa dentro deste app";
+"Listed under this app, but runs a program outside it" = "Listado sob este app, mas executa um programa fora dele";
+"Runs as root for a startup item of this app" = "Roda como root para um item de início deste app";
+"Starts a program that is no longer on this Mac" = "Inicia um programa que não está mais neste Mac";
+"Names only apps that are no longer on this Mac" = "Cita apenas apps que não estão mais neste Mac";
+"A startup item that runs part of %@ in the background. It stops working once the app is gone." = "Um item de início que executa parte de %@ em segundo plano. Ele para de funcionar quando o app sai do Mac.";
+"Reinstalling %@ puts it back." = "Reinstalar %@ o traz de volta.";
+"A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "Um item de início que o macOS lista sob %@ em Itens de Início e Extensões. O programa que ele executa fica fora do app, então outro app do mesmo desenvolvedor também pode usá-lo. Verifique antes de remover.";
+"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "Itens removidos vão para o Lixo, então você pode recuperá-los até esvaziá-lo. Reinstalar %@ também o traz de volta.";
+"A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "Uma ferramenta auxiliar que roda como root para um item de início de %@. Outro app do mesmo desenvolvedor também pode usá-la. Verifique antes de remover.";
+"This startup item belongs to apps that are no longer on this Mac, and no installed app claims it. It may keep running in the background until you restart. Check the name before removing it." = "Este item de início pertence a apps que não estão mais neste Mac, e nenhum app instalado o reivindica. Ele pode continuar rodando em segundo plano até você reiniciar. Verifique o nome antes de removê-lo.";
+"This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "Este item de início inicia um programa que não está mais neste Mac, e nenhum app instalado o reivindica, então ele não faz nada agora. Verifique o nome antes de removê-lo.";
+"A startup item whose apps are no longer on this Mac runs this helper tool, and no installed app claims it. Check the name before removing it." = "Um item de início cujos apps não estão mais neste Mac executa esta ferramenta auxiliar, e nenhum app instalado a reivindica. Verifique o nome antes de removê-la.";
+"Restart your Mac to start paused startup items again." = "Reinicie o Mac para iniciar de novo os itens de início pausados.";
+"Restart your Mac to finish removing startup items." = "Reinicie o Mac para terminar de remover os itens de início.";
+"Empty your Trash, then restart your Mac to finish." = "Esvazie o Lixo e reinicie o Mac para terminar.";
