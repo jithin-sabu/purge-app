@@ -686,6 +686,10 @@ final class PurgeStore: ObservableObject {
     var homebrewCleanup: (HomebrewCask) async -> Void = { cask in
         await HomebrewCaskCatalog.cleanup(cask)
     }
+    /// Stops and starts the startup items an uninstall moves (#462). Tests swap
+    /// in fakes, so no real launchd job is touched.
+    var startupJobStopper: StartupItemCleanup.Stopper = StartupItemCleanup.liveStopper
+    var startupJobStarter: StartupItemCleanup.Starter = StartupItemCleanup.liveStarter
     /// Whether the secure removal helper is on. Tests swap in a fixed answer, so
     /// none ever registers the real helper (#299).
     var helperIsEnabled: () -> Bool = { PrivilegedHelperPreferenceStore.shared.isEnabled }
@@ -1915,7 +1919,8 @@ final class PurgeStore: ObservableObject {
             category: category,
             ownerID: "",
             among: apps,
-            appGroupClaims: appGroupClaims
+            appGroupClaims: appGroupClaims,
+            path: url
         )
     }
 
@@ -1940,7 +1945,7 @@ final class PurgeStore: ObservableObject {
         case .webData:
             // `Cookies/<bundle id>.binarycookies`, or `WebKit/<bundle id>`.
             return name.hasSuffix(".binarycookies") ? String(name.dropLast(".binarycookies".count)) : name
-        case .bundle, .groupContainers, .launchAgents, .launchDaemons, .homeFolderData, .other:
+        case .bundle, .groupContainers, .launchAgents, .launchDaemons, .helperTools, .homeFolderData, .other:
             return nil
         }
     }
@@ -2061,8 +2066,10 @@ final class PurgeStore: ObservableObject {
         var keptSharedFailures: [CleanFailureItem] = []
         let owner = pending.app
         let survivors = installedApps
-        let appGroupClaims = await AppGroupClaims.gatherOffMain(for: survivors, leftovers: leftovers)
         let claimants = await survivorsWithProtectedApps(survivors, removing: [bundleKey])
+        // Read last, after every other await, so the startup items' plists it
+        // reads are as fresh as the move that follows (#462).
+        let appGroupClaims = await AppGroupClaims.gatherOffMain(for: survivors, leftovers: leftovers)
         let deletableLeftovers = leftovers.filter { leftover in
             if let otherApp = Self.appStillUsing(
                 leftover: leftover,
@@ -2094,12 +2101,15 @@ final class PurgeStore: ObservableObject {
                 sizes[key] = leftover.sizeBytes
                 if pathNeedsPrivilege(leftover.path) { eligible.insert(key) }
             }
+            let stoppedJobs = await stopStartupJobs(among: deletableLeftovers.map(\.path))
             leftoverReport = try? await fileDeleter.deleteUserSelectedFiles(
                 at: deletableLeftovers.map(\.path),
                 pathToDisplayName: names,
                 pathToExpectedSizeBytes: sizes,
                 privilegedEligiblePaths: eligible
             )
+            await restartStartupJobs(stoppedJobs, session: session)
+            if let leftoverReport, movedStartupItems(leftoverReport) { addRestartNote(to: session) }
         }
 
         let movedBytes = bundleReport.bytesMovedToTrash + (leftoverReport?.bytesMovedToTrash ?? 0)
@@ -2741,7 +2751,9 @@ final class PurgeStore: ObservableObject {
         source: CleanupSource,
         removeRows: (Set<String>) -> Void,
         failureMessage: String,
-        beforeFailureCloses: () -> Void = {}
+        beforeFailureCloses: () -> Void = {},
+        beforeDelete: () async -> Void = {},
+        afterDelete: () async -> Void = {}
     ) async {
         let progressBuffer = DeletionProgressBuffer()
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
@@ -2755,6 +2767,9 @@ final class PurgeStore: ObservableObject {
             progressPoller.cancel()
         }
 
+        // Inside the clean lock, so a second clean can't start while startup
+        // jobs are stopped or being started again (#462).
+        await beforeDelete()
         let engineStart = Date()
         do {
             let report = try await fileDeleter.deleteUserSelectedFiles(
@@ -2787,6 +2802,7 @@ final class PurgeStore: ObservableObject {
             manualDeletionSession = nil
             errorMessage = failureMessage
         }
+        await afterDelete()
     }
 
     /// Takes rows whose files are now in the Trash off the tab. While the area is
@@ -3185,7 +3201,8 @@ final class PurgeStore: ObservableObject {
                 category: item.category,
                 evidence: item.matchReason,
                 installed: installed,
-                presentOwners: present
+                presentOwners: present,
+                path: item.path
             )
         }
         let keptIDs = Set(kept.map(\.id))
@@ -3316,6 +3333,8 @@ final class PurgeStore: ObservableObject {
         }
 
         leftoverCleanupFailed = false
+        var stoppedJobs: [LaunchAgentJob] = []
+        var movedPaths = Set<String>()
         await runUserSelectedDeletion(
             urls: urls,
             pathToDisplayName: pathToDisplayName,
@@ -3324,11 +3343,66 @@ final class PurgeStore: ObservableObject {
             scriptsFoldersApprovedWithFiles: scriptsFoldersApprovedWithFiles,
             totalBytes: items.reduce(Int64(0)) { $0 + $1.sizeBytes },
             source: .leftovers,
-            removeRows: { deletedPaths in removeTrashedRowsEverywhere(deletedPaths: deletedPaths) },
+            removeRows: { deletedPaths in
+                movedPaths = deletedPaths
+                removeTrashedRowsEverywhere(deletedPaths: deletedPaths)
+            },
             failureMessage: String(localized: "Unable to remove the selected leftovers. Please try again."),
             // Before the session clears: the monitor reads this as it does.
-            beforeFailureCloses: { leftoverCleanupFailed = true }
+            beforeFailureCloses: { leftoverCleanupFailed = true },
+            // Each startup item's job stops before its plist moves, and starts
+            // again if the plist stayed, both inside the clean lock (#462).
+            beforeDelete: { stoppedJobs = await stopStartupJobs(among: urls) },
+            afterDelete: { await restartStartupJobs(stoppedJobs, session: manualDeletionSession) }
         )
+        if let session = manualDeletionSession,
+           StartupItemCleanup.includesStartupItems(Array(movedPaths), home: FileManager.default.homeDirectoryForCurrentUser) {
+            addRestartNote(to: session)
+        }
+    }
+
+    // MARK: - Startup items (#462)
+
+    /// Stops the jobs among `urls` that run in the user's launchd domain, off
+    /// the main actor, and returns the ones it stopped.
+    private func stopStartupJobs(among urls: [URL]) async -> [LaunchAgentJob] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let stopper = startupJobStopper
+        return await Task.detached(priority: .userInitiated) {
+            StartupItemCleanup.stop(StartupItemCleanup.userDomainJobs(among: urls, home: home), stopper: stopper)
+        }.value
+    }
+
+    /// Starts again each stopped job whose plist did not move. When one won't
+    /// start, `session`'s completion screen asks for a restart, or, when the
+    /// clean failed or the screen was closed, the error message does.
+    private func restartStartupJobs(_ stopped: [LaunchAgentJob], session: DeletionSession?) async {
+        guard !stopped.isEmpty else { return }
+        let starter = startupJobStarter
+        let notStarted = await Task.detached(priority: .userInitiated) {
+            StartupItemCleanup.restartUnmoved(stopped, starter: starter)
+        }.value
+        guard !notStarted.isEmpty else { return }
+        // Done can close the screen while the jobs start again, so only a
+        // screen still showing gets the line.
+        if let session, manualDeletionSession === session {
+            session.noteStartupRestart(.startPaused)
+        } else {
+            let line = StartupItemCleanup.RestartReason.startPaused.line
+            errorMessage = [errorMessage, line].compactMap { $0 }.joined(separator: "\n\n")
+        }
+    }
+
+    private func movedStartupItems(_ report: DeletionReport) -> Bool {
+        StartupItemCleanup.includesStartupItems(
+            report.deletedItems.map(\.path),
+            home: FileManager.default.homeDirectoryForCurrentUser
+        )
+    }
+
+    /// Asks for a restart on the completion screen after startup items moved.
+    private func addRestartNote(to session: DeletionSession) {
+        session.noteStartupRestart(.finishRemoving)
     }
 
     // MARK: - Command-line tools (#225)
@@ -3834,7 +3908,8 @@ final class PurgeStore: ObservableObject {
             category: item.category,
             ownerID: owner.id,
             among: remaining,
-            appGroupClaims: appGroupClaims
+            appGroupClaims: appGroupClaims,
+            path: item.path
         )
     }
 
@@ -4146,11 +4221,13 @@ final class PurgeStore: ObservableObject {
 
         var leftoverReport: DeletionReport?
         if !leftoverBatch.isEmpty {
+            let claimants = await survivorsWithProtectedApps(remainingApps, removing: movedBundlePaths)
+            // Read last, after every other await, so the startup items' plists
+            // it reads are as fresh as the move that follows (#462).
             let appGroupClaims = await AppGroupClaims.gatherOffMain(
                 for: remainingApps,
                 leftovers: leftoverBatch.flatMap { $0.1 }
             )
-            let claimants = await survivorsWithProtectedApps(remainingApps, removing: movedBundlePaths)
             var urls: [URL] = []
             var names: [String: String] = [:]
             var sizes: [String: Int64] = [:]
@@ -4182,6 +4259,8 @@ final class PurgeStore: ObservableObject {
                     if item.holdsAddedScripts { scriptsFoldersApprovedWithFiles.insert(key) }
                 }
             }
+            // Each startup item's job stops before its plist moves (#462).
+            let stoppedJobs = await stopStartupJobs(among: urls)
             // Bundles already moved; a leftover failure here must not discard that.
             leftoverReport = try? await fileDeleter.deleteUserSelectedFiles(
                 at: urls,
@@ -4190,6 +4269,7 @@ final class PurgeStore: ObservableObject {
                 privilegedEligiblePaths: eligible,
                 onProgress: { @Sendable event in progressBuffer.ingest(event) }
             )
+            await restartStartupJobs(stoppedJobs, session: liveSession)
         }
 
         let elapsedSeconds = Date().timeIntervalSince(engineStart)
@@ -4261,6 +4341,7 @@ final class PurgeStore: ObservableObject {
         )
         if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
         homebrewNotes.forEach { liveSession.addNote($0) }
+        if movedStartupItems(report) { addRestartNote(to: liveSession) }
         // History and the ledger keep the held apps and the leftovers kept for
         // another app too, so an uninstall where no bundle moved is not saved as
         // an empty entry (#303). Only the recorded copy gets them: the completion

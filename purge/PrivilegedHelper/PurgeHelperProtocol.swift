@@ -33,7 +33,10 @@ enum PurgeHelperConstants {
     /// identifier and refuses Apple's own and hidden entries (#352).
     /// v10 refuses the sound libraries Logic Pro and GarageBand share in
     /// `/Library`, and everything inside them (#476).
-    static let version = "10"
+    /// v11 also accepts helper tools in `/Library/PrivilegedHelperTools`, under
+    /// the same rule as the shared folders: a name shaped like a bundle
+    /// identifier, never Apple's and never hidden (#462).
+    static let version = "11"
 
     /// The authorization right the helper asks for before it moves anything for a
     /// standard account (#314). An administrator approves it in the macOS dialog.
@@ -69,7 +72,9 @@ enum PurgeHelperConstants {
                 "zh-Hans": "Purge 想要将管理员安装的应用或文件移到废纸篓。",
                 "zh_CN": "Purge 想要将管理员安装的应用或文件移到废纸篓。",
                 "tr": "Purge, bir yönetici tarafından yüklenen uygulamaları veya dosyaları Çöp Sepeti'ne taşımak istiyor.",
-                "ar": "يريد Purge نقل تطبيقات أو ملفات ثبّتها المسؤول إلى سلة المهملات."
+                "ar": "يريد Purge نقل تطبيقات أو ملفات ثبّتها المسؤول إلى سلة المهملات.",
+                "pt-BR": "O Purge quer mover para o Lixo apps ou arquivos que um administrador instalou.",
+                "pt_BR": "O Purge quer mover para o Lixo apps ou arquivos que um administrador instalou."
             ]
         ]
     }
@@ -127,10 +132,13 @@ enum PurgeHelperConstants {
     /// (#352): network settings sit in `/Library/Preferences`, crash reports in
     /// `/Library/Logs`. An entry there is a leftover only when
     /// `isAllowedSharedSystemLeftover` accepts its name.
+    /// `/Library/PrivilegedHelperTools` (#462) holds only other apps' tools,
+    /// but they run as root, so it takes the same strict rule.
     nonisolated static let sharedSystemLeftoverRoots = [
         "/Library/Caches",
         "/Library/Preferences",
-        "/Library/Logs"
+        "/Library/Logs",
+        "/Library/PrivilegedHelperTools"
     ]
 
     /// The sound libraries Logic Pro and GarageBand download into `/Library`
@@ -190,11 +198,19 @@ enum PurgeHelperConstants {
     /// Whether the entry at `url`, directly inside the shared system folder at
     /// `rootPath`, can be an app's leftover: its name passes
     /// `isAllowedSharedSystemLeftover`, and in `/Library/Preferences` it is a
-    /// settings file, not a folder or a link named like one.
+    /// settings file, not a folder or a link named like one. In
+    /// `/Library/PrivilegedHelperTools` it is a helper tool, which is one
+    /// file, never a folder (#462).
     nonisolated static func isAllowedSharedSystemLeftoverEntry(_ url: URL, inRootAt rootPath: String) -> Bool {
         guard isAllowedSharedSystemLeftover(name: url.lastPathComponent, inRootAt: rootPath) else { return false }
-        return rootPath != "/Library/Preferences" || isRegularFileOrMissing(url)
+        return !regularFileOnlyRoots.contains(rootPath) || isRegularFileOrMissing(url)
     }
+
+    /// The shared folders whose entries must be regular files.
+    nonisolated static let regularFileOnlyRoots: Set<String> = [
+        "/Library/Preferences",
+        "/Library/PrivilegedHelperTools"
+    ]
 
     /// True for a regular file, read without following a link. Also true when
     /// nothing is there, since there is then nothing to move. A folder, a link

@@ -473,6 +473,11 @@ nonisolated struct AppGroupClaims: Equatable {
     /// Lowercased app groups, by app id. Apps that list none are left out.
     var groupsByAppID: [String: Set<String>] = [:]
 
+    /// What the startup items and helper tools among the leftovers say about
+    /// their owners, by standardized path (#462). Read here, off the main
+    /// actor, so `AppUninstallScanPolicy.claimant` doesn't read plists there.
+    var launchEvidence: [String: AppUninstallScanPolicy.LaunchEvidence] = [:]
+
     /// True when `app` or code inside it lists `group`.
     func app(_ app: InstalledApp, claims group: String) -> Bool {
         groupsByAppID[app.id]?.contains(group.lowercased()) == true
@@ -502,9 +507,16 @@ nonisolated struct AppGroupClaims: Equatable {
         for apps: [InstalledApp],
         leftovers: [UninstallItem],
         readSignature: (URL) -> CodeSignature? = CodeSignature.read(at:),
-        remembered: [DriveAppMemory.Entry] = DriveAppMemory.presentEntries()
+        remembered: [DriveAppMemory.Entry] = DriveAppMemory.presentEntries(),
+        launchRoots: [URL] = LaunchJobPlist.systemRoots
     ) -> AppGroupClaims {
         var claims = AppGroupClaims()
+        for item in leftovers {
+            guard let evidence = AppUninstallScanPolicy.launchEvidence(
+                at: item.path, category: item.category, starterRoots: launchRoots
+            ) else { continue }
+            claims.launchEvidence[item.path.standardizedFileURL.path] = evidence
+        }
         guard leftovers.contains(where: AppUninstallScanPolicy.isNamedAfterAppGroup) else { return claims }
         for entry in remembered where !entry.appGroups.isEmpty {
             claims.groupsByAppID[entry.bundlePath, default: []].formUnion(entry.appGroups.map { $0.lowercased() })

@@ -69,7 +69,7 @@ struct PrivilegedHelperPathPolicyTests {
 
     @Test("Helper behavior version is current")
     func helperVersionIsCurrent() {
-        #expect(PurgeHelperConstants.version == "10")
+        #expect(PurgeHelperConstants.version == "11")
     }
 
     /// These numbers cross XPC between an app and a helper that may come from

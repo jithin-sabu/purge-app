@@ -1,0 +1,23 @@
+/* Siri and Spotlight phrases for the App Shortcuts in PurgeAppShortcuts.swift. */
+
+"Find junk with ${applicationName}" = "Encontrar tralha com o ${applicationName}";
+"Clear junk with ${applicationName}" = "Tirar a tralha com o ${applicationName}";
+"Check my storage with ${applicationName}" = "Verificar meu armazenamento com o ${applicationName}";
+"Delete junk with ${applicationName}" = "Apagar tralha com o ${applicationName}";
+"Remove an app with ${applicationName}" = "Remover um app com o ${applicationName}";
+"Uninstall ${app} with ${applicationName}" = "Desinstalar ${app} com o ${applicationName}";
+"How much can ${applicationName} free" = "Quanto o ${applicationName} pode liberar";
+"Scan for junk with ${applicationName}" = "Procurar tralha com o ${applicationName}";
+"Remove ${app} with ${applicationName}" = "Remover ${app} com o ${applicationName}";
+"${applicationName} clean" = "Limpeza do ${applicationName}";
+"Clean up my Mac with ${applicationName}" = "Limpar meu Mac com o ${applicationName}";
+"Clean safe junk with ${applicationName}" = "Limpar tralha segura com o ${applicationName}";
+"Uninstall an app with ${applicationName}" = "Desinstalar um app com o ${applicationName}";
+"Delete an app with ${applicationName}" = "Apagar um app com o ${applicationName}";
+"How much space can ${applicationName} free up" = "Quanto espaço o ${applicationName} pode liberar";
+"${applicationName} scan" = "Análise do ${applicationName}";
+"Clear caches with ${applicationName}" = "Limpar caches com o ${applicationName}";
+"Free up space with ${applicationName}" = "Liberar espaço com o ${applicationName}";
+"Scan my Mac with ${applicationName}" = "Analisar meu Mac com o ${applicationName}";
+"Get rid of an app with ${applicationName}" = "Me livrar de um app com o ${applicationName}";
+"Clean junk with ${applicationName}" = "Limpar a tralha com o ${applicationName}";
