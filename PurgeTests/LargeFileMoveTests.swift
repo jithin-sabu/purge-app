@@ -331,6 +331,42 @@ struct LargeFileMoverTests {
         #expect(try fm.contentsOfDirectory(atPath: f.destination.path).isEmpty)
     }
 
+    /// The key fact: no original goes to the Trash unless the copy on the
+    /// drive matches it byte for byte. Here the copy is damaged after it was
+    /// written, while it is being checked.
+    @Test func aCopyThatDoesNotMatchIsRemovedAndTheOriginalStays() async throws {
+        let f = try fixture()
+        defer { try? fm.removeItem(at: f.root) }
+        let file = f.source.appendingPathComponent("a.bin")
+        try bytes(8192).write(to: file)
+        let trash = RecordingTrash()
+        let damaged = Locked(false)
+        let destination = f.destination
+
+        let report = await mover(trash: trash, chunk: 1024).move([file], to: f.destination) { progress in
+            let first = damaged.withValue { done -> Bool in
+                guard !done, progress.phase == .checking else { return false }
+                done = true
+                return true
+            }
+            guard first,
+                  let name = try? FileManager.default.contentsOfDirectory(atPath: destination.path)
+                      .first(where: { $0.hasPrefix(".purge-move-") }),
+                  let handle = FileHandle(forWritingAtPath: destination.appendingPathComponent(name).path)
+            else { return }
+            handle.seek(toFileOffset: 6000)
+            handle.write(Data([0xFF, 0xFE]))
+            try? handle.close()
+        }
+
+        #expect(damaged.value)
+        #expect(report.moved.isEmpty)
+        #expect(report.skipped.map(\.reasonKey) == [LargeFileMover.mismatchKey])
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: f.destination.path).isEmpty)
+        #expect(try Data(contentsOf: file) == bytes(8192))
+    }
+
     @Test func aLinkIsNotMoved() async throws {
         let f = try fixture()
         defer { try? fm.removeItem(at: f.root) }
