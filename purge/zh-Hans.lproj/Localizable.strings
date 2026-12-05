@@ -1861,3 +1861,4 @@
 "The copy on the drive changed after Purge checked it, so the original stays." = "磁盘上的拷贝在 Purge 检查后发生了变化，因此原件会保留。";
 "A file may still be on the drive: %@" = "磁盘上可能仍有一个文件：%@";
 "Purge couldn't confirm the copy on the drive, so the original stays." = "Purge 无法确认磁盘上的拷贝，因此原件会保留。";
+"The copy on the drive is gone, so the original stays." = "磁盘上的拷贝已不在，因此原件会保留。";

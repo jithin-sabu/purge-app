@@ -280,10 +280,16 @@ nonisolated final class LargeFileMover: Sendable {
         // The copy as it now stands must be the file that was checked: same
         // file number, size and modified date. Taking its name or showing it
         // changed only its change time.
+        // The reason for a copy that is no longer as checked says only what
+        // is known: it is gone, it can't be read, or it changed.
+        func copyProblem() -> Outcome {
+            if Self.isGone(copy) { return skip(Self.copyGoneKey) }
+            return skip(MoveSourceIdentity(copy) == nil ? Self.copyUnconfirmedKey : Self.copyChangedKey, copy: copy)
+        }
         guard let named = MoveSourceIdentity(copy), made.matches(named), named.size == copied.size,
               named.modifiedSeconds == copied.modifiedSeconds,
               named.modifiedNanoseconds == copied.modifiedNanoseconds else {
-            return skip(Self.copyChangedKey, copy: copy)
+            return copyProblem()
         }
         // Asked again inside the Trash step, right before the move: an app
         // that saves by writing a new file and renaming it over this one
@@ -295,9 +301,7 @@ nonisolated final class LargeFileMover: Sendable {
         guard let trashed = await trash(source, size, stillChecked) else {
             // Said only while the checked copy is still there as it was.
             if MoveSourceIdentity(copy) == named { return skip(Self.trashFailedKey, copy: copy, confirmed: true) }
-            // Changed only when it could be read; otherwise unconfirmed.
-            if Self.isGone(copy) { return skip(Self.copyChangedKey) }
-            return skip(MoveSourceIdentity(copy) == nil ? Self.copyUnconfirmedKey : Self.copyChangedKey, copy: copy)
+            return copyProblem()
         }
         return .moved(LargeFileMoveItem(
             sourcePath: source.path,
@@ -584,6 +588,7 @@ nonisolated final class LargeFileMover: Sendable {
     static let changedKey = "This file changed while Purge copied it, so it stays."
     static let copyChangedKey = "The copy on the drive changed after Purge checked it, so the original stays."
     static let copyUnconfirmedKey = "Purge couldn't confirm the copy on the drive, so the original stays."
+    static let copyGoneKey = "The copy on the drive is gone, so the original stays."
     static let trashFailedKey = "The copy is on the drive, but the original couldn't be moved to the Trash."
     static let driveGoneKey = "Purge can't reach the folder on the drive. Check that the drive is still connected."
     static let openInAppKey = ICloudDownloadRemover.openInAppReasonKey
