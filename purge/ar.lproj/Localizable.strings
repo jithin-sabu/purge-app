@@ -1756,3 +1756,4 @@
 "This file changed, so it was left in place" = "تغيّر هذا الملف، لذا تُرك في مكانه";
 "Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "لا يستطيع Purge معرفة القرص الذي عليه هذه الملفات، لذا لا يمكنه التأكد من أن نقلها سيحرّر مساحة.";
 "Copy: %@" = "النسخة: %@";
+"The copy on the drive changed after Purge checked it, so the original stays." = "تغيّرت النسخة على القرص بعد أن تحقق منها Purge، لذا يبقى الأصلي.";

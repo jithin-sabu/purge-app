@@ -1752,3 +1752,4 @@
 "This file changed, so it was left in place" = "Este arquivo mudou, então foi deixado no lugar";
 "Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "O Purge não consegue saber em qual disco estão estes arquivos, então não tem como garantir que movê-los libera espaço.";
 "Copy: %@" = "Cópia: %@";
+"The copy on the drive changed after Purge checked it, so the original stays." = "A cópia no disco mudou depois que o Purge a conferiu, então o original fica.";

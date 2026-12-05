@@ -188,9 +188,10 @@ nonisolated final class LargeFileMover: Sendable {
         if let free = availableBytes(folder), free < size { return skip(Self.noSpaceKey) }
 
         let partial = folder.appendingPathComponent(".purge-move-\(UUID().uuidString).partial", isDirectory: false)
+        let made: PartialFile
         switch copy(source, to: partial, counter: counter) {
-        case .copied:
-            break
+        case .copied(let file):
+            made = file
         case .stopped:
             return skip(Self.stoppedKey)
         case .failed(let key):
@@ -198,40 +199,43 @@ nonisolated final class LargeFileMover: Sendable {
         }
         // The copy is Purge's own hidden file, but it is checked as the
         // original is: changed anywhere after the read-back, it is not proof.
-        let copied = MoveSourceIdentity(partial)
+        // A file that took its place is not Purge's, and is left alone.
+        guard let copied = MoveSourceIdentity(partial), made.matches(copied) else {
+            return skip(Self.mismatchKey)
+        }
 
         switch compare(source, partial, counter: counter) {
         case .same:
             break
         case .stopped:
-            Self.removePartial(partial)
+            Self.removePartial(partial, made)
             return skip(Self.stoppedKey)
         case .different:
-            Self.removePartial(partial)
+            Self.removePartial(partial, made)
             return skip(MoveSourceIdentity(source) == before ? Self.mismatchKey : Self.changedKey)
         case .unreadable:
-            Self.removePartial(partial)
+            Self.removePartial(partial, made)
             return skip(Self.copyFailedKey)
         }
 
-        guard copied != nil, MoveSourceIdentity(partial) == copied else {
-            Self.removePartial(partial)
+        guard MoveSourceIdentity(partial) == copied else {
+            Self.removePartial(partial, made)
             return skip(Self.mismatchKey)
         }
         // The original must be the same file it was when the copy started.
         guard MoveSourceIdentity(source) == before else {
-            Self.removePartial(partial)
+            Self.removePartial(partial, made)
             return skip(Self.changedKey)
         }
         // An app that opened it meanwhile may be about to save it.
         if let openKey = openFileRefusal(source) {
-            Self.removePartial(partial)
+            Self.removePartial(partial, made)
             return skip(openKey)
         }
 
         guard MoveSourceIdentity(partial) == copied,
               let copy = giveRealName(partial, name: source.lastPathComponent, in: folder) else {
-            Self.removePartial(partial)
+            Self.removePartial(partial, made)
             return skip(Self.copyFailedKey)
         }
 
@@ -240,10 +244,13 @@ nonisolated final class LargeFileMover: Sendable {
         // keeps nothing open, so only the file's identity shows it.
         // The copy too: its name changed, so its change time did, and on
         // exFAT its file number may have; size and modified date may not.
-        guard let named = MoveSourceIdentity(copy), let copied, named.size == copied.size,
+        // On a drive whose renames keep the file number, the named copy
+        // must be the same file too. exFAT and FAT may number it anew.
+        guard let named = MoveSourceIdentity(copy), named.size == copied.size,
               named.modifiedSeconds == copied.modifiedSeconds,
-              named.modifiedNanoseconds == copied.modifiedNanoseconds else {
-            return skip(Self.mismatchKey, copy: copy)
+              named.modifiedNanoseconds == copied.modifiedNanoseconds,
+              !Self.renameKeepsFileNumber(in: folder) || made.matches(named) else {
+            return skip(Self.copyChangedKey, copy: copy)
         }
         let stillChecked: StillChecked = { url in
             LargeFileMovePolicy.isMovableFile(url) && MoveSourceIdentity(url) == before
@@ -269,7 +276,7 @@ nonisolated final class LargeFileMover: Sendable {
     // MARK: Copy
 
     private enum CopyResult {
-        case copied
+        case copied(PartialFile)
         case stopped
         case failed(String)
     }
@@ -282,11 +289,15 @@ nonisolated final class LargeFileMover: Sendable {
         defer { close(input) }
         let output = open(partial.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         guard output >= 0 else { return .failed(Self.copyFailedKey) }
+        var made: PartialFile?
         var keep = false
         defer {
+            if !keep, let made { Self.removePartial(partial, made) }
             close(output)
-            if !keep { Self.removePartial(partial) }
         }
+        var info = stat()
+        guard fstat(output, &info) == 0 else { return .failed(Self.copyFailedKey) }
+        made = PartialFile(device: info.st_dev, inode: info.st_ino)
         _ = fcntl(output, F_NOCACHE, 1)
 
         let buffer = UnsafeMutableRawPointer.allocate(byteCount: chunkBytes, alignment: 16)
@@ -331,7 +342,7 @@ nonisolated final class LargeFileMover: Sendable {
             return .failed(Self.copyFailedKey)
         }
         keep = true
-        return .copied
+        return made.map { .copied($0) } ?? .failed(Self.copyFailedKey)
     }
 
     private enum CompareResult {
@@ -425,11 +436,25 @@ nonisolated final class LargeFileMover: Sendable {
         return nil
     }
 
-    /// Removes Purge's own partial copy, by the path it created with
-    /// `O_EXCL`. Clears its flags first, in case the original's carried over.
-    static func removePartial(_ partial: URL) {
+    /// Removes Purge's own partial copy: only while the path is still the
+    /// file it made with `O_EXCL`, by device and file number. Anything else
+    /// there is left alone. Clears its flags first, in case the original's
+    /// carried over.
+    static func removePartial(_ partial: URL, _ made: PartialFile) {
+        guard let now = MoveSourceIdentity(partial), made.matches(now) else { return }
         _ = lchflags(partial.path, 0)
         unlink(partial.path)
+    }
+
+    /// Whether a rename on the drive that holds `folder` keeps a file's
+    /// number. APFS and HFS+ do; exFAT and FAT may give it a new one.
+    static func renameKeepsFileNumber(in folder: URL) -> Bool {
+        var info = statfs()
+        guard statfs(folder.path, &info) == 0 else { return true }
+        let type = withUnsafePointer(to: &info.f_fstypename) {
+            $0.withMemoryRebound(to: CChar.self, capacity: Int(MFSTYPENAMELEN)) { String(cString: $0) }
+        }
+        return !["exfat", "msdos"].contains(type)
     }
 
     /// The names of a file's extended attributes, less the ones macOS keeps
@@ -486,15 +511,27 @@ nonisolated final class LargeFileMover: Sendable {
     static let copyFailedKey = "Purge couldn't copy this file to the drive."
     static let mismatchKey = "The copy on the drive didn't match the original, so Purge removed the copy."
     static let changedKey = "This file changed while Purge copied it, so it stays."
+    static let copyChangedKey = "The copy on the drive changed after Purge checked it, so the original stays."
     static let trashFailedKey = "The copy is on the drive, but the original couldn't be moved to the Trash."
     static let driveGoneKey = "Purge can't reach the folder on the drive. Check that the drive is still connected."
     static let openInAppKey = ICloudDownloadRemover.openInAppReasonKey
     static let openCheckUnavailableKey = ICloudDownloadRemover.openCheckUnavailableReasonKey
 }
 
+/// The partial copy Purge made, by device and file number, so cleanup only
+/// ever removes that file.
+nonisolated struct PartialFile: Equatable, Sendable {
+    let device: Int32
+    let inode: UInt64
+
+    func matches(_ identity: MoveSourceIdentity) -> Bool {
+        identity.device == device && identity.inode == inode
+    }
+}
+
 /// What identifies the original between the copy and the Trash: the same
 /// file, the same size, not written since.
-nonisolated private struct MoveSourceIdentity: Equatable {
+nonisolated struct MoveSourceIdentity: Equatable, Sendable {
     let device: Int32
     let inode: UInt64
     let size: Int64

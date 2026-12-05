@@ -1822,3 +1822,4 @@
 "This file changed, so it was left in place" = "Bu dosya değişti, bu yüzden yerinde bırakıldı";
 "Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "Purge bu dosyaların hangi diskte olduğunu anlayamıyor, bu yüzden taşımanın yer açacağından emin olamıyor.";
 "Copy: %@" = "Kopya: %@";
+"The copy on the drive changed after Purge checked it, so the original stays." = "Sürücüdeki kopya, Purge denetledikten sonra değişti, bu yüzden asıl dosya kalıyor.";
