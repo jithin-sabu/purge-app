@@ -1,4 +1,4 @@
-[English](README.md) | [简体中文](README.zh-CN.md) | [Русский](README.ru.md) | Українська | [العربية](README.ar.md) | [Türkçe](README.tr.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | [Русский](README.ru.md) | Українська | [العربية](README.ar.md) | [Türkçe](README.tr.md) | [Português (Brasil)](README.pt-BR.md)
 
 <div align="center">
 
@@ -149,7 +149,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 - **Рядок меню**: необов'язковий значок, який показує, скільки місця можна звільнити, і запускає безпечне очищення.
 - **Швидкі команди й Spotlight**: Scan for Junk, Clean Safe Junk і Uninstall an App.
-- **Мови**: англійська, спрощена китайська, російська, турецька й арабська. Purge використовує мову вашої системи.
+- **Мови**: англійська, спрощена китайська, російська, турецька, арабська й бразильська португальська. Purge використовує мову вашої системи.
 
 Кожну функцію й налаштування описано на сторінці [Purge in detail](docs/features.md) (англійською).
 

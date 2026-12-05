@@ -147,7 +147,12 @@ struct UninstallMoreLeftoversTests {
         #expect(reason(".Rectangle", .applicationSupport) == nil)
         #expect(reason(".Rectangle", .logs) == nil)
         #expect(reason(".XYZ123ABCD.com.knollsoft.Rectangle", .groupContainers) == nil)
-        #expect(reason(".com.knollsoft.Rectangle.helper.plist", .launchAgents) == nil)
+        // A hidden launch plist takes the id as a prefix, as a visible one does (#462).
+        #expect(reason(".com.knollsoft.Rectangle.helper.plist", .launchAgents) == .bundleID)
+        #expect(reason(".com.knollsoft.Rectangle.helper.plist", .launchDaemons) == .bundleID)
+        #expect(reason(".com.knollsoft.Rectangle.helper", .launchAgents) == nil)
+        #expect(reason(".com.knollsoft.Rectangle.helper.plist", .applicationSupport) == nil)
+        #expect(reason(".com.knollsoft.RectangleExtra.plist", .launchAgents) == nil)
         #expect(reason("..com.knollsoft.Rectangle", .applicationSupport) == nil)
         #expect(reason(".DS_Store", .applicationSupport) == nil)
         #expect(reason(".GlobalPreferences.plist", .preferences) == nil)
@@ -489,10 +494,10 @@ struct UninstallMoreLeftoversTests {
         #expect(AppUninstallScanPolicy.moveNeedsPrivilege(entries[2], user: someoneElse))
     }
 
-    @Test("The shared-folder rule covers exactly the three /Library roots added")
+    @Test("The shared-folder rule covers exactly the /Library roots added")
     func sharedRootsAreTheAddedOnes() {
         #expect(Set(PurgeHelperConstants.sharedSystemLeftoverRoots)
-            == ["/Library/Caches", "/Library/Preferences", "/Library/Logs"])
+            == ["/Library/Caches", "/Library/Preferences", "/Library/Logs", "/Library/PrivilegedHelperTools"])
         let roots = Set(AppUninstallScanPolicy.leftoverSearchRoots(home: home).map(\.url.standardizedFileURL.path))
         #expect(Set(PurgeHelperConstants.sharedSystemLeftoverRoots).isSubset(of: roots))
     }

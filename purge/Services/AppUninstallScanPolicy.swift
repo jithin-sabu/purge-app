@@ -66,6 +66,8 @@ enum AppUninstallScanPolicy {
     /// shared `/Library` roots: launch items and shared support, and the three
     /// folders macOS also keeps its own files in (#352), where the gate accepts
     /// less (`PurgeHelperConstants.isAllowedSharedSystemLeftoverEntry`).
+    /// `/Library/PrivilegedHelperTools` (#462) takes the same shared rule, so
+    /// only a tool named like a bundle identifier, never Apple's or a hidden one.
     ///
     /// `/private/var/db/receipts` is deliberately absent (#352). A receipt is
     /// named by the installer package's id, which is rarely the app's bundle id,
@@ -109,7 +111,8 @@ enum AppUninstallScanPolicy {
             LeftoverRoot(url: URL(fileURLWithPath: "/Library/Preferences", isDirectory: true),
                          category: .preferences),
             LeftoverRoot(url: URL(fileURLWithPath: "/Library/Logs", isDirectory: true),
-                         category: .logs)
+                         category: .logs),
+            LeftoverRoot(url: LaunchJobPlist.privilegedHelperToolsRoot, category: .helperTools)
         ]
     }
 
@@ -237,7 +240,12 @@ enum AppUninstallScanPolicy {
     ///
     /// A hidden entry (`.com.vendor.App`, #352) is matched by its name without
     /// the leading dot, and only by the bundle id or the id plus a known suffix:
-    /// never by display name, group, or a launch item's prefix.
+    /// never by display name or group. A hidden launch plist
+    /// (`.com.vendor.App.helper.plist`) also matches by the id as a prefix,
+    /// as a visible one does (#462).
+    ///
+    /// A launch plist named after something else can still be the app's. That
+    /// is read from inside the plist, in `launchJobMatch`.
     nonisolated static func matchReason(
         forLeftoverName name: String,
         category: UninstallCategory,
@@ -270,16 +278,26 @@ enum AppUninstallScanPolicy {
             if category == .webData {
                 guard isShapedLikeIdentifier(bundleID), isAppWebDataName(name) else { return nil }
             }
+            // A helper tool is named after the app or its daemon's label,
+            // `com.vendor.App.helper` (#462). A kept app of the same developer
+            // can use a tool named that way (`com.vendor.App.UpdaterDaemon`
+            // for `com.vendor.App2`), and nothing on disk says it doesn't, so
+            // the row is Check First and starts unticked. The delete gate
+            // refuses a hidden one.
+            if category == .helperTools {
+                guard !isHidden else { return nil }
+                return lowerName == bundleID || lowerName.hasPrefix(bundleID + ".") ? .helperTool : nil
+            }
             if isHidden {
-                return isNamedByIdentifier(String(lowerName.dropFirst()), bundleID: bundleID) ? .bundleID : nil
+                let bare = String(lowerName.dropFirst())
+                if isNamedByIdentifier(bare, bundleID: bundleID) { return .bundleID }
+                return isLaunchCategory(category) && isLaunchPlist(bare, namedAfter: bundleID) ? .bundleID : nil
             }
             // Exact bundle id, or bundle id plus a known suffix.
             if isNamedByIdentifier(lowerName, bundleID: bundleID) { return .bundleID }
             // Launch agents/daemons are commonly `com.vendor.App.helper.plist`.
-            if category == .launchAgents || category == .launchDaemons {
-                if lowerName.hasPrefix(bundleID + ".") && lowerName.hasSuffix(".plist") {
-                    return .bundleID
-                }
+            if isLaunchCategory(category), isLaunchPlist(lowerName, namedAfter: bundleID) {
+                return .bundleID
             }
             // Group containers are `<teamID>.<bundle id>` or `group.<bundle id>`.
             // Require the app's complete bundle identifier as a dot-suffix. A
@@ -302,6 +320,72 @@ enum AppUninstallScanPolicy {
         }
 
         return nil
+    }
+
+    /// Whether `category` holds launchd job plists.
+    nonisolated static func isLaunchCategory(_ category: UninstallCategory) -> Bool {
+        category == .launchAgents || category == .launchDaemons
+    }
+
+    /// `com.vendor.App.<anything>.plist` for `com.vendor.App`, both lowercased.
+    private nonisolated static func isLaunchPlist(_ lowerName: String, namedAfter bundleID: String) -> Bool {
+        lowerName.hasPrefix(bundleID + ".") && lowerName.hasSuffix(".plist")
+    }
+
+    // MARK: Launch jobs (#462)
+
+    /// The launch plist at `url` paired with `app` by what it says inside, or
+    /// nil. Read from disk now. Only for an entry of a launch root, and only a
+    /// regular plist file (`LaunchJobPlist.read`).
+    ///
+    /// A job that starts a program inside the app is `.launchJob`, Safe: it
+    /// can't run once the app is gone. One that only names the app in
+    /// `AssociatedBundleIdentifiers` is `.launchJobListing`, Check First: its
+    /// program is outside the app and can serve another product too.
+    nonisolated static func launchJobMatch(
+        at url: URL,
+        category: UninstallCategory,
+        app: InstalledApp
+    ) -> MatchReason? {
+        guard isLaunchCategory(category), let job = LaunchJobPlist.read(at: url) else { return nil }
+        if startsProgramInside(job, app: app) { return .launchJob }
+        if let bundleID = app.bundleID, !bundleID.isEmpty, job.names(bundleID: bundleID) { return .launchJobListing }
+        return nil
+    }
+
+    /// Whether `job`'s program is inside `app`'s bundle, and the bundle's
+    /// name ends in `.app` (see `jobBelongs`).
+    private nonisolated static func startsProgramInside(_ job: LaunchJobPlist, app: InstalledApp) -> Bool {
+        app.bundleURL.pathExtension.lowercased() == "app" && job.startsProgram(inside: app.bundleURL)
+    }
+
+    /// Whether `job` is `app`'s: the program it starts is inside the app's
+    /// bundle, or it names the app's bundle id in `AssociatedBundleIdentifiers`.
+    /// A shared updater (Microsoft AutoUpdate, Google's Keystone) starts a
+    /// program outside every app and names none, so it is never paired with
+    /// one app of the family.
+    ///
+    /// The program counts only inside a bundle whose name ends in `.app`. The
+    /// removed-app review builds its app from a watcher record, and a record
+    /// naming `/usr` as the bundle must not pair every job that starts
+    /// `/usr/bin/…`.
+    nonisolated static func jobBelongs(_ job: LaunchJobPlist, to app: InstalledApp) -> Bool {
+        if startsProgramInside(job, app: app) { return true }
+        if let bundleID = app.bundleID, !bundleID.isEmpty, job.names(bundleID: bundleID) { return true }
+        return false
+    }
+
+    /// The helper tool a matched daemon or agent starts, when it is a direct
+    /// child of `/Library/PrivilegedHelperTools`. `root` is that folder; tests
+    /// hand in another.
+    nonisolated static func helperTool(
+        startedBy plist: URL,
+        root: URL = LaunchJobPlist.privilegedHelperToolsRoot
+    ) -> URL? {
+        guard let program = LaunchJobPlist.read(at: plist)?.programURL else { return nil }
+        guard program.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path
+        else { return nil }
+        return program
     }
 
     /// Whether a match of this strength is offered in `root` (#352). In the
@@ -356,7 +440,7 @@ enum AppUninstallScanPolicy {
         case .groupContainers, .applicationScripts:
             return true
         case .bundle, .applicationSupport, .caches, .preferences, .containers, .webData, .savedState,
-             .logs, .launchAgents, .launchDaemons, .homeFolderData, .other:
+             .logs, .launchAgents, .launchDaemons, .helperTools, .homeFolderData, .other:
             return false
         }
     }
@@ -372,7 +456,7 @@ enum AppUninstallScanPolicy {
         case .applicationScripts:
             return item.matchReason == .groupID
         case .bundle, .applicationSupport, .caches, .preferences, .containers, .webData, .savedState,
-             .logs, .launchAgents, .launchDaemons, .homeFolderData, .other:
+             .logs, .launchAgents, .launchDaemons, .helperTools, .homeFolderData, .other:
             return false
         }
     }
@@ -390,17 +474,73 @@ enum AppUninstallScanPolicy {
     /// (`appGroupClaims`, #200). The developer names the group,
     /// so `<team>.<id of the app being removed>` can be a group a kept app shares
     /// while nothing in the kept app's own id matches it.
+    ///
+    /// With `path`, a launch plist is also claimed by an app it starts a
+    /// program in or names as an owner (#462). A helper tool is claimed by an
+    /// app that claims a job in `/Library` that starts it. A shared updater
+    /// that names several apps therefore stays while any of them is kept.
+    /// Both are read with the app groups, off the main actor
+    /// (`AppGroupClaims.launchEvidence`), and from disk here only when that
+    /// read didn't cover `path`.
     nonisolated static func claimant(
         forLeftoverName name: String,
         category: UninstallCategory,
         ownerID: String,
         among others: [InstalledApp],
-        appGroupClaims: AppGroupClaims
+        appGroupClaims: AppGroupClaims,
+        path: URL? = nil
     ) -> InstalledApp? {
-        others.first { candidate in
+        let evidence = path.flatMap { url in
+            appGroupClaims.launchEvidence[url.standardizedFileURL.path] ?? launchEvidence(at: url, category: category)
+        }
+        let job = evidence?.job
+        let starters = evidence?.starters ?? []
+        return others.first { candidate in
             guard candidate.id != ownerID else { return false }
             if matchReason(forLeftoverName: name, category: category, app: candidate) != nil { return true }
+            if let job, jobBelongs(job, to: candidate) { return true }
+            if starters.contains(where: { starter in
+                jobBelongs(starter.job, to: candidate)
+                    || matchReason(forLeftoverName: starter.name, category: starter.category, app: candidate) != nil
+            }) { return true }
             return entriesCanBeAppGroups(category) && appGroupClaims.app(candidate, claims: name)
+        }
+    }
+
+    /// What `claimant` reads from disk about a startup item or a helper tool
+    /// (#462): a launch plist's job, or the jobs that start a helper tool.
+    nonisolated struct LaunchEvidence: Equatable, Sendable {
+        var job: LaunchJobPlist?
+        var starters: [HelperToolStarter] = []
+    }
+
+    /// A job in `/Library` that starts a helper tool, with its file's name.
+    nonisolated struct HelperToolStarter: Equatable, Sendable {
+        let name: String
+        let category: UninstallCategory
+        let job: LaunchJobPlist
+    }
+
+    /// The evidence for the entry at `url`, read from disk now, or nil for an
+    /// entry that is neither a launch plist nor a helper tool. `starterRoots`
+    /// are `/Library`'s launchd folders; tests hand in others.
+    nonisolated static func launchEvidence(
+        at url: URL,
+        category: UninstallCategory,
+        starterRoots: [URL] = LaunchJobPlist.systemRoots
+    ) -> LaunchEvidence? {
+        if isLaunchCategory(category) { return LaunchEvidence(job: LaunchJobPlist.read(at: url)) }
+        guard category == .helperTools else { return nil }
+        return LaunchEvidence(starters: helperToolStarters(url, roots: starterRoots))
+    }
+
+    /// The jobs in `roots` that start the helper tool at `tool`.
+    private nonisolated static func helperToolStarters(_ tool: URL, roots: [URL]) -> [HelperToolStarter] {
+        roots.flatMap { root -> [HelperToolStarter] in
+            let category: UninstallCategory = root.lastPathComponent == "LaunchDaemons" ? .launchDaemons : .launchAgents
+            return LaunchJobPlist.plists(startingProgramAt: tool, in: [root]).map {
+                HelperToolStarter(name: $0.url.lastPathComponent, category: category, job: $0.job)
+            }
         }
     }
 
@@ -559,11 +699,41 @@ enum AppUninstallScanPolicy {
                 recoverySteps: String(localized: "Removed items go to the Trash, so you can put them back until you empty it. If you reinstall the app, let it recreate its data."),
                 reinstallCommand: nil
             )
+        // A startup item whose program is inside the app (#462). It can't run
+        // once the app is gone, so it goes with the app.
+        case .launchJob:
+            return SafetyInfo(
+                level: .safe,
+                headline: String(localized: "\(appName) \(category.displayName)"),
+                explanation: String(localized: "A startup item that runs part of \(appName) in the background. It stops working once the app is gone."),
+                recoverySteps: String(localized: "Reinstalling \(appName) puts it back."),
+                reinstallCommand: nil
+            )
+        // A startup item that only names the app as its owner, and a helper
+        // tool that runs as root (#462). Another app of the same developer
+        // can use either, so they are Check First and start unticked.
+        case .launchJobListing:
+            return SafetyInfo(
+                level: .medium,
+                headline: String(localized: "\(appName) \(category.displayName)"),
+                explanation: String(localized: "A startup item that macOS lists under \(appName) in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing."),
+                recoverySteps: String(localized: "Removed items go to the Trash, so you can put them back until you empty it. Reinstalling \(appName) also puts it back."),
+                reinstallCommand: nil
+            )
+        case .helperTool:
+            return SafetyInfo(
+                level: .medium,
+                headline: String(localized: "\(appName) \(category.displayName)"),
+                explanation: String(localized: "A helper tool that runs as root for a startup item of \(appName). Another app from the same developer may use it too. Check before removing."),
+                recoverySteps: String(localized: "Removed items go to the Trash, so you can put them back until you empty it. Reinstalling \(appName) also puts it back."),
+                reinstallCommand: nil
+            )
         // The ledger and the Library cross-evidence only attribute leftovers of
         // removed apps, whose rows get their text from
         // `OrphanLeftoverScanPolicy.safetyInfo`; listed here so a name-strength
-        // match is never read as safe.
-        case .appName, .ownerLedger, .libraryCrossEvidence:
+        // match is never read as safe. So does a startup item whose program is
+        // gone, or whose apps are (#462).
+        case .appName, .ownerLedger, .libraryCrossEvidence, .missingProgram, .ownerAppsGone:
             return SafetyInfo(
                 level: .medium,
                 headline: String(localized: "\(appName) \(category.displayName)"),
