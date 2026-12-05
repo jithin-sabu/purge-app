@@ -1820,3 +1820,5 @@
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "Purge 无法访问磁盘上的文件夹。请检查磁盘是否仍已连接。";
 "This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac." = "此文件夹位于网络磁盘或虚拟磁盘上，Purge 无法确定拷贝已存好。请选择连接到这台 Mac 的磁盘上的文件夹。";
 "This file changed, so it was left in place" = "此文件已更改，因此保留在原处";
+"Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "Purge 无法确定这些文件位于哪个磁盘，因此无法确定移动它们能否释放空间。";
+"Copy: %@" = "拷贝：%@";

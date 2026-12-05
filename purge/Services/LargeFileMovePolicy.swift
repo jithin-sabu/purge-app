@@ -48,7 +48,9 @@ nonisolated enum LargeFileMovePolicy {
             // The nearest folder that exists, so a file whose folder is gone
             // still counts as on its disk, never as on no disk.
             let folder = nearestExistingFolder(above: source)
-            if let sourceVolume = volumeID(folder), sourceVolume == destinationVolume { return sameDiskKey }
+            // A disk that can't be named can't be shown to be another one.
+            guard let sourceVolume = volumeID(folder) else { return unknownSourceDiskKey }
+            if sourceVolume == destinationVolume { return sameDiskKey }
             if let destinationContainer, let sourceContainer = containerID(folder),
                sourceContainer == destinationContainer {
                 return sameDiskKey
@@ -149,5 +151,6 @@ nonisolated enum LargeFileMovePolicy {
     static let trashDestinationKey = "This folder is in the Trash. Pick another one."
     static let readOnlyDestinationKey = "Purge can't write to this folder. Pick another one."
     static let notLocalDiskKey = "This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac."
+    static let unknownSourceDiskKey = "Purge can't tell which disk these files are on, so it can't be sure moving them frees space."
     static let sameDiskKey = "This folder is on the same disk as the files, so moving them frees no space. Pick a folder on another drive."
 }

@@ -184,6 +184,16 @@ struct CleanupHistoryDetailView: View {
                         .foregroundStyle(AppColors.textTertiary)
                         .lineLimit(1)
                 }
+
+                // A copy that took another name, so the user can find it (#434).
+                if let copyPath = item.copyPath,
+                   URL(fileURLWithPath: copyPath).lastPathComponent != fileURL.lastPathComponent {
+                    Text(String(localized: "Copy: \(URL(fileURLWithPath: copyPath).lastPathComponent)"))
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
 
             Spacer(minLength: AppStyle.Spacing.small)

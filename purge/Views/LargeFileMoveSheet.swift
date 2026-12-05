@@ -77,28 +77,37 @@ nonisolated struct LargeFileMoveDestinationFacts: Equatable, Sendable {
     let driveName: String?
     let availableBytes: Int64?
     let refusalKey: String?
+    /// What the copies take on the drive: every byte of each file, read now.
+    /// A clone uses less on this Mac than its copy will there. Nil when no
+    /// file could be read.
+    let copyBytes: Int64?
 
     init(destination: URL, sources: [URL]) {
         folderLabel = displayDirectoryPath(for: destination)
         driveName = LargeFileMovePolicy.volumeName(of: destination)
         availableBytes = LargeFileMovePolicy.availableBytes(at: destination)
         refusalKey = LargeFileMovePolicy.destinationRefusalKey(for: destination, sources: sources)
+        let sizes = sources.compactMap { LargeFileMover.fileSize(at: $0) }
+        copyBytes = sizes.isEmpty ? nil : sizes.reduce(0, +)
     }
 
-    init(folderLabel: String, driveName: String?, availableBytes: Int64?, refusalKey: String?) {
+    init(folderLabel: String, driveName: String?, availableBytes: Int64?, refusalKey: String?, copyBytes: Int64? = nil) {
         self.folderLabel = folderLabel
         self.driveName = driveName
         self.availableBytes = availableBytes
         self.refusalKey = refusalKey
+        self.copyBytes = copyBytes
     }
 
     /// Why the Move button is off, or nil when the files fit and can go.
+    /// `totalBytes` is the scan's figure, used when the files can't be read.
     func blockingNote(totalBytes: Int64) -> String? {
         if let refusalKey {
             return Bundle.main.localizedString(forKey: refusalKey, value: refusalKey, table: nil)
         }
-        if let availableBytes, availableBytes < totalBytes {
-            return String(localized: "There isn't enough space on the drive. The files need \(formatBytes(totalBytes)) and the drive has \(formatBytes(availableBytes)) free.")
+        let needed = max(copyBytes ?? 0, totalBytes)
+        if let availableBytes, availableBytes < needed {
+            return String(localized: "There isn't enough space on the drive. The files need \(formatBytes(needed)) and the drive has \(formatBytes(availableBytes)) free.")
         }
         return nil
     }

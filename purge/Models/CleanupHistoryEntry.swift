@@ -14,11 +14,15 @@ struct CleanupHistoryDeletedItemDTO: Codable, Hashable, Identifiable {
     /// `false` for an item deleted permanently instead of moved to the Trash, as
     /// simulators and runtimes are through `simctl`. Absent before #170.
     let movedToTrash: Bool?
+    /// Where Move to… put the file's copy (#434). Its name differs from the
+    /// original's when the folder already had one. Nil for every other item.
+    let copyPath: String?
 
-    init(path: String, sizeBytes: Int64, movedToTrash: Bool? = nil) {
+    init(path: String, sizeBytes: Int64, movedToTrash: Bool? = nil, copyPath: String? = nil) {
         self.path = path
         self.sizeBytes = sizeBytes
         self.movedToTrash = movedToTrash
+        self.copyPath = copyPath
     }
 
     /// Entries written before #170 don't say, so a path the engine only ever deletes

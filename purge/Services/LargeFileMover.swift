@@ -168,7 +168,7 @@ nonisolated final class LargeFileMover: Sendable {
         case skipped(LargeFileMoveSkip)
     }
 
-    private func moveOne(_ source: URL, size: Int64, to folder: URL, counter: ProgressCounter) async -> Outcome {
+    private func moveOne(_ source: URL, size estimate: Int64, to folder: URL, counter: ProgressCounter) async -> Outcome {
         func skip(_ key: String, copy: URL? = nil) -> Outcome {
             .skipped(LargeFileMoveSkip(path: source.path, reasonKey: key, copyPath: copy?.path))
         }
@@ -181,8 +181,11 @@ nonisolated final class LargeFileMover: Sendable {
         guard LargeFileMovePolicy.isMovableFile(source) else { return skip(Self.notMovableKey) }
         guard isEligible(source) else { return skip(Self.notEligibleKey) }
         if let openKey = openFileRefusal(source) { return skip(openKey) }
-        if let free = availableBytes(folder), free < size { return skip(Self.noSpaceKey) }
         guard let before = MoveSourceIdentity(source) else { return skip(Self.missingKey) }
+        // The size now, not the scan's: the file may have changed since,
+        // and the copy takes every byte of it, clones included.
+        let size = before.size
+        if let free = availableBytes(folder), free < size { return skip(Self.noSpaceKey) }
 
         let partial = folder.appendingPathComponent(".purge-move-\(UUID().uuidString).partial", isDirectory: false)
         switch copy(source, to: partial, counter: counter) {
@@ -193,6 +196,9 @@ nonisolated final class LargeFileMover: Sendable {
         case .failed(let key):
             return skip(key)
         }
+        // The copy is Purge's own hidden file, but it is checked as the
+        // original is: changed anywhere after the read-back, it is not proof.
+        let copied = MoveSourceIdentity(partial)
 
         switch compare(source, partial, counter: counter) {
         case .same:
@@ -208,6 +214,10 @@ nonisolated final class LargeFileMover: Sendable {
             return skip(Self.copyFailedKey)
         }
 
+        guard copied != nil, MoveSourceIdentity(partial) == copied else {
+            Self.removePartial(partial)
+            return skip(Self.mismatchKey)
+        }
         // The original must be the same file it was when the copy started.
         guard MoveSourceIdentity(source) == before else {
             Self.removePartial(partial)
@@ -219,7 +229,8 @@ nonisolated final class LargeFileMover: Sendable {
             return skip(openKey)
         }
 
-        guard let copy = giveRealName(partial, name: source.lastPathComponent, in: folder) else {
+        guard MoveSourceIdentity(partial) == copied,
+              let copy = giveRealName(partial, name: source.lastPathComponent, in: folder) else {
             Self.removePartial(partial)
             return skip(Self.copyFailedKey)
         }
@@ -367,11 +378,31 @@ nonisolated final class LargeFileMover: Sendable {
     /// Renames the checked copy to the original's name, or the next free one.
     /// `RENAME_EXCL` makes the rename fail rather than replace a file that
     /// appeared since the name was picked.
+    ///
+    /// exFAT and FAT don't support `RENAME_EXCL`. There the name is first
+    /// taken with an empty file made with `O_EXCL`, which fails if anything
+    /// has the name, and the copy is renamed over that file, Purge's own.
     private func giveRealName(_ partial: URL, name: String, in folder: URL) -> URL? {
         for _ in 0..<20 {
             let target = LargeFileMovePolicy.freeName(for: name, in: folder)
             if renamex_np(partial.path, target.path, UInt32(RENAME_EXCL)) == 0 { return target }
-            if errno != EEXIST { return nil }
+            switch errno {
+            case EEXIST:
+                continue
+            case ENOTSUP, EINVAL:
+                let placeholder = open(target.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+                if placeholder < 0 {
+                    if errno == EEXIST { continue }
+                    return nil
+                }
+                close(placeholder)
+                if rename(partial.path, target.path) == 0 { return target }
+                // Still the empty file made above, so it is Purge's to remove.
+                if Self.fileSize(at: target) == 0 { unlink(target.path) }
+                return nil
+            default:
+                return nil
+            }
         }
         return nil
     }

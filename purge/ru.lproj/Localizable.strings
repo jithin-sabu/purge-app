@@ -1779,3 +1779,5 @@
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "Purge не может открыть папку на диске. Проверьте, подключён ли диск.";
 "This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac." = "Эта папка на сетевом или виртуальном диске, поэтому Purge не может убедиться, что копия сохранена. Выберите папку на диске, подключённом к этому Mac.";
 "This file changed, so it was left in place" = "Этот файл изменился, поэтому он оставлен на месте";
+"Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "Purge не может определить, на каком диске эти файлы, поэтому не уверен, что перемещение освободит место.";
+"Copy: %@" = "Копия: %@";

@@ -92,6 +92,8 @@ struct LargeFileMovePolicyTests {
 
         // The same disk: copying there frees nothing.
         #expect(refusal(destination, volume: { _ in "mac" }) == LargeFileMovePolicy.sameDiskKey)
+        // A source disk that can't be named can't be shown to be another one.
+        #expect(refusal(destination, volume: { onDrive($0) ? "drive" : nil }) == LargeFileMovePolicy.unknownSourceDiskKey)
 
         // Another APFS volume in the same container shares its free space.
         #expect(refusal(destination, container: { _ in "disk3" }) == LargeFileMovePolicy.sameDiskKey)
@@ -497,6 +499,40 @@ struct LargeFileMoverTests {
         #expect(trash.trashedPaths.isEmpty)
     }
 
+    /// The copy is changed in a part the check already read: the rest still
+    /// matches, but its identity shows the change.
+    @Test func aCopyChangedBehindTheCheckIsRemovedAndTheOriginalStays() async throws {
+        let f = try fixture()
+        defer { try? fm.removeItem(at: f.root) }
+        let file = f.source.appendingPathComponent("a.bin")
+        try bytes(8192).write(to: file)
+        let trash = RecordingTrash()
+        let changed = Locked(false)
+        let destination = f.destination
+
+        let report = await mover(trash: trash, chunk: 1024).move([file], to: f.destination) { progress in
+            let first = changed.withValue { done -> Bool in
+                guard !done, progress.phase == .checking else { return false }
+                done = true
+                return true
+            }
+            guard first,
+                  let name = try? FileManager.default.contentsOfDirectory(atPath: destination.path)
+                      .first(where: { $0.hasPrefix(".purge-move-") }),
+                  let handle = FileHandle(forWritingAtPath: destination.appendingPathComponent(name).path)
+            else { return }
+            handle.seek(toFileOffset: 10)
+            handle.write(Data([0xFF]))
+            try? handle.close()
+        }
+
+        #expect(changed.value)
+        #expect(report.moved.isEmpty)
+        #expect(report.skipped.map(\.reasonKey) == [LargeFileMover.mismatchKey])
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: f.destination.path).isEmpty)
+    }
+
     @Test func aLinkIsNotMoved() async throws {
         let f = try fixture()
         defer { try? fm.removeItem(at: f.root) }
@@ -570,6 +606,7 @@ struct LargeFileMoverTests {
         #expect(entry.kind == .movedToAnotherDrive)
         #expect(entry.destination == destination.path)
         #expect(entry.deletedItems.map(\.path) == ["/Users/me/Movies/a.mov"])
+        #expect(entry.deletedItems.map(\.copyPath) == ["/Volumes/Backup/Archive/a.mov"])
         #expect(entry.trashedItems.map(\.path) == ["/Users/me/Movies/a.mov"])
         #expect(entry.bytesMovedToTrash == 900)
         // Only the file with a copy on the drive is recorded: the others are
@@ -653,6 +690,22 @@ struct LargeFileMoveStoreTests {
 
         store.dismissLargeFileMove()
         #expect(store.pendingLargeFileMove == nil)
+    }
+
+    /// The result sheet holds back no scheduled clean; review and moving do.
+    @Test func onlyAnOpenReviewOrARunningMoveHoldsScheduledCleans() {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        let row = LargeFile(path: URL(fileURLWithPath: "/tmp/purge-434-\(UUID().uuidString)/a.mov"), sizeBytes: 1, lastUsed: Date(), category: .video)
+        let request = LargeFileMoveRequest(files: [row], destination: URL(fileURLWithPath: "/tmp", isDirectory: true))
+        store.pendingLargeFileMove = request
+        #expect(store.isReviewingOrCleaning)
+        request.session.phase = .moving(nil)
+        #expect(store.isReviewingOrCleaning)
+        request.session.phase = .done(LargeFileMoveReport(date: Date(), destination: request.destination, moved: [], skipped: []))
+        #expect(!store.isReviewingOrCleaning)
+        #expect(store.isAnotherSheetOpen)
     }
 
     @Test func aRunningMoveCannotBeDismissed() async throws {

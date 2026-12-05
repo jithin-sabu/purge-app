@@ -130,6 +130,13 @@ final class LargeFileMoveSession: ObservableObject {
         if case .moving = phase { return true }
         return false
     }
+
+    /// The result is showing. Like a clean's summary, it doesn't hold back a
+    /// scheduled clean, though no other sheet opens over it.
+    var isDone: Bool {
+        if case .done = phase { return true }
+        return false
+    }
 }
 
 /// Scan-tab selection (app caches, dev tools, simulators, project artifacts) kept in
@@ -1145,7 +1152,7 @@ final class PurgeStore: ObservableObject {
             || showLargeFileDeletionSheet
             || pendingDuplicateCleanup != nil
             || pendingRemoveDownload != nil
-            || pendingLargeFileMove != nil
+            || pendingLargeFileMove?.session.isDone == false
             || showHighRiskDeletionSecondConfirm
             || isDeleting
             || isManualCleaningInProgress

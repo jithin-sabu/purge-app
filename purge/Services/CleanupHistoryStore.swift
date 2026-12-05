@@ -135,7 +135,7 @@ final class CleanupHistoryStore: ObservableObject {
             trigger: .manual,
             bytesMovedToTrash: report.bytesMovedToTrash,
             deletedItems: report.moved.map {
-                CleanupHistoryDeletedItemDTO(path: $0.sourcePath, sizeBytes: $0.sizeBytes, movedToTrash: true)
+                CleanupHistoryDeletedItemDTO(path: $0.sourcePath, sizeBytes: $0.sizeBytes, movedToTrash: true, copyPath: $0.copyPath)
             },
             skippedItems: report.skipped.filter { $0.copyPath != nil }.map {
                 CleanupHistorySkippedItemDTO(path: $0.path, reason: $0.reasonKey, isUserVisible: true)

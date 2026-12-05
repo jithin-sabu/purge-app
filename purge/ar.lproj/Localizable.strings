@@ -1754,3 +1754,5 @@
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "لا يستطيع Purge الوصول إلى المجلد على القرص. تأكد من أن القرص لا يزال موصولًا.";
 "This folder is on a network or virtual drive, so Purge can't be sure the copy is stored. Pick a folder on a drive connected to this Mac." = "هذا المجلد على قرص شبكة أو قرص افتراضي، لذا لا يستطيع Purge التأكد من حفظ النسخة. اختر مجلدًا على قرص موصول بهذا الـMac.";
 "This file changed, so it was left in place" = "تغيّر هذا الملف، لذا تُرك في مكانه";
+"Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "لا يستطيع Purge معرفة القرص الذي عليه هذه الملفات، لذا لا يمكنه التأكد من أن نقلها سيحرّر مساحة.";
+"Copy: %@" = "النسخة: %@";
