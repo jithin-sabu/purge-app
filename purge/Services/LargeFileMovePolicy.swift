@@ -36,12 +36,22 @@ nonisolated enum LargeFileMovePolicy {
         // being moved would be moved with it.
         guard let destinationVolume = volumeID(real) else { return missingDestinationKey }
         for source in sources {
-            let folder = source.deletingLastPathComponent().resolvingSymlinksInPath()
-            if let sourceVolume = volumeID(folder), sourceVolume == destinationVolume {
-                return sameDiskKey
-            }
+            // The nearest folder that exists, so a file whose folder is gone
+            // still counts as on its disk, never as on no disk.
+            let folder = nearestExistingFolder(above: source)
+            guard let sourceVolume = volumeID(folder) else { continue }
+            if sourceVolume == destinationVolume { return sameDiskKey }
         }
         return nil
+    }
+
+    /// `url`'s folder, or the first folder above it that exists, links resolved.
+    static func nearestExistingFolder(above url: URL) -> URL {
+        var folder = url.deletingLastPathComponent().standardizedFileURL
+        while folder.path != "/", !FileManager.default.fileExists(atPath: folder.path) {
+            folder = folder.deletingLastPathComponent()
+        }
+        return folder.resolvingSymlinksInPath()
     }
 
     /// Whether `file` is something Move to… takes: one regular file with one

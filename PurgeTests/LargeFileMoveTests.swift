@@ -86,6 +86,10 @@ struct LargeFileMovePolicyTests {
 
         // The live rule on a temporary folder: it shares the files' disk.
         #expect(LargeFileMovePolicy.destinationRefusalKey(for: destination, sources: [file]) == LargeFileMovePolicy.sameDiskKey)
+        // A file whose folder is gone is still judged by the disk it was on,
+        // through the nearest folder that exists.
+        let orphan = sources.appendingPathComponent("gone/deeper/a.bin")
+        #expect(LargeFileMovePolicy.destinationRefusalKey(for: destination, sources: [orphan]) == LargeFileMovePolicy.sameDiskKey)
 
         #expect(LargeFileMovePolicy.destinationRefusalKey(
             for: destination, sources: [file], volumeID: otherDrive, isReadOnly: { _ in true }
