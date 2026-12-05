@@ -5,12 +5,39 @@ import Foundation
 /// worktree may go. Git alone decides that, and a branch keeps its commits
 /// whatever GitHub says.
 ///
+/// Off until the user turns on Show pull requests from GitHub in Settings:
+/// asking sends GitHub the names of the user's repositories, and Purge
+/// otherwise sends nothing anywhere but its update check. Off, the card only
+/// tells merged from not merged, which git knows alone.
+///
 /// Read with the GitHub CLI the user installed and signed in to, by its
 /// absolute path, with argv and no shell. `--repo` names the repository, so
 /// `gh` never runs git in it or reads its config. Purge stores no token. When
 /// `gh` is missing, signed out, offline or slow, nothing is known and the
 /// card says so.
 nonisolated enum GitHubPullRequests {
+    /// Settings' switch. Missing means off.
+    static let userDefaultsKey = "devTools.showPullRequestsFromGitHub"
+    /// Set when the card's hint about the switch is closed.
+    static let hintDismissedKey = "devTools.pullRequestHintDismissed"
+
+    static func isEnabled(userDefaults: UserDefaults = .standard) -> Bool {
+        userDefaults.bool(forKey: userDefaultsKey)
+    }
+
+    /// Whether `gh` is installed, read once per launch, so a view can ask
+    /// on every render without touching the disk.
+    static let isInstalled = installedGH() != nil
+
+    /// The lookup a scan uses: GitHub only while the switch is on.
+    /// Not a ternary of two closures: the compiler crashes on one.
+    static func lookup(enabled: Bool) -> FinishedWorktreeScanPolicy.PullRequestLookup {
+        if enabled {
+            return { repository, deadline in pullRequests(forRepository: repository, deadline: deadline) }
+        }
+        return { _, _ in nil }
+    }
+
     struct PullRequest: Equatable, Sendable {
         let number: Int
         let state: State

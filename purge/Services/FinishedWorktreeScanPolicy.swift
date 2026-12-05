@@ -104,16 +104,21 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// What the card's icon and select controls go by (#530).
     enum PullRequestState: CaseIterable, Equatable, Sendable {
         case merged
+        /// Git hasn't found its work in the default branch, and GitHub wasn't
+        /// asked or couldn't say: Settings' switch is off, or `gh` failed.
+        case notMerged
         case closed
         case noPullRequest
         case open
     }
 
-    /// An open pull request wins: the task is still going, even when its
-    /// branch has nothing the default branch lacks. Then git's merge, then
-    /// GitHub's state. A branch git hasn't found merged and GitHub has is
-    /// merged too: its commits stay on the branch either way.
+    /// Without GitHub, only git's answer: merged or not. With it, an open
+    /// pull request wins: the task is still going, even when its branch has
+    /// nothing the default branch lacks. Then git's merge, then GitHub's
+    /// state. A branch git hasn't found merged and GitHub has is merged too:
+    /// its commits stay on the branch either way.
     static func state(of facts: Facts) -> PullRequestState {
+        guard facts.pullRequestsKnown else { return facts.finish != nil ? .merged : .notMerged }
         if facts.pullRequest?.state == .open { return .open }
         if facts.finish != nil { return .merged }
         switch facts.pullRequest?.state {
@@ -128,14 +133,18 @@ nonisolated enum FinishedWorktreeScanPolicy {
 
     /// Rows for the finished worktrees, each with the build folders built
     /// from it, and the build folders that belong to no finished worktree,
-    /// which stay rows of their own.
+    /// which stay rows of their own. GitHub is asked only while Settings'
+    /// switch is on (#530).
     static func definitions(
         home: URL,
         access: ScanAccess,
         buildFolders: [URL],
+        askGitHub: Bool = GitHubPullRequests.isEnabled(),
         isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> (worktrees: [(label: String, paths: [URL])], otherBuildFolders: [URL]) {
-        let listed = worktrees(home: home, access: access, isCancelled: isCancelled)
+        let listed = worktrees(
+            home: home, access: access, pullRequests: GitHubPullRequests.lookup(enabled: askGitHub), isCancelled: isCancelled
+        )
         let found = listed.offered
         for item in found {
             record(item.facts, ofWorktree: item.worktree.path)
@@ -172,8 +181,6 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// Reads one repository's pull requests by branch, or nil.
     typealias PullRequestLookup = @Sendable (_ repository: String, _ deadline: Date) -> [String: GitHubPullRequests.PullRequest]?
 
-    static let livePullRequests: PullRequestLookup = { GitHubPullRequests.pullRequests(forRepository: $0, deadline: $1) }
-
     /// How many repositories ask GitHub at once.
     static let pullRequestWidth = 4
 
@@ -181,14 +188,15 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// go (#530: merged or not, since a branch keeps its commits), and the
     /// ones that stay, with why. Nothing is offered when the processes or the
     /// open files can't be read: an empty answer is not proof that nothing
-    /// is using one.
+    /// is using one. `pullRequests` asks nothing unless a caller passes a
+    /// lookup that does: GitHub is never asked by default.
     static func worktrees(
         home: URL,
         access: ScanAccess,
         lister: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion,
         budget: TimeInterval = inspectionBudget,
-        pullRequests: @escaping PullRequestLookup = livePullRequests,
+        pullRequests: @escaping PullRequestLookup = GitHubPullRequests.lookup(enabled: false),
         isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> (offered: [Found], kept: [Kept]) {
         guard DeveloperDirectory.exists else { return ([], []) }
@@ -652,10 +660,10 @@ nonisolated enum FinishedWorktreeScanPolicy {
         case .closed:
             let number = pullRequest?.number ?? 0
             return String(localized: "pull request #\(number) closed without merging")
+        case .notMerged:
+            return String(localized: "not in \(facts.defaultBranch), its branch stays")
         case .noPullRequest:
-            if facts.pullRequestsKnown { return String(localized: "no pull request") }
-            if facts.work == .notMerged { return String(localized: "not in \(facts.defaultBranch)") }
-            return String(localized: "pull request not checked")
+            return String(localized: "no pull request")
         }
     }
 

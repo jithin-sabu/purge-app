@@ -111,6 +111,10 @@ struct DevToolsView: View {
 
     @AppStorage(SafetyFilter.devToolsKey) private var filterRaw: String = SafetyFilter.safe.rawValue
     @AppStorage(SortOption.devToolsKey) private var sortRaw: String = SortOption.sizeDesc.rawValue
+    /// Settings' Show pull requests from GitHub, and whether its hint in the
+    /// git worktrees card was hidden (#530).
+    @AppStorage(GitHubPullRequests.userDefaultsKey) private var showsPullRequests = false
+    @AppStorage(GitHubPullRequests.hintDismissedKey) private var pullRequestHintDismissed = false
 
     /// Safe while the Overview has this tab open for a visit, the saved filter otherwise.
     private var currentSafetyFilter: SafetyFilter {
@@ -2161,6 +2165,9 @@ struct DevToolsView: View {
     private struct FinishedWorktreeListRow: Identifiable {
         enum Kind {
             case header
+            /// What Settings' Show pull requests from GitHub adds, while it is
+            /// off (#530).
+            case gitHubHint
             /// A pull request state's own header, with a checkbox for its
             /// worktrees (#530).
             case state(FinishedWorktreeScanPolicy.PullRequestState)
@@ -2214,6 +2221,9 @@ struct DevToolsView: View {
         var rows = [FinishedWorktreeListRow(kind: .header, id: "fw-header", showsStub: finishedWorktreesExpanded && !tools.isEmpty)]
         let footer = FinishedWorktreeListRow(kind: .footer, id: "fw-footer")
         guard finishedWorktreesExpanded, !tools.isEmpty else { return rows + [footer] }
+        if !showsPullRequests, !pullRequestHintDismissed, GitHubPullRequests.isInstalled {
+            rows.append(FinishedWorktreeListRow(kind: .gitHubHint, id: "fw-github-hint"))
+        }
         for (groupIndex, group) in Self.groupedByState(tools).enumerated() {
             rows.append(FinishedWorktreeListRow(
                 kind: .state(group.state), id: "fw-state-\(group.state)", isFirstChild: groupIndex == 0, showsStub: true
@@ -2286,6 +2296,11 @@ struct DevToolsView: View {
                 .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
                 .accessibilityElement(children: .contain)
             }
+        case .gitHubHint:
+            GitHubPullRequestHintRow(
+                onAsk: { store.selectedTab = .settings },
+                onDismiss: { withoutAnimation { pullRequestHintDismissed = true } }
+            )
         case .state(let state):
             // In a selection scope, like the header, so its checkbox follows
             // every tick and clear made anywhere else.

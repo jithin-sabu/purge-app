@@ -182,6 +182,14 @@ struct GitWorktreeStateTextTests {
         #expect(Policy.state(of: facts(.notMerged)) == .noPullRequest)
     }
 
+    /// With Settings' switch off, GitHub isn't asked, and git alone says
+    /// merged or not merged.
+    @Test func withoutGitHubOnlyGitsAnswerCounts() {
+        #expect(Policy.state(of: facts(.merged(.contained), known: false)) == .merged)
+        #expect(Policy.state(of: facts(.notMerged, known: false)) == .notMerged)
+        #expect(Policy.state(of: facts(nil, known: false)) == .notMerged)
+    }
+
     @Test func theRowSaysWhatHappened() {
         let squash = GitWorktreeInspector.Finish.mergedIn(commit: String(repeating: "a", count: 40))
         #expect(Policy.outcome(of: facts(.merged(squash), .init(number: 12, state: .merged)), short: true) == "#12 merged in aaaaaaa")
@@ -192,7 +200,7 @@ struct GitWorktreeStateTextTests {
             == "pull request #12 merged on GitHub, not yet in main here")
         #expect(Policy.outcome(of: facts(.notMerged), short: true) == "no pull request")
         // When GitHub wasn't read, it says what git knows, not that there is none.
-        #expect(Policy.outcome(of: facts(.notMerged, known: false), short: true) == "not in main")
+        #expect(Policy.outcome(of: facts(.notMerged, known: false), short: true) == "not in main, its branch stays")
         #expect(Policy.detail(of: facts(.merged(.contained))) == "Branch feature · already in main")
     }
 }
@@ -232,6 +240,34 @@ struct GitHubPullRequestsTests {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
         #expect(GitHubPullRequests.pullRequests(forRepository: fixture.repo.path, gh: "/usr/bin/true") == nil)
+    }
+
+    /// Asking GitHub sends it repository names, so it is off until the user
+    /// turns it on, and off means nothing is asked at all.
+    @Test func gitHubIsAskedOnlyAfterTheSwitchIsTurnedOn() {
+        let throwaway = ThrowawayDefaults()
+        #expect(!GitHubPullRequests.isEnabled(userDefaults: throwaway.defaults))
+        throwaway.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey)
+        #expect(GitHubPullRequests.isEnabled(userDefaults: throwaway.defaults))
+        #expect(GitHubPullRequests.lookup(enabled: false)("/nonexistent", .distantFuture) == nil)
+    }
+
+    /// The scan's own default asks nothing either, so each row says only what
+    /// git knows.
+    @Test func theScanAsksNothingByDefault() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let fixture = try TemporaryGitRepository(root: home.appendingPathComponent("Developer", isDirectory: true))
+        try fixture.git("remote", "add", "origin", "https://github.com/example/repo.git")
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "work\n", in: worktree)
+
+        let listed = FinishedWorktreeScanPolicy.worktrees(home: home, access: .full, lister: { "" })
+
+        let facts = try #require(listed.offered.first?.facts)
+        #expect(!facts.pullRequestsKnown)
+        #expect(FinishedWorktreeScanPolicy.state(of: facts) == .notMerged)
     }
 
     @Test func ghRunsWithoutTheAppsGitOrGitHubVariables() {

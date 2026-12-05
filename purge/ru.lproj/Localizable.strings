@@ -1723,8 +1723,6 @@
 "pull request #%lld merged on GitHub, not yet in %@ here" = "pull request #%1$lld влит на GitHub, но здесь его ещё нет в %2$@";
 "pull request #%lld closed without merging" = "pull request #%lld закрыт без вливания";
 "no pull request" = "без pull request";
-"not in %@" = "не в %@";
-"pull request not checked" = "pull request не проверен";
 "Locked with git worktree lock" = "Заблокировано через git worktree lock";
 "A git operation is under way in it" = "В нём идёт операция git";
 "Checks out %@" = "На ветке %@";
@@ -1736,3 +1734,12 @@
 "In use" = "Используется";
 "Holds another repository" = "Содержит другой репозиторий";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Его ветка остаётся. Его запись в папке .git репозитория тоже уходит. Верните обе, чтобы восстановить его.";
+
+/* Show pull requests from GitHub, off by default (#530) */
+"Show pull requests from GitHub" = "Показывать pull request из GitHub";
+"Marks each git worktree merged, closed or still open. Purge asks GitHub with your GitHub CLI (gh), which sends GitHub the names of your repositories." = "Отмечает каждое рабочее дерево Git как влитое, закрытое или ещё открытое. Purge спрашивает GitHub через ваш GitHub CLI (gh), который отправляет GitHub названия ваших репозиториев.";
+"See which pull requests were closed or are still open" = "Посмотреть, какие pull request закрыты или ещё открыты";
+"Ask GitHub…" = "Спросить GitHub…";
+"Hide" = "Скрыть";
+"Not merged" = "Не влиты";
+"not in %@, its branch stays" = "не в %@, его ветка остаётся";

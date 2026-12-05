@@ -14,6 +14,8 @@ struct SettingsView: View {
     @ObservedObject private var language = AppLanguagePreference.shared
     @AppStorage(DevToolsStalenessOption.userDefaultsKey)
     private var devToolsStalenessThresholdRaw = DevToolsStalenessOption.defaultOption.rawValue
+    @AppStorage(GitHubPullRequests.userDefaultsKey)
+    private var showsPullRequestsFromGitHub = false
     @AppStorage(AppearanceMode.userDefaultsKey)
     private var appearanceModeRaw = AppearanceMode.system.rawValue
     @AppStorage(DeveloperMode.userDefaultsKey)
@@ -107,6 +109,10 @@ struct SettingsView: View {
         }
         .onChange(of: devToolsStalenessThresholdRaw) { _ in
             // Through the queue, so it waits its turn behind a running scan.
+            store.requestScan(.cachesAndDevTools)
+        }
+        .onChange(of: showsPullRequestsFromGitHub) { _ in
+            // The git worktrees card regroups by what GitHub says, or stops.
             store.requestScan(.cachesAndDevTools)
         }
         .alert(
@@ -306,6 +312,20 @@ struct SettingsView: View {
                 options: DevToolsStalenessOption.allCases,
                 optionLabel: \.label
             )
+
+            // Off by default: turning it on sends GitHub the names of the
+            // user's repositories (#530). Shown only where `gh` is installed.
+            if GitHubPullRequests.isInstalled {
+                settingsSectionDivider
+
+                settingsToggleRow(
+                    title: String(localized: "Show pull requests from GitHub"),
+                    caption: String(
+                        localized: "Marks each git worktree merged, closed or still open. Purge asks GitHub with your GitHub CLI (gh), which sends GitHub the names of your repositories."
+                    ),
+                    isOn: $showsPullRequestsFromGitHub
+                )
+            }
 
             settingsSectionDivider
 

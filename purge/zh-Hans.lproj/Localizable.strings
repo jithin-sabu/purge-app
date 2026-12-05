@@ -1764,8 +1764,6 @@
 "pull request #%lld merged on GitHub, not yet in %@ here" = "拉取请求 #%1$lld 已在 GitHub 上合并，但本机的 %2$@ 中还没有";
 "pull request #%lld closed without merging" = "拉取请求 #%lld 未合并即关闭";
 "no pull request" = "无拉取请求";
-"not in %@" = "不在 %@ 中";
-"pull request not checked" = "未检查拉取请求";
 "Locked with git worktree lock" = "已用 git worktree lock 锁定";
 "A git operation is under way in it" = "其中有正在进行的 git 操作";
 "Checks out %@" = "检出了 %@";
@@ -1777,3 +1775,12 @@
 "In use" = "正在使用";
 "Holds another repository" = "包含另一个仓库";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "它的分支会保留。它在仓库 .git 文件夹中的条目也会一并移走。把两者都放回即可恢复。";
+
+/* Show pull requests from GitHub, off by default (#530) */
+"Show pull requests from GitHub" = "显示 GitHub 上的拉取请求";
+"Marks each git worktree merged, closed or still open. Purge asks GitHub with your GitHub CLI (gh), which sends GitHub the names of your repositories." = "标出每个 Git 工作树是已合并、已关闭还是仍在进行。Purge 通过你的 GitHub CLI（gh）询问 GitHub，这会把你的仓库名称发送给 GitHub。";
+"See which pull requests were closed or are still open" = "查看哪些拉取请求已关闭或仍在进行";
+"Ask GitHub…" = "询问 GitHub…";
+"Hide" = "隐藏";
+"Not merged" = "未合并";
+"not in %@, its branch stays" = "不在 %@ 中，它的分支会保留";

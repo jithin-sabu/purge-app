@@ -1764,8 +1764,6 @@
 "pull request #%lld merged on GitHub, not yet in %@ here" = "pull request #%1$lld GitHub'da birleştirildi, burada henüz %2$@ içinde değil";
 "pull request #%lld closed without merging" = "pull request #%lld birleştirilmeden kapatıldı";
 "no pull request" = "pull request yok";
-"not in %@" = "%@ içinde değil";
-"pull request not checked" = "pull request denetlenmedi";
 "Locked with git worktree lock" = "git worktree lock ile kilitli";
 "A git operation is under way in it" = "İçinde bir git işlemi sürüyor";
 "Checks out %@" = "%@ dalında";
@@ -1777,3 +1775,12 @@
 "In use" = "Kullanımda";
 "Holds another repository" = "Başka bir depo içeriyor";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Dalı kalır. Deponun .git klasöründeki kaydı da gider. Geri yüklemek için ikisini de geri koyun.";
+
+/* Show pull requests from GitHub, off by default (#530) */
+"Show pull requests from GitHub" = "GitHub'daki pull request'leri göster";
+"Marks each git worktree merged, closed or still open. Purge asks GitHub with your GitHub CLI (gh), which sends GitHub the names of your repositories." = "Her Git çalışma ağacını birleştirildi, kapatıldı ya da hâlâ açık olarak işaretler. Purge GitHub'a GitHub CLI (gh) ile sorar; bu, depolarınızın adlarını GitHub'a gönderir.";
+"See which pull requests were closed or are still open" = "Hangi pull request'lerin kapatıldığını ya da hâlâ açık olduğunu görün";
+"Ask GitHub…" = "GitHub'a sor…";
+"Hide" = "Gizle";
+"Not merged" = "Birleştirilmedi";
+"not in %@, its branch stays" = "%@ içinde değil, dalı kalır";

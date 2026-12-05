@@ -42,6 +42,7 @@ enum FinishedWorktreeTree {
         switch state {
         case .merged: String(localized: "Merged")
         case .closed: String(localized: "Closed")
+        case .notMerged: String(localized: "Not merged")
         case .noPullRequest: String(localized: "No pull request")
         case .open: String(localized: "Still open")
         }
@@ -64,7 +65,7 @@ struct PullRequestStateIcon: View {
         case .merged: "OcticonGitMerge"
         case .open: "OcticonGitPullRequest"
         case .closed: "OcticonGitPullRequestClosed"
-        case .noPullRequest: "OcticonGitBranch"
+        case .notMerged, .noPullRequest: "OcticonGitBranch"
         }
     }
 
@@ -73,7 +74,7 @@ struct PullRequestStateIcon: View {
         case .merged: AppColors.PullRequest.merged
         case .open: AppColors.PullRequest.open
         case .closed: AppColors.PullRequest.closed
-        case .noPullRequest: AppColors.textTertiary
+        case .notMerged, .noPullRequest: AppColors.textTertiary
         }
     }
 
@@ -239,6 +240,64 @@ struct FinishedWorktreeStateRow: View {
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Under the card's header while Settings' Show pull requests from GitHub is
+/// off (#530): says what turning it on adds, with a button to Settings and
+/// one to hide the hint. The line from the card's checkbox to the first
+/// state runs past it.
+struct GitHubPullRequestHintRow: View {
+    let onAsk: () -> Void
+    let onDismiss: () -> Void
+
+    /// Tall enough for a small button with room around it.
+    static let height: CGFloat = 44
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear
+                .frame(width: FinishedWorktreeTree.stateIndent)
+                .overlay {
+                    CardTrunk()
+                        .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                }
+                .accessibilityHidden(true)
+            HStack(spacing: AppStyle.Spacing.small) {
+                PullRequestStateIcon(state: .open)
+                Text("See which pull requests were closed or are still open")
+                    .font(AppStyle.Typography.callout)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: AppStyle.Spacing.xSmall)
+                Button(String(localized: "Ask GitHub…"), action: onAsk)
+                    .buttonStyle(.purge(.secondary, size: .small))
+                Button(action: onDismiss) {
+                    Label(String(localized: "Hide"), systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.purge(.quiet, size: .small, width: .square))
+                .help(String(localized: "Hide"))
+            }
+            .padding(.horizontal, AppStyle.Spacing.small)
+            .padding(.vertical, AppStyle.Spacing.xxSmall)
+            .background(AppColors.fillSecondary, in: RoundedRectangle(cornerRadius: AppStyle.Radius.md, style: .continuous))
+        }
+        .padding(.horizontal, XcodeBuildFolderTree.leading)
+        .frame(height: Self.height)
+    }
+}
+
+/// Straight down under the card's checkbox, through a row between the
+/// header and its first child.
+private struct CardTrunk: Shape {
+    func path(in rect: CGRect) -> Path {
+        let x = XcodeBuildFolderTree.checkboxSlot / 2
+        var path = Path()
+        path.move(to: CGPoint(x: x, y: rect.minY))
+        path.addLine(to: CGPoint(x: x, y: rect.maxY))
+        return path
     }
 }
 
