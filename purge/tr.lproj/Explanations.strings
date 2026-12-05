@@ -956,4 +956,4 @@
 
 /* finished-git-worktree */
 "Git Worktrees" = "Git Çalışma Ağaçları";
-"Nothing in it is uncommitted, and its branch keeps every commit. Ignored files, such as .env or local settings, go to the Trash with it." = "İçinde commit edilmemiş bir şey yok ve dalı tüm commit'leri tutar. .env veya yerel ayarlar gibi yok sayılan dosyalar da onunla birlikte Çöp Sepeti'ne gider.";
+"Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "Commit edilmemiş bir şey yok; commit'ler varsayılan dalda ya da kendi dalında kalır. .env gibi yok sayılan dosyalar da onunla Çöp Sepeti'ne gider.";

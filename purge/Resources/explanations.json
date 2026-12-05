@@ -2763,7 +2763,7 @@
     "key": "finished-git-worktree",
     "display_name": "Git Worktrees",
     "tag": "medium",
-    "explanation": "Nothing in it is uncommitted, and its branch keeps every commit. Ignored files, such as .env or local settings, go to the Trash with it.",
+    "explanation": "Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it.",
     "bundle_ids": [],
     "aliases": [],
     "kind": "code"

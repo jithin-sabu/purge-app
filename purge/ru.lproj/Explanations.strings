@@ -643,4 +643,4 @@
 
 /* finished-git-worktree */
 "Git Worktrees" = "Рабочие деревья Git";
-"Nothing in it is uncommitted, and its branch keeps every commit. Ignored files, such as .env or local settings, go to the Trash with it." = "В нём всё закоммичено, а его ветка сохраняет все коммиты. Игнорируемые файлы, например .env, уйдут в Корзину вместе с ним.";
+"Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "Всё закоммичено, а коммиты остаются в основной или в его ветке. Игнорируемые файлы, например .env, уйдут в Корзину с ним.";

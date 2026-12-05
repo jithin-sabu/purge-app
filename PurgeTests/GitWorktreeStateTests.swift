@@ -123,11 +123,11 @@ struct GitWorktreeListingTests {
         let merged = try fixture.addDetachedWorktree("merged")
 
         let listed = Policy.worktrees(home: home, access: .full, lister: { "" }, pullRequests: { _, _ in
-            [
+            .init(byBranch: [
                 "feature-open": .init(number: 3, state: .open),
                 "feature-closed": .init(number: 2, state: .closed),
                 "feature-dirty": .init(number: 4, state: .open),
-            ]
+            ])
         })
 
         let offered = Dictionary(uniqueKeysWithValues: listed.offered.map { ($0.worktree.lastPathComponent, $0.facts) })
@@ -159,6 +159,27 @@ struct GitWorktreeListingTests {
         #expect(unreadable.offered.isEmpty)
         #expect(unreadable.kept.map(\.reason) == [.unknown])
     }
+
+    /// A listing cut off at `gh`'s limit names the pull requests it found
+    /// but can't show that a branch has none.
+    @Test func aCutOffListingNeverSaysABranchHasNoPullRequest() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let fixture = try TemporaryGitRepository(root: home.appendingPathComponent("Developer", isDirectory: true))
+        let found = try fixture.addWorktree("found", branch: "feature-found")
+        try fixture.commit("found.txt", "work\n", in: found)
+        let missing = try fixture.addWorktree("missing", branch: "feature-missing")
+        try fixture.commit("missing.txt", "work\n", in: missing)
+
+        let listed = Policy.worktrees(home: home, access: .full, lister: { "" }, pullRequests: { _, _ in
+            .init(byBranch: ["feature-found": .init(number: 7, state: .closed)], isComplete: false)
+        })
+
+        let facts = Dictionary(uniqueKeysWithValues: listed.offered.map { ($0.worktree.lastPathComponent, $0.facts) })
+        #expect(facts[found.lastPathComponent].map(Policy.state(of:)) == .closed)
+        #expect(facts[missing.lastPathComponent].map(Policy.state(of:)) == .notMerged)
+    }
 }
 
 @Suite("A worktree's pull request state and its row text")
@@ -177,7 +198,8 @@ struct GitWorktreeStateTextTests {
         #expect(Policy.state(of: facts(.merged(.contained), .init(number: 1, state: .open))) == .open)
         #expect(Policy.state(of: facts(.merged(.contained), .init(number: 1, state: .closed))) == .merged)
         #expect(Policy.state(of: facts(.merged(.contained))) == .merged)
-        #expect(Policy.state(of: facts(.notMerged, .init(number: 1, state: .merged))) == .merged)
+        // Merged comes from git alone: GitHub's word isn't enough (#530).
+        #expect(Policy.state(of: facts(.notMerged, .init(number: 1, state: .merged))) == .notMerged)
         #expect(Policy.state(of: facts(.notMerged, .init(number: 1, state: .closed))) == .closed)
         #expect(Policy.state(of: facts(.notMerged)) == .noPullRequest)
     }
@@ -233,6 +255,25 @@ struct GitHubPullRequestsTests {
             "other": .init(number: 2, state: .merged),
         ])
         #expect(GitHubPullRequests.latestByBranch(inListing: Data("not json".utf8)) == nil)
+        #expect(GitHubPullRequests.listing(from: Data(listing.utf8))?.isComplete == true)
+        // As many entries as asked for, forks included: there may be more.
+        #expect(GitHubPullRequests.listing(from: Data(listing.utf8), limit: 5)?.isComplete == false)
+    }
+
+    /// Turning the switch off part way through a scan stops the lookups that
+    /// haven't started.
+    @Test func aLookupChecksTheSwitchAgainBeforeEachRepository() {
+        final class Reads: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            func read() -> Int { lock.withLock { count += 1; return count } }
+            var total: Int { lock.withLock { count } }
+        }
+        let reads = Reads()
+        let lookup = GitHubPullRequests.lookup(enabled: true, stillEnabled: { reads.read() < 0 })
+        #expect(lookup("/nonexistent", .distantFuture) == nil)
+        #expect(lookup("/nonexistent", .distantFuture) == nil)
+        #expect(reads.total == 2)
     }
 
     @Test func nothingIsReadWithoutGHOrAGitHubRemote() throws {

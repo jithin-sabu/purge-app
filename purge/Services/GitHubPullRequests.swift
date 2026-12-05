@@ -29,13 +29,34 @@ nonisolated enum GitHubPullRequests {
     /// on every render without touching the disk.
     static let isInstalled = installedGH() != nil
 
-    /// The lookup a scan uses: GitHub only while the switch is on.
+    /// The lookup a scan uses: GitHub only while the switch is on. The switch
+    /// is read again before each repository, so turning it off part way
+    /// through a scan stops the lookups that haven't started.
     /// Not a ternary of two closures: the compiler crashes on one.
-    static func lookup(enabled: Bool) -> FinishedWorktreeScanPolicy.PullRequestLookup {
+    static func lookup(
+        enabled: Bool,
+        stillEnabled: @escaping @Sendable () -> Bool = { isEnabled() }
+    ) -> FinishedWorktreeScanPolicy.PullRequestLookup {
         if enabled {
-            return { repository, deadline in pullRequests(forRepository: repository, deadline: deadline) }
+            return { repository, deadline in
+                guard stillEnabled() else { return nil }
+                return pullRequests(forRepository: repository, deadline: deadline)
+            }
         }
         return { _, _ in nil }
+    }
+
+    /// One repository's pull requests, by head branch.
+    struct Listing: Equatable, Sendable {
+        let byBranch: [String: PullRequest]
+        /// False when `gh` returned as many as `limit` asked for: older pull
+        /// requests may be missing, so a branch absent here may still have one.
+        let isComplete: Bool
+
+        init(byBranch: [String: PullRequest], isComplete: Bool = true) {
+            self.byBranch = byBranch
+            self.isComplete = isComplete
+        }
     }
 
     struct PullRequest: Equatable, Sendable {
@@ -55,8 +76,9 @@ nonisolated enum GitHubPullRequests {
     /// One `gh pr list` call per repository.
     static let timeout: TimeInterval = 15
 
-    /// The most pull requests read per repository, newest first. A branch
-    /// whose pull request is older than these reads as having none.
+    /// The most pull requests read per repository, newest first. When a
+    /// repository has more, a branch missing from the listing is unknown,
+    /// never read as having none.
     static let limit = 1000
 
     /// The installed `gh`: a regular file, not a link to anywhere unexpected,
@@ -75,7 +97,7 @@ nonisolated enum GitHubPullRequests {
         forRepository path: String,
         deadline: Date = .distantFuture,
         gh: String? = installedGH()
-    ) -> [String: PullRequest]? {
+    ) -> Listing? {
         guard let gh,
               let remote = GitWorktreeInspector.git(path, ["remote", "get-url", "origin"], deadline: deadline),
               remote.succeeded,
@@ -91,7 +113,7 @@ nonisolated enum GitHubPullRequests {
                   environment: environment()
               ),
               result.succeeded else { return nil }
-        return latestByBranch(inListing: result.stdout)
+        return listing(from: result.stdout)
     }
 
     /// The app's environment without git's or GitHub's own variables, so
@@ -139,6 +161,12 @@ nonisolated enum GitHubPullRequests {
     /// a fork is left out: its branch name is the fork's, not this
     /// repository's.
     static func latestByBranch(inListing data: Data) -> [String: PullRequest]? {
+        listing(from: data)?.byBranch
+    }
+
+    /// The listing of `gh pr list --json`, incomplete when it holds `limit`
+    /// entries, forks included, since `gh` stopped there.
+    static func listing(from data: Data, limit: Int = Self.limit) -> Listing? {
         guard let listed = try? JSONDecoder().decode([Listed].self, from: data) else { return nil }
         var latest: [String: PullRequest] = [:]
         for item in listed where !item.isCrossRepository {
@@ -146,6 +174,6 @@ nonisolated enum GitHubPullRequests {
             if let known = latest[item.headRefName], known.number > item.number { continue }
             latest[item.headRefName] = PullRequest(number: item.number, state: state)
         }
-        return latest
+        return Listing(byBranch: latest, isComplete: listed.count < limit)
     }
 }

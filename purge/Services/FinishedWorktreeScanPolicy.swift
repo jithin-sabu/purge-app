@@ -115,14 +115,16 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// Without GitHub, only git's answer: merged or not. With it, an open
     /// pull request wins: the task is still going, even when its branch has
     /// nothing the default branch lacks. Then git's merge, then GitHub's
-    /// state. A branch git hasn't found merged and GitHub has is merged too:
-    /// its commits stay on the branch either way.
+    /// state. Merged always comes from git (#530): a branch GitHub calls
+    /// merged and git hasn't found in the default branch, such as one whose
+    /// squash this Mac hasn't fetched, is not merged, and its row says
+    /// GitHub merged it.
     static func state(of facts: Facts) -> PullRequestState {
         guard facts.pullRequestsKnown else { return facts.finish != nil ? .merged : .notMerged }
         if facts.pullRequest?.state == .open { return .open }
         if facts.finish != nil { return .merged }
         switch facts.pullRequest?.state {
-        case .merged: return .merged
+        case .merged: return .notMerged
         case .closed: return .closed
         case .open: return .open
         case nil: return .noPullRequest
@@ -179,7 +181,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
     }
 
     /// Reads one repository's pull requests by branch, or nil.
-    typealias PullRequestLookup = @Sendable (_ repository: String, _ deadline: Date) -> [String: GitHubPullRequests.PullRequest]?
+    typealias PullRequestLookup = @Sendable (_ repository: String, _ deadline: Date) -> GitHubPullRequests.Listing?
 
     /// How many repositories ask GitHub at once.
     static let pullRequestWidth = 4
@@ -235,7 +237,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let lookups = ConcurrentMap.values(repositoryPaths, width: pullRequestWidth) { path in autoreleasepool {
             isCancelled() ? nil : pullRequests(path, deadline)
         } }
-        var pullRequestsByRepository: [String: [String: GitHubPullRequests.PullRequest]] = [:]
+        var pullRequestsByRepository: [String: GitHubPullRequests.Listing] = [:]
         for (path, found) in zip(repositoryPaths, lookups) {
             if let found { pullRequestsByRepository[path] = found }
         }
@@ -254,14 +256,17 @@ nonisolated enum FinishedWorktreeScanPolicy {
             let url = URL(fileURLWithPath: entry.path, isDirectory: true)
             guard !isCancelled(), GitWorktreeRegistration.state(of: url) == .registered else { return nil }
             let known = pullRequestsByRepository[repository.path]
+            let pullRequest = entry.branch.flatMap { known?.byBranch[$0] }
             func facts(_ work: GitWorktreeInspector.Work?) -> Facts {
                 Facts(
                     name: url.lastPathComponent,
                     branch: entry.branch,
                     defaultBranch: repository.defaultName,
                     work: work,
-                    pullRequest: entry.branch.flatMap { known?[$0] },
-                    pullRequestsKnown: known != nil
+                    pullRequest: pullRequest,
+                    // A listing cut off at its limit can't show that a branch
+                    // has no pull request, only which ones it found.
+                    pullRequestsKnown: known.map { pullRequest != nil || $0.isComplete } ?? false
                 )
             }
             func kept(_ reason: GitWorktreeInspector.KeptReason, _ work: GitWorktreeInspector.Work? = nil) -> Outcome {
@@ -652,15 +657,18 @@ nonisolated enum FinishedWorktreeScanPolicy {
             let number = pullRequest?.number ?? 0
             return String(localized: "pull request #\(number) open")
         case .merged:
-            if let finish {
-                return pullRequest.map { String(localized: "#\($0.number) \(finish)") } ?? finish
-            }
-            let number = pullRequest?.number ?? 0
-            return String(localized: "pull request #\(number) merged on GitHub, not yet in \(facts.defaultBranch) here")
+            // Merged only ever comes from git, so `finish` is there.
+            let finish = finish ?? String(localized: "already in \(facts.defaultBranch)")
+            return pullRequest.map { String(localized: "#\($0.number) \(finish)") } ?? finish
         case .closed:
             let number = pullRequest?.number ?? 0
             return String(localized: "pull request #\(number) closed without merging")
         case .notMerged:
+            if let pullRequest, pullRequest.state == .merged {
+                return String(
+                    localized: "pull request #\(pullRequest.number) merged on GitHub, not yet in \(facts.defaultBranch) here"
+                )
+            }
             return String(localized: "not in \(facts.defaultBranch), its branch stays")
         case .noPullRequest:
             return String(localized: "no pull request")

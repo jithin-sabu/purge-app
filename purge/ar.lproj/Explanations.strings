@@ -643,4 +643,4 @@
 
 /* finished-git-worktree */
 "Git Worktrees" = "مسارات عمل Git";
-"Nothing in it is uncommitted, and its branch keeps every commit. Ignored files, such as .env or local settings, go to the Trash with it." = "لا يحتوي على أي شيء غير مُودَع، ويحتفظ فرعه بكل الإيداعات. الملفات المتجاهلة، مثل ‎.env أو الإعدادات المحلية، تُنقل معه إلى سلة المهملات.";
+"Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "لا يحتوي على أي شيء غير مُودَع، وتبقى إيداعاته في الفرع الافتراضي أو في فرعه. الملفات المتجاهلة، مثل ‎.env أو الإعدادات المحلية، تُنقل معه إلى سلة المهملات.";

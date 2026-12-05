@@ -380,7 +380,11 @@ nonisolated enum GitWorktreeInspector {
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
               !hasOperationInProgress(at: worktree) else { return .kept(.operationInProgress) }
-        guard mayRunGit(in: entry.path, deadline: deadline) else { return nil }
+        // A worktree git may not run in is never listed. One the deadline cut
+        // short is listed as not checked, like every other check that ran out.
+        guard mayRunGit(in: entry.path, deadline: deadline) else {
+            return Date() < deadline ? nil : .kept(.unknown)
+        }
         guard !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline) else {
             return .kept(.defaultBranch)
         }
