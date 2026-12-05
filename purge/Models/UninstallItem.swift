@@ -127,6 +127,11 @@ nonisolated enum MatchReason: Hashable {
     /// A launchd job whose program is no longer on this Mac, which no
     /// installed app claims (#462). Only the Leftovers scan produces it.
     case missingProgram
+    /// A launchd job that names only apps that are no longer on this Mac in
+    /// `AssociatedBundleIdentifiers`, which no installed app claims, and the
+    /// helper tool such a daemon starts (#462). Only the Leftovers scan
+    /// produces it.
+    case ownerAppsGone
 
     /// Bundle-id and group-id anchoring are strong enough to preselect; a name
     /// match is offered but left for the user to confirm. Leftovers of removed
@@ -134,7 +139,8 @@ nonisolated enum MatchReason: Hashable {
     var isHighConfidence: Bool {
         switch self {
         case .appBundle, .bundleID, .groupID, .launchJob: return true
-        case .appName, .ownerLedger, .libraryCrossEvidence, .dotFolderCatalog, .missingProgram: return false
+        case .appName, .ownerLedger, .libraryCrossEvidence, .dotFolderCatalog, .missingProgram, .ownerAppsGone:
+            return false
         }
     }
 
@@ -151,6 +157,7 @@ nonisolated enum MatchReason: Hashable {
         case .appName: return 6
         case .launchJob: return 7
         case .missingProgram: return 8
+        case .ownerAppsGone: return 9
         }
     }
 
@@ -165,6 +172,7 @@ nonisolated enum MatchReason: Hashable {
         case .appName: return String(localized: "Matched by name, check each one belongs to the app")
         case .launchJob: return String(localized: "Started by the app or listed under it")
         case .missingProgram: return String(localized: "Startup items whose program is gone")
+        case .ownerAppsGone: return String(localized: "Startup items whose apps are gone")
         }
     }
 
@@ -179,6 +187,7 @@ nonisolated enum MatchReason: Hashable {
         case .dotFolderCatalog: return String(localized: "A hidden folder this app is known to keep")
         case .launchJob: return String(localized: "Starts a program in this app, or is listed under it")
         case .missingProgram: return String(localized: "Starts a program that is no longer on this Mac")
+        case .ownerAppsGone: return String(localized: "Names only apps that are no longer on this Mac")
         }
     }
 }

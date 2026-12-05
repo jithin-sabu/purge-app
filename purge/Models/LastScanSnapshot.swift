@@ -536,6 +536,7 @@ nonisolated struct SavedLeftover: Codable, Equatable, Sendable {
         case .dotFolderCatalog: return "dotFolderCatalog"
         case .launchJob: return "launchJob"
         case .missingProgram: return "missingProgram"
+        case .ownerAppsGone: return "ownerAppsGone"
         }
     }
 
@@ -550,6 +551,7 @@ nonisolated struct SavedLeftover: Codable, Equatable, Sendable {
         case "dotFolderCatalog": return .dotFolderCatalog
         case "launchJob": return .launchJob
         case "missingProgram": return .missingProgram
+        case "ownerAppsGone": return .ownerAppsGone
         default: return nil
         }
     }

@@ -619,9 +619,10 @@ enum OrphanLeftoverScanPolicy {
     /// an installed app, whatever its id. Rows with no owner id (app groups)
     /// have nothing to re-check.
     ///
-    /// A startup item whose program was gone (#462) is read again from `path`:
-    /// it is kept unless its program is still missing and still no app claims
-    /// it (`orphanLaunchItem`). Without a path it is kept.
+    /// A startup item whose program or apps were gone (#462) is read again
+    /// from `path`: it is kept unless the same rule still offers it
+    /// (`orphanLaunchItem`, or `orphanHelperTool` for a helper tool). Without
+    /// a path it is kept.
     nonisolated static func keepsAtConfirm(
         ownerBundleIDs: [String],
         folderName: String,
@@ -631,10 +632,13 @@ enum OrphanLeftoverScanPolicy {
         presentOwners: Set<String>,
         path: URL? = nil
     ) -> Bool {
-        if evidence == .missingProgram {
+        if evidence == .missingProgram || evidence == .ownerAppsGone {
             guard installed.looksComplete, let path else { return true }
             if ownerBundleIDs.contains(where: presentOwners.contains) { return true }
-            return orphanLaunchItem(at: path, installed: installed) == nil
+            let now = category == .helperTools
+                ? orphanHelperTool(at: path, installed: installed)
+                : orphanLaunchItem(at: path, installed: installed)
+            return now?.reason != evidence
         }
         guard !ownerBundleIDs.isEmpty else { return false }
         guard installed.looksComplete else { return true }
@@ -668,26 +672,48 @@ enum OrphanLeftoverScanPolicy {
         /// The label, the file's name and `AssociatedBundleIdentifiers`,
         /// lowercased, so the confirm step can check none of them came back.
         let ownerIDs: [String]
+        /// `.missingProgram` or `.ownerAppsGone`.
+        var reason: MatchReason = .missingProgram
     }
 
     /// The startup item at `url` when a removed app left it (#462), else nil.
-    /// All of these must hold:
+    /// It must be a regular plist (`LaunchJobPlist.read`), and one of these
+    /// must hold:
     ///
-    /// - It is a regular plist (`LaunchJobPlist.read`).
     /// - Its program is written as an absolute path and nothing is there, not
-    ///   even a broken link (`programIsMissing`). A program on another volume
-    ///   never counts, the drive may only be unplugged. A job that runs
-    ///   `/bin/bash` or another program that is there is never offered,
-    ///   whatever it hands that program.
-    /// - None of its label, its file's name or the apps it names is Apple's or
-    ///   Purge's, and no installed or running app owns any of them, as itself
-    ///   or as a parent id (`ownsByApp`).
+    ///   even a broken link (`programIsMissing`): `.missingProgram`. A program
+    ///   on another volume never counts, the drive may only be unplugged.
+    /// - Its program is there, and it names at least one app in
+    ///   `AssociatedBundleIdentifiers`: `.ownerAppsGone`. Zoom's daemon stays
+    ///   when Zoom is dragged to the Trash, because its program lives in
+    ///   `/Library/PrivilegedHelperTools`. When the program is inside a bundle
+    ///   (`.app`, `.xpc` …), no installed app may own that bundle's id either.
     ///
-    /// A shared updater whose program is still there (Microsoft AutoUpdate,
-    /// Google's Keystone) is never offered, even after every app it served is
-    /// gone. The row is Check First and starts unticked.
+    /// In both cases none of its label, its file's name or the apps it names
+    /// is Apple's or Purge's, and no installed or running app owns any of
+    /// them, as itself or as a parent id (`ownsByApp`). So a job that names
+    /// several apps stays while any of them is on this Mac.
+    ///
+    /// A job that runs `/bin/bash` or another program that is there and names
+    /// no app is never offered, whatever it hands that program. Neither is a
+    /// shared updater that names no app (Microsoft AutoUpdate, Google's
+    /// Keystone), even after every app it served is gone. The row is Check
+    /// First and starts unticked.
     nonisolated static func orphanLaunchItem(at url: URL, installed: InstalledAppIndex) -> OrphanLaunchItem? {
-        guard let job = LaunchJobPlist.read(at: url), job.programIsMissing else { return nil }
+        guard let job = LaunchJobPlist.read(at: url) else { return nil }
+        let reason: MatchReason
+        if job.programIsMissing {
+            reason = .missingProgram
+        } else if let program = job.programURL, !job.associatedBundleIDs.isEmpty {
+            if let bundle = InstalledCodeEvidence.outermostCodeBundle(containing: program),
+               let id = InstalledCodeEvidence.bundleIdentifier(of: bundle),
+               id.lowercased() == "com.apple" || isAppleIdentifier(id.lowercased()) || installed.ownsByApp(bundleID: id) {
+                return nil
+            }
+            reason = .ownerAppsGone
+        } else {
+            return nil
+        }
         var stem = url.deletingPathExtension().lastPathComponent
         if stem.hasPrefix(".") { stem.removeFirst() }
         var ids: [String] = []
@@ -703,7 +729,34 @@ enum OrphanLeftoverScanPolicy {
             if installed.ownsByApp(bundleID: id) { return nil }
         }
         let label = job.label?.isEmpty == false ? job.label! : stem
-        return OrphanLaunchItem(name: label, ownerIDs: ids)
+        return OrphanLaunchItem(name: label, ownerIDs: ids, reason: reason)
+    }
+
+    /// The helper tool at `tool` when the daemons that start it are all
+    /// startup items whose apps are gone (#462), else nil. At least one job in
+    /// `jobRoots` must start it, and every one that does must pass
+    /// `orphanLaunchItem` as `.ownerAppsGone`. A tool no job starts is never
+    /// offered: nothing says whose it is. `jobRoots` are `/Library`'s
+    /// launchd folders; tests hand in others.
+    nonisolated static func orphanHelperTool(
+        at tool: URL,
+        installed: InstalledAppIndex,
+        jobRoots: [URL] = LaunchJobPlist.systemRoots
+    ) -> OrphanLaunchItem? {
+        var info = stat()
+        guard lstat(tool.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        let name = tool.lastPathComponent.lowercased()
+        guard name != "com.apple", !isAppleIdentifier(name), !name.hasPrefix("io.getpurge"),
+              !installed.ownsByApp(bundleID: name) else { return nil }
+        let starters = LaunchJobPlist.plists(startingProgramAt: tool, in: jobRoots)
+        guard !starters.isEmpty else { return nil }
+        var ids: [String] = []
+        for starter in starters {
+            guard let job = orphanLaunchItem(at: starter.url, installed: installed),
+                  job.reason == .ownerAppsGone else { return nil }
+            for id in job.ownerIDs where !ids.contains(id) { ids.append(id) }
+        }
+        return OrphanLaunchItem(name: tool.lastPathComponent, ownerIDs: ids, reason: .ownerAppsGone)
     }
 
     // MARK: Dot folders (#224)
@@ -957,7 +1010,8 @@ enum OrphanLeftoverScanPolicy {
     /// to prove nobody will miss it, so the user opts in per item.
     nonisolated static func safetyInfo(
         appName: String,
-        category: UninstallCategory
+        category: UninstallCategory,
+        evidence: MatchReason? = nil
     ) -> SafetyInfo {
         let explanation: String
         switch category {
@@ -966,9 +1020,13 @@ enum OrphanLeftoverScanPolicy {
         // The Leftovers scan offers a startup item only when its program is
         // gone (#462).
         case .launchAgents, .launchDaemons:
-            explanation = String(localized: "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it.")
+            explanation = evidence == .ownerAppsGone
+                ? String(localized: "This startup item belongs to apps that are no longer on this Mac, and no installed app claims it. It may keep running in the background until you restart. Check the name before removing it.")
+                : String(localized: "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it.")
+        case .helperTools:
+            explanation = String(localized: "A startup item whose apps are no longer on this Mac runs this helper tool, and no installed app claims it. Check the name before removing it.")
         case .bundle, .applicationSupport, .caches, .preferences, .containers, .groupContainers,
-             .applicationScripts, .webData, .savedState, .logs, .helperTools, .other:
+             .applicationScripts, .webData, .savedState, .logs, .other:
             explanation = String(localized: "This \(category.displayName.lowercased()) folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app.")
         }
         return SafetyInfo(

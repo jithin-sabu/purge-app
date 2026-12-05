@@ -1759,3 +1759,7 @@
 "Reinstalling %@ puts it back." = "重新安装 %@ 会将其放回。";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "此启动项启动的程序已不在这台 Mac 上，且没有已安装的 App 认领它，因此它现在不起任何作用。移除前请先检查名称。";
 "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "请重新启动 Mac，以确保已移除的启动项已经停止。如果“系统设置 ▸ 通用 ▸ 登录项与扩展”中仍列出该 App，请清空废纸篓后再重新启动一次。";
+"Startup items whose apps are gone" = "所属 App 已不存在的启动项";
+"Names only apps that are no longer on this Mac" = "只列出已不在这台 Mac 上的 App";
+"This startup item belongs to apps that are no longer on this Mac, and no installed app claims it. It may keep running in the background until you restart. Check the name before removing it." = "此启动项属于已不在这台 Mac 上的 App，且没有已安装的 App 认领它。在你重新启动之前，它可能仍在后台运行。移除前请先检查名称。";
+"A startup item whose apps are no longer on this Mac runs this helper tool, and no installed app claims it. Check the name before removing it." = "一个所属 App 已不在这台 Mac 上的启动项会运行此辅助工具，且没有已安装的 App 认领它。移除前请先检查名称。";

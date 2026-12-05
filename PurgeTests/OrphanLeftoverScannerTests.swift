@@ -279,3 +279,114 @@ extension OrphanLeftoverScannerTests {
         #expect(keeps())
     }
 }
+
+// MARK: Startup items whose apps are gone (#462)
+
+extension OrphanLeftoverScannerTests {
+    @Test("A startup item naming only gone apps is offered, and kept while any named app is here")
+    func startupItemsWhoseAppsAreGone() async throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("purgetest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+        let tag = UUID().uuidString.prefix(8).lowercased()
+        let gone = "com.purgetest.\(tag).app"
+
+        let offered = try writeAgent(["Label": "com.purgetest.\(tag).daemon", "Program": "/usr/bin/true",
+                                      "AssociatedBundleIdentifiers": [gone]],
+                                     named: "offered.plist", in: home)
+        // One named app is still installed.
+        _ = try writeAgent(["Label": "com.purgetest.\(tag).shared", "Program": "/usr/bin/true",
+                            "AssociatedBundleIdentifiers": [gone, "com.vendor.one"]],
+                           named: "shared.plist", in: home)
+        // The program is inside a bundle an installed app owns.
+        let ownedBundle = home.appendingPathComponent("Support/Owned.app", isDirectory: true)
+        try fm.createDirectory(at: ownedBundle.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.vendor.two.updater"], format: .xml, options: 0)
+            .write(to: ownedBundle.appendingPathComponent("Contents/Info.plist"))
+        let ownedProgram = ownedBundle.appendingPathComponent("Contents/MacOS/updater")
+        try Data([0x01]).write(to: ownedProgram)
+        _ = try writeAgent(["Label": "com.purgetest.\(tag).inowned", "Program": ownedProgram.path,
+                            "AssociatedBundleIdentifiers": [gone]],
+                           named: "in-owned-bundle.plist", in: home)
+        // The program is inside a bundle no installed app owns.
+        let goneBundle = home.appendingPathComponent("Support/Gone.app", isDirectory: true)
+        try fm.createDirectory(at: goneBundle.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.purgetest.\(tag).updater"], format: .xml, options: 0)
+            .write(to: goneBundle.appendingPathComponent("Contents/Info.plist"))
+        let goneProgram = goneBundle.appendingPathComponent("Contents/MacOS/updater")
+        try Data([0x01]).write(to: goneProgram)
+        let inGone = try writeAgent(["Label": "com.purgetest.\(tag).ingone", "Program": goneProgram.path,
+                                     "AssociatedBundleIdentifiers": [gone]],
+                                    named: "in-gone-bundle.plist", in: home)
+
+        let items = await scanItems(home: home)
+        #expect(Set(items.map { $0.path.standardizedFileURL.path })
+            == [offered.standardizedFileURL.path, inGone.standardizedFileURL.path])
+        for item in items {
+            #expect(item.matchReason == .ownerAppsGone)
+            #expect(!item.isSelected)
+            #expect(item.safetyInfo.level == .medium)
+        }
+
+        // At confirm: kept once a named app is back.
+        func keeps(_ installed: OrphanLeftoverScanPolicy.InstalledAppIndex) -> Bool {
+            OrphanLeftoverScanPolicy.keepsAtConfirm(
+                ownerBundleIDs: ["com.purgetest.\(tag).daemon", "offered", gone],
+                folderName: offered.lastPathComponent,
+                category: .launchAgents,
+                evidence: .ownerAppsGone,
+                installed: installed,
+                presentOwners: [],
+                path: offered
+            )
+        }
+        #expect(!keeps(Self.installed))
+        let back = OrphanLeftoverScanPolicy.InstalledAppIndex(
+            diskBundleIDs: Self.installed.diskBundleIDs.union([gone]),
+            evidence: InstalledCodeEvidence()
+        )
+        #expect(keeps(back))
+    }
+
+    @Test("A helper tool is offered only when every job that starts it names only gone apps")
+    func helperToolOfGoneApps() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("purgetest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let tools = root.appendingPathComponent("PrivilegedHelperTools", isDirectory: true)
+        let daemons = root.appendingPathComponent("LaunchDaemons", isDirectory: true)
+        try fm.createDirectory(at: tools, withIntermediateDirectories: true)
+        try fm.createDirectory(at: daemons, withIntermediateDirectories: true)
+        let tag = UUID().uuidString.prefix(8).lowercased()
+        let tool = tools.appendingPathComponent("com.purgetest.\(tag).daemon")
+        try Data([0x01]).write(to: tool)
+
+        func daemon(_ name: String, names ids: [String]) throws {
+            let plist: [String: Any] = ["Label": name, "Program": tool.path, "AssociatedBundleIdentifiers": ids]
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                .write(to: daemons.appendingPathComponent("\(name).plist"))
+        }
+        func offered(_ url: URL = tool) -> OrphanLeftoverScanPolicy.OrphanLaunchItem? {
+            OrphanLeftoverScanPolicy.orphanHelperTool(at: url, installed: Self.installed, jobRoots: [daemons])
+        }
+
+        // No job starts it: nothing says whose it is.
+        #expect(offered() == nil)
+
+        try daemon("com.purgetest.\(tag).daemon", names: ["com.purgetest.\(tag).app"])
+        let found = try #require(offered())
+        #expect(found.reason == .ownerAppsGone)
+        #expect(found.ownerIDs.contains("com.purgetest.\(tag).app"))
+
+        // A second job that starts it names an installed app.
+        try daemon("com.purgetest.\(tag).other", names: ["com.vendor.one"])
+        #expect(offered() == nil)
+        try fm.removeItem(at: daemons.appendingPathComponent("com.purgetest.\(tag).other.plist"))
+        #expect(offered() != nil)
+
+        // A link in the tools folder is never a tool.
+        let link = tools.appendingPathComponent("com.purgetest.\(tag).link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: tool)
+        #expect(offered(link) == nil)
+    }
+}

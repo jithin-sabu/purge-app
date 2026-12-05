@@ -671,8 +671,8 @@ enum AppUninstallScanPolicy {
         // removed apps, whose rows get their text from
         // `OrphanLeftoverScanPolicy.safetyInfo`; listed here so a name-strength
         // match is never read as safe. So does a startup item whose program is
-        // gone (#462).
-        case .appName, .ownerLedger, .libraryCrossEvidence, .missingProgram:
+        // gone, or whose apps are (#462).
+        case .appName, .ownerLedger, .libraryCrossEvidence, .missingProgram, .ownerAppsGone:
             return SafetyInfo(
                 level: .medium,
                 headline: String(localized: "\(appName) \(category.displayName)"),

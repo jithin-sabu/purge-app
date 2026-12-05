@@ -208,8 +208,10 @@ nonisolated final class OrphanLeftoverScanner {
             )
         }
 
-        // Startup items whose program is gone (#462). Hidden plists are read
-        // too. Never ticked, whatever matched them.
+        // Startup items whose program or apps are gone (#462), and the helper
+        // tools such daemons start. Hidden plists are read too. Never ticked,
+        // whatever matched them.
+        var helperTools: [URL] = []
         for root in launchItemRoots {
             let entries = (try? fm.contentsOfDirectory(
                 at: root.url, includingPropertiesForKeys: [.contentModificationDateKey], options: []
@@ -230,12 +232,33 @@ nonisolated final class OrphanLeftoverScanner {
                         url: entry,
                         category: root.category,
                         appName: orphan.name,
-                        evidence: .missingProgram,
+                        evidence: orphan.reason,
                         ownerBundleIDs: orphan.ownerIDs,
                         modified: modified
                     )
                 )
+                if orphan.reason == .ownerAppsGone, let tool = AppUninstallScanPolicy.helperTool(startedBy: entry) {
+                    helperTools.append(tool)
+                }
             }
+        }
+        for tool in helperTools {
+            guard let orphan = OrphanLeftoverScanPolicy.orphanHelperTool(at: tool, installed: installed) else { continue }
+            guard AppUninstallScanPolicy.isEligibleForUninstallDeletion(tool, home: home) else { continue }
+            guard !ExcludedPathsStore.isExcluded(tool) else { continue }
+            guard seen.insert(tool.standardizedFileURL.path).inserted else { continue }
+            let modified = (try? tool.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            candidates.append(
+                Candidate(
+                    url: tool,
+                    category: .helperTools,
+                    appName: orphan.name,
+                    evidence: .ownerAppsGone,
+                    ownerBundleIDs: orphan.ownerIDs,
+                    modified: modified
+                )
+            )
         }
 
         let sizes = FolderSizing.directorySizes(at: candidates.map(\.url), split: .spread)
@@ -245,7 +268,8 @@ nonisolated final class OrphanLeftoverScanner {
             let size = sizes[candidate.url.standardizedFileURL.path] ?? 0
             let safety = OrphanLeftoverScanPolicy.safetyInfo(
                 appName: candidate.appName,
-                category: candidate.category
+                category: candidate.category,
+                evidence: candidate.evidence
             )
             continuation.yield(
                 UninstallItem(
