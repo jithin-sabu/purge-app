@@ -229,8 +229,8 @@ nonisolated final class LargeFileMover: Sendable {
         // changed since moves its change time.
         let found = MoveSourceIdentity(partial)
         guard let copied = found, copied == checkedCopy else {
-            // Reported only while something is there to find.
-            return skip(Self.mismatchKey, copy: found == nil ? nil : partial)
+            // Reported unless it is certainly gone.
+            return skip(Self.mismatchKey, copy: found == nil && Self.isGone(partial) ? nil : partial)
         }
 
         switch compare(source, partial, counter: counter) {
@@ -470,10 +470,17 @@ nonisolated final class LargeFileMover: Sendable {
     /// Purge's copy is gone.
     @discardableResult
     static func removePartial(_ partial: URL, _ made: PartialFile) -> Bool {
-        guard let now = MoveSourceIdentity(partial) else { return true }
+        guard let now = MoveSourceIdentity(partial) else { return isGone(partial) }
         guard made.matches(now) else { return false }
         _ = lchflags(partial.path, 0)
         return unlink(partial.path) == 0 || errno == ENOENT
+    }
+
+    /// Whether nothing is at `url`. Only "no such file" says so: a path that
+    /// can't be read for another reason may still hold the copy.
+    static func isGone(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) != 0 && errno == ENOENT
     }
 
     /// Shows a copy that was kept hidden while it was written and checked,

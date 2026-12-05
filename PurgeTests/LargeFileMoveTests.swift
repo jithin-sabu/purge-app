@@ -152,6 +152,24 @@ struct LargeFileMovePolicyTests {
         #expect(LargeFileMovePolicy.isMovableFile(hidden))
     }
 
+    /// Only "no such file" counts as gone. A copy behind a folder that can't
+    /// be searched may still be there, so it is reported, not forgotten.
+    @Test func onlyAMissingCopyCountsAsGone() throws {
+        let folder = try makeFolder()
+        let locked = folder.appendingPathComponent("locked", isDirectory: true)
+        try fm.createDirectory(at: locked, withIntermediateDirectories: true)
+        let inside = locked.appendingPathComponent("copy.bin")
+        try Data([1]).write(to: inside)
+        defer {
+            chmod(locked.path, 0o755)
+            try? fm.removeItem(at: folder)
+        }
+        #expect(LargeFileMover.isGone(folder.appendingPathComponent("missing.bin")))
+        #expect(!LargeFileMover.isGone(inside))
+        #expect(chmod(locked.path, 0) == 0)
+        #expect(!LargeFileMover.isGone(inside))
+    }
+
     @Test func everyExtendedAttributeMustArriveIntact() throws {
         let folder = try makeFolder()
         defer { try? fm.removeItem(at: folder) }
