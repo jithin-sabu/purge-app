@@ -612,6 +612,7 @@ struct LargeFileMoverTests {
         // Only the file with a copy on the drive is recorded: the others are
         // as they were.
         #expect(entry.skippedItems.map(\.path) == ["/Users/me/Movies/b.mov"])
+        #expect(entry.skippedItems.map(\.copyPath) == ["/Volumes/Backup/Archive/b.mov"])
         #expect(!CleanupLedgerStore.HistorySnapshot.importsIntoLedger(.movedToAnotherDrive))
 
         let decoded = try? JSONDecoder.iso8601.decode(CleanupHistoryEntry.self, from: JSONEncoder.iso8601.encode(entry))

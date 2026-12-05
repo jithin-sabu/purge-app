@@ -42,6 +42,9 @@ struct CleanupHistorySkippedItemDTO: Codable, Hashable, Identifiable {
     let path: String
     let reason: String
     let isUserVisible: Bool
+    /// A Move to… copy left on the drive although the original stayed
+    /// (#434). Nil for every other item, and on entries written before.
+    var copyPath: String? = nil
 }
 
 /// An item the clean tried and could not remove (#303). A record of that clean:

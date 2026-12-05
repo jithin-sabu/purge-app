@@ -221,6 +221,15 @@ struct CleanupHistoryDetailView: View {
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
+                // The copy Move to… left on the drive, so the user can find it (#434).
+                if let copyPath = item.copyPath {
+                    Text(String(localized: "Copy: \(URL(fileURLWithPath: copyPath).lastPathComponent)"))
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+
                 Text(locationText(for: fileURL))
                     .font(AppStyle.Typography.metadata)
                     .foregroundStyle(AppColors.textTertiary)
