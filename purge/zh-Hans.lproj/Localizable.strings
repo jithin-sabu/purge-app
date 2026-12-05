@@ -1859,3 +1859,4 @@
 "Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "Purge 无法确定这些文件位于哪个磁盘，因此无法确定移动它们能否释放空间。";
 "Copy: %@" = "拷贝：%@";
 "The copy on the drive changed after Purge checked it, so the original stays." = "磁盘上的拷贝在 Purge 检查后发生了变化，因此原件会保留。";
+"A file may still be on the drive: %@" = "磁盘上可能仍有一个文件：%@";

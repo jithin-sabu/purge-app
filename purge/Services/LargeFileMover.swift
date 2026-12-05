@@ -18,9 +18,12 @@ nonisolated struct LargeFileMoveSkip: Hashable, Sendable {
     let path: String
     /// English, translated when shown.
     let reasonKey: String
-    /// Set when a checked copy is on the drive although the original stayed,
-    /// so the sheet can say both are there.
+    /// Where a file of this move may still be on the drive: a checked copy,
+    /// or one Purge couldn't confirm or clear away.
     var copyPath: String?
+    /// True only when the copy was found, just now, exactly as it was
+    /// checked. Otherwise a file may or may not be at `copyPath`.
+    var copyConfirmed = false
 
     var localizedReason: String {
         Bundle.main.localizedString(forKey: reasonKey, value: reasonKey, table: nil)
@@ -176,8 +179,8 @@ nonisolated final class LargeFileMover: Sendable {
     }
 
     private func moveOne(_ source: URL, size estimate: Int64, to folder: URL, counter: ProgressCounter) async -> Outcome {
-        func skip(_ key: String, copy: URL? = nil) -> Outcome {
-            .skipped(LargeFileMoveSkip(path: source.path, reasonKey: key, copyPath: copy?.path))
+        func skip(_ key: String, copy: URL? = nil, confirmed: Bool = false) -> Outcome {
+            .skipped(LargeFileMoveSkip(path: source.path, reasonKey: key, copyPath: copy?.path, copyConfirmed: confirmed))
         }
 
         // The drive can be unplugged or fill up between files.
@@ -291,7 +294,7 @@ nonisolated final class LargeFileMover: Sendable {
         }
         guard let trashed = await trash(source, size, stillChecked) else {
             // Said only while the checked copy is still there as it was.
-            if MoveSourceIdentity(copy) == named { return skip(Self.trashFailedKey, copy: copy) }
+            if MoveSourceIdentity(copy) == named { return skip(Self.trashFailedKey, copy: copy, confirmed: true) }
             return skip(Self.copyChangedKey, copy: Self.isGone(copy) ? nil : copy)
         }
         return .moved(LargeFileMoveItem(

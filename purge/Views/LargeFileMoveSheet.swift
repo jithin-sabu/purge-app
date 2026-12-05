@@ -275,12 +275,12 @@ private struct LargeFileMoveProgressView: View {
     }
 }
 
-private struct LargeFileMoveResult: View {
+struct LargeFileMoveResult: View {
     let report: LargeFileMoveReport
     let onDone: () -> Void
 
-    private var copiesLeft: [LargeFileMoveSkip] { report.skipped.filter { $0.copyPath != nil } }
-    private var stayed: [LargeFileMoveSkip] { report.skipped.filter { $0.copyPath == nil } }
+    private var copiesLeft: [LargeFileMoveSkip] { report.skipped.filter { $0.copyPath != nil && $0.copyConfirmed } }
+    private var stayed: [LargeFileMoveSkip] { report.skipped.filter { $0.copyPath == nil || !$0.copyConfirmed } }
 
     private var title: String {
         let total = report.moved.count + report.skipped.count
@@ -344,7 +344,7 @@ private struct LargeFileMoveResult: View {
                             LargeFileMoveCard(
                                 name: url.lastPathComponent,
                                 location: displayDirectoryPath(for: url.deletingLastPathComponent()),
-                                detail: item.localizedReason
+                                detail: Self.detail(for: item)
                             )
                         }
                     }
@@ -370,6 +370,14 @@ private struct LargeFileMoveResult: View {
                     .keyboardShortcut(.defaultAction)
             }
         }
+    }
+
+    /// The reason, and for a file Purge couldn't confirm or clear away, where
+    /// it may still be: it is not said to be there.
+    static func detail(for item: LargeFileMoveSkip) -> String {
+        guard let path = item.copyPath, !item.copyConfirmed else { return item.localizedReason }
+        let note = String(localized: "A file may still be on the drive: \(path)")
+        return item.localizedReason + "\n" + note
     }
 
     private func sectionLabel(_ text: String) -> some View {

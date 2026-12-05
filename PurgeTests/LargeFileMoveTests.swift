@@ -410,6 +410,7 @@ struct LargeFileMoverTests {
         #expect(report.moved.isEmpty)
         #expect(report.skipped.map(\.reasonKey) == [LargeFileMover.trashFailedKey])
         #expect(report.skipped.first?.copyPath == copy.resolvingSymlinksInPath().path)
+        #expect(report.skipped.first?.copyConfirmed == true)
         #expect(try Data(contentsOf: copy) == bytes(2048))
         #expect(fm.fileExists(atPath: file.path))
     }
@@ -658,8 +659,12 @@ struct LargeFileMoverTests {
             destination: destination,
             moved: [LargeFileMoveItem(sourcePath: "/Users/me/Movies/a.mov", copyPath: "/Volumes/Backup/Archive/a.mov", sizeBytes: 900, bytesMovedToTrash: 900)],
             skipped: [
-                LargeFileMoveSkip(path: "/Users/me/Movies/b.mov", reasonKey: LargeFileMover.trashFailedKey, copyPath: "/Volumes/Backup/Archive/b.mov"),
+                LargeFileMoveSkip(path: "/Users/me/Movies/b.mov", reasonKey: LargeFileMover.trashFailedKey,
+                                  copyPath: "/Volumes/Backup/Archive/b.mov", copyConfirmed: true),
                 LargeFileMoveSkip(path: "/Users/me/Movies/c.mov", reasonKey: LargeFileMover.openInAppKey),
+                // A file Purge couldn't confirm: recorded, but not named as a copy.
+                LargeFileMoveSkip(path: "/Users/me/Movies/d.mov", reasonKey: LargeFileMover.copyChangedKey,
+                                  copyPath: "/Volumes/Backup/Archive/d.mov"),
             ]
         )
         let entry = CleanupHistoryStore.entry(for: report)
@@ -671,8 +676,11 @@ struct LargeFileMoverTests {
         #expect(entry.bytesMovedToTrash == 900)
         // Only the file with a copy on the drive is recorded: the others are
         // as they were.
-        #expect(entry.skippedItems.map(\.path) == ["/Users/me/Movies/b.mov"])
-        #expect(entry.skippedItems.map(\.copyPath) == ["/Volumes/Backup/Archive/b.mov"])
+        #expect(entry.skippedItems.map(\.path) == ["/Users/me/Movies/b.mov", "/Users/me/Movies/d.mov"])
+        #expect(entry.skippedItems.map(\.copyPath) == ["/Volumes/Backup/Archive/b.mov", nil])
+        // The sheet names the unconfirmed one as possible only.
+        #expect(LargeFileMoveResult.detail(for: report.skipped[2]).contains("/Volumes/Backup/Archive/d.mov"))
+        #expect(LargeFileMoveResult.detail(for: report.skipped[0]) == report.skipped[0].localizedReason)
         #expect(!CleanupLedgerStore.HistorySnapshot.importsIntoLedger(.movedToAnotherDrive))
 
         let decoded = try? JSONDecoder.iso8601.decode(CleanupHistoryEntry.self, from: JSONEncoder.iso8601.encode(entry))

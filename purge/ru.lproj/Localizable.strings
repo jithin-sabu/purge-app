@@ -1818,3 +1818,4 @@
 "Purge can't tell which disk these files are on, so it can't be sure moving them frees space." = "Purge не может определить, на каком диске эти файлы, поэтому не уверен, что перемещение освободит место.";
 "Copy: %@" = "Копия: %@";
 "The copy on the drive changed after Purge checked it, so the original stays." = "Копия на диске изменилась после проверки Purge, поэтому оригинал останется.";
+"A file may still be on the drive: %@" = "На диске может остаться файл: %@";

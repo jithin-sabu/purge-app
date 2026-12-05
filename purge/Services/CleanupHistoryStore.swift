@@ -137,8 +137,12 @@ final class CleanupHistoryStore: ObservableObject {
             deletedItems: report.moved.map {
                 CleanupHistoryDeletedItemDTO(path: $0.sourcePath, sizeBytes: $0.sizeBytes, movedToTrash: true, copyPath: $0.copyPath)
             },
+            // A copy is named in History only when it was confirmed there.
             skippedItems: report.skipped.filter { $0.copyPath != nil }.map {
-                CleanupHistorySkippedItemDTO(path: $0.path, reason: $0.reasonKey, isUserVisible: true, copyPath: $0.copyPath)
+                CleanupHistorySkippedItemDTO(
+                    path: $0.path, reason: $0.reasonKey, isUserVisible: true,
+                    copyPath: $0.copyConfirmed ? $0.copyPath : nil
+                )
             },
             kind: .movedToAnotherDrive,
             destination: report.destination.path
