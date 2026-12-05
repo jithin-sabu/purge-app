@@ -227,8 +227,10 @@ nonisolated final class LargeFileMover: Sendable {
         // that took its place is not Purge's, and is left alone.
         // Exactly as it stood when its attributes were checked: an attribute
         // changed since moves its change time.
-        guard let copied = MoveSourceIdentity(partial), copied == checkedCopy else {
-            return skip(Self.mismatchKey, copy: partial)
+        let found = MoveSourceIdentity(partial)
+        guard let copied = found, copied == checkedCopy else {
+            // Reported only while something is there to find.
+            return skip(Self.mismatchKey, copy: found == nil ? nil : partial)
         }
 
         switch compare(source, partial, counter: counter) {
@@ -379,19 +381,22 @@ nonisolated final class LargeFileMover: Sendable {
         // all. When the drive didn't keep every one, the copy is not the
         // file, whatever the data comparison says. A list that can't be read
         // is no proof the original has none.
-        guard let attributes = Self.extendedAttributeNames(input) else { return fail(Self.copyFailedKey) }
-        if !attributes.isEmpty, !metadataCopied || !Self.extendedAttributesMatch(input, output) {
-            return fail(Self.copyFailedKey)
-        }
         // Onto the drive itself, not only its write cache, before the original
         // can go. A drive that refuses the full sync gets an ordinary one.
         if fcntl(output, F_FULLFSYNC) != 0, fsync(output) != 0 {
             return fail(Self.copyFailedKey)
         }
-        // Read last, once the data and its clusters are written.
+        // The identity first, read once the data and its clusters are
+        // written, then the attributes, then the identity again: an
+        // attribute changed in between moves the change time.
         guard let written = MoveSourceIdentity(descriptor: output) else {
             return .failed(Self.copyFailedKey, leftover: partial)
         }
+        guard let attributes = Self.extendedAttributeNames(input) else { return fail(Self.copyFailedKey) }
+        if !attributes.isEmpty, !metadataCopied || !Self.extendedAttributesMatch(input, output) {
+            return fail(Self.copyFailedKey)
+        }
+        guard MoveSourceIdentity(descriptor: output) == written else { return fail(Self.copyFailedKey) }
         return .copied(written)
     }
 
