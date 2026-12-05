@@ -283,7 +283,11 @@ nonisolated final class LargeFileMover: Sendable {
         // The reason for a copy that is no longer as checked says only what
         // is known: it is gone, it can't be read, or it changed.
         func copyProblem() -> Outcome {
-            if Self.isGone(copy) { return skip(Self.copyGoneKey) }
+            // Gone only while its folder is still there: an unplugged drive
+            // takes the whole path with it, copy and all.
+            if Self.isGone(copy) {
+                return LargeFileMovePolicy.anythingExists(folder) ? skip(Self.copyGoneKey) : skip(Self.copyUnconfirmedKey, copy: copy)
+            }
             return skip(MoveSourceIdentity(copy) == nil ? Self.copyUnconfirmedKey : Self.copyChangedKey, copy: copy)
         }
         guard let named = MoveSourceIdentity(copy), made.matches(named), named.size == copied.size,
