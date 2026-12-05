@@ -532,7 +532,20 @@ struct StartupItemCleanupTests {
         #expect(!StartupItemCleanup.includesStartupItems(
             ["/Users/example/Library/Caches/com.v", "/Applications/V.app"], home: home
         ))
-        #expect(!StartupItemCleanup.restartNote.isEmpty)
-        #expect(StartupItemCleanup.notRestartedNote(["com.vendor.a", "com.vendor.b"]).contains("com.vendor.a, com.vendor.b"))
+    }
+
+    @Test("The completion screen asks for a restart once, for the stronger reason")
+    @MainActor
+    func restartReasonKeepsTheStrongerOne() {
+        let session = DeletionSession(totalBytes: 0, totalItems: 0)
+        #expect(session.startupRestart == nil)
+        session.noteStartupRestart(.startPaused)
+        #expect(session.startupRestart == .startPaused)
+        session.noteStartupRestart(.finishRemoving)
+        session.noteStartupRestart(.startPaused)
+        #expect(session.startupRestart == .finishRemoving)
+        #expect(session.notes.isEmpty)
+        #expect(!StartupItemCleanup.RestartReason.finishRemoving.line.isEmpty)
+        #expect(StartupItemCleanup.RestartReason.startPaused.line != StartupItemCleanup.RestartReason.finishRemoving.line)
     }
 }

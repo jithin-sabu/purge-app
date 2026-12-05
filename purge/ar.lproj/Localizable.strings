@@ -1694,12 +1694,13 @@
 "A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "عنصر بدء تشغيل يدرجه macOS تحت %@ في عناصر تسجيل الدخول والملحقات. البرنامج الذي يشغّله خارج التطبيق، لذا قد يستخدمه تطبيق آخر من المطوّر نفسه. تحقق منه قبل الإزالة.";
 "A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "أداة مساعدة تعمل بصلاحيات الجذر لعنصر بدء تشغيل خاص بـ %@. قد يستخدمها تطبيق آخر من المطوّر نفسه. تحقق منها قبل الإزالة.";
 "Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "تنتقل العناصر المُزالة إلى سلة المهملات، فيمكنك إعادتها إلى أن تفرغها. وإعادة تثبيت %@ تعيدها أيضًا.";
-"Purge stopped these startup items but couldn't start them again after they stayed: %@. They start again when you restart your Mac." = "أوقف Purge عناصر بدء التشغيل هذه لكنه لم يتمكن من تشغيلها مجددًا بعد أن بقيت في مكانها: %@. ستعمل مجددًا عند إعادة تشغيل الـ Mac.";
+"Restart your Mac to start paused startup items again." = "أعد تشغيل الـ Mac لتشغيل عناصر بدء التشغيل المتوقفة مجددًا.";
+"Empty your Trash, then restart your Mac to finish." = "أفرِغ سلة المهملات، ثم أعد تشغيل الـ Mac للإكمال.";
 "Startup items whose program is gone" = "عناصر بدء التشغيل التي لم يعد برنامجها موجودًا";
 "Starts a program that is no longer on this Mac" = "يشغّل برنامجًا لم يعد موجودًا على هذا الـ Mac";
 "Reinstalling %@ puts it back." = "إعادة تثبيت %@ تعيده.";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "يشغّل عنصر بدء التشغيل هذا برنامجًا لم يعد موجودًا على هذا الـ Mac، ولا يطالب به أي تطبيق مثبّت، لذا لا يفعل شيئًا الآن. تحقّق من الاسم قبل إزالته.";
-"Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "أعد تشغيل الـ Mac للتأكد من توقف عناصر بدء التشغيل التي أُزيلت. إذا ظل التطبيق مدرجًا في إعدادات النظام ▸ عام ▸ عناصر تسجيل الدخول والملحقات، فأفرغ سلة المهملات وأعد التشغيل مرة أخرى.";
+"Restart your Mac to finish removing startup items." = "أعد تشغيل الـ Mac لإكمال إزالة عناصر بدء التشغيل.";
 "Startup items whose apps are gone" = "عناصر بدء التشغيل التي لم تعد تطبيقاتها موجودة";
 "Names only apps that are no longer on this Mac" = "لا يذكر سوى تطبيقات لم تعد موجودة على هذا الـ Mac";
 "This startup item belongs to apps that are no longer on this Mac, and no installed app claims it. It may keep running in the background until you restart. Check the name before removing it." = "ينتمي عنصر بدء التشغيل هذا إلى تطبيقات لم تعد موجودة على هذا الـ Mac، ولا يطالب به أي تطبيق مثبّت. قد يظل يعمل في الخلفية حتى تعيد التشغيل. تحقّق من الاسم قبل إزالته.";

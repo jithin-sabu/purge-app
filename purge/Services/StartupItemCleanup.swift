@@ -84,14 +84,26 @@ nonisolated enum StartupItemCleanup {
         }
     }
 
-    /// The completion screen's note when stopped jobs whose plists stayed
-    /// would not start again. They start at the next login or restart.
-    static func notRestartedNote(_ labels: [String]) -> String {
-        String(localized: "Purge stopped these startup items but couldn't start them again after they stayed: \(labels.joined(separator: ", ")). They start again when you restart your Mac.")
-    }
+    /// Why the completion screen asks for a restart, in one line under the
+    /// Trash line. A restart settles both: a moved item's job ends, a job
+    /// that wouldn't start again starts, and Login Items stops listing the
+    /// app once the Trash is empty.
+    nonisolated enum RestartReason: Int, Comparable, Sendable {
+        /// Jobs Purge stopped would not start again after their plists stayed.
+        case startPaused
+        /// Startup items or helper tools moved to the Trash. Outranks
+        /// `startPaused`, whose fix is the same restart.
+        case finishRemoving
 
-    /// The completion screen's note after startup items moved.
-    static var restartNote: String {
-        String(localized: "Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again.")
+        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+
+        var line: String {
+            switch self {
+            case .startPaused:
+                return String(localized: "Restart your Mac to start paused startup items again.")
+            case .finishRemoving:
+                return String(localized: "Restart your Mac to finish removing startup items.")
+            }
+        }
     }
 }

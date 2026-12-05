@@ -3373,9 +3373,9 @@ final class PurgeStore: ObservableObject {
         }.value
     }
 
-    /// Starts again each stopped job whose plist did not move. The ones that
-    /// would not start are named on `session`'s completion screen, or, when
-    /// the clean failed and there is no screen, in its error message.
+    /// Starts again each stopped job whose plist did not move. When one won't
+    /// start, `session`'s completion screen asks for a restart, or, when the
+    /// clean failed and there is no screen, its error message does.
     private func restartStartupJobs(_ stopped: [LaunchAgentJob], session: DeletionSession?) async {
         guard !stopped.isEmpty else { return }
         let starter = startupJobStarter
@@ -3383,11 +3383,11 @@ final class PurgeStore: ObservableObject {
             StartupItemCleanup.restartUnmoved(stopped, starter: starter)
         }.value
         guard !notStarted.isEmpty else { return }
-        let note = StartupItemCleanup.notRestartedNote(notStarted)
         if let session {
-            session.addNote(note)
+            session.noteStartupRestart(.startPaused)
         } else {
-            errorMessage = [errorMessage, note].compactMap { $0 }.joined(separator: "\n\n")
+            let line = StartupItemCleanup.RestartReason.startPaused.line
+            errorMessage = [errorMessage, line].compactMap { $0 }.joined(separator: "\n\n")
         }
     }
 
@@ -3398,11 +3398,9 @@ final class PurgeStore: ObservableObject {
         )
     }
 
-    /// Adds the restart note once per completion screen.
+    /// Asks for a restart on the completion screen after startup items moved.
     private func addRestartNote(to session: DeletionSession) {
-        let note = StartupItemCleanup.restartNote
-        guard !session.notes.contains(note) else { return }
-        session.addNote(note)
+        session.noteStartupRestart(.finishRemoving)
     }
 
     // MARK: - Command-line tools (#225)

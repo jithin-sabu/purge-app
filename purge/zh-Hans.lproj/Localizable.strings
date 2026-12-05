@@ -1760,12 +1760,13 @@
 "A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "macOS 在“登录项与扩展”中列在 %@ 名下的启动项。它运行的程序在 App 之外，同一开发者的其他 App 可能也在使用它。移除前请先检查。";
 "A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "以 root 身份为 %@ 的启动项运行的辅助工具。同一开发者的其他 App 可能也在使用它。移除前请先检查。";
 "Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "移除的项目会进入废纸篓，在清倒废纸篓之前都可以放回原处。重新安装 %@ 也会把它装回来。";
-"Purge stopped these startup items but couldn't start them again after they stayed: %@. They start again when you restart your Mac." = "Purge 停止了这些启动项，但它们留在原处后未能再次启动：%@。重新启动 Mac 后它们会再次运行。";
+"Restart your Mac to start paused startup items again." = "重新启动 Mac 以再次运行已暂停的启动项。";
+"Empty your Trash, then restart your Mac to finish." = "清空废纸篓，然后重新启动 Mac 即可完成。";
 "Startup items whose program is gone" = "程序已不存在的启动项";
 "Starts a program that is no longer on this Mac" = "启动的程序已不在这台 Mac 上";
 "Reinstalling %@ puts it back." = "重新安装 %@ 会将其放回。";
 "This startup item starts a program that is no longer on this Mac, and no installed app claims it, so it does nothing now. Check the name before removing it." = "此启动项启动的程序已不在这台 Mac 上，且没有已安装的 App 认领它，因此它现在不起任何作用。移除前请先检查名称。";
-"Restart your Mac to make sure the removed startup items have stopped. If System Settings ▸ General ▸ Login Items & Extensions still lists the app, empty the Trash and restart again." = "请重新启动 Mac，以确保已移除的启动项已经停止。如果“系统设置 ▸ 通用 ▸ 登录项与扩展”中仍列出该 App，请清空废纸篓后再重新启动一次。";
+"Restart your Mac to finish removing startup items." = "重新启动 Mac 以完成移除启动项。";
 "Startup items whose apps are gone" = "所属 App 已不存在的启动项";
 "Names only apps that are no longer on this Mac" = "只列出已不在这台 Mac 上的 App";
 "This startup item belongs to apps that are no longer on this Mac, and no installed app claims it. It may keep running in the background until you restart. Check the name before removing it." = "此启动项属于已不在这台 Mac 上的 App，且没有已安装的 App 认领它。在你重新启动之前，它可能仍在后台运行。移除前请先检查名称。";
