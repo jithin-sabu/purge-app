@@ -416,7 +416,8 @@ struct LargeFilesView: View {
                 : nil,
             onRemoveDownload: isICloudFilterActive
                 ? { store.requestRemoveDownloads() }
-                : nil
+                : nil,
+            onMove: { Task { await store.requestLargeFileMove() } }
         )
     }
 
@@ -424,7 +425,8 @@ struct LargeFilesView: View {
         ZStack {
             listOrPlaceholder
 
-            if store.isDeleting && !visibleFiles.isEmpty {
+            // Move to… shows its progress in its own sheet (#434).
+            if store.isDeleting && !store.isMovingLargeFiles && !visibleFiles.isEmpty {
                 CleaningOverlay()
             }
         }
@@ -530,7 +532,8 @@ struct LargeFilesView: View {
                         onToggle: { toggleSelection(forFileID: file.id) },
                         onExclude: { store.excludeLargeFileFromScans(file) },
                         onExcludeFolder: { store.excludeLargeFileFolderFromScans(file) },
-                        onRemoveDownload: { store.requestRemoveDownloads(for: file) }
+                        onRemoveDownload: { store.requestRemoveDownloads(for: file) },
+                        onMove: { Task { await store.requestLargeFileMove(for: file) } }
                     )
                     .listRowInsets(ScanListRowInsets.standard)
                     .listRowBackground(Color.clear)
@@ -710,6 +713,27 @@ private struct LargeFileRemoveDownloadButton: View {
     }
 }
 
+/// Move to… for the selected files (#434): copies them to a folder on another
+/// drive, checks each copy, then moves the originals to the Trash. Its own
+/// view observing the selection, so a tick never re-renders the List.
+private struct LargeFileMoveButton: View {
+    @EnvironmentObject private var store: PurgeStore
+    @ObservedObject var selection: LargeFileSelection
+    let action: () -> Void
+
+    var body: some View {
+        let count = store.selectedMovableLargeFiles.count
+        Button(action: action) {
+            Label(String(localized: "Move to…"), systemImage: "externaldrive")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.purge(.secondary))
+        .fixedSize()
+        .disabled(count == 0 || store.isDeleting)
+        .help("Copy the selected files to a folder on another drive, then move the originals to the Trash")
+    }
+}
+
 /// "Checking for duplicates…" status that sits at the end of the chips row while
 /// the hashing pass runs.
 ///
@@ -757,6 +781,9 @@ private struct LargeFileSelectAllBar: View {
     /// Shown when the scan found a file whose iCloud download can be removed
     /// (#106). nil otherwise, so a Mac without iCloud Drive never sees it.
     var onRemoveDownload: (() -> Void)?
+    /// Move to… (#434). Shown under every filter but Duplicates, which has
+    /// its own action there.
+    var onMove: (() -> Void)?
 
     private var state: SelectAllTriState {
         guard !visibleIDs.isEmpty else { return .none }
@@ -775,6 +802,10 @@ private struct LargeFileSelectAllBar: View {
             .disabled(visibleIDs.isEmpty)
 
             Spacer()
+
+            if let onMove, onKeepOneOfEach == nil {
+                LargeFileMoveButton(selection: selection, action: onMove)
+            }
 
             if let onRemoveDownload {
                 LargeFileRemoveDownloadButton(selection: selection, action: onRemoveDownload)
@@ -1086,6 +1117,7 @@ private struct LargeFileRow: View {
     /// Opens Remove Download for this file alone. Only offered when the scan
     /// found its download removable (#106).
     var onRemoveDownload: (() -> Void)?
+    var onMove: (() -> Void)?
 
     @State private var isContextMenuActive = false
 
@@ -1105,6 +1137,10 @@ private struct LargeFileRow: View {
         var entries: [ScanRowMenuEntry] = []
         if file.canRemoveDownload, let onRemoveDownload {
             entries.append(.action(title: String(localized: "Keep Only in iCloud…"), handler: onRemoveDownload))
+            entries.append(.separator)
+        }
+        if file.canMoveToAnotherDrive, let onMove {
+            entries.append(.action(title: String(localized: "Move to…"), handler: onMove))
             entries.append(.separator)
         }
         entries.append(.action(title: String(localized: "Exclude from scans"), handler: onExclude))

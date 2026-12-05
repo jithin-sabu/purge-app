@@ -1397,5 +1397,85 @@
 			<string>%lld очистки</string>
 		</dict>
 	</dict>
+	<key>Move %lld files to “%@”?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Переместить %#@n@ в «%@»?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld файл</string>
+			<key>few</key>
+			<string>%lld файла</string>
+			<key>many</key>
+			<string>%lld файлов</string>
+			<key>other</key>
+			<string>%lld файла</string>
+		</dict>
+	</dict>
+	<key>%lld other selected items can't be moved this way, so they stay.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ещё %lld выбранный объект нельзя переместить так, он останется.</string>
+			<key>few</key>
+			<string>Ещё %lld выбранных объекта нельзя переместить так, они останутся.</string>
+			<key>many</key>
+			<string>Ещё %lld выбранных объектов нельзя переместить так, они останутся.</string>
+			<key>other</key>
+			<string>Ещё %lld выбранного объекта нельзя переместить так, они останутся.</string>
+		</dict>
+	</dict>
+	<key>Move %lld Files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Переместить %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld файл</string>
+			<key>few</key>
+			<string>%lld файла</string>
+			<key>many</key>
+			<string>%lld файлов</string>
+			<key>other</key>
+			<string>%lld файла</string>
+		</dict>
+	</dict>
+	<key>Moved %lld files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Перемещён %lld файл</string>
+			<key>few</key>
+			<string>Перемещено %lld файла</string>
+			<key>many</key>
+			<string>Перемещено %lld файлов</string>
+			<key>other</key>
+			<string>Перемещено %lld файла</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

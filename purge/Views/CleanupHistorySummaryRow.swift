@@ -39,6 +39,8 @@ struct CleanupHistorySummaryRow: View {
             return LocalizedStringKey("Apple Intelligence models removed")
         case .iCloudDownloadsRemoved?:
             return LocalizedStringKey("Kept only in iCloud")
+        case .movedToAnotherDrive?:
+            return LocalizedStringKey("Moved to another drive")
         case nil:
             return entry.trigger == .scheduled ? LocalizedStringKey("Automatic clean") : LocalizedStringKey("Manual clean")
         }
@@ -56,6 +58,8 @@ struct CleanupHistorySummaryRow: View {
             return formatBytes(reclaimed)
         case .iCloudDownloadsRemoved?:
             return formatBytes(entry.bytesFreedByRemovedDownloads)
+        case .movedToAnotherDrive?:
+            return formatBytes(entry.deletedItems.reduce(Int64(0)) { $0 + $1.sizeBytes })
         }
     }
 
@@ -69,7 +73,7 @@ struct CleanupHistorySummaryRow: View {
         case .appleIntelligenceModels?:
             let count = entry.deletedItems.count
             return count == 1 ? String(localized: "1 model set") : String(localized: "\(count) model sets")
-        case .iCloudDownloadsRemoved?:
+        case .iCloudDownloadsRemoved?, .movedToAnotherDrive?:
             let count = entry.deletedItems.count
             return count == 1 ? String(localized: "1 file") : String(localized: "\(count) files")
         case nil:

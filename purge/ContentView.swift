@@ -106,6 +106,16 @@ struct ContentView: View {
                 onConfirm: { Task { await store.confirmLargeFileDeletion() } }
             )
         }
+        .sheet(item: $store.pendingLargeFileMove) { request in
+            LargeFileMoveSheet(
+                request: request,
+                onChangeFolder: { Task { await store.changeLargeFileMoveDestination() } },
+                onCancel: { store.dismissLargeFileMove() },
+                onConfirm: { store.confirmLargeFileMove() },
+                onStop: { store.stopLargeFileMove() },
+                onDone: { store.dismissLargeFileMove() }
+            )
+        }
         .sheet(item: $store.pendingRemoveDownload) { request in
             RemoveDownloadConfirmSheet(
                 request: request,

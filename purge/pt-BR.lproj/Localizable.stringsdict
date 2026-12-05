@@ -1270,5 +1270,77 @@
 			<string>%lld limpezas</string>
 		</dict>
 	</dict>
+	<key>Move %lld files to “%@”?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Mover %#@n@ para “%@”?</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos</string>
+			<key>one</key>
+			<string>%lld arquivo</string>
+			<key>other</key>
+			<string>%lld arquivos</string>
+		</dict>
+	</dict>
+	<key>%lld other selected items can't be moved this way, so they stay.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Mais %lld itens selecionados não podem ser movidos assim, então eles ficam.</string>
+			<key>one</key>
+			<string>Mais %lld item selecionado não pode ser movido assim, então ele fica.</string>
+			<key>other</key>
+			<string>Mais %lld itens selecionados não podem ser movidos assim, então eles ficam.</string>
+		</dict>
+	</dict>
+	<key>Move %lld Files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Mover %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld Arquivos</string>
+			<key>one</key>
+			<string>%lld Arquivo</string>
+			<key>other</key>
+			<string>%lld Arquivos</string>
+		</dict>
+	</dict>
+	<key>Moved %lld files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld arquivos movidos</string>
+			<key>one</key>
+			<string>%lld arquivo movido</string>
+			<key>other</key>
+			<string>%lld arquivos movidos</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

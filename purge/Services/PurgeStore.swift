@@ -97,6 +97,48 @@ nonisolated struct RemoveDownloadResult: Identifiable {
     let stillSelectedCount: Int
 }
 
+/// Files the user asked to move to a folder on another drive (#434), and the
+/// folder. The sheet shows the review, then the progress, then what happened,
+/// all from `session`, so the progress never re-renders the rest of the window.
+struct LargeFileMoveRequest: Identifiable {
+    let id = UUID()
+    let files: [LargeFile]
+    let destination: URL
+    /// Selected rows Move to… doesn't take: AI models, virtual machines and
+    /// unfinished downloads, and files in iCloud Drive's own folder.
+    var leftOutCount = 0
+    /// False when the request came from one row's menu.
+    var fromSelection = true
+    let session = LargeFileMoveSession()
+
+    var totalBytes: Int64 { files.reduce(Int64(0)) { $0 + $1.sizeBytes } }
+}
+
+/// Where a Move to… is: waiting for the user's yes, moving, or done.
+@MainActor
+final class LargeFileMoveSession: ObservableObject {
+    enum Phase {
+        case review
+        case moving(LargeFileMoveProgress?)
+        case done(LargeFileMoveReport)
+    }
+
+    @Published var phase: Phase = .review
+    var task: Task<Void, Never>?
+
+    var isMoving: Bool {
+        if case .moving = phase { return true }
+        return false
+    }
+
+    /// The result is showing. Like a clean's summary, it doesn't hold back a
+    /// scheduled clean, though no other sheet opens over it.
+    var isDone: Bool {
+        if case .done = phase { return true }
+        return false
+    }
+}
+
 /// Scan-tab selection (app caches, dev tools, simulators, project artifacts) kept in
 /// its own observable, held as a plain `let` on the store (NOT @Published), so a
 /// toggle re-renders only the views that display selection — never the results List
@@ -129,6 +171,8 @@ final class PurgeStore: ObservableObject {
         static let totalMovedToTrashBytes = "totalRecoveredBytes"
         static let lastScanCompletedAt = "lastScanCompletedAt"
         static let lastScanSafeRecoverableBytes = "lastScanSafeRecoverableBytes"
+        /// The folder Move to… last copied into (#434), as a path.
+        static let largeFileMoveLastDestination = "largeFileMoveLastDestination"
     }
 
     /// Where the lifetime counter About shows is kept, for the year recap.
@@ -351,6 +395,13 @@ final class PurgeStore: ObservableObject {
     @Published var pendingRemoveDownload: RemoveDownloadRequest?
     /// What the last Remove Download did, shown until the user closes it.
     @Published var removeDownloadResult: RemoveDownloadResult?
+    /// The open Move to… sheet (#434), from review to result.
+    @Published var pendingLargeFileMove: LargeFileMoveRequest?
+    /// Asks the user for the folder Move to… copies into, starting at the last
+    /// one. Tests swap in a fixed answer, so none opens a real panel.
+    var pickLargeFileMoveDestination: @MainActor (URL?) async -> URL? = { start in
+        await LargeFileMoveFolderPanel.pick(startingAt: start)
+    }
     /// Replaced in tests with one that evicts nothing real.
     var iCloudDownloadRemover = ICloudDownloadRemover()
 
@@ -1112,6 +1163,7 @@ final class PurgeStore: ObservableObject {
             || showLargeFileDeletionSheet
             || pendingDuplicateCleanup != nil
             || pendingRemoveDownload != nil
+            || pendingLargeFileMove?.session.isDone == false
             || showHighRiskDeletionSecondConfirm
             || isDeleting
             || isManualCleaningInProgress
@@ -1127,6 +1179,7 @@ final class PurgeStore: ObservableObject {
             || showLargeFileDeletionSheet
             || pendingRemoveDownload != nil
             || removeDownloadResult != nil
+            || pendingLargeFileMove != nil
             || pendingDuplicateCleanup != nil
             || uninstallPlan != nil
             || orphanCleanupPlan != nil
@@ -2635,6 +2688,150 @@ final class PurgeStore: ObservableObject {
                 ? selectedLargeFiles.filter { !skippedIDs.contains($0.id) }.count
                 : 0
         )
+    }
+
+    // MARK: - Move to another drive (#434)
+
+    /// The selected rows Move to… takes.
+    var selectedMovableLargeFiles: [LargeFile] {
+        selectedLargeFiles.filter(\.canMoveToAnotherDrive)
+    }
+
+    /// The folder Move to… last copied into, while it is still there.
+    var lastLargeFileMoveDestination: URL? {
+        guard let path = defaults.string(forKey: StorageKeys.largeFileMoveLastDestination) else { return nil }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return nil
+        }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// Asks for a folder, then opens the Move to… review for the selection, or
+    /// for `file` alone when it comes from a row's menu. Nothing moves until
+    /// the user confirms the review.
+    func requestLargeFileMove(for file: LargeFile? = nil) async {
+        guard pendingLargeFileMove == nil, !isDeleting else { return }
+        let files: [LargeFile]
+        var leftOut = 0
+        if let file {
+            guard file.canMoveToAnotherDrive else { return }
+            files = [file]
+        } else {
+            let selected = selectedLargeFiles
+            files = selected.filter(\.canMoveToAnotherDrive)
+            leftOut = selected.count - files.count
+        }
+        guard !files.isEmpty else { return }
+        guard let destination = await pickLargeFileMoveDestination(lastLargeFileMoveDestination) else { return }
+        // The panel isn't modal: a second Move to… or another sheet may have
+        // opened meanwhile, and a move may be running. SwiftUI shows one
+        // sheet at a time, so none may be open.
+        guard pendingLargeFileMove == nil, !isAnotherSheetOpen, !isSelfUninstallPresented, !isDeleting else { return }
+        defaults.set(destination.standardizedFileURL.path, forKey: StorageKeys.largeFileMoveLastDestination)
+        pendingLargeFileMove = LargeFileMoveRequest(
+            files: files,
+            destination: destination.standardizedFileURL,
+            leftOutCount: leftOut,
+            fromSelection: file == nil
+        )
+    }
+
+    /// Picks another folder for the open review.
+    func changeLargeFileMoveDestination() async {
+        guard let request = pendingLargeFileMove, case .review = request.session.phase else { return }
+        guard let destination = await pickLargeFileMoveDestination(request.destination) else { return }
+        // The sheet stayed clickable while the panel was open: Move may have
+        // started, or the sheet closed. Only the same review takes the folder.
+        guard let current = pendingLargeFileMove, current.id == request.id, case .review = current.session.phase else {
+            return
+        }
+        defaults.set(destination.standardizedFileURL.path, forKey: StorageKeys.largeFileMoveLastDestination)
+        pendingLargeFileMove = LargeFileMoveRequest(
+            files: request.files,
+            destination: destination.standardizedFileURL,
+            leftOutCount: request.leftOutCount,
+            fromSelection: request.fromSelection
+        )
+    }
+
+    /// Closes the sheet. A running move is not closed this way: Stop ends it,
+    /// and the sheet then shows what happened.
+    func dismissLargeFileMove() {
+        guard let request = pendingLargeFileMove, !request.session.isMoving else { return }
+        pendingLargeFileMove = nil
+    }
+
+    /// Stops a running move after the file in hand. A file not yet copied and
+    /// checked keeps its original.
+    func stopLargeFileMove() {
+        pendingLargeFileMove?.session.task?.cancel()
+    }
+
+    /// Copies each confirmed file to the folder, checks the copy, then moves
+    /// the original to the Trash through `deleteUserSelectedFiles` and its
+    /// gate. See `LargeFileMover`.
+    func confirmLargeFileMove() {
+        guard let request = pendingLargeFileMove, case .review = request.session.phase else { return }
+        // A row selected before its folder was excluded is left alone.
+        let targets = request.files.filter { $0.canMoveToAnotherDrive && !ExcludedPathsStore.isExcluded($0.path) }
+        guard !targets.isEmpty else {
+            pendingLargeFileMove = nil
+            return
+        }
+        guard claimConfirmedCleanOrExplain() else {
+            pendingLargeFileMove = nil
+            return
+        }
+        let session = request.session
+        session.phase = .moving(nil)
+        isDeleting = true
+        isMovingLargeFiles = true
+        errorMessage = nil
+
+        let deleter = fileDeleter
+        let mover = largeFileMoverFactory { url, size, stillChecked in
+            // The Large Files gate alone, the same as Move to Trash there, and
+            // the original checked once more right before it moves.
+            guard let report = try? await deleter.deleteUserSelectedFiles(
+                at: [url],
+                pathToExpectedSizeBytes: [url.standardizedFileURL.path: size],
+                largeFilesOnly: true,
+                beforeTrash: stillChecked
+            ), !report.deletedItems.isEmpty else { return nil }
+            return report.bytesMovedToTrash
+        }
+        session.task = Task { [weak self] in
+            let report = await mover.move(targets.map(\.path), to: request.destination) { progress in
+                Task { @MainActor in
+                    if session.isMoving { session.phase = .moving(progress) }
+                }
+            }
+            guard let self else { return }
+            self.finishLargeFileMove(report, session: session)
+        }
+    }
+
+    /// Builds the mover with the store's Trash move. Tests swap in one with
+    /// fakes for the open-file listing and the gate.
+    var largeFileMoverFactory: (@escaping LargeFileMover.Trash) -> LargeFileMover = { trash in
+        LargeFileMover(trash: trash)
+    }
+
+    /// True while Move to… runs. It holds the clean lock like any clean, but
+    /// shows its progress in its own sheet, not over the list.
+    @Published private(set) var isMovingLargeFiles = false
+
+    private func finishLargeFileMove(_ report: LargeFileMoveReport, session: LargeFileMoveSession) {
+        isDeleting = false
+        isMovingLargeFiles = false
+        let movedIDs = Set(report.moved.map { URL(fileURLWithPath: $0.sourcePath).standardizedFileURL.path })
+        removeClearedLargeFileRows(largeFiles.filter { movedIDs.contains($0.id) })
+        incrementMovedToTrashTotal(by: report.bytesMovedToTrash)
+        if !report.moved.isEmpty || report.skipped.contains(where: { $0.copyPath != nil }) {
+            CleanupHistoryStore.shared.appendLargeFileMove(report)
+        }
+        session.phase = .done(report)
     }
 
     func dismissLargeFileDeletionSheet() {

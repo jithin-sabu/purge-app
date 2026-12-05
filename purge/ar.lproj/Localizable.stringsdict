@@ -1677,5 +1677,101 @@
 			<string>%lld عملية تنظيف</string>
 		</dict>
 	</dict>
+	<key>Move %lld files to “%@”?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>هل تريد نقل %#@n@ إلى «%@»؟</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld ملف</string>
+			<key>one</key>
+			<string>%lld ملف</string>
+			<key>two</key>
+			<string>%lld ملفين</string>
+			<key>few</key>
+			<string>%lld ملفات</string>
+			<key>many</key>
+			<string>%lld ملفًا</string>
+			<key>other</key>
+			<string>%lld ملف</string>
+		</dict>
+	</dict>
+	<key>%lld other selected items can't be moved this way, so they stay.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld عنصر محدد آخر لا يمكن نقله بهذه الطريقة، لذا يبقى.</string>
+			<key>one</key>
+			<string>%lld عنصر محدد آخر لا يمكن نقله بهذه الطريقة، لذا يبقى.</string>
+			<key>two</key>
+			<string>%lld عنصران محددان آخران لا يمكن نقلهما بهذه الطريقة، لذا يبقيان.</string>
+			<key>few</key>
+			<string>%lld عناصر محددة أخرى لا يمكن نقلها بهذه الطريقة، لذا تبقى.</string>
+			<key>many</key>
+			<string>%lld عنصرًا محددًا آخر لا يمكن نقلها بهذه الطريقة، لذا تبقى.</string>
+			<key>other</key>
+			<string>%lld عنصر محدد آخر لا يمكن نقلها بهذه الطريقة، لذا تبقى.</string>
+		</dict>
+	</dict>
+	<key>Move %lld Files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>نقل %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld ملف</string>
+			<key>one</key>
+			<string>%lld ملف</string>
+			<key>two</key>
+			<string>%lld ملفين</string>
+			<key>few</key>
+			<string>%lld ملفات</string>
+			<key>many</key>
+			<string>%lld ملفًا</string>
+			<key>other</key>
+			<string>%lld ملف</string>
+		</dict>
+	</dict>
+	<key>Moved %lld files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>نُقل %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld ملف</string>
+			<key>one</key>
+			<string>%lld ملف</string>
+			<key>two</key>
+			<string>%lld ملفان</string>
+			<key>few</key>
+			<string>%lld ملفات</string>
+			<key>many</key>
+			<string>%lld ملفًا</string>
+			<key>other</key>
+			<string>%lld ملف</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
