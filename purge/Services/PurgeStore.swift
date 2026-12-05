@@ -277,6 +277,17 @@ final class PurgeStore: ObservableObject {
             if selectedTab != safetyFilterVisitTab { safetyFilterVisitTab = nil }
         }
     }
+
+    /// A Settings row another tab sent the user to (#530). Settings scrolls to
+    /// it and flashes it once, then clears this, so opening Settings any other
+    /// way flashes nothing.
+    @Published var settingsSpotlight: SettingsSpotlight?
+
+    /// Opens Settings at `row`, flashed.
+    func openSettings(at row: SettingsSpotlight) {
+        settingsSpotlight = row
+        selectedTab = .settings
+    }
     /// The tab the Overview opened on Safe for this one visit, without saving Safe as
     /// that tab's filter. Leaving the tab or picking a filter ends the visit.
     @Published private(set) var safetyFilterVisitTab: Tab?

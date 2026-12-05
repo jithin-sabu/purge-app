@@ -1,13 +1,14 @@
 import Foundation
 import os
 
-/// What git says about a repository's linked worktrees, for the Finished
-/// Worktrees card (#483). Read only: nothing here changes a repository.
+/// What git says about a repository's linked worktrees, for the Git Worktrees
+/// card (#483, #530). Read only: nothing here changes a repository.
 ///
-/// A worktree is finished when everything in it is already somewhere git
-/// keeps it: its commits are in the default branch, nothing is uncommitted,
-/// no commit is missing from its upstream, and no stash was made on its
-/// branch. Age is never a reason, as #61 decided.
+/// A worktree may go when everything in it is already somewhere git keeps
+/// it: its commits are in the default branch or on its branch, which the move
+/// leaves alone; nothing is uncommitted; no commit is missing from its
+/// upstream; and no stash was made on its branch. It is finished when its
+/// commits are in the default branch. Age is never a reason, as #61 decided.
 ///
 /// Every call runs `/usr/bin/git` with `GitStatusChecker`'s arguments for an
 /// untrusted repository, and only once `DeveloperDirectory` says the tools are
@@ -34,6 +35,47 @@ nonisolated enum GitWorktreeInspector {
         /// Merging it into this commit on the default branch changes nothing:
         /// the commit is its merge or squash.
         case mergedIn(commit: String)
+    }
+
+    /// Where a worktree's commits are kept once it goes (#530).
+    enum Work: Equatable, Sendable {
+        /// In the default branch.
+        case merged(Finish)
+        /// On its branch only. The move never touches the branch, so they stay.
+        case notMerged
+    }
+
+    /// Why a worktree is listed but can't be ticked (#530).
+    enum KeptReason: Equatable, Sendable {
+        case locked
+        /// A rebase, merge, bisect, cherry-pick or revert is under way, or git holds a lock in it.
+        case operationInProgress
+        /// It checks out the default branch, or a branch that tracks it.
+        case defaultBranch
+        case stash
+        /// A commit on its branch is missing from its upstream.
+        case unpushed
+        case uncommitted
+        /// A detached HEAD outside the default branch: nothing else keeps its commits.
+        case detachedNotMerged
+        /// A process works in it or has a file open there, an editor has it
+        /// open, or a LaunchAgent starts a program from it. The scan's policy
+        /// sets this, not the inspector.
+        case inUse
+        /// Another repository or worktree sits inside it. Set by the policy.
+        case holdsAnotherRepository
+        /// Git couldn't say in time, or at all.
+        case unknown
+    }
+
+    enum Verdict: Equatable, Sendable {
+        case offered(Work)
+        case kept(KeptReason)
+
+        var work: Work? {
+            if case .offered(let work) = self { return work }
+            return nil
+        }
     }
 
     /// The facts the scan and the move both need about one repository.
@@ -312,24 +354,61 @@ nonisolated enum GitWorktreeInspector {
         gitVersion: (Int, Int)? = installedVersion,
         deadline: Date = .distantFuture
     ) -> Finish? {
-        guard !entry.isBare, !entry.isLocked, !entry.isPrunable, entry.path != repository.path,
-              let head = entry.head, isObjectName(head) else { return nil }
+        guard case .offered(.merged(let finish)) = verdict(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline)
+        else { return nil }
+        return finish
+    }
+
+    /// Whether `entry` may go, and where its commits are kept, or why it
+    /// stays (#530). Nil for an entry that is never listed: the main
+    /// checkout, a bare or missing one, or one git may not run in.
+    ///
+    /// An entry may go when everything `finish` checks holds except that its
+    /// work need not be in the default branch: a branch keeps its commits
+    /// when the worktree goes, since the move never touches the branch. A
+    /// detached HEAD has no branch, so it may go only when its commit is in
+    /// the default branch's history.
+    static func verdict(
+        of entry: Entry,
+        in repository: Repository,
+        gitVersion: (Int, Int)? = installedVersion,
+        deadline: Date = .distantFuture
+    ) -> Verdict? {
+        guard !entry.isBare, !entry.isPrunable, entry.path != repository.path else { return nil }
+        guard !entry.isLocked else { return .kept(.locked) }
+        guard let head = entry.head, isObjectName(head) else { return .kept(.unknown) }
         let worktree = URL(fileURLWithPath: entry.path, isDirectory: true)
         guard !AgentWorktreeScanPolicy.hasGitLock(at: worktree, fileManager: .default),
-              !hasOperationInProgress(at: worktree),
-              mayRunGit(in: entry.path, deadline: deadline),
-              !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline) else { return nil }
-        // Every command below stops at the deadline, status included.
-        let isClean = { (path: String) in Self.isClean(path, deadline: deadline) }
+              !hasOperationInProgress(at: worktree) else { return .kept(.operationInProgress) }
+        // A worktree git may not run in is never listed. One the deadline cut
+        // short is listed as not checked, like every other check that ran out.
+        guard mayRunGit(in: entry.path, deadline: deadline) else {
+            return Date() < deadline ? nil : .kept(.unknown)
+        }
+        guard !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline) else {
+            return .kept(.defaultBranch)
+        }
 
-        // Quickest first. `status` reads the whole checkout, so it runs only
-        // for a worktree whose work is already in the default branch.
-        guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects),
-              hasNothingMissingFromUpstream(entry, repository: entry.path, deadline: deadline),
-              let finish = workIsInDefaultBranch(
-                  head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion, deadline: deadline
-              ),
-              isClean(entry.path) else { return nil }
+        // Quickest first. `status` reads the whole checkout, so it runs last.
+        guard hasNoStash(onBranch: entry.branch, subjects: repository.stashSubjects) else { return .kept(.stash) }
+        guard hasNothingMissingFromUpstream(entry, repository: entry.path, deadline: deadline) else {
+            return Date() < deadline ? .kept(.unpushed) : .kept(.unknown)
+        }
+        let work: Work
+        if let finish = workIsInDefaultBranch(
+            head: head, branch: entry.branch, repository: repository, gitVersion: gitVersion, deadline: deadline
+        ) {
+            work = .merged(finish)
+        } else if entry.branch != nil {
+            work = .notMerged
+        } else {
+            return Date() < deadline ? .kept(.detachedNotMerged) : .kept(.unknown)
+        }
+        switch cleanliness(entry.path, deadline: deadline) {
+        case .clean: break
+        case .changed: return .kept(.uncommitted)
+        case nil: return .kept(.unknown)
+        }
         // Status read the checkout as it is now. If HEAD moved since the
         // listing, or the worktree switched branch at the same commit, the
         // other checks were about something else. A stash made since the
@@ -338,10 +417,11 @@ nonisolated enum GitWorktreeInspector {
         guard text(entry.path, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], deadline: deadline) == head,
               let branchNow = currentBranch(of: entry.path, deadline: deadline), branchNow == entry.branch,
               !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline),
-              let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded,
-              hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
-        else { return nil }
-        return finish
+              let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded
+        else { return .kept(.unknown) }
+        guard hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
+        else { return .kept(.stash) }
+        return .offered(work)
     }
 
     /// Whether `branch` is the default branch, or a branch whose upstream is
@@ -433,15 +513,27 @@ nonisolated enum GitWorktreeInspector {
     }
 
     static func isClean(_ worktree: String, deadline: Date = .distantFuture) -> Bool {
+        cleanliness(worktree, deadline: deadline) == .clean
+    }
+
+    enum Cleanliness: Equatable {
+        case clean
+        /// Something is uncommitted or untracked, or git may skip an edit.
+        case changed
+    }
+
+    /// Nil when git failed or ran out of time, so the row can say it couldn't
+    /// tell rather than that something changed.
+    static func cleanliness(_ worktree: String, deadline: Date = .distantFuture) -> Cleanliness? {
         guard let result = git(worktree, ["status", "--porcelain", "--untracked-files=normal"], timeout: statusTimeout, deadline: deadline),
-              result.succeeded,
-              result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+              result.succeeded else { return nil }
+        guard result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .changed }
         // Status leaves out an edited file marked assume-unchanged or
         // skip-worktree (sparse checkout uses the second), so one such file
         // keeps the worktree. The index is only read, never changed.
         guard let flags = git(worktree, ["ls-files", "-v", "-z"], timeout: statusTimeout, deadline: deadline),
-              flags.succeeded else { return false }
-        return !hasHiddenEdits(inFileList: flags.stdout)
+              flags.succeeded else { return nil }
+        return hasHiddenEdits(inFileList: flags.stdout) ? .changed : .clean
     }
 
     /// Whether a `git ls-files -v -z` listing has a file git may skip in

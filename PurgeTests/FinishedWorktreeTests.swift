@@ -980,6 +980,32 @@ struct FinishedWorktreeGateTests {
         #expect(report.skippedItems.map(\.path) == [worktree.path])
     }
 
+    /// #530: a worktree whose branch isn't merged goes too, and its branch
+    /// keeps every commit. A detached commit outside the default branch has
+    /// no branch to keep it, so that worktree stays.
+    @Test func anUnmergedBranchGoesAndKeepsItsCommitsButADetachedCommitStays() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let unmerged = try fixture.addWorktree("unmerged", branch: "feature")
+        try fixture.commit("file.txt", "unmerged work\n", in: unmerged)
+        let tip = try fixture.git(in: unmerged, "rev-parse", "HEAD")
+        let detached = try fixture.addDetachedWorktree("detached")
+        try fixture.commit("other.txt", "detached work\n", in: detached)
+        let trash = try MovingTrash(in: fixture.root)
+        let deleter = FileDeleter(
+            trash: trash.trash,
+            immediateMoveCheck: FileDeleter.defaultImmediateMoveCheck(openFiles: { "" })
+        )
+
+        let report = try await deleter.deleteItems(at: [unmerged, detached])
+
+        #expect(trash.moved.first == unmerged.path)
+        #expect(!trash.moved.contains(detached.path))
+        #expect(report.skippedItems.map(\.path) == [detached.path])
+        #expect(try fixture.git("rev-parse", "refs/heads/feature") == tip)
+    }
+
     /// A registered worktree in Claude Code's folder used to be refused
     /// outright (#61). A finished one now goes; an unfinished one still stays.
     @Test func anAgentWorktreeGoesOnlyWhenFinished() async throws {

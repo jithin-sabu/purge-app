@@ -103,7 +103,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 - Xcode（Derived Data、Archives、Device Support）、Homebrew、npm、pnpm、Yarn、CocoaPods、Gradle、Flutter、Docker Desktop、VS Code、Cursor、JetBrains、Cargo、Terraform 等工具的缓存。
 - `xcodebuild -derivedDataPath` 放在 Derived Data 以外的 Xcode 构建文件夹。每个都标为“先检查”，并写明它来自哪个项目。
-- 已完成的 Git 工作树：工作已在默认分支中、且没有未提交内容的关联工作树。每个都标为“先检查”，并附带从它构建的 Xcode 构建文件夹。工作树和它在 Git 中的记录会一起移到废纸篓。
+- Git 工作树：没有未提交内容、提交已在默认分支中或保留在自己分支上的关联工作树。每个都标为“先检查”，附带从它构建的 Xcode 构建文件夹，并按是否已合并分组。在设置中打开“显示 GitHub 上的拉取请求”（默认关闭），即可通过 GitHub CLI 看到哪些拉取请求已关闭或仍在进行。工作树和它在 Git 中的记录会一起移到废纸篓，分支会保留。其中被忽略的文件（如 .env）也会一起移走。有未提交内容、储藏、锁定或正被程序使用的工作树会以灰色列出并说明原因；Purge 无法安全检查的不会列出：位于 iCloud 或其他同步文件夹中的，或所在仓库带有子模块、或自带 git 过滤器或合并驱动的。
 - iOS 模拟器、模拟器运行时，以及 Xcode 的可选组件 Metal 工具链。
 - 你已不再开发的项目中的构建文件夹：`node_modules`、Python 虚拟环境、Rust 的 `target`、Flutter 构建输出、`Pods` 等，按项目分组。项目要闲置多久才显示由你决定，从 1 个月到 2 年不等。闲置时间从项目中任意位置的最后一次改动算起，包括 git 活动。如果项目中正运行着终端或开发服务器，它就不会显示。
 - AI 编程工具留下、所属仓库已不再列出的 git worktree。
