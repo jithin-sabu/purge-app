@@ -642,5 +642,5 @@
 "Asset Store packages Unity downloaded. Imported assets stay in your projects. Download them again from My Assets. A package taken off the store may not return." = "Загрузки Asset Store. Ассеты остаются в проектах. Скачайте их снова в My Assets; снятый с продажи пакет может не вернуться.";
 
 /* finished-git-worktree */
-"Finished Git Worktrees" = "Завершённые рабочие деревья Git";
-"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "Его изменения уже в основной ветке, всё закоммичено. Игнорируемые файлы, например .env, уйдут в Корзину вместе с ним.";
+"Git Worktrees" = "Рабочие деревья Git";
+"Nothing in it is uncommitted, and its branch keeps every commit. Ignored files, such as .env or local settings, go to the Trash with it." = "В нём всё закоммичено, а его ветка сохраняет все коммиты. Игнорируемые файлы, например .env, уйдут в Корзину вместе с ним.";

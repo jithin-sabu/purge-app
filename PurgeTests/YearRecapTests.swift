@@ -640,6 +640,8 @@ struct YearRecapTests {
         let own: [CleanupLedgerItem] = [
             // Rows Purge names after the user's folder or branch.
             Self.item("Finished Worktree secret-acquisition", big, path: "~/code/acme-worktrees/secret-acquisition"),
+            Self.item("Git Worktree secret-acquisition", big, path: "~/code/acme-worktrees/secret-acquisition"),
+            Self.item("Git 工作树 secret-acquisition", big, path: "~/code/acme-worktrees/secret-acquisition"),
             Self.item("Git's entry for secret-acquisition", big, path: "~/code/acme/.git/worktrees/secret-acquisition"),
             Self.item("已完成的工作树 secret-acquisition", big, path: "~/code/acme-worktrees/secret-acquisition"),
             // The user's own files, in folders that share a name with an app.

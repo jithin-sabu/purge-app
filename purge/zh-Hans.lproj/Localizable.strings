@@ -1627,11 +1627,7 @@
 "merged into %@ in %@" = "已合并到 %@（%@）";
 "merged in %@" = "已通过 %@ 合并";
 "Branch %@" = "分支 %@";
-"Finished Worktree %@" = "已完成的工作树 %@";
-"Finished worktrees" = "已完成的工作树";
 "%lld worktrees" = "%lld 个工作树";
-"Their work is already in the default branch. Their Xcode build folders go with them." = "它们的工作已在默认分支中。它们的 Xcode 构建文件夹会一并移除。";
-"Select all finished worktrees" = "全选已完成的工作树";
 "Last built %@" = "上次构建于 %@";
 "Xcode build folder" = "Xcode 构建文件夹";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git 仍列出此工作树。请在其仓库中运行 git worktree prune 将其移除。";
@@ -1747,3 +1743,36 @@
 "App updates" = "应用更新";
 
 "The picture could not be made." = "无法生成图片。";
+
+/* Git worktrees card: pull request states and why a worktree stays (#530) */
+"Git worktrees" = "Git 工作树";
+"Git Worktree %@" = "Git 工作树 %@";
+/* The name rows had before #530. Kept so the year recap still recognises it in older
+   cleanup history and leaves the user's folder name out. */
+"Finished Worktree %@" = "已完成的工作树 %@";
+"Select all git worktrees" = "选择所有 Git 工作树";
+"Their commits stay in git. Their Xcode build folders go with them." = "它们的提交会保留在 git 中。它们的 Xcode 构建文件夹会一并移除。";
+"Merged" = "已合并";
+"Closed" = "已关闭";
+"Still open" = "仍在进行";
+"No pull request" = "无拉取请求";
+"Can't be selected" = "无法选择";
+"Select by pull request" = "按拉取请求选择";
+"Select all %@ worktrees, %lld" = "选择所有“%1$@”工作树，%2$lld 个";
+"#%lld %@" = "#%1$lld %2$@";
+"pull request #%lld open" = "拉取请求 #%lld 仍在进行";
+"pull request #%lld merged on GitHub, not yet in %@ here" = "拉取请求 #%1$lld 已在 GitHub 上合并，但本机的 %2$@ 中还没有";
+"pull request #%lld closed without merging" = "拉取请求 #%lld 未合并即关闭";
+"no pull request" = "无拉取请求";
+"not in %@" = "不在 %@ 中";
+"pull request not checked" = "未检查拉取请求";
+"Locked with git worktree lock" = "已用 git worktree lock 锁定";
+"A git operation is under way in it" = "其中有正在进行的 git 操作";
+"Checks out %@" = "检出了 %@";
+"Has a stash on its branch" = "其分支上有储藏";
+"Has commits not pushed to its upstream" = "有未推送到上游的提交";
+"Has uncommitted or untracked changes" = "有未提交或未跟踪的更改";
+"Detached, with commits no branch keeps" = "处于分离状态，且有任何分支都没有保留的提交";
+"Couldn't be checked in time" = "未能及时检查";
+"In use" = "正在使用";
+"Holds another repository" = "包含另一个仓库";

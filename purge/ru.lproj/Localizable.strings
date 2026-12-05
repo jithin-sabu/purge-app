@@ -1586,11 +1586,7 @@
 "merged into %@ in %@" = "влито в %@ коммитом %@";
 "merged in %@" = "влито коммитом %@";
 "Branch %@" = "Ветка %@";
-"Finished Worktree %@" = "Завершённое рабочее дерево %@";
-"Finished worktrees" = "Завершённые рабочие деревья";
 "%lld worktrees" = "Рабочих деревьев: %lld";
-"Their work is already in the default branch. Their Xcode build folders go with them." = "Их работа уже в основной ветке. Их папки сборки Xcode удаляются вместе с ними.";
-"Select all finished worktrees" = "Выбрать все завершённые рабочие деревья";
 "Last built %@" = "Последняя сборка: %@";
 "Xcode build folder" = "Папка сборки Xcode";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git всё ещё показывает это рабочее дерево. Выполните git worktree prune в его репозитории, чтобы убрать его.";
@@ -1706,3 +1702,36 @@
 "App updates" = "Обновления приложений";
 
 "The picture could not be made." = "Не удалось создать изображение.";
+
+/* Git worktrees card: pull request states and why a worktree stays (#530) */
+"Git worktrees" = "Рабочие деревья Git";
+"Git Worktree %@" = "Рабочее дерево Git %@";
+/* The name rows had before #530. Kept so the year recap still recognises it in older
+   cleanup history and leaves the user's folder name out. */
+"Finished Worktree %@" = "Завершённое рабочее дерево %@";
+"Select all git worktrees" = "Выбрать все рабочие деревья Git";
+"Their commits stay in git. Their Xcode build folders go with them." = "Их коммиты остаются в git. Их папки сборки Xcode удаляются вместе с ними.";
+"Merged" = "Влиты";
+"Closed" = "Закрыты";
+"Still open" = "Ещё открыты";
+"No pull request" = "Без pull request";
+"Can't be selected" = "Нельзя выбрать";
+"Select by pull request" = "Выбор по pull request";
+"Select all %@ worktrees, %lld" = "Выбрать все рабочие деревья «%1$@»: %2$lld";
+"#%lld %@" = "#%1$lld %2$@";
+"pull request #%lld open" = "pull request #%lld открыт";
+"pull request #%lld merged on GitHub, not yet in %@ here" = "pull request #%1$lld влит на GitHub, но здесь его ещё нет в %2$@";
+"pull request #%lld closed without merging" = "pull request #%lld закрыт без вливания";
+"no pull request" = "без pull request";
+"not in %@" = "не в %@";
+"pull request not checked" = "pull request не проверен";
+"Locked with git worktree lock" = "Заблокировано через git worktree lock";
+"A git operation is under way in it" = "В нём идёт операция git";
+"Checks out %@" = "На ветке %@";
+"Has a stash on its branch" = "Есть stash на его ветке";
+"Has commits not pushed to its upstream" = "Есть коммиты, не отправленные в upstream";
+"Has uncommitted or untracked changes" = "Есть незакоммиченные или неотслеживаемые изменения";
+"Detached, with commits no branch keeps" = "Отсоединённый HEAD с коммитами, которых нет ни в одной ветке";
+"Couldn't be checked in time" = "Не удалось проверить вовремя";
+"In use" = "Используется";
+"Holds another repository" = "Содержит другой репозиторий";

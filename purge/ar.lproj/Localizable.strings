@@ -1561,11 +1561,7 @@
 "merged into %@ in %@" = "دُمج في %@ في %@";
 "merged in %@" = "دُمج في %@";
 "Branch %@" = "الفرع %@";
-"Finished Worktree %@" = "مسار عمل منتهٍ %@";
-"Finished worktrees" = "مسارات العمل المنتهية";
 "%lld worktrees" = "مسارات العمل: %lld";
-"Their work is already in the default branch. Their Xcode build folders go with them." = "عملها موجود بالفعل في الفرع الافتراضي. تُنقل مجلدات بناء Xcode الخاصة بها معها.";
-"Select all finished worktrees" = "تحديد كل مسارات العمل المنتهية";
 "Last built %@" = "آخر بناء: %@";
 "Xcode build folder" = "مجلد بناء Xcode";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "لا يزال Git يُدرج مسار العمل هذا. شغّل git worktree prune في مستودعه لإزالته.";
@@ -1681,3 +1677,36 @@
 "App updates" = "تحديثات التطبيقات";
 
 "The picture could not be made." = "تعذّر إنشاء الصورة.";
+
+/* Git worktrees card: pull request states and why a worktree stays (#530) */
+"Git worktrees" = "مسارات عمل Git";
+"Git Worktree %@" = "مسار عمل Git %@";
+/* The name rows had before #530. Kept so the year recap still recognises it in older
+   cleanup history and leaves the user's folder name out. */
+"Finished Worktree %@" = "مسار عمل منتهٍ %@";
+"Select all git worktrees" = "تحديد كل مسارات عمل Git";
+"Their commits stay in git. Their Xcode build folders go with them." = "تبقى إيداعاتها في git. تُنقل مجلدات بناء Xcode الخاصة بها معها.";
+"Merged" = "مدموجة";
+"Closed" = "مغلقة";
+"Still open" = "ما زالت مفتوحة";
+"No pull request" = "بلا طلب سحب";
+"Can't be selected" = "لا يمكن تحديده";
+"Select by pull request" = "التحديد حسب طلب السحب";
+"Select all %@ worktrees, %lld" = "تحديد كل مسارات العمل «%1$@»، %2$lld";
+"#%lld %@" = "#%1$lld %2$@";
+"pull request #%lld open" = "طلب السحب #%lld مفتوح";
+"pull request #%lld merged on GitHub, not yet in %@ here" = "طلب السحب #%1$lld مدموج على GitHub، وليس في %2$@ هنا بعد";
+"pull request #%lld closed without merging" = "أُغلق طلب السحب #%lld دون دمج";
+"no pull request" = "بلا طلب سحب";
+"not in %@" = "ليس في %@";
+"pull request not checked" = "لم يُفحص طلب السحب";
+"Locked with git worktree lock" = "مقفل بالأمر git worktree lock";
+"A git operation is under way in it" = "تجري فيه عملية git";
+"Checks out %@" = "يسحب %@";
+"Has a stash on its branch" = "فيه تخزين مؤقت (stash) على فرعه";
+"Has commits not pushed to its upstream" = "فيه إيداعات لم تُدفع إلى المصدر";
+"Has uncommitted or untracked changes" = "فيه تغييرات غير مودعة أو غير متتبعة";
+"Detached, with commits no branch keeps" = "منفصل، وفيه إيداعات لا يحتفظ بها أي فرع";
+"Couldn't be checked in time" = "تعذّر فحصه في الوقت المحدد";
+"In use" = "قيد الاستخدام";
+"Holds another repository" = "يحتوي على مستودع آخر";

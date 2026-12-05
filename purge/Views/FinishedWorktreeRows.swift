@@ -17,19 +17,68 @@ enum FinishedWorktreeTree {
     /// From a worktree's checkbox to its folders' hammers, centre to centre.
     static let folderIndent = worktreeHeight / 2 + folderHeight / 2
 
-    /// The second line of a worktree's row: the branch and how its work got
-    /// into the default branch. Shorter than the policy's detail, which the
-    /// review sheet shows: the card's summary already says the work is in.
+    /// The select bar between the header and the first worktree (#530).
+    static let selectBarHeight: CGFloat = 36
+
+    /// The second line of a worktree's row: the branch and what happened to
+    /// its work. Shorter than the policy's detail, which the review sheet
+    /// shows.
     static func shortDetail(of facts: FinishedWorktreeScanPolicy.Facts) -> String {
         let branch = facts.branch ?? String(localized: "Detached")
-        let finish: String
-        switch facts.finish {
-        case .contained:
-            finish = String(localized: "already in \(facts.defaultBranch)")
-        case .mergedIn(let commit):
-            finish = String(localized: "merged in \(String(commit.prefix(7)))")
+        return branch + " · " + FinishedWorktreeScanPolicy.outcome(of: facts, short: true)
+    }
+
+    /// A kept worktree's second line: its branch and why it stays.
+    static func keptDetail(of kept: FinishedWorktreeScanPolicy.Kept) -> String {
+        let branch = kept.facts.branch ?? String(localized: "Detached")
+        return branch + " · " + FinishedWorktreeScanPolicy.reasonText(kept.reason, defaultBranch: kept.facts.defaultBranch)
+    }
+
+    /// A state's name on its select control and for VoiceOver.
+    static func name(of state: FinishedWorktreeScanPolicy.PullRequestState) -> String {
+        switch state {
+        case .merged: String(localized: "Merged")
+        case .closed: String(localized: "Closed")
+        case .noPullRequest: String(localized: "No pull request")
+        case .open: String(localized: "Still open")
         }
-        return branch + " · " + finish
+    }
+}
+
+/// A worktree's pull request state as GitHub draws it (#530): a merge for
+/// merged, a pull request for open, the same with a cross for closed, and a
+/// plain branch when there is none. Each has its own shape, so the colour is
+/// never all that tells them apart.
+struct PullRequestStateIcon: View {
+    let state: FinishedWorktreeScanPolicy.PullRequestState
+
+    var body: some View {
+        Group {
+            switch state {
+            case .merged:
+                Image(systemName: "arrow.triangle.merge")
+                    .foregroundStyle(AppColors.PullRequest.merged)
+            case .open:
+                Image(systemName: "arrow.triangle.pull")
+                    .foregroundStyle(AppColors.PullRequest.open)
+            case .closed:
+                Image(systemName: "arrow.triangle.pull")
+                    .foregroundStyle(AppColors.PullRequest.closed)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(AppStyle.Typography.micro.weight(.bold))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(AppColors.surfaceCard, AppColors.PullRequest.closed)
+                            .offset(x: AppStyle.Spacing.xxxSmall, y: AppStyle.Spacing.xxxSmall)
+                    }
+            case .noPullRequest:
+                Image(systemName: "arrow.triangle.branch")
+                    .foregroundStyle(AppColors.textTertiary)
+            }
+        }
+        .font(AppStyle.Typography.rowTitle)
+        .frame(width: XcodeBuildFolderTree.checkboxSlot)
+        .accessibilityHidden(true)
     }
 }
 
@@ -44,6 +93,8 @@ enum FinishedWorktreeTree {
 struct FinishedWorktreeRow: View {
     let name: String
     let detail: String?
+    /// Nil before the scan has recorded the worktree's facts.
+    let state: FinishedWorktreeScanPolicy.PullRequestState?
     let formattedSize: String
     let folderCount: Int
     let isSelected: Bool
@@ -68,6 +119,10 @@ struct FinishedWorktreeRow: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .frame(width: XcodeBuildFolderTree.checkboxSlot)
+
+                if let state {
+                    PullRequestStateIcon(state: state)
+                }
 
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
                     HStack(spacing: AppStyle.Spacing.xSmall) {
@@ -119,7 +174,122 @@ struct FinishedWorktreeRow: View {
     }
 
     private var accessibilityText: String {
-        [name, detail, hasFolders ? folderCountText : nil, formattedSize].compactMap { $0 }.joined(separator: ", ")
+        [name, state.map(FinishedWorktreeTree.name(of:)), detail, hasFolders ? folderCountText : nil, formattedSize]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// A worktree that stays (#530), below the ones that can go: a checkbox that
+/// can't be ticked, its state, its name, and its branch with why it stays. A
+/// click does nothing: it is not a scan row.
+struct KeptWorktreeRow: View {
+    let name: String
+    let detail: String
+    let state: FinishedWorktreeScanPolicy.PullRequestState
+
+    var body: some View {
+        HStack(spacing: 0) {
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.worktreeIndent, showsElbow: false)
+            HStack(spacing: AppStyle.Spacing.small) {
+                Toggle("", isOn: .constant(false))
+                    .labelsHidden()
+                    .toggleStyle(.checkbox)
+                    .disabled(true)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
+
+                PullRequestStateIcon(state: state)
+
+                VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                    Text(name)
+                        .font(AppStyle.Typography.rowTitle)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(detail)
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, XcodeBuildFolderTree.leading)
+        .frame(height: FinishedWorktreeTree.worktreeHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [
+            name, FinishedWorktreeTree.name(of: state), detail, String(localized: "Can't be selected"),
+        ].joined(separator: ", ")))
+    }
+}
+
+/// Under the card's header (#530): a checkbox for each pull request state
+/// that has a worktree, which ticks them all or clears them. The card's line
+/// from its checkbox to the first worktree runs through it.
+struct FinishedWorktreeSelectBar: View {
+    struct Item: Identifiable {
+        let state: FinishedWorktreeScanPolicy.PullRequestState
+        let count: Int
+        let selection: SelectAllTriState
+        var id: FinishedWorktreeScanPolicy.PullRequestState { state }
+    }
+
+    let items: [Item]
+    let onToggle: (FinishedWorktreeScanPolicy.PullRequestState) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear
+                .frame(width: FinishedWorktreeTree.worktreeIndent)
+                .overlay {
+                    // Straight down under the card's checkbox.
+                    SelectBarTrunk()
+                        .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                }
+                .accessibilityHidden(true)
+            HStack(spacing: AppStyle.Spacing.medium) {
+                ForEach(items) { item in
+                    HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
+                        TriStateCheckbox(title: "", state: item.selection) { onToggle(item.state) }
+                            .frame(width: XcodeBuildFolderTree.checkboxSlot)
+                            .accessibilityLabel(Text(verbatim: String(
+                                localized: "Select all \(FinishedWorktreeTree.name(of: item.state)) worktrees, \(item.count)"
+                            )))
+                        HStack(spacing: AppStyle.Spacing.xxSmall) {
+                            PullRequestStateIcon(state: item.state)
+                            Text(FinishedWorktreeTree.name(of: item.state))
+                                .font(AppStyle.Typography.callout)
+                            Text(verbatim: "\(item.count)")
+                                .font(AppStyle.Typography.callout.numbers)
+                                .foregroundStyle(AppColors.textSecondary)
+                                .monospacedDigit()
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { onToggle(item.state) }
+                        .accessibilityHidden(true)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, XcodeBuildFolderTree.leading)
+        .frame(height: FinishedWorktreeTree.selectBarHeight)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Select by pull request"))
+    }
+}
+
+/// The line from the card's checkbox through the select bar, at the same x as
+/// the elbows.
+private struct SelectBarTrunk: Shape {
+    func path(in rect: CGRect) -> Path {
+        let x = XcodeBuildFolderTree.checkboxSlot / 2
+        var path = Path()
+        path.move(to: CGPoint(x: x, y: rect.minY))
+        path.addLine(to: CGPoint(x: x, y: rect.maxY))
+        return path
     }
 }
 

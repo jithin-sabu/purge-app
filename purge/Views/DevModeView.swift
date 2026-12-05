@@ -401,7 +401,7 @@ struct DevToolsView: View {
         func entryName(_ e: MergedDevStandardRow) -> String {
             switch e {
             case .buildFolders, .savedBuildFolders: return String(localized: "Xcode build folders")
-            case .finishedWorktrees, .savedFinishedWorktrees: return String(localized: "Finished worktrees")
+            case .finishedWorktrees, .savedFinishedWorktrees: return String(localized: "Git worktrees")
             case .tool, .savedTool: return members(e).first?.safetyInfo.headline ?? ""
             }
         }
@@ -2069,7 +2069,7 @@ struct DevToolsView: View {
         }
     }
 
-    // MARK: Finished worktrees card (#483)
+    // MARK: Git worktrees card (#483, #530)
 
     /// Only while the worktree itself is on the row: once it has gone, a
     /// build folder left behind shows as a row of its own.
@@ -2094,8 +2094,28 @@ struct DevToolsView: View {
     private func finishedWorktreeGroup() -> FinishedWorktreeGroup? {
         let selected = store.scanSelection.devToolIDs
         return FinishedWorktreeGroup(members: visibleFinishedWorktreeTools().map {
-            .init(id: $0.id, bytes: $0.sizeBytes, isSelected: selected.contains($0.id))
+            .init(
+                id: $0.id,
+                bytes: $0.sizeBytes,
+                isSelected: selected.contains($0.id),
+                state: Self.pullRequestState(of: $0) ?? .noPullRequest
+            )
         })
+    }
+
+    /// A worktree row's pull request state, from the facts the scan recorded.
+    private static func pullRequestState(of tool: DevTool) -> FinishedWorktreeScanPolicy.PullRequestState? {
+        FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName)
+            .flatMap(FinishedWorktreeScanPolicy.facts(ofWorktree:))
+            .map(FinishedWorktreeScanPolicy.state(of:))
+    }
+
+    /// The worktrees the last scan kept (#530), shown greyed below the rest
+    /// while Check First rows are shown. Not rows Purge can clean. The scan
+    /// already left out excluded folders.
+    private func visibleKeptWorktrees() -> [FinishedWorktreeScanPolicy.Kept] {
+        guard currentSafetyFilter != .safe else { return [] }
+        return FinishedWorktreeScanPolicy.keptWorktrees()
     }
 
     private func apply(_ change: FinishedWorktreeGroup.Change) {
@@ -2128,7 +2148,11 @@ struct DevToolsView: View {
     private struct FinishedWorktreeListRow: Identifiable {
         enum Kind {
             case header
+            /// A checkbox per pull request state (#530).
+            case selectBar
             case worktree(DevTool)
+            /// A worktree that stays, greyed, after the rest (#530).
+            case kept(FinishedWorktreeScanPolicy.Kept)
             /// A build folder under its worktree: the path and its size.
             case buildFolder(path: String, sizeBytes: Int64?)
             /// The space at the bottom of the card, open or closed. It is
@@ -2166,12 +2190,14 @@ struct DevToolsView: View {
             .map { ($0.1, tool.pathSizeBytesByPath[$0.1]) }
     }
 
-    /// The card's rows in order: the header; open, each worktree and, when it
-    /// is open too, the build folders built from it; then the footer.
+    /// The card's rows in order: the header; open, the select bar, each
+    /// worktree and, when it is open too, the build folders built from it,
+    /// then the kept worktrees; then the footer.
     private func finishedWorktreeListRows(tools: [DevTool]) -> [FinishedWorktreeListRow] {
         var rows = [FinishedWorktreeListRow(kind: .header, id: "fw-header", showsStub: finishedWorktreesExpanded && !tools.isEmpty)]
         let footer = FinishedWorktreeListRow(kind: .footer, id: "fw-footer")
         guard finishedWorktreesExpanded, !tools.isEmpty else { return rows + [footer] }
+        rows.append(FinishedWorktreeListRow(kind: .selectBar, id: "fw-select"))
         for (index, tool) in tools.enumerated() {
             let folders = Self.buildFolderPaths(of: tool)
             let isOpen = expandedFinishedWorktrees.contains(tool.id) && !folders.isEmpty
@@ -2192,13 +2218,16 @@ struct DevToolsView: View {
                 ))
             }
         }
+        for kept in visibleKeptWorktrees() {
+            rows.append(FinishedWorktreeListRow(kind: .kept(kept), id: "fw-kept-\(kept.worktree.path)"))
+        }
         return rows + [footer]
     }
 
-    /// The header's second line: how many, and why they are listed.
+    /// The header's second line: how many, and what goes with them.
     private static func finishedWorktreeSummary(count: Int) -> String {
         String(localized: "\(count) worktrees") + " · "
-            + String(localized: "Their work is already in the default branch. Their Xcode build folders go with them.")
+            + String(localized: "Their commits stay in git. Their Xcode build folders go with them.")
     }
 
     @ViewBuilder
@@ -2222,16 +2251,34 @@ struct DevToolsView: View {
                             keyboard.highlight(DevRowKey.finishedWorktrees)
                             toggleFinishedWorktreesExpanded()
                         },
-                        customTitle: String(localized: "Finished worktrees"),
+                        customTitle: String(localized: "Git worktrees"),
                         customSummary: Self.finishedWorktreeSummary(count: tools.count),
-                        selectAllLabel: String(localized: "Select all finished worktrees")
+                        selectAllLabel: String(localized: "Select all git worktrees")
                     )
                 }
                 .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
                 .accessibilityElement(children: .contain)
             }
+        case .selectBar:
+            if let group = finishedWorktreeGroup() {
+                FinishedWorktreeSelectBar(
+                    items: group.presentStates.map {
+                        .init(state: $0, count: group.count(of: $0), selection: group.selectionState(of: $0))
+                    },
+                    onToggle: { state in
+                        keyboard.highlight(DevRowKey.finishedWorktrees)
+                        if let group = finishedWorktreeGroup() { apply(group.toggled(state)) }
+                    }
+                )
+            }
         case .worktree(let tool):
             finishedWorktreeRow(tool, isFirst: row.isFirstChild, folderCount: row.folderCount, isExpanded: row.isExpanded)
+        case .kept(let kept):
+            KeptWorktreeRow(
+                name: kept.facts.name,
+                detail: FinishedWorktreeTree.keptDetail(of: kept),
+                state: FinishedWorktreeScanPolicy.state(of: kept.facts)
+            )
         case .buildFolder(let path, let sizeBytes):
             let facts = XcodeBuildFolderScanPolicy.facts(ofFolder: path)
             FinishedWorktreeBuildFolderLine(
@@ -2264,6 +2311,7 @@ struct DevToolsView: View {
             FinishedWorktreeRow(
                 name: facts?.name ?? URL(fileURLWithPath: path).lastPathComponent,
                 detail: facts.map(FinishedWorktreeTree.shortDetail(of:)),
+                state: facts.map(FinishedWorktreeScanPolicy.state(of:)),
                 formattedSize: tool.formattedSize,
                 folderCount: folderCount,
                 isSelected: selected,
@@ -2306,7 +2354,7 @@ struct DevToolsView: View {
                 AdaptiveBrandIconImage(source: .devTool(iconTool), squareSize: AppStyle.Row.listIconFrameSize)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                    Text("Finished worktrees")
+                    Text("Git worktrees")
                         .font(AppStyle.Typography.rowTitle)
                     Text(Self.finishedWorktreeSummary(count: tools.count))
                         .font(AppStyle.Typography.metadata)

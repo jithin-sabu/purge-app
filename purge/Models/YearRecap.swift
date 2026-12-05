@@ -441,7 +441,9 @@ nonisolated enum YearRecapGrouping {
 
     /// Row names Purge builds round a folder of the user's.
     private enum UserNamed: String, CaseIterable {
+        /// Before #530.
         case worktree = "Finished Worktree %@"
+        case gitWorktree = "Git Worktree %@"
         case gitEntry = "Git's entry for %@"
         case buildFiles = "Xcode Build Files in %@"
     }
@@ -507,7 +509,7 @@ nonisolated enum YearRecapGrouping {
             return .unnamed
         }
         // Rows named after the user's own folder or branch.
-        if carries(label, .worktree) || carries(label, .gitEntry) {
+        if carries(label, .worktree) || carries(label, .gitWorktree) || carries(label, .gitEntry) {
             return .unnamed
         }
         let library = components.firstIndex(of: libraryFolder)

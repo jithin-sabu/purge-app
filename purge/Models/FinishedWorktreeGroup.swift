@@ -1,15 +1,17 @@
 import Foundation
 
-/// How Dev Tools shows the finished worktree rows (#483): one card that opens
-/// in place, with a checkbox for the card and one for each worktree. Display
-/// only: every worktree stays its own Dev Tools row, picked and cleaned like
-/// any other, so nothing here reaches a deletion gate.
+/// How Dev Tools shows the git worktree rows (#483, #530): one card that opens
+/// in place, with a checkbox for the card, one for each worktree, and a select
+/// control for each pull request state. Display only: every worktree stays its
+/// own Dev Tools row, picked and cleaned like any other, so nothing here
+/// reaches a deletion gate.
 struct FinishedWorktreeGroup: Equatable {
     struct Member: Equatable {
         /// The Dev Tools row's id.
         let id: String
         let bytes: Int64
         let isSelected: Bool
+        var state: FinishedWorktreeScanPolicy.PullRequestState = .merged
     }
 
     /// What a click ticks and clears, by row id.
@@ -29,15 +31,40 @@ struct FinishedWorktreeGroup: Equatable {
 
     var bytes: Int64 { members.reduce(0) { $0 + $1.bytes } }
 
-    var state: SelectAllTriState {
+    var state: SelectAllTriState { Self.state(of: members) }
+
+    /// The card's checkbox: ticks every worktree, or clears them all once all
+    /// are ticked.
+    func toggled() -> Change { Self.toggled(members) }
+
+    /// How many worktrees are in `state`.
+    func count(of state: FinishedWorktreeScanPolicy.PullRequestState) -> Int {
+        members.count(where: { $0.state == state })
+    }
+
+    /// The states that have a worktree, in the order the controls show them.
+    var presentStates: [FinishedWorktreeScanPolicy.PullRequestState] {
+        FinishedWorktreeScanPolicy.PullRequestState.allCases.filter { count(of: $0) > 0 }
+    }
+
+    func selectionState(of state: FinishedWorktreeScanPolicy.PullRequestState) -> SelectAllTriState {
+        Self.state(of: members.filter { $0.state == state })
+    }
+
+    /// A state's select control: ticks every worktree in it, or clears them
+    /// all once all are ticked. Others are left as they are.
+    func toggled(_ state: FinishedWorktreeScanPolicy.PullRequestState) -> Change {
+        Self.toggled(members.filter { $0.state == state })
+    }
+
+    private static func state(of members: [Member]) -> SelectAllTriState {
         let selected = members.count(where: \.isSelected)
         if selected == 0 { return .none }
         return selected == members.count ? .all : .mixed
     }
 
-    /// The card's checkbox: ticks every worktree, or clears them all once all
-    /// are ticked.
-    func toggled() -> Change {
+    private static func toggled(_ members: [Member]) -> Change {
+        guard !members.isEmpty else { return Change() }
         if members.allSatisfy(\.isSelected) {
             return Change(deselect: members.map(\.id))
         }

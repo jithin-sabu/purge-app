@@ -955,5 +955,5 @@
 "Asset Store packages Unity downloaded. Imported assets stay in your projects. Download them again from My Assets. A package taken off the store may not return." = "Unity'nin indirdiği Asset Store paketleri. İçe aktarılan varlıklar projelerinizde kalır. My Assets'ten yeniden indirin. Mağazadan kaldırılan paket geri gelmeyebilir.";
 
 /* finished-git-worktree */
-"Finished Git Worktrees" = "Tamamlanmış Git Çalışma Ağaçları";
-"Its changes are in the default branch and nothing in it is uncommitted. Ignored files, such as .env or local settings, go to the Trash with it." = "Değişiklikleri varsayılan dalda ve içinde commit edilmemiş bir şey yok. .env veya yerel ayarlar gibi yok sayılan dosyalar da onunla birlikte Çöp Sepeti'ne gider.";
+"Git Worktrees" = "Git Çalışma Ağaçları";
+"Nothing in it is uncommitted, and its branch keeps every commit. Ignored files, such as .env or local settings, go to the Trash with it." = "İçinde commit edilmemiş bir şey yok ve dalı tüm commit'leri tutar. .env veya yerel ayarlar gibi yok sayılan dosyalar da onunla birlikte Çöp Sepeti'ne gider.";
