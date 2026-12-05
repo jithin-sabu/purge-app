@@ -305,10 +305,12 @@ private struct CardTrunk: Shape {
 /// the checkbox goes, since none of them can be ticked.
 struct KeptWorktreesHeader: View {
     let count: Int
+    /// The card's first child, when no worktree can go (#534).
+    var showsElbow = false
 
     var body: some View {
         HStack(spacing: 0) {
-            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
+            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: showsElbow)
             HStack(spacing: AppStyle.Spacing.small) {
                 Image(systemName: "lock")
                     .font(AppStyle.Typography.metadata.weight(.semibold))

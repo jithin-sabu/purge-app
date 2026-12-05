@@ -147,8 +147,9 @@ extension DevToolsView {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .transition(rowInsertionTransition)
-            case .finishedWorktrees:
-                // Drawn like the build folders card (#483).
+            case .finishedWorktrees, .keptWorktrees:
+                // Drawn like the build folders card (#483). Kept-only
+                // (#534) has no worktree rows, only the kept ones.
                 let tools = visibleFinishedWorktreeTools()
                 let rows = finishedWorktreeListRows(tools: tools)
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in

@@ -1763,6 +1763,7 @@
 "No pull request" = "Pull request yok";
 "Can't be selected" = "Seçilemez";
 "Can't go yet" = "Henüz gidemez";
+"None can go yet" = "Henüz hiçbiri gidemez";
 "Select all %@ worktrees, %lld" = "Tüm “%1$@” çalışma ağaçlarını seç, %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "pull request #%lld açık";

@@ -1767,6 +1767,7 @@
 "No pull request" = "Sem pull request";
 "Can't be selected" = "Não pode ser selecionada";
 "Can't go yet" = "Ainda não podem sair";
+"None can go yet" = "Nenhuma pode sair ainda";
 "Select all %@ worktrees, %lld" = "Selecionar todas as worktrees “%1$@”, %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "pull request #%lld aberto";

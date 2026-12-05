@@ -46,4 +46,13 @@ struct FinishedWorktreeGroupTests {
         #expect(group.toggled(.open) == .init(select: ["o1"]))
         #expect(group.toggled(.noPullRequest) == .init())
     }
+
+    /// #534: the card shows with only kept worktrees, and offered ones win.
+    @Test func keptOnlyCardShowsWhenNothingIsOffered() {
+        #expect(GitWorktreeCard.choose(liveCount: 0, savedCount: 0, keptCount: 0) == nil)
+        #expect(GitWorktreeCard.choose(liveCount: 0, savedCount: 0, keptCount: 3) == .keptOnly)
+        #expect(GitWorktreeCard.choose(liveCount: 0, savedCount: 2, keptCount: 3) == .saved)
+        #expect(GitWorktreeCard.choose(liveCount: 1, savedCount: 2, keptCount: 3) == .live)
+        #expect(GitWorktreeCard.choose(liveCount: 1, savedCount: 0, keptCount: 0) == .live)
+    }
 }

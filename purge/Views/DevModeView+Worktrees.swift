@@ -59,7 +59,7 @@ extension DevToolsView {
     /// The worktrees the last scan kept (#530), shown greyed below the rest
     /// while Check First rows are shown. Not rows Purge can clean. The scan
     /// already left out excluded folders.
-    private func visibleKeptWorktrees() -> [FinishedWorktreeScanPolicy.Kept] {
+    func visibleKeptWorktrees() -> [FinishedWorktreeScanPolicy.Kept] {
         guard currentSafetyFilter != .safe else { return [] }
         return FinishedWorktreeScanPolicy.keptWorktrees()
     }
@@ -147,10 +147,12 @@ extension DevToolsView {
     /// from it; then the worktrees that stay, under their own header; then
     /// the footer.
     func finishedWorktreeListRows(tools: [DevTool]) -> [FinishedWorktreeListRow] {
-        var rows = [FinishedWorktreeListRow(kind: .header, id: "fw-header", showsStub: finishedWorktreesExpanded && !tools.isEmpty)]
+        let kept = visibleKeptWorktrees()
+        let hasChildren = !tools.isEmpty || !kept.isEmpty
+        var rows = [FinishedWorktreeListRow(kind: .header, id: "fw-header", showsStub: finishedWorktreesExpanded && hasChildren)]
         let footer = FinishedWorktreeListRow(kind: .footer, id: "fw-footer")
-        guard finishedWorktreesExpanded, !tools.isEmpty else { return rows + [footer] }
-        if !showsPullRequests, !pullRequestHintDismissed, GitHubPullRequests.isInstalled {
+        guard finishedWorktreesExpanded, hasChildren else { return rows + [footer] }
+        if !tools.isEmpty, !showsPullRequests, !pullRequestHintDismissed, GitHubPullRequests.isInstalled {
             rows.append(FinishedWorktreeListRow(kind: .gitHubHint, id: "fw-github-hint"))
         }
         for (groupIndex, group) in Self.groupedByState(tools).enumerated() {
@@ -178,9 +180,10 @@ extension DevToolsView {
                 }
             }
         }
-        let kept = visibleKeptWorktrees()
         if !kept.isEmpty {
-            rows.append(FinishedWorktreeListRow(kind: .keptHeader(count: kept.count), id: "fw-kept-header", showsStub: true))
+            rows.append(FinishedWorktreeListRow(
+                kind: .keptHeader(count: kept.count), id: "fw-kept-header", isFirstChild: tools.isEmpty, showsStub: true
+            ))
             for (index, item) in kept.enumerated() {
                 rows.append(FinishedWorktreeListRow(
                     kind: .kept(item), id: "fw-kept-\(item.worktree.path)", isFirstChild: index == 0
@@ -196,6 +199,18 @@ extension DevToolsView {
             + String(localized: "Their commits stay in git. Their Xcode build folders go with them.")
     }
 
+    /// The kept-only header's second line (#534).
+    private static func keptOnlyWorktreeSummary(count: Int) -> String {
+        String(localized: "\(count) worktrees") + " · " + String(localized: "None can go yet")
+    }
+
+    /// The icon the worktree rows get from their definition, for the kept-only
+    /// header, which has no row to take it from (#534).
+    private static let gitWorktreeIcon = AdaptiveBrandIconImage.Source.glyph(
+        slug: BrandIconMapping.slug(forDefinitionKey: FinishedWorktreeScanPolicy.explanationKey) ?? "git",
+        fallbackSymbol: CacheKind.code.symbolName
+    )
+
     @ViewBuilder
     func finishedWorktreeListRowView(_ row: FinishedWorktreeListRow, tools: [DevTool]) -> some View {
         switch row.kind {
@@ -203,7 +218,7 @@ extension DevToolsView {
             if let iconTool = tools.first {
                 ScanSelectionScope(selection: store.scanSelection, isSelected: { _ in false }) { _ in
                     XcodeBuildFolderGroupHeader(
-                        iconTool: iconTool,
+                        icon: .devTool(iconTool),
                         folderCount: tools.count,
                         bytes: tools.reduce(0) { $0 + $1.sizeBytes },
                         isExpanded: finishedWorktreesExpanded,
@@ -222,6 +237,28 @@ extension DevToolsView {
                         selectAllLabel: String(localized: "Select all git worktrees")
                     )
                 }
+                .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
+                .accessibilityElement(children: .contain)
+            } else {
+                // Every worktree stays (#534): nothing to tick, so a lock and
+                // no size. Its rows are display only.
+                let keptCount = visibleKeptWorktrees().count
+                XcodeBuildFolderGroupHeader(
+                    icon: Self.gitWorktreeIcon,
+                    folderCount: keptCount,
+                    bytes: 0,
+                    isExpanded: finishedWorktreesExpanded,
+                    showsStub: row.showsStub,
+                    selectionState: .none,
+                    onToggleSelection: {},
+                    onToggleExpanded: {
+                        keyboard.highlight(DevRowKey.finishedWorktrees)
+                        toggleFinishedWorktreesExpanded()
+                    },
+                    customTitle: String(localized: "Git worktrees"),
+                    customSummary: Self.keptOnlyWorktreeSummary(count: keptCount),
+                    isLocked: true
+                )
                 .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
                 .accessibilityElement(children: .contain)
             }
@@ -251,7 +288,7 @@ extension DevToolsView {
         case .worktree(let tool):
             finishedWorktreeRow(tool, isFirst: row.isFirstChild, folderCount: row.folderCount, isExpanded: row.isExpanded)
         case .keptHeader(let count):
-            KeptWorktreesHeader(count: count)
+            KeptWorktreesHeader(count: count, showsElbow: row.isFirstChild)
         case .kept(let kept):
             KeptWorktreeRow(
                 name: kept.facts.name,

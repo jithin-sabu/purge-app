@@ -1763,6 +1763,7 @@
 "No pull request" = "无拉取请求";
 "Can't be selected" = "无法选择";
 "Can't go yet" = "暂时不能移除";
+"None can go yet" = "暂时都不能移除";
 "Select all %@ worktrees, %lld" = "选择所有“%1$@”工作树，%2$lld 个";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "拉取请求 #%lld 仍在进行";

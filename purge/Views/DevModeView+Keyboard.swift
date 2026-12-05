@@ -23,6 +23,10 @@ extension DevToolsView {
                 }
             case .savedFinishedWorktrees:
                 keys.append(.finishedWorktrees)
+            case .keptWorktrees:
+                // Kept rows have no checkbox, so the keys skip them, as in
+                // the card with worktrees that can go.
+                keys.append(.finishedWorktrees)
             case .finishedWorktrees:
                 keys.append(.finishedWorktrees)
                 guard finishedWorktreesExpanded else { continue }
@@ -185,6 +189,7 @@ extension DevToolsView {
                 case .buildFolderPart(let part): return !buildFolderTools(in: part).isEmpty
                 case .finishedWorktrees:
                     return !visibleFinishedWorktreeTools().isEmpty || !visibleSavedFinishedWorktreeTools().isEmpty
+                        || !visibleKeptWorktrees().isEmpty
                 // In the results whatever the filter, so hiding it clears the
                 // highlight instead of handing it to another row.
                 case .heldCoworkDisk: return store.coworkVMImageHold != nil
@@ -219,7 +224,9 @@ extension DevToolsView {
                     guard !expandedBuildFolderParts.contains(part) else { return false }
                     toggleBuildFolderPartExpanded(part)
                 case .finishedWorktrees:
-                    guard !finishedWorktreesExpanded, !visibleFinishedWorktreeTools().isEmpty else { return false }
+                    guard !finishedWorktreesExpanded,
+                          !visibleFinishedWorktreeTools().isEmpty || !visibleKeptWorktrees().isEmpty
+                    else { return false }
                     toggleFinishedWorktreesExpanded()
                 case .tool(let id):
                     guard !expandedFinishedWorktrees.contains(id), finishedWorktreeHasBuildFolders(id) else { return false }

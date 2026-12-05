@@ -1722,6 +1722,7 @@
 "No pull request" = "Без pull request";
 "Can't be selected" = "Нельзя выбрать";
 "Can't go yet" = "Пока нельзя удалить";
+"None can go yet" = "Пока ни одну нельзя удалить";
 "Select all %@ worktrees, %lld" = "Выбрать все рабочие деревья «%1$@»: %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "pull request #%lld открыт";

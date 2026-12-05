@@ -103,12 +103,15 @@ struct DevToolsView: View {
         case savedFinishedWorktrees
         /// Claude's Cowork VM disk while it can't be removed, with its checkbox off (#545).
         case heldCoworkDisk
+        /// The card when every worktree stays (#534): no checkbox, no size,
+        /// always last.
+        case keptWorktrees
 
         var id: String {
             switch self {
             case .tool(let id, _), .savedTool(let id, _): return "merged-tool-\(id)"
             case .buildFolders, .savedBuildFolders: return "merged-build-folders"
-            case .finishedWorktrees, .savedFinishedWorktrees: return "merged-finished-worktrees"
+            case .finishedWorktrees, .savedFinishedWorktrees, .keptWorktrees: return "merged-finished-worktrees"
             case .heldCoworkDisk: return "merged-held-cowork-disk"
             }
         }
@@ -385,13 +388,19 @@ struct DevToolsView: View {
         } else if !savedBuildFolders.isEmpty {
             rows.append(.savedBuildFolders)
         }
-        // The same for the finished worktrees (#483).
+        // The same for the git worktrees (#483). With none offered but some
+        // kept, the kept-only card goes last, after the sort (#534).
         let liveWorktrees = visibleFinishedWorktreeTools()
         let savedWorktrees = liveWorktrees.isEmpty ? visibleSavedFinishedWorktreeTools() : []
-        if !liveWorktrees.isEmpty {
-            rows.append(.finishedWorktrees)
-        } else if !savedWorktrees.isEmpty {
-            rows.append(.savedFinishedWorktrees)
+        let worktreeCard = GitWorktreeCard.choose(
+            liveCount: liveWorktrees.count,
+            savedCount: savedWorktrees.count,
+            keptCount: liveWorktrees.isEmpty && savedWorktrees.isEmpty ? visibleKeptWorktrees().count : 0
+        )
+        switch worktreeCard {
+        case .live?: rows.append(.finishedWorktrees)
+        case .saved?: rows.append(.savedFinishedWorktrees)
+        case .keptOnly?, nil: break
         }
         let hold = visibleCoworkHold
         if hold != nil {
@@ -406,14 +415,15 @@ struct DevToolsView: View {
             case .savedBuildFolders: return savedBuildFolders
             case .finishedWorktrees: return liveWorktrees
             case .savedFinishedWorktrees: return savedWorktrees
-            case .heldCoworkDisk: return []
+            case .heldCoworkDisk, .keptWorktrees: return []
             }
         }
 
         func entrySize(_ e: MergedDevStandardRow) -> Int64 {
             switch e {
             case .heldCoworkDisk: return hold?.sizeBytes ?? 0
-            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees:
+            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees,
+                 .keptWorktrees:
                 return members(e).reduce(0) { $0 + $1.sizeBytes }
             }
         }
@@ -421,7 +431,8 @@ struct DevToolsView: View {
         func entryDate(_ e: MergedDevStandardRow) -> Date {
             switch e {
             case .heldCoworkDisk: return hold?.lastModified ?? .distantPast
-            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees:
+            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees,
+                 .keptWorktrees:
                 return members(e).map(devToolModified).max() ?? .distantPast
             }
         }
@@ -429,7 +440,7 @@ struct DevToolsView: View {
         func entryName(_ e: MergedDevStandardRow) -> String {
             switch e {
             case .buildFolders, .savedBuildFolders: return String(localized: "Xcode build folders")
-            case .finishedWorktrees, .savedFinishedWorktrees: return String(localized: "Git worktrees")
+            case .finishedWorktrees, .savedFinishedWorktrees, .keptWorktrees: return String(localized: "Git worktrees")
             case .tool, .savedTool: return members(e).first?.safetyInfo.headline ?? ""
             case .heldCoworkDisk: return hold?.safetyInfo.headline ?? ""
             }
@@ -447,6 +458,7 @@ struct DevToolsView: View {
         case .nameAZ:
             rows.sort { entryName($0).localizedCaseInsensitiveCompare(entryName($1)) == .orderedAscending }
         }
+        if worktreeCard == .keptOnly { rows.append(.keptWorktrees) }
         return rows
     }
 
@@ -572,8 +584,11 @@ struct DevToolsView: View {
         return d
     }
 
+    /// Kept worktrees count (#534), whatever the filter: with no other row the
+    /// card is the list, and the Safe filter says nothing matches instead of
+    /// that nothing was found.
     private var developerListEmpty: Bool {
-        !store.hasLiveDevToolsRows && !hasLastScanRows
+        !store.hasLiveDevToolsRows && !hasLastScanRows && FinishedWorktreeScanPolicy.keptWorktrees().isEmpty
     }
 
     private var showsDeveloperListContent: Bool {
@@ -767,7 +782,7 @@ struct DevToolsView: View {
         switch mergedStandardRowEntries().first {
         case .tool(let id, _): return .tool(id)
         case .buildFolders, .savedBuildFolders: return .buildFolders
-        case .finishedWorktrees, .savedFinishedWorktrees: return .finishedWorktrees
+        case .finishedWorktrees, .savedFinishedWorktrees, .keptWorktrees: return .finishedWorktrees
         // The held Cowork disk often sorts first (10 GB), so it has an id of its
         // own: skipping it would scroll every standard row out of view (#545).
         case .heldCoworkDisk: return .heldCoworkDisk

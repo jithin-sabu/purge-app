@@ -137,7 +137,7 @@ extension DevToolsView {
             if let iconTool = tools.first {
                 ScanSelectionScope(selection: store.scanSelection, isSelected: { _ in false }) { _ in
                     XcodeBuildFolderGroupHeader(
-                        iconTool: iconTool,
+                        icon: .devTool(iconTool),
                         folderCount: tools.count,
                         bytes: tools.reduce(0) { $0 + $1.sizeBytes },
                         isExpanded: buildFoldersExpanded,

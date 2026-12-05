@@ -76,3 +76,22 @@ struct FinishedWorktreeGroup: Equatable {
         return Change(select: members.filter { !$0.isSelected }.map(\.id))
     }
 }
+
+/// Which Git Worktrees card Dev Tools draws (#534). The live card once the
+/// scan has offered a worktree, the last scan's until then, and the kept-only
+/// card when nothing is offered but some worktrees stay. That one has a lock
+/// for its checkbox and no size, and always sorts last. Its rows are display
+/// only: none is a scan row, so nothing in it reaches a deletion gate.
+enum GitWorktreeCard: Equatable {
+    case live
+    case saved
+    case keptOnly
+
+    /// Nil when there is nothing to show.
+    static func choose(liveCount: Int, savedCount: Int, keptCount: Int) -> GitWorktreeCard? {
+        if liveCount > 0 { return .live }
+        if savedCount > 0 { return .saved }
+        if keptCount > 0 { return .keptOnly }
+        return nil
+    }
+}

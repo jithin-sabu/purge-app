@@ -172,7 +172,7 @@ struct XcodeBuildFolderChevron: View {
 /// The card's header: checkbox, icon, title with its chevron, summary, then
 /// size and badge in the same column as the rows around the card.
 struct XcodeBuildFolderGroupHeader: View {
-    let iconTool: DevTool
+    let icon: AdaptiveBrandIconImage.Source
     let folderCount: Int
     let bytes: Int64
     let isExpanded: Bool
@@ -185,6 +185,9 @@ struct XcodeBuildFolderGroupHeader: View {
     var customTitle: String?
     var customSummary: String?
     var selectAllLabel: String?
+    /// Nothing in the card can be ticked (#534): a lock where the checkbox
+    /// goes, and no size or badge.
+    var isLocked = false
 
     private var title: String { customTitle ?? String(localized: "Xcode build folders") }
 
@@ -205,12 +208,20 @@ struct XcodeBuildFolderGroupHeader: View {
 
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
-            TriStateCheckbox(title: "", state: selectionState, action: onToggleSelection)
-                .accessibilityLabel(selectAllLabel.map { Text(verbatim: $0) } ?? Text("Select all Xcode build folders"))
-                .frame(width: XcodeBuildFolderTree.checkboxSlot)
+            if isLocked {
+                Image(systemName: "lock")
+                    .font(AppStyle.Typography.metadata.weight(.semibold))
+                    .foregroundStyle(AppColors.textTertiary)
+                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
+                    .accessibilityHidden(true)
+            } else {
+                TriStateCheckbox(title: "", state: selectionState, action: onToggleSelection)
+                    .accessibilityLabel(selectAllLabel.map { Text(verbatim: $0) } ?? Text("Select all Xcode build folders"))
+                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
+            }
 
             HStack(spacing: AppStyle.Spacing.small) {
-                AdaptiveBrandIconImage(source: .devTool(iconTool))
+                AdaptiveBrandIconImage(source: icon)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
                     HStack(spacing: AppStyle.Spacing.xSmall) {
@@ -236,11 +247,13 @@ struct XcodeBuildFolderGroupHeader: View {
             .accessibilityHint(isExpanded ? Text("Hide folders") : Text("Show folders"))
             .accessibilityAction { onToggleExpanded() }
 
-            VStack(alignment: .trailing, spacing: AppStyle.Spacing.xxSmall) {
-                Text(formatBytes(bytes))
-                    .font(AppStyle.Typography.metadata.weight(.medium).numbers)
-                    .monospacedDigit()
-                AppBadge(level: .medium)
+            if !isLocked {
+                VStack(alignment: .trailing, spacing: AppStyle.Spacing.xxSmall) {
+                    Text(formatBytes(bytes))
+                        .font(AppStyle.Typography.metadata.weight(.medium).numbers)
+                        .monospacedDigit()
+                    AppBadge(level: .medium)
+                }
             }
         }
         .padding(.horizontal, XcodeBuildFolderTree.leading)
