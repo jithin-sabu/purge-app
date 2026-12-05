@@ -1784,7 +1784,7 @@
 "Purge skipped this file for safety, so it stays." = "تخطّى Purge هذا الملف حفاظًا على الأمان، لذا يبقى.";
 "There isn't enough space on the drive for this file." = "لا توجد مساحة كافية على القرص لهذا الملف.";
 "Purge couldn't copy this file to the drive." = "تعذّر على Purge نسخ هذا الملف إلى القرص.";
-"The copy on the drive didn't match the original, so Purge removed the copy." = "لم تطابق النسخة على القرص الأصل، لذا أزال Purge النسخة.";
+"The copy on the drive didn't match the original, so the original stays." = "لم تطابق النسخة على القرص الأصل، لذا يبقى الأصلي.";
 "This file changed while Purge copied it, so it stays." = "تغيّر هذا الملف أثناء نسخ Purge له، لذا يبقى.";
 "The copy is on the drive, but the original couldn't be moved to the Trash." = "النسخة على القرص، لكن تعذّر نقل الأصلي إلى سلة المهملات.";
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "لا يستطيع Purge الوصول إلى المجلد على القرص. تأكد من أن القرص لا يزال موصولًا.";

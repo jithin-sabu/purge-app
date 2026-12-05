@@ -1741,7 +1741,7 @@
 "Purge skipped this file for safety, so it stays." = "O Purge pulou este arquivo por segurança, então ele fica.";
 "There isn't enough space on the drive for this file." = "Não há espaço suficiente no disco para este arquivo.";
 "Purge couldn't copy this file to the drive." = "O Purge não conseguiu copiar este arquivo para o disco.";
-"The copy on the drive didn't match the original, so Purge removed the copy." = "A cópia no disco não era igual ao original, então o Purge removeu a cópia.";
+"The copy on the drive didn't match the original, so the original stays." = "A cópia no disco não era igual ao original, então o original fica.";
 "This file changed while Purge copied it, so it stays." = "Este arquivo mudou enquanto o Purge o copiava, então ele fica.";
 "The copy is on the drive, but the original couldn't be moved to the Trash." = "A cópia está no disco, mas o original não pôde ser movido para o Lixo.";
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "O Purge não consegue acessar a pasta no disco. Confira se o disco ainda está conectado.";

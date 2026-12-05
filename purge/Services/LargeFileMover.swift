@@ -187,71 +187,88 @@ nonisolated final class LargeFileMover: Sendable {
         let size = before.size
         if let free = availableBytes(folder), free < size { return skip(Self.noSpaceKey) }
 
-        let partial = folder.appendingPathComponent(".purge-move-\(UUID().uuidString).partial", isDirectory: false)
-        let made: PartialFile
-        switch copy(source, to: partial, counter: counter) {
-        case .copied(let file):
-            made = file
-        case .stopped:
-            return skip(Self.stoppedKey)
-        case .failed(let key):
-            return skip(key)
+        // exFAT and FAT have no rename that refuses to replace a file, so
+        // there the copy is written straight to its own name, taken with
+        // `O_EXCL`, and kept hidden until it is checked. Elsewhere it goes to
+        // a hidden name and takes its own with `RENAME_EXCL`. Either way
+        // nothing on the drive is ever replaced.
+        let direct = !Self.supportsExclusiveRename(in: folder)
+        var partial = folder
+        var made: PartialFile?
+        for _ in 0..<20 {
+            let target = direct
+                ? LargeFileMovePolicy.freeName(for: source.lastPathComponent, in: folder)
+                : folder.appendingPathComponent(".purge-move-\(UUID().uuidString).partial", isDirectory: false)
+            switch copy(source, to: target, hidden: direct, counter: counter) {
+            case .copied(let file):
+                partial = target
+                made = file
+            case .nameTaken:
+                continue
+            case .stopped(let leftover):
+                return skip(Self.stoppedKey, copy: leftover)
+            case .failed(let key, let leftover):
+                return skip(key, copy: leftover)
+            }
+            break
         }
-        // The copy is Purge's own hidden file, but it is checked as the
-        // original is: changed anywhere after the read-back, it is not proof.
-        // A file that took its place is not Purge's, and is left alone.
+        guard let made else { return skip(Self.copyFailedKey) }
+
+        // Removes the copy when it is still Purge's own file. A copy that
+        // can't be removed that way is reported, so the user can find it.
+        func discard(_ key: String) -> Outcome {
+            skip(key, copy: Self.removePartial(partial, made) ? nil : partial)
+        }
+
+        // The copy is Purge's own file, but it is checked as the original
+        // is: changed anywhere after the read-back, it is not proof. A file
+        // that took its place is not Purge's, and is left alone.
         guard let copied = MoveSourceIdentity(partial), made.matches(copied) else {
-            return skip(Self.mismatchKey)
+            return skip(Self.mismatchKey, copy: partial)
         }
 
         switch compare(source, partial, counter: counter) {
         case .same:
             break
         case .stopped:
-            Self.removePartial(partial, made)
-            return skip(Self.stoppedKey)
+            return discard(Self.stoppedKey)
         case .different:
-            Self.removePartial(partial, made)
-            return skip(MoveSourceIdentity(source) == before ? Self.mismatchKey : Self.changedKey)
+            return discard(MoveSourceIdentity(source) == before ? Self.mismatchKey : Self.changedKey)
         case .unreadable:
-            Self.removePartial(partial, made)
-            return skip(Self.copyFailedKey)
+            return discard(Self.copyFailedKey)
         }
 
-        guard MoveSourceIdentity(partial) == copied else {
-            Self.removePartial(partial, made)
-            return skip(Self.mismatchKey)
-        }
+        guard MoveSourceIdentity(partial) == copied else { return discard(Self.mismatchKey) }
         // The original must be the same file it was when the copy started.
-        guard MoveSourceIdentity(source) == before else {
-            Self.removePartial(partial, made)
-            return skip(Self.changedKey)
-        }
+        guard MoveSourceIdentity(source) == before else { return discard(Self.changedKey) }
         // An app that opened it meanwhile may be about to save it.
-        if let openKey = openFileRefusal(source) {
-            Self.removePartial(partial, made)
-            return skip(openKey)
+        if let openKey = openFileRefusal(source) { return discard(openKey) }
+
+        let copy: URL
+        if direct {
+            guard MoveSourceIdentity(partial) == copied, Self.unhide(partial, made) else {
+                return discard(Self.copyFailedKey)
+            }
+            copy = partial
+        } else {
+            guard MoveSourceIdentity(partial) == copied,
+                  let named = giveRealName(partial, name: source.lastPathComponent, in: folder) else {
+                return discard(Self.copyFailedKey)
+            }
+            copy = named
         }
 
-        guard MoveSourceIdentity(partial) == copied,
-              let copy = giveRealName(partial, name: source.lastPathComponent, in: folder) else {
-            Self.removePartial(partial, made)
-            return skip(Self.copyFailedKey)
+        // The copy as it now stands must be the file that was checked: same
+        // file number, size and modified date. Taking its name or showing it
+        // changed only its change time.
+        guard let named = MoveSourceIdentity(copy), made.matches(named), named.size == copied.size,
+              named.modifiedSeconds == copied.modifiedSeconds,
+              named.modifiedNanoseconds == copied.modifiedNanoseconds else {
+            return skip(Self.copyChangedKey, copy: copy)
         }
-
         // Asked again inside the Trash step, right before the move: an app
         // that saves by writing a new file and renaming it over this one
         // keeps nothing open, so only the file's identity shows it.
-        // The copy too: its name changed, so its change time did, and on
-        // exFAT its file number may have; size and modified date may not.
-        // On a drive whose renames keep the file number, the named copy
-        // must be the same file too. exFAT and FAT may number it anew.
-        guard let named = MoveSourceIdentity(copy), named.size == copied.size,
-              named.modifiedSeconds == copied.modifiedSeconds,
-              named.modifiedNanoseconds == copied.modifiedNanoseconds,
-              !Self.renameKeepsFileNumber(in: folder) || made.matches(named) else {
-            return skip(Self.copyChangedKey, copy: copy)
-        }
         let stillChecked: StillChecked = { url in
             LargeFileMovePolicy.isMovableFile(url) && MoveSourceIdentity(url) == before
                 && MoveSourceIdentity(copy) == named
@@ -277,38 +294,61 @@ nonisolated final class LargeFileMover: Sendable {
 
     private enum CopyResult {
         case copied(PartialFile)
-        case stopped
-        case failed(String)
+        /// The name was taken first: pick the next.
+        case nameTaken
+        /// Each carries the copy when it is left on the drive: it could not
+        /// be removed as Purge's own file.
+        case stopped(leftover: URL?)
+        case failed(String, leftover: URL?)
     }
 
     /// Copies the data in chunks, cache off on the copy, then its metadata,
     /// then syncs it to the drive. Removes the partial copy on any failure.
-    private func copy(_ source: URL, to partial: URL, counter: ProgressCounter) -> CopyResult {
+    /// `hidden` keeps the copy hidden while it is written, for a copy made
+    /// under its own name.
+    private func copy(_ source: URL, to partial: URL, hidden: Bool, counter: ProgressCounter) -> CopyResult {
         let input = open(source.path, O_RDONLY | O_NOFOLLOW)
-        guard input >= 0 else { return .failed(Self.copyFailedKey) }
+        guard input >= 0 else { return .failed(Self.copyFailedKey, leftover: nil) }
         defer { close(input) }
         let output = open(partial.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-        guard output >= 0 else { return .failed(Self.copyFailedKey) }
-        var made: PartialFile?
-        var keep = false
-        defer {
-            if !keep, let made { Self.removePartial(partial, made) }
-            close(output)
+        guard output >= 0 else {
+            return errno == EEXIST ? .nameTaken : .failed(Self.copyFailedKey, leftover: nil)
         }
-        var info = stat()
-        guard fstat(output, &info) == 0 else { return .failed(Self.copyFailedKey) }
-        made = PartialFile(device: info.st_dev, inode: info.st_ino)
+        defer { close(output) }
+        // The copy's number, read from the open file when it is needed: exFAT
+        // and FAT number a file by its first cluster, so an empty file and the
+        // written one differ. Nil when it can't be read, and then the copy is
+        // not removable as Purge's own.
+        func current() -> PartialFile? {
+            var info = stat()
+            guard fstat(output, &info) == 0 else { return nil }
+            return PartialFile(device: info.st_dev, inode: info.st_ino)
+        }
+        func hide() {
+            var now = stat()
+            if hidden, fstat(output, &now) == 0 { _ = fchflags(output, now.st_flags | UInt32(UF_HIDDEN)) }
+        }
+        func remove() -> URL? {
+            guard let made = current() else { return partial }
+            return Self.removePartial(partial, made) ? nil : partial
+        }
+        func fail(_ key: String) -> CopyResult {
+            .failed(key, leftover: remove())
+        }
+        hide()
         _ = fcntl(output, F_NOCACHE, 1)
 
         let buffer = UnsafeMutableRawPointer.allocate(byteCount: chunkBytes, alignment: 16)
         defer { buffer.deallocate() }
         var done: Int64 = 0
         while true {
-            if Task.isCancelled { return .stopped }
+            if Task.isCancelled {
+                return .stopped(leftover: remove())
+            }
             let count = read(input, buffer, chunkBytes)
             if count < 0 {
                 if errno == EINTR { continue }
-                return .failed(Self.copyFailedKey)
+                return fail(Self.copyFailedKey)
             }
             if count == 0 { break }
             var written = 0
@@ -316,7 +356,7 @@ nonisolated final class LargeFileMover: Sendable {
                 let result = write(output, buffer + written, count - written)
                 if result < 0 {
                     if errno == EINTR { continue }
-                    return .failed(errno == ENOSPC ? Self.noSpaceKey : Self.copyFailedKey)
+                    return fail(errno == ENOSPC ? Self.noSpaceKey : Self.copyFailedKey)
                 }
                 written += result
             }
@@ -326,23 +366,25 @@ nonisolated final class LargeFileMover: Sendable {
 
         // Permissions, dates and extended attributes. A drive that can't keep
         // some of them (exFAT has no ACLs) still gets the data, which is what
-        // the check compares.
+        // the check compares. The flags come over too, so it is hidden again.
         let metadataCopied = fcopyfile(input, output, nil, copyfile_flags_t(COPYFILE_STAT | COPYFILE_ACL | COPYFILE_XATTR)) == 0
+        hide()
         // Some content lives in extended attributes, a resource fork above
         // all. When the drive didn't keep every one, the copy is not the
-        // file, whatever the data comparison says.
-        // A list that can't be read is no proof the original has none.
-        guard let attributes = Self.extendedAttributeNames(input) else { return .failed(Self.copyFailedKey) }
+        // file, whatever the data comparison says. A list that can't be read
+        // is no proof the original has none.
+        guard let attributes = Self.extendedAttributeNames(input) else { return fail(Self.copyFailedKey) }
         if !attributes.isEmpty, !metadataCopied || !Self.extendedAttributesMatch(input, output) {
-            return .failed(Self.copyFailedKey)
+            return fail(Self.copyFailedKey)
         }
         // Onto the drive itself, not only its write cache, before the original
         // can go. A drive that refuses the full sync gets an ordinary one.
         if fcntl(output, F_FULLFSYNC) != 0, fsync(output) != 0 {
-            return .failed(Self.copyFailedKey)
+            return fail(Self.copyFailedKey)
         }
-        keep = true
-        return made.map { .copied($0) } ?? .failed(Self.copyFailedKey)
+        // Read last, once the data and its clusters are written.
+        guard let made = current() else { return .failed(Self.copyFailedKey, leftover: partial) }
+        return .copied(made)
     }
 
     private enum CompareResult {
@@ -397,58 +439,42 @@ nonisolated final class LargeFileMover: Sendable {
 
     /// Renames the checked copy to the original's name, or the next free one.
     /// `RENAME_EXCL` makes the rename fail rather than replace a file that
-    /// appeared since the name was picked.
-    ///
-    /// exFAT and FAT don't support `RENAME_EXCL`. There the name is first
-    /// taken with an empty file made with `O_EXCL`, which fails if anything
-    /// has the name, and the copy is renamed over that file, Purge's own.
+    /// appeared since the name was picked. Only asked on a drive that has it.
     private func giveRealName(_ partial: URL, name: String, in folder: URL) -> URL? {
         for _ in 0..<20 {
             let target = LargeFileMovePolicy.freeName(for: name, in: folder)
             if renamex_np(partial.path, target.path, UInt32(RENAME_EXCL)) == 0 { return target }
-            switch errno {
-            case EEXIST:
-                continue
-            case ENOTSUP, EINVAL:
-                let placeholder = open(target.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-                if placeholder < 0 {
-                    if errno == EEXIST { continue }
-                    return nil
-                }
-                defer { close(placeholder) }
-                // Held open, so the name can be checked to still be this
-                // empty file, the one made above, right before the rename and
-                // before any cleanup. Anything else there is left alone.
-                func stillPlaceholder() -> Bool {
-                    var held = stat(), named = stat()
-                    guard fstat(placeholder, &held) == 0, lstat(target.path, &named) == 0 else { return false }
-                    return held.st_dev == named.st_dev && held.st_ino == named.st_ino
-                        && (named.st_mode & S_IFMT) == S_IFREG && named.st_size == 0
-                }
-                guard stillPlaceholder() else { return nil }
-                if rename(partial.path, target.path) == 0 { return target }
-                if stillPlaceholder() { unlink(target.path) }
-                return nil
-            default:
-                return nil
-            }
+            if errno != EEXIST { return nil }
         }
         return nil
     }
 
-    /// Removes Purge's own partial copy: only while the path is still the
-    /// file it made with `O_EXCL`, by device and file number. Anything else
-    /// there is left alone. Clears its flags first, in case the original's
-    /// carried over.
-    static func removePartial(_ partial: URL, _ made: PartialFile) {
-        guard let now = MoveSourceIdentity(partial), made.matches(now) else { return }
+    /// Removes Purge's own copy: only while the path is still the file it
+    /// made with `O_EXCL`, by device and file number. Anything else there is
+    /// left alone. Clears its flags first, in case the original's carried
+    /// over. The check and the removal are two steps, so a file swapped in
+    /// between them could still go; nothing narrower exists. Returns whether
+    /// Purge's copy is gone.
+    @discardableResult
+    static func removePartial(_ partial: URL, _ made: PartialFile) -> Bool {
+        guard let now = MoveSourceIdentity(partial) else { return true }
+        guard made.matches(now) else { return false }
         _ = lchflags(partial.path, 0)
-        unlink(partial.path)
+        return unlink(partial.path) == 0 || errno == ENOENT
     }
 
-    /// Whether a rename on the drive that holds `folder` keeps a file's
-    /// number. APFS and HFS+ do; exFAT and FAT may give it a new one.
-    static func renameKeepsFileNumber(in folder: URL) -> Bool {
+    /// Shows a copy that was kept hidden while it was written and checked,
+    /// while it is still Purge's own file.
+    static func unhide(_ copy: URL, _ made: PartialFile) -> Bool {
+        var info = stat()
+        guard lstat(copy.path, &info) == 0, info.st_dev == made.device, info.st_ino == made.inode else { return false }
+        guard info.st_flags & UInt32(UF_HIDDEN) != 0 else { return true }
+        return lchflags(copy.path, info.st_flags & ~UInt32(UF_HIDDEN)) == 0
+    }
+
+    /// Whether the drive that holds `folder` has a rename that refuses to
+    /// replace a file (`RENAME_EXCL`). APFS and HFS+ do; exFAT and FAT don't.
+    static func supportsExclusiveRename(in folder: URL) -> Bool {
         var info = statfs()
         guard statfs(folder.path, &info) == 0 else { return true }
         let type = withUnsafePointer(to: &info.f_fstypename) {
@@ -509,7 +535,7 @@ nonisolated final class LargeFileMover: Sendable {
     static let notEligibleKey = "Purge skipped this file for safety, so it stays."
     static let noSpaceKey = "There isn't enough space on the drive for this file."
     static let copyFailedKey = "Purge couldn't copy this file to the drive."
-    static let mismatchKey = "The copy on the drive didn't match the original, so Purge removed the copy."
+    static let mismatchKey = "The copy on the drive didn't match the original, so the original stays."
     static let changedKey = "This file changed while Purge copied it, so it stays."
     static let copyChangedKey = "The copy on the drive changed after Purge checked it, so the original stays."
     static let trashFailedKey = "The copy is on the drive, but the original couldn't be moved to the Trash."

@@ -1850,7 +1850,7 @@
 "Purge skipped this file for safety, so it stays." = "Purge güvenlik için bu dosyayı atladı, bu yüzden yerinde kalıyor.";
 "There isn't enough space on the drive for this file." = "Sürücüde bu dosya için yeterli alan yok.";
 "Purge couldn't copy this file to the drive." = "Purge bu dosyayı sürücüye kopyalayamadı.";
-"The copy on the drive didn't match the original, so Purge removed the copy." = "Sürücüdeki kopya aslıyla eşleşmedi, bu yüzden Purge kopyayı kaldırdı.";
+"The copy on the drive didn't match the original, so the original stays." = "Sürücüdeki kopya aslıyla eşleşmedi, bu yüzden asıl dosya kalıyor.";
 "This file changed while Purge copied it, so it stays." = "Purge kopyalarken bu dosya değişti, bu yüzden yerinde kalıyor.";
 "The copy is on the drive, but the original couldn't be moved to the Trash." = "Kopya sürücüde, ancak asıl dosya Çöp Sepeti'ne taşınamadı.";
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "Purge sürücüdeki klasöre ulaşamıyor. Sürücünün hâlâ bağlı olduğunu kontrol edin.";

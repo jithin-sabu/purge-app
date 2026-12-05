@@ -1809,7 +1809,7 @@
 "Purge skipped this file for safety, so it stays." = "Purge пропустил этот файл ради безопасности, он останется.";
 "There isn't enough space on the drive for this file." = "На диске недостаточно места для этого файла.";
 "Purge couldn't copy this file to the drive." = "Purge не удалось скопировать этот файл на диск.";
-"The copy on the drive didn't match the original, so Purge removed the copy." = "Копия на диске не совпала с оригиналом, поэтому Purge удалил копию.";
+"The copy on the drive didn't match the original, so the original stays." = "Копия на диске не совпала с оригиналом, поэтому оригинал останется.";
 "This file changed while Purge copied it, so it stays." = "Этот файл изменился, пока Purge его копировал, поэтому он останется.";
 "The copy is on the drive, but the original couldn't be moved to the Trash." = "Копия на диске, но оригинал не удалось переместить в Корзину.";
 "Purge can't reach the folder on the drive. Check that the drive is still connected." = "Purge не может открыть папку на диске. Проверьте, подключён ли диск.";
