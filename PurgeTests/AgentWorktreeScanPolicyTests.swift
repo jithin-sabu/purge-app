@@ -171,6 +171,33 @@ struct AgentWorktreeScanPolicyTests {
         #expect(found(home).isEmpty)
     }
 
+    /// The scan's in-use check runs again right before the move (#528): a process,
+    /// a Cursor window or an unreadable process list arriving after the scan keeps
+    /// the worktree out of the Trash. The home is resolved because the temp folder
+    /// sits behind the `/var` link.
+    @Test
+    func theMoveCheckReadsTheInUseStateAgain() throws {
+        let home = try makeHome().resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let leaf = try orphan(at: home.appendingPathComponent(".grok/worktrees/app/feat"))
+        let passes = { (live: AgentWorktreeScanPolicy.LiveContext) in
+            AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home, live: live)
+        }
+        #expect(passes(idle))
+
+        var working = idle
+        working.processWorkingDirectories = [leaf.appendingPathComponent("src").path]
+        #expect(!passes(working))
+
+        var unreadable = idle
+        unreadable.processWorkingDirectories = nil
+        #expect(!passes(unreadable))
+
+        var openInCursor = idle
+        openInCursor.openWorkspacePaths = [leaf.path]
+        #expect(!passes(openInCursor))
+    }
+
     // MARK: - Claude Code project list
 
     @Test

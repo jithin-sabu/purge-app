@@ -161,13 +161,17 @@ nonisolated enum AgentWorktreeScanPolicy {
         return !name.isEmpty && !name.contains("/")
     }
 
-    /// The last check before Trash: the path shape, and the repository still not
-    /// listing the folder. A checkout its repository lists fails here, even if the
-    /// repository took it back after the scan; it can go only as a finished
-    /// worktree (#483), which `FinishedWorktreeScanPolicy` checks before the move.
+    /// The last check before Trash: the path shape, the repository still not
+    /// listing the folder, and nothing using it now. A checkout its repository
+    /// lists fails here, even if the repository took it back after the scan; it
+    /// can go only as a finished worktree (#483), which `FinishedWorktreeScanPolicy`
+    /// checks before the move. The scan's in-use check is read again, because a
+    /// process, a Cursor window or a Git lock can arrive between the scan and the
+    /// move (#528). `live` is for tests; nil reads the Mac as it is.
     static func passesImmediateTrashBoundary(
         _ url: URL,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        live: LiveContext? = nil
     ) -> Bool {
         let path = url.standardizedFileURL.path
         let homePath = home.standardizedFileURL.path
@@ -175,7 +179,9 @@ nonisolated enum AgentWorktreeScanPolicy {
                 || isWhitelistedProjectWorktreePath(path, home: homePath) else {
             return false
         }
-        return GitWorktreeRegistration.state(of: URL(fileURLWithPath: path, isDirectory: true)) == .orphaned
+        let worktree = URL(fileURLWithPath: path, isDirectory: true)
+        guard GitWorktreeRegistration.state(of: worktree) == .orphaned else { return false }
+        return !isLive(worktree, live: live ?? .current(home: home))
     }
 
     // MARK: - Layout
