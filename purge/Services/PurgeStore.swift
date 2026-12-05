@@ -3375,7 +3375,7 @@ final class PurgeStore: ObservableObject {
 
     /// Starts again each stopped job whose plist did not move. When one won't
     /// start, `session`'s completion screen asks for a restart, or, when the
-    /// clean failed and there is no screen, its error message does.
+    /// clean failed or the screen was closed, the error message does.
     private func restartStartupJobs(_ stopped: [LaunchAgentJob], session: DeletionSession?) async {
         guard !stopped.isEmpty else { return }
         let starter = startupJobStarter
@@ -3383,7 +3383,9 @@ final class PurgeStore: ObservableObject {
             StartupItemCleanup.restartUnmoved(stopped, starter: starter)
         }.value
         guard !notStarted.isEmpty else { return }
-        if let session {
+        // Done can close the screen while the jobs start again, so only a
+        // screen still showing gets the line.
+        if let session, manualDeletionSession === session {
             session.noteStartupRestart(.startPaused)
         } else {
             let line = StartupItemCleanup.RestartReason.startPaused.line
