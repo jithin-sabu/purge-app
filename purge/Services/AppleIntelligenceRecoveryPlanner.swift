@@ -126,26 +126,28 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             if !values.contains(value) { values.append(value) }
             return values
         }
-        // What a row brings into this set: its aliases that feed the set, at
-        // the value tried first, and the models it names in the set. Nothing
-        // else from the row, so one set's subscription never becomes the only
-        // holder of another set's models when Download Again later
-        // unsubscribes it.
+        // The models an alias brings into this set across the values it may
+        // be sent with. A language alias counts every one, so a row saved in
+        // English still covers the English models it brought in, and is still
+        // picked, when today's Siri language comes first and names others.
+        func models(_ alias: String, _ values: [String]) -> Set<String> {
+            values.reduce(into: Set<String>()) { $0.formUnion(table.models(alias: alias, value: $1, set: set.name)) }
+        }
+        // What a row brings into this set: its aliases that feed the set and
+        // the models it names in the set. Nothing else from the row, so one
+        // set's subscription never becomes the only holder of another set's
+        // models when Download Again later unsubscribes it.
         func part(of row: AppleIntelligenceSavedSubscription) -> (aliases: [String: [String]], models: Set<String>) {
             var aliases: [String: [String]] = [:]
-            var models = Set((row.assetSetUsages[set.name] ?? [:]).filter { $0.value == "ENABLED" }.keys)
+            var covered = Set((row.assetSetUsages[set.name] ?? [:]).filter { $0.value == "ENABLED" }.keys)
             for (alias, value) in row.usageAliases {
-                var values = rowValues(alias, value)
-                var named = table.models(alias: alias, value: values[0], set: set.name)
-                if named.isEmpty {
-                    values = [value]
-                    named = table.models(alias: alias, value: value, set: set.name)
-                }
+                let values = rowValues(alias, value)
+                let named = models(alias, values)
                 guard !named.isEmpty else { continue }
                 aliases[alias] = values
-                models.formUnion(named)
+                covered.formUnion(named)
             }
-            return (aliases, models)
+            return (aliases, covered)
         }
         let rowOptions = rows.map { (row: $0, part: part(of: $0)) }.filter { !$0.part.models.isEmpty }
 
@@ -191,10 +193,8 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         var aliasOptions: [(alias: String, values: [String], models: Set<String>)] = []
         for alias in table.aliases(naming: set.name) where candidates[alias] == nil {
             let language = languageValues.filter { table.knows(alias: alias, value: $0) }
-            if let first = language.first {
-                let models = table.models(alias: alias, value: first, set: set.name)
-                if !models.isEmpty { aliasOptions.append((alias, language, models)) }
-            }
+            let named = models(alias, language)
+            if !named.isEmpty { aliasOptions.append((alias, language, named)) }
         }
         if fromSnapshot != nil {
             for alias in table.aliases(naming: set.name) where candidates[alias] == nil {

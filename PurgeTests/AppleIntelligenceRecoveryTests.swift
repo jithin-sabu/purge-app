@@ -389,6 +389,38 @@ struct AppleIntelligenceRecoveryTests {
         #expect(request.sources == [.appleSubscription(settingsRow.name)])
     }
 
+    /// When today's Siri language names other models than the saved ones, the
+    /// copied row still goes, with today's language first. With the live row
+    /// System Settings made after the switch, the two agree and both count.
+    @Test func aCopiedRowFollowsTodaysLanguageWhenItsModelsDiffer() {
+        var table = AppleIntelligenceAliasTable()
+        table.add(alias: "com.apple.Settings.AppleIntelligence", values: [
+            "language_en": [core.name: ["m.en.base", "m.en.adapter"]],
+            "language_zh": [core.name: ["m.zh.base", "m.zh.adapter"]],
+        ], deprecated: false)
+        let chinese = AppleIntelligenceAliasLanguage.values(siriLanguage: "zh-TW")
+        let saved = snapshot(["m.en.adapter", "m.en.base"], rows: [settingsRow])
+
+        let alone = Planner.plan(for: core, snapshot: saved, live: [], table: table, osBuild: "26A428", languageValues: chinese)
+        #expect(alone.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
+        #expect(alone.assetSetUsages.isEmpty)
+        #expect(alone.sources == [.appleSubscription(settingsRow.name)])
+
+        let today = AppleIntelligenceSavedSubscription(
+            name: "com.apple.Settings.AppleIntelligence_language_zh",
+            usageAliases: ["com.apple.Settings.AppleIntelligence": "language_zh"], assetSetUsages: [:])
+        let withLive = Planner.plan(for: core, snapshot: saved, live: [today], table: table, osBuild: "26A428", languageValues: chinese)
+        #expect(withLive.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
+        #expect(withLive.assetSetUsages.isEmpty)
+
+        // No row at all: the table's alias is picked the same way.
+        let fromTable = Planner.plan(
+            for: core, snapshot: snapshot(["m.en.adapter", "m.en.base"]), live: [], table: table,
+            osBuild: "26A428", languageValues: chinese)
+        #expect(fromTable.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
+        #expect(fromTable.assetSetUsages.isEmpty)
+    }
+
     /// Two rows set one alias to different values, so only one can go. What
     /// the other alone covered is asked for by name, even with no snapshot.
     @Test func whatAClashingRowCoveredGoesByName() {
