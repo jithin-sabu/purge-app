@@ -122,24 +122,31 @@ nonisolated enum LargeFileMovePolicy {
 
     /// Free space on the drive that holds `folder`, or nil when it can't be read.
     static func availableBytes(at folder: URL) -> Int64? {
-        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+        let values = try? fresh(folder).resourceValues(forKeys: [.volumeAvailableCapacityKey])
         return values?.volumeAvailableCapacity.map(Int64.init)
     }
 
     /// The drive's name as Finder shows it, such as "Backup Drive".
     static func volumeName(of folder: URL) -> String? {
-        let values = try? folder.resourceValues(forKeys: [.volumeLocalizedNameKey])
+        let values = try? fresh(folder).resourceValues(forKeys: [.volumeLocalizedNameKey])
         return values?.volumeLocalizedName
     }
 
     static func volumeIdentifier(_ url: URL) -> AnyHashable? {
-        let values = try? url.resourceValues(forKeys: [.volumeIdentifierKey])
+        let values = try? fresh(url).resourceValues(forKeys: [.volumeIdentifierKey])
         return (values?.volumeIdentifier as? NSObject).map(AnyHashable.init)
     }
 
     static func isReadOnlyVolume(_ url: URL) -> Bool {
-        let values = try? url.resourceValues(forKeys: [.volumeIsReadOnlyKey])
+        let values = try? fresh(url).resourceValues(forKeys: [.volumeIsReadOnlyKey])
         return values?.volumeIsReadOnly ?? true
+    }
+
+    /// A new URL for the same path. Foundation caches resource values on a
+    /// URL, so a drive unplugged since, or space used since, would otherwise
+    /// read as it was.
+    private static func fresh(_ url: URL) -> URL {
+        URL(fileURLWithPath: url.path, isDirectory: url.hasDirectoryPath)
     }
 
     static func anythingExists(_ url: URL) -> Bool {
