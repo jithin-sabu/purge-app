@@ -639,6 +639,24 @@ struct AppleIntelligenceModelStoreTests {
         #expect(store.offersRemove)
     }
 
+    /// macOS accepting the request but leaving out a model name it doesn't
+    /// know still makes the note: that model won't come back this way. A
+    /// left-out alias doesn't, since others still ask for the set (#385).
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func aLeftOutModelMeansDownloadAgainMayFail() async throws {
+        let mac = FakeMac(reading: readingWithModels(), blocks: [])
+        mac.failing["validate"] = AppleIntelligenceWorker.Outcome(
+            ok: true, result: ["leftOut": ["foundationModels": ["com.apple.modelcatalog m.base"]]], error: nil)
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+        #expect(await store.downloadAgainLooksAvailable(for: [catalog[0]]) == false)
+
+        mac.failing["validate"] = AppleIntelligenceWorker.Outcome(
+            ok: true, result: ["leftOut": ["imageGeneration": ["VisualGeneration.GenerativePlayground"]]], error: nil)
+        #expect(await store.downloadAgainLooksAvailable(for: [catalog[0]]))
+        #expect(Store.leftOutModels([:]).isEmpty)
+    }
+
     /// A failed request names where each set's request came from.
     @Test func sourceLinesNameEachSetsSources() {
         let request = AppleIntelligenceRecoveryPlanner.Request(

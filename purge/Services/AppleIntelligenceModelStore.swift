@@ -946,7 +946,18 @@ final class AppleIntelligenceModelStore: ObservableObject {
                 table: setup.table, osBuild: build, languageValues: languageValues)
         }
         let check = await services.runWorker("validate", ["subscriptions": requests.map(\.workerInput)], 60)
-        return check.ok
+        return check.ok && Self.leftOutModels(check.result).isEmpty
+    }
+
+    /// The model names `validate` or `subscribe` left out because macOS
+    /// doesn't know them, from the worker's reply. Each is "<set> <model>".
+    /// A left-out alias is not counted: another alias or model in the same
+    /// subscription still asks for the set, as after 27.2 dropped
+    /// GenerativePlayground (#385). A left-out model is one that comes back
+    /// only when macOS downloads it by itself.
+    nonisolated static func leftOutModels(_ result: [String: Any]) -> [String] {
+        let leftOut = result["leftOut"] as? [String: [String]] ?? [:]
+        return leftOut.values.flatMap { $0 }.filter { $0.contains(" ") }.sorted()
     }
 
     // MARK: Report
