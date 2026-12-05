@@ -1627,11 +1627,7 @@
 "merged into %@ in %@" = "%@ dalına %@ ile birleştirildi";
 "merged in %@" = "%@ ile birleştirildi";
 "Branch %@" = "%@ dalı";
-"Finished Worktree %@" = "Tamamlanmış Çalışma Ağacı %@";
-"Finished worktrees" = "Tamamlanmış çalışma ağaçları";
 "%lld worktrees" = "%lld çalışma ağacı";
-"Their work is already in the default branch. Their Xcode build folders go with them." = "Çalışmaları zaten varsayılan dalda. Xcode derleme klasörleri de onlarla birlikte gider.";
-"Select all finished worktrees" = "Tüm tamamlanmış çalışma ağaçlarını seç";
 "Last built %@" = "Son derleme: %@";
 "Xcode build folder" = "Xcode derleme klasörü";
 "Git still lists this worktree. Run git worktree prune in its repository to remove it." = "Git bu çalışma ağacını hâlâ listeliyor. Kaldırmak için deposunda git worktree prune komutunu çalıştırın.";
@@ -1748,6 +1744,46 @@
 
 "The picture could not be made." = "Görsel oluşturulamadı.";
 
+/* Git worktrees card: pull request states and why a worktree stays (#530) */
+"Git worktrees" = "Git çalışma ağaçları";
+"Git Worktree %@" = "Git Çalışma Ağacı %@";
+/* The name rows had before #530. Kept so the year recap still recognises it in older
+   cleanup history and leaves the user's folder name out. */
+"Finished Worktree %@" = "Tamamlanmış Çalışma Ağacı %@";
+"Select all git worktrees" = "Tüm Git çalışma ağaçlarını seç";
+"Their commits stay in git. Their Xcode build folders go with them." = "Commit'leri git'te kalır. Xcode derleme klasörleri de onlarla birlikte gider.";
+"Merged" = "Birleştirildi";
+"Closed" = "Kapatıldı";
+"Still open" = "Hâlâ açık";
+"No pull request" = "Pull request yok";
+"Can't be selected" = "Seçilemez";
+"Can't go yet" = "Henüz gidemez";
+"Select all %@ worktrees, %lld" = "Tüm “%1$@” çalışma ağaçlarını seç, %2$lld";
+"#%lld %@" = "#%1$lld %2$@";
+"pull request #%lld open" = "pull request #%lld açık";
+"pull request #%lld merged on GitHub, not yet in %@ here" = "pull request #%1$lld GitHub'da birleştirildi, burada henüz %2$@ içinde değil";
+"pull request #%lld closed without merging" = "pull request #%lld birleştirilmeden kapatıldı";
+"no pull request" = "pull request yok";
+"Locked with git worktree lock" = "git worktree lock ile kilitli";
+"A git operation is under way in it" = "İçinde bir git işlemi sürüyor";
+"Checks out %@" = "%@ dalında";
+"Has a stash on its branch" = "Dalında bir stash var";
+"Has commits not pushed to its upstream" = "Upstream'e gönderilmemiş commit'leri var";
+"Has uncommitted or untracked changes" = "Commit edilmemiş ya da izlenmeyen değişiklikleri var";
+"Has commits no branch keeps" = "Hiçbir dalın tutmadığı commit'leri var";
+"Couldn't be checked in time" = "Zamanında denetlenemedi";
+"In use" = "Kullanımda";
+"Holds another repository" = "Başka bir depo içeriyor";
+"Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Dalı kalır. Deponun .git klasöründeki kaydı da gider. Geri yüklemek için ikisini de geri koyun.";
+
+/* Show pull requests from GitHub, off by default (#530) */
+"Show pull requests from GitHub" = "GitHub'daki pull request'leri göster";
+"Marks each git worktree merged, closed or still open. Purge asks GitHub with your GitHub CLI (gh), which sends GitHub the names of your repositories." = "Her Git çalışma ağacını birleştirildi, kapatıldı ya da hâlâ açık olarak işaretler. Purge GitHub'a GitHub CLI (gh) ile sorar; bu, depolarınızın adlarını GitHub'a gönderir.";
+"See which pull requests were closed or are still open" = "Hangi pull request'lerin kapatıldığını ya da hâlâ açık olduğunu görün";
+"Ask GitHub…" = "GitHub'a sor…";
+"Hide" = "Gizle";
+"Not merged" = "Birleştirilmedi";
+"not in %@, its branch stays" = "%@ içinde değil, dalı kalır";
 /* Startup items and helper tools (#462) */
 "Helper Tools" = "Yardımcı Araçlar";
 "Startup items that run the app" = "Uygulamayı çalıştıran başlangıç öğeleri";

@@ -507,11 +507,22 @@ struct ContentView: View {
     }
 
     private var settingsScrollView: some View {
-        ScrollView {
-            SettingsView(showsPageHeader: false, usesExternalScrollContainer: true)
+        ScrollViewReader { proxy in
+            ScrollView {
+                SettingsView(showsPageHeader: false, usesExternalScrollContainer: true)
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppColors.surfaceBase)
+            // A row another tab sent the user to (#530) comes to the middle.
+            // The wait lets the page lay out first, or the scroll lands short.
+            .task(id: store.settingsSpotlight) {
+                guard let row = store.settingsSpotlight else { return }
+                try? await Task.sleep(for: .milliseconds(80))
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                    proxy.scrollTo(row, anchor: .center)
+                }
+            }
         }
-        .scrollContentBackground(.hidden)
-        .background(AppColors.surfaceBase)
     }
 
     /// On macOS 26 the scan tabs scroll under the page header's soft edge, so they
