@@ -2065,8 +2065,8 @@ enum DeletionSafetyPolicy {
             return .allow
         }
         // Agent worktree leaves under the tools' own home folders (Cursor, Codex,
-        // Conductor, T3 Code). Whether one is orphaned is a scan and trash-time
-        // check; this only proves the path is that kind of folder.
+        // Conductor, T3 Code, Grok Build). Whether one is orphaned is a scan and
+        // trash-time check; this only proves the path is that kind of folder.
         if AgentWorktreeScanPolicy.isWhitelistedHomeRootPath(path, home: home) {
             return .allow
         }
