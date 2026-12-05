@@ -282,6 +282,69 @@ struct AgentWorktreeScanPolicyTests {
         #expect(!AgentWorktreeScanPolicy.passesImmediateTrashBoundary(viaLink))
     }
 
+    /// A dotfiles setup can make the tool folder (`~/.grok`) or its worktree root a
+    /// link. The scan walk follows such a link, so the gate must refuse every leaf
+    /// reached through it, for every tool. A throwaway home keeps the real
+    /// `~/.grok` and the others untouched; it is resolved first because the temp
+    /// folder sits behind the `/var` link.
+    @Test
+    func linkedToolFolderRootOrGroupIsRefusedForEveryTool() throws {
+        let fm = FileManager.default
+        let base = try makeHome().resolvingSymlinksInPath()
+        defer { try? fm.removeItem(at: base) }
+
+        for (index, root) in AgentWorktreeScanPolicy.homeRoots.enumerated() {
+            let parts = root.split(separator: "/").map(String.init)
+            #expect(parts.count == 2, "\(root)")
+            let toolFolder = parts[0]
+            let elsewhere = base.appendingPathComponent("elsewhere-\(index)", isDirectory: true)
+
+            // Each case gets its own home, so one case's links can't shape another's.
+            func home(_ name: String) throws -> URL {
+                let home = base.appendingPathComponent("\(name)-\(index)", isDirectory: true)
+                try fm.createDirectory(at: home, withIntermediateDirectories: true)
+                return home
+            }
+            func leaf(in home: URL) -> URL {
+                home.appendingPathComponent("\(root)/app/feat", isDirectory: true)
+            }
+            func refused(_ leaf: URL, home: URL) -> Bool {
+                !AgentWorktreeScanPolicy.isWhitelistedHomeRootPath(leaf.path, home: home.path)
+                    && !AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home)
+            }
+
+            // Control: with no link the same orphan passes the path rule.
+            let plain = try home("plain")
+            try orphan(at: leaf(in: plain))
+            #expect(AgentWorktreeScanPolicy.isWhitelistedHomeRootPath(leaf(in: plain).path, home: plain.path), "\(root)")
+
+            // The tool folder is a link: `~/.grok -> elsewhere/tool`.
+            let linkedTool = try home("tool")
+            let toolTarget = elsewhere.appendingPathComponent("tool", isDirectory: true)
+            try orphan(at: toolTarget.appendingPathComponent("\(parts[1])/app/feat"))
+            try fm.createSymbolicLink(at: linkedTool.appendingPathComponent(toolFolder), withDestinationURL: toolTarget)
+            #expect(refused(leaf(in: linkedTool), home: linkedTool), "\(root): linked tool folder")
+
+            // The root is a link: `~/.grok/worktrees -> elsewhere/root`.
+            let linkedRoot = try home("root")
+            let rootTarget = elsewhere.appendingPathComponent("root", isDirectory: true)
+            try orphan(at: rootTarget.appendingPathComponent("app/feat"))
+            try fm.createDirectory(at: linkedRoot.appendingPathComponent(toolFolder), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: linkedRoot.appendingPathComponent(root), withDestinationURL: rootTarget)
+            #expect(refused(leaf(in: linkedRoot), home: linkedRoot), "\(root): linked root")
+
+            // A group is a link: `~/.grok/worktrees/app -> elsewhere/group`.
+            let linkedGroup = try home("group")
+            let groupTarget = elsewhere.appendingPathComponent("group", isDirectory: true)
+            try orphan(at: groupTarget.appendingPathComponent("feat"))
+            try fm.createDirectory(at: linkedGroup.appendingPathComponent(root), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(
+                at: linkedGroup.appendingPathComponent("\(root)/app"), withDestinationURL: groupTarget
+            )
+            #expect(refused(leaf(in: linkedGroup), home: linkedGroup), "\(root): linked group")
+        }
+    }
+
     // MARK: - Row
 
     @Test
