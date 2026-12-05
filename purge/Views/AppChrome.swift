@@ -587,10 +587,13 @@ struct SafeCleanupCelebrationOverlay: View {
                         .transition(.opacity)
                     }
 
+                    // After startup items moved or were paused (#462), the same
+                    // line asks for a restart too: empty the Trash, then
+                    // restart, one line rather than two stacked.
                     if reservesTrashDisclaimerSpace {
                         HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
                             Image(systemName: "trash")
-                            Text("Empty your Trash to reclaim this space.")
+                            Text(trashDisclaimer)
                         }
                         .font(AppStyle.Typography.body.weight(.medium))
                         .foregroundStyle(AppColors.textTertiary)
@@ -603,6 +606,17 @@ struct SafeCleanupCelebrationOverlay: View {
                         HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
                             Image(systemName: "key")
                             Text("Emptying the Trash may ask for your password.")
+                        }
+                        .font(AppStyle.Typography.body.weight(.medium))
+                        .foregroundStyle(AppColors.textTertiary)
+                        .multilineTextAlignment(.center)
+                    }
+
+                    // With no Trash line, the restart gets a line of its own.
+                    if session.phase == .complete, !reservesTrashDisclaimerSpace, let restart = session.startupRestart {
+                        HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
+                            Image(systemName: "power")
+                            Text(restart.line)
                         }
                         .font(AppStyle.Typography.body.weight(.medium))
                         .foregroundStyle(AppColors.textTertiary)
@@ -1194,6 +1208,16 @@ struct SafeCleanupCelebrationOverlay: View {
     /// During cleaning the (invisible) footer reserves its space so nothing shifts.
     private var reservesTrashDisclaimerSpace: Bool {
         session.phase == .cleaning || session.movedToTrashCount > 0
+    }
+
+    /// The Trash line, which also asks for a restart once startup items were
+    /// moved or paused (#462). Only at completion, so the line doesn't change
+    /// while the clean runs.
+    private var trashDisclaimer: String {
+        guard session.phase == .complete, session.startupRestart != nil else {
+            return String(localized: "Empty your Trash to reclaim this space.")
+        }
+        return String(localized: "Empty your Trash, then restart your Mac to finish.")
     }
 
     /// Reserves comparison-line space from the selected total during cleaning;

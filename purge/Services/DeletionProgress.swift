@@ -95,6 +95,15 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// Raises the Trash-ownership note. Safe to call more than once.
     func noteTrashOwnershipWarning() { trashOwnershipWarning = true }
 
+    /// Why the completion screen asks for a restart after startup items were
+    /// stopped or moved (#462), or nil.
+    @Published private(set) var startupRestart: StartupItemCleanup.RestartReason?
+
+    /// Keeps the stronger of the reasons given.
+    func noteStartupRestart(_ reason: StartupItemCleanup.RestartReason) {
+        startupRestart = max(startupRestart ?? reason, reason)
+    }
+
     /// Plain lines the completion screen shows under the total: what Homebrew
     /// said when it could not remove a cask app and Purge trashed it instead
     /// (#254), and a simulator runtime download macOS kept (#165). Empty for
