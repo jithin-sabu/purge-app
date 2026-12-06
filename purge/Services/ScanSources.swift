@@ -43,7 +43,7 @@ struct ScanSources {
     /// watches nothing; the live one uses FSEvents. It returns nil when the
     /// watch could not start.
     var watchFolder: ((URL, @escaping (EverythingElseFolderChanges) -> Void) -> FolderChangeWatch?)? = nil
-    /// Whether an open Everything else folder is still on disk, asked only
+    /// Whether an open Everything else folder is still a folder on disk, asked only
     /// when the folder that holds it changed (#527). Nil counts every folder
     /// as there.
     var folderExists: ((URL) -> Bool)? = nil
@@ -85,7 +85,11 @@ struct ScanSources {
                 }.value
             },
             watchFolder: { url, onChange in EverythingElseFolderWatcher(folder: url, onChange: onChange) },
-            folderExists: { url in FileManager.default.fileExists(atPath: url.path) }
+            // A folder, through any link: a file left at the path counts as gone.
+            folderExists: { url in
+                var isFolder: ObjCBool = false
+                return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
+            }
         )
     }
 }
