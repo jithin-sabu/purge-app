@@ -1020,6 +1020,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
             build: services.osBuild() ?? "unknown",
             purgeVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
             aliases: AppleIntelligenceFingerprint.Aliases(table ?? AppleIntelligenceAliasTable(), sets: names),
+            aliasTableRead: setup.table != nil,
             subscriptions: feeding,
             modelsOnDisk: onDisk,
             assetNames: table?.assetNames,

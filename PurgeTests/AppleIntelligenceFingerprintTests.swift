@@ -21,6 +21,20 @@ struct AppleIntelligenceFingerprintTests {
 
     private let catalog = AppleIntelligenceCatalog.sets
 
+    /// The Siri language the report was taken in, from the language System
+    /// Settings subscribed in, such as `language_zh_TW` → `zh-TW`. English
+    /// when there is none.
+    static func siriLanguage(of fingerprint: AppleIntelligenceFingerprint) -> String {
+        let prefix = "language_"
+        for row in fingerprint.subscriptions {
+            if let value = row.usageAliases["com.apple.Settings.AppleIntelligence"], value.hasPrefix(prefix),
+               !AppleIntelligenceAliasLanguage.isNeverSent(value) {
+                return value.dropFirst(prefix.count).replacingOccurrences(of: "_", with: "-")
+            }
+        }
+        return "en-US"
+    }
+
     @Test func thereIsAtLeastOneBuild() throws {
         #expect(try Self.fixtures().map(\.name).contains("27.0-26A428.json"))
     }
@@ -103,9 +117,9 @@ struct AppleIntelligenceFingerprintTests {
     @Test func downloadAgainCoversEverySavedModel() throws {
         for (name, fingerprint) in try Self.fixtures() {
             let table = fingerprint.table
-            let languages = AppleIntelligenceAliasLanguage.values(siriLanguage: "en-US")
+            let languages = AppleIntelligenceAliasLanguage.values(siriLanguage: Self.siriLanguage(of: fingerprint))
             for set in catalog {
-                var saved = Set(table.modelNames(forRecorded: fingerprint.modelsOnDisk[set.name] ?? [], in: set.name))
+                var saved = Set(table.modelNames(forRecorded: fingerprint.modelsOnDisk[set.name] ?? [], in: set.name) ?? [])
                 if saved.isEmpty {
                     saved = fingerprint.subscriptions.reduce(into: Set<String>()) {
                         $0.formUnion($1.models(for: set.name, table: table))
@@ -140,7 +154,7 @@ struct AppleIntelligenceFingerprintTests {
             "com.apple.fm.code.generate_small_v1.base", "com.apple.fm.code.generate_small_v1.tokenizer",
             "com.apple.fm.code.generate_small_v3.base", "com.apple.fm.code.generate_small_v3.tokenizer",
         ]
-        let names = table.modelNames(forRecorded: recorded + ["com.apple.fm.codelm.uaf.metadata"], in: set.name)
+        let names = try #require(table.modelNames(forRecorded: recorded + ["com.apple.fm.codelm.uaf.metadata"], in: set.name))
         #expect(names == recorded.map { $0 + ".generic" }.sorted())
         #expect(table.modelNames(forRecorded: ["com.apple.fm.language.instruct_300m.base.generic"], in: "com.apple.modelcatalog")
                 == ["com.apple.fm.language.instruct_300m.base.generic"])

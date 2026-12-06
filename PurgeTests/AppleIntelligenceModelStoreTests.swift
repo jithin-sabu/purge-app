@@ -530,6 +530,7 @@ struct AppleIntelligenceModelStoreTests {
                   values: ["language_en": [catalog[0].name: ["m.base", "m.tokenizer"]]], deprecated: false)
         table.add(alias: "GenerativeEdit.CleanUp",
                   values: ["language_en": [catalog[3].name: ["c.cleanup"]]], deprecated: false)
+        table.assetNames = Dictionary(uniqueKeysWithValues: catalog.map { ($0.name, [:]) })
         return table
     }
 

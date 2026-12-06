@@ -86,6 +86,10 @@ nonisolated struct AppleIntelligenceFingerprint: Codable, Equatable, Sendable {
     var build: String
     var purgeVersion: String
     var aliases: Aliases
+    /// Whether the alias plists could be read. False means `aliases` is empty
+    /// because nothing was read, not because macOS has none. Nil in reports
+    /// from before Purge recorded it, which were all read.
+    var aliasTableRead: Bool?
     /// Apple's subscriptions that bring in models of Purge's sets.
     var subscriptions: [AppleIntelligenceSavedSubscription]
     /// Set name → the models on disk, for the sets that have any, by the

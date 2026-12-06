@@ -92,6 +92,11 @@ def main():
             lines.append(f"{set_name}: {before} -> {after}  (Remove refuses a set whose type changed)")
     changes += section("Asset sets Remove checks", lines)
 
+    # A report whose alias plists couldn't be read has an empty table, which
+    # would read as every alias removed. Reports from before the field were read.
+    unread = [r["build"] for r in (old, new) if r.get("aliasTableRead") is False]
+    if unread:
+        print(f"\nAlias table not read in {', '.join(unread)}: alias and model changes not compared.")
     old_current, new_current = table(old, "current"), table(new, "current")
     new_deprecated = table(new, "deprecated")
     lines = []
@@ -108,6 +113,8 @@ def main():
             lines.append(f"{alias}: values gone {gone}" + (f", of which in Deprecated {moved}" if moved else ""))
         if added:
             lines.append(f"{alias}: values added {added}")
+    if unread:
+        lines = []
     changes += section("Usage aliases naming Purge's sets", lines)
 
     # What each alias value brings into each set: two aliases can swap their
@@ -120,6 +127,8 @@ def main():
                 before, after = set(old_sets.get(set_name, [])), set(new_sets.get(set_name, []))
                 if before != after:
                     lines.append(f"{alias} = {value} in {set_name}: {len(before - after)} gone, {len(after - before)} added")
+    if unread:
+        lines = []
     changes += section("Models each alias value brings in", lines)
 
     lines = []
@@ -146,6 +155,8 @@ def main():
         if gone or added:
             lines.append(f"{set_name}: {len(gone)} gone, {len(added)} added")
             lines += [f"  - {m}" for m in gone] + [f"  + {m}" for m in added]
+    if unread:
+        lines = []
     changes += section("Models the aliases name", lines)
 
     old_rows = {row["name"] for row in old["subscriptions"]}

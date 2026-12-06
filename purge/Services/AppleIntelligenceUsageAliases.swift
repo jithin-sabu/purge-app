@@ -43,9 +43,10 @@ nonisolated struct AppleIntelligenceAliasTable: Equatable, Sendable, Codable {
 
     /// The model names for `specifiers` read from records of `set`. A
     /// specifier the asset set doesn't map is its own name; the metadata
-    /// asset has none.
-    func modelNames(forRecorded specifiers: [String], in set: String) -> [String] {
-        let map = assetNames[set] ?? [:]
+    /// asset has none. Nil when the set's plist wasn't read: then the names
+    /// on disk can't be trusted as names macOS asks for.
+    func modelNames(forRecorded specifiers: [String], in set: String) -> [String]? {
+        guard let map = assetNames[set] else { return nil }
         return Array(Set(specifiers.flatMap { map[$0] ?? [$0] })).sorted()
     }
 
@@ -68,15 +69,15 @@ nonisolated struct AppleIntelligenceAliasTable: Equatable, Sendable, Codable {
     }
 
     /// Every asset set's recorded specifiers that differ from the model's
-    /// name. Empty when the folder can't be read: then saved specifiers are
-    /// taken as names, as before.
+    /// name, with an empty map for a set read where none differ. Empty when
+    /// the folder can't be read: then no names are saved.
     static func readAssetNames(root: String = assetSetsRoot, fileManager: FileManager = .default)
         -> [String: [String: [String]]] {
         guard let files = try? fileManager.contentsOfDirectory(atPath: root) else { return [:] }
         var out: [String: [String: [String]]] = [:]
         for file in files.sorted() where file.hasSuffix(".plist") {
             guard let data = fileManager.contents(atPath: root + "/" + file),
-                  let parsed = parseAssetSet(data), !parsed.names.isEmpty else { continue }
+                  let parsed = parseAssetSet(data) else { continue }
             out[parsed.set] = parsed.names
         }
         return out

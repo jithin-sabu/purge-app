@@ -77,7 +77,10 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
 
     /// What to save for `reading` before it is removed: its models on disk,
     /// by the names aliases and subscriptions use, and Apple's subscriptions
-    /// that bring in any of the set's models.
+    /// that bring in any of the set's models. With no alias table, or no
+    /// read of the set's asset plist, no names are saved: the names on disk
+    /// aren't ones macOS takes, so Download Again goes by the rows, the
+    /// aliases or pared's copy instead.
     static func snapshot(
         of reading: AppleIntelligenceSetReading,
         subscriptions: [AppleIntelligenceSavedSubscription],
@@ -90,7 +93,7 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         } ?? subscriptions.filter { $0.assetSetUsages[reading.set.name] != nil }
         return AppleIntelligenceSetSnapshot(
             osBuild: osBuild, savedAt: date,
-            specifiers: table?.modelNames(forRecorded: reading.specifiers, in: reading.set.name) ?? reading.specifiers.sorted(),
+            specifiers: table?.modelNames(forRecorded: reading.specifiers, in: reading.set.name) ?? [],
             subscriptions: feeding)
     }
 
@@ -212,8 +215,9 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             }
             guard !clashes else { continue }
             for (alias, values) in pick.part.aliases { candidates[alias] = values }
+            // Only what the row enables, which is all `part` counts as covered.
             if let models = pick.row.assetSetUsages[set.name] {
-                usages[set.name, default: [:]].merge(models) { first, _ in first }
+                usages[set.name, default: [:]].merge(models.filter { $0.value == "ENABLED" }) { first, _ in first }
             }
             cover(sent: pick.part.sent, reach: pick.part.reach)
             sources.append(.appleSubscription(pick.row.name))
@@ -231,7 +235,8 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
         }
         if fromSnapshot != nil {
             for alias in table.aliases(naming: set.name) where candidates[alias] == nil {
-                for value in (table.current[alias] ?? [:]).keys.sorted() where !languageValues.contains(value) {
+                for value in (table.current[alias] ?? [:]).keys.sorted()
+                where !languageValues.contains(value) && !AppleIntelligenceAliasLanguage.isNeverSent(value) {
                     let named = table.models(alias: alias, value: value, set: set.name)
                     if !named.isEmpty { aliasOptions.append((alias, [value], named, named)) }
                 }

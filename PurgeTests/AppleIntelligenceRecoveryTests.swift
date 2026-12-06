@@ -264,6 +264,8 @@ struct AppleIntelligenceRecoveryTests {
             "request-resources-key-codelm_small_v3": [code.name: ["code.small_v3.base", "code.small_v3.tokenizer"]],
             "request-resources-key-codelm_large_v3": [code.name: ["code.large_v3.base"]],
         ], deprecated: false)
+        // Every set's asset plist read, with no names that differ.
+        table.assetNames = Dictionary(uniqueKeysWithValues: catalog.map { ($0.name, [:]) })
         return table
     }
 
@@ -534,5 +536,53 @@ struct AppleIntelligenceRecoveryTests {
             set: self.core, recordsOnDisk: 3, eliminating: 0, latestBytes: 1, folder: .holdsFiles, specifiers: coreModels)
         let coreSnap = Planner.snapshot(of: core, subscriptions: [settingsRow, emojiRow, codeRow], table: table, osBuild: "26A428", at: Date())
         #expect(coreSnap.subscriptions.map(\.name) == [settingsRow.name, emojiRow.name])
+    }
+
+    /// Names read off disk are saved only when the set's asset plist says
+    /// what macOS calls them. Otherwise Download Again plans without them.
+    @Test func noNamesAreSavedWithoutTheAssetPlists() {
+        let reading = AppleIntelligenceSetReading(
+            set: cleanUp, recordsOnDisk: 1, eliminating: 0, latestBytes: 1, folder: .holdsFiles,
+            specifiers: ["c.cleanup.on-disk"])
+        var unmapped = table
+        unmapped.assetNames = [:]
+        for snapshotTable in [nil, unmapped] as [AppleIntelligenceAliasTable?] {
+            let snap = Planner.snapshot(of: reading, subscriptions: [], table: snapshotTable, osBuild: "26A428", at: Date())
+            #expect(snap.specifiers.isEmpty)
+            let request = Planner.plan(for: cleanUp, snapshot: snap, live: [], table: snapshotTable,
+                                       osBuild: "26A428", languageValues: english)
+            #expect(request.assetSetUsages[cleanUp.name]?["c.cleanup.on-disk"] == nil)
+        }
+    }
+
+    /// A row's model that isn't ENABLED is never sent, whichever row comes first.
+    @Test func onlyEnabledModelsAreCopiedFromARow() {
+        let off = AppleIntelligenceSavedSubscription(
+            name: "off", usageAliases: [:], assetSetUsages: [cleanUp.name: ["c.cleanup": "DISABLED", "c.other": "ENABLED"]])
+        let on = AppleIntelligenceSavedSubscription(
+            name: "on", usageAliases: [:], assetSetUsages: [cleanUp.name: ["c.cleanup": "ENABLED"]])
+        for rows in [[off, on], [on, off]] {
+            let snap = AppleIntelligenceSetSnapshot(osBuild: "26A428", savedAt: Date(),
+                                                    specifiers: ["c.cleanup", "c.other"], subscriptions: rows)
+            let request = Planner.plan(for: cleanUp, snapshot: snap, live: [], table: table,
+                                       osBuild: "26A428", languageValues: english)
+            #expect(request.assetSetUsages[cleanUp.name]?.values.allSatisfy { $0 == "ENABLED" } == true)
+        }
+    }
+
+    /// The flagged values are never picked to cover saved models.
+    @Test func flaggedValuesAreNeverPicked() {
+        var flagged = table
+        flagged.add(alias: "GenerativeEdit.CleanUp", values: [
+            "language_en_useDefault_false": [cleanUp.name: ["c.cleanup", "c.extra"]],
+            "isIFPEnabled_true": [cleanUp.name: ["c.cleanup", "c.extra"]],
+        ], deprecated: false)
+        let snap = AppleIntelligenceSetSnapshot(osBuild: "26A428", savedAt: Date(),
+                                                specifiers: ["c.cleanup", "c.extra"], subscriptions: [])
+        let request = Planner.plan(for: cleanUp, snapshot: snap, live: [], table: flagged,
+                                   osBuild: "26A428", languageValues: english)
+        let sent = request.usageAliasCandidates.values.flatMap { $0 }
+        #expect(!sent.contains { AppleIntelligenceAliasLanguage.isNeverSent($0) })
+        #expect(request.assetSetUsages[cleanUp.name]?["c.extra"] == "ENABLED")
     }
 }
