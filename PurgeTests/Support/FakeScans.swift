@@ -35,6 +35,8 @@ final class FakeScans {
     private(set) var everythingElseFolderRequests: [(path: String, access: ScanAccess)] = []
     /// Every folder the Everything else map asked to watch (#527), in order.
     private(set) var watchedFolderRequests: [String] = []
+    /// Makes the next folder watches fail to start, as FSEvents can.
+    var failsFolderWatch = false
     /// The watch running now, if any. `sendFolderChanges` reaches it.
     private(set) var activeFolderWatch: FakeFolderWatch?
 
@@ -317,6 +319,7 @@ final class FakeScans {
             watchFolder: { url, onChange in
                 let path = OverviewSizedItem.normalized(url.standardizedFileURL.path)
                 self.watchedFolderRequests.append(path)
+                if self.failsFolderWatch { return nil }
                 let watch = FakeFolderWatch(path: path, onChange: onChange) { [weak self] stopped in
                     if self?.activeFolderWatch === stopped { self?.activeFolderWatch = nil }
                 }

@@ -49,7 +49,9 @@ final class EverythingElseFolderWatcher: FolderChangeWatch {
     /// end it.
     private nonisolated(unsafe) var stream: FSEventStreamRef?
 
-    init(folder url: URL, latency: TimeInterval = 0.5, onChange: @escaping (EverythingElseFolderChanges) -> Void) {
+    /// Nil when FSEvents can't create or start the stream, so the owner
+    /// records no watch and tries again on the next open or close.
+    init?(folder url: URL, latency: TimeInterval = 0.5, onChange: @escaping (EverythingElseFolderChanges) -> Void) {
         folder = OverviewSizedItem.normalized(url.standardizedFileURL.path)
         eventFolder = Self.eventPath(for: folder)
         self.onChange = onChange
@@ -71,9 +73,13 @@ final class EverythingElseFolderWatcher: FolderChangeWatch {
             FSEventStreamCreateFlags(
                 kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot
             )
-        ) else { return }
+        ) else { return nil }
         FSEventStreamSetDispatchQueue(stream, DispatchQueue.main)
-        FSEventStreamStart(stream)
+        guard FSEventStreamStart(stream) else {
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+            return nil
+        }
         self.stream = stream
     }
 

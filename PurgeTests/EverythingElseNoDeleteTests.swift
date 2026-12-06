@@ -132,6 +132,7 @@ struct EverythingElseNoDeleteTests {
             "everythingElseFoldersChanged",
             "scheduleEverythingElseWatchResize",
             "everythingElseVisibilityChanged",
+            "keepEverythingElseChanges",
             "cancelEverythingElseFolderSizing",
             "everythingElseLevel",
             "showPendingEverythingElseFolders",

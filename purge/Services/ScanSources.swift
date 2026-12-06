@@ -40,8 +40,9 @@ struct ScanSources {
     var prepareFullScan: ((ScanAccess) async -> Void)? = nil
     /// Watches the outermost folder open on the Everything else map and
     /// everything under it (#527), calling back with what changed. Nil
-    /// watches nothing; the live one uses FSEvents.
-    var watchFolder: ((URL, @escaping (EverythingElseFolderChanges) -> Void) -> FolderChangeWatch)? = nil
+    /// watches nothing; the live one uses FSEvents. It returns nil when the
+    /// watch could not start.
+    var watchFolder: ((URL, @escaping (EverythingElseFolderChanges) -> Void) -> FolderChangeWatch?)? = nil
 
     static func live(
         cacheScanner: CacheScanner,

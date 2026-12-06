@@ -708,8 +708,15 @@ final class PurgeStore: ObservableObject {
     /// Sizes the folder on screen again after a change on disk, once any
     /// sizing still running is done.
     var everythingElseWatchTask: Task<Void, Never>?
-    /// When the last sizing a change on disk asked for started.
+    /// When the last sizing a change on disk asked for ended.
     var everythingElseLastWatchResize: ContinuousClock.Instant?
+    /// Counts the changes on disk under the open folders (#527). A sizing
+    /// notes the count when it starts, so a change that comes in while it
+    /// reads is not cleared when it lands.
+    var everythingElseChangeCount = 0
+    /// The count at the last change that touched each open folder, by
+    /// normalized path. Kept for a folder still on its first sizing too.
+    var everythingElseChangedAt: [String: Int] = [:]
     /// Which page the Overview tab shows: the summary, or Everything else opened.
     @Published var overviewPage: OverviewPage = .summary {
         didSet { if overviewPage != oldValue { everythingElseVisibilityChanged() } }
