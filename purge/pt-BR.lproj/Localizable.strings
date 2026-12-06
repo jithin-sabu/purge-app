@@ -386,6 +386,11 @@
 "Deletes its apps and data." = "Apaga apps e dados dele.";
 "Dependencies" = "Dependências";
 "Details" = "Detalhes";
+"Apple Intelligence report %@" = "Relatório do Apple Intelligence %@";
+"Download Again may not work on this macOS yet. Removing the profile lets macOS download the models itself." = "Baixar de Novo talvez ainda não funcione nesta versão do macOS. Se você remover o perfil, o macOS baixa os modelos sozinho.";
+"If Remove or Download Again doesn't work, attach a report to your bug report." = "Se Remover ou Baixar de Novo não funcionar, anexe um relatório ao seu relato de erro.";
+"Save Report..." = "Salvar Relatório…";
+"Save a file that describes this Mac's Apple Intelligence setup" = "Salvar um arquivo que descreve a configuração do Apple Intelligence deste Mac";
 "Dev Tools" = "Ferramentas Dev";
 "Dev Tools not scanned yet" = "Ferramentas Dev ainda não analisadas";
 "Dev tool artifacts" = "Artefatos de ferramentas dev";

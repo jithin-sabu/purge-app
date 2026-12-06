@@ -74,6 +74,64 @@ enum UnifiedAssetCalls {
         return nil
     }
 
+    /// Whether macOS accepts `value` for `alias`, by the same `isValid:error:`
+    /// check `firstKnownValue` uses. Sends nothing (#387).
+    static func accepts(alias: String, value: String) throws -> Bool {
+        let subscription = try newSubscription(name: "purge.aliasCheck", assetSetUsages: [:], usageAliases: [alias: value])
+        return try validationError(subscription) == nil
+    }
+
+    /// Whether macOS knows `model` in `assetSet`, by a subscription that asks
+    /// for it alone. `isValid:error:` refuses a name it doesn't know ("unknown
+    /// usage type", checked on 27.0), and one refused name fails the whole
+    /// request, so names saved on disk are checked one by one first (#387).
+    static func accepts(model: String, inSet assetSet: String) throws -> Bool {
+        let subscription = try newSubscription(
+            name: "purge.modelCheck", assetSetUsages: [assetSet: [model: "ENABLED"]], usageAliases: [:])
+        return try validationError(subscription) == nil
+    }
+
+    /// Whether each class and method Purge calls is there, by name, for the
+    /// fingerprint of a macOS build (#387). Every call goes through `message`,
+    /// which checks `responds(to:)` first, so a renamed method shows as false
+    /// instead of crashing the worker before it replies.
+    static func interfaceReport(sampleSet: String?) -> [String: Bool] {
+        _ = dlopen(frameworkPath, RTLD_NOW)
+        var report: [String: Bool] = [:]
+        let manager: AnyClass? = NSClassFromString("UAFConfigurationManager")
+        report["UAFConfigurationManager"] = manager != nil
+        report["+[UAFConfigurationManager defaultManager]"] = manager.map { class_getClassMethod($0, Selector(("defaultManager"))) != nil } ?? false
+        report["-[UAFConfigurationManager getAssetSet:]"] = manager.map { class_getInstanceMethod($0, Selector(("getAssetSet:"))) != nil } ?? false
+        // The set object's class is private and unnamed here, so the method
+        // is checked on what getAssetSet: returns for a set this macOS knows.
+        let sample = sampleSet.flatMap { name in
+            (try? configurationManager()).flatMap { message($0, "getAssetSet:", name) }
+        }
+        report["autoAssetType on getAssetSet:'s answer"] = sample?.responds(to: Selector(("autoAssetType"))) ?? false
+        let interfaceClass: AnyClass? = NSClassFromString("UAFXPCProxyServiceInterface")
+        report["+[UAFXPCProxyServiceInterface defaultInterface]"] = interfaceClass.map {
+            class_getClassMethod($0, Selector(("defaultInterface"))) != nil
+        } ?? false
+        if let interfaceClass,
+           let interface = message(interfaceClass as AnyObject, "defaultInterface") as? NSXPCInterface {
+            let selector = Selector(("operationWithConfig:completion:"))
+            report["operationWithConfig:completion:"] =
+                protocol_getMethodDescription(interface.protocol, selector, true, true).name != nil
+                || protocol_getMethodDescription(interface.protocol, selector, false, true).name != nil
+        } else {
+            report["operationWithConfig:completion:"] = false
+        }
+        let subscription: AnyClass? = NSClassFromString("UAFAssetSetSubscription")
+        report["UAFAssetSetSubscription NSSecureCoding"] = subscription.map { class_conformsToProtocol($0, NSSecureCoding.self) } ?? false
+        report["-[UAFAssetSetSubscription initWithName:assetSets:usageAliases:]"] = subscription.map {
+            class_getInstanceMethod($0, Selector(("initWithName:assetSets:usageAliases:"))) != nil
+        } ?? false
+        report["-[UAFAssetSetSubscription isValid:error:]"] = subscription.map {
+            class_getInstanceMethod($0, Selector(("isValid:error:"))) != nil
+        } ?? false
+        return report
+    }
+
     /// Sends one operation to the subscription service and waits for its reply.
     /// `config` carries "Operation" and its arguments. Throws on a missing
     /// interface, a transport error, a timeout, or an error reply.

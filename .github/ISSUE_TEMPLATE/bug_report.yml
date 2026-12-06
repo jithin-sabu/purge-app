@@ -55,3 +55,13 @@ body:
       description: Drag and drop images or paste crash logs/console output here.
     validations:
       required: false
+  - type: textarea
+    id: apple-intelligence-report
+    attributes:
+      label: Apple Intelligence report
+      description: |
+        Only for problems with removing or downloading the Apple Intelligence models.
+        In Purge's Overview, click the ⓘ next to Apple Intelligence models, click
+        Save Report, and drag the file here.
+    validations:
+      required: false

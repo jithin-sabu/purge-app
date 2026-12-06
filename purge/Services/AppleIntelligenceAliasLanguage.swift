@@ -51,4 +51,9 @@ nonisolated enum AppleIntelligenceAliasLanguage {
         }
         return values
     }
+
+    /// The flagged values `values(siriLanguage:)` explains are never sent.
+    static func isNeverSent(_ value: String) -> Bool {
+        value.hasSuffix("_useDefault_false") || value.hasPrefix("isIFPEnabled_")
+    }
 }

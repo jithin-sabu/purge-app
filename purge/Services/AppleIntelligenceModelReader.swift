@@ -119,7 +119,8 @@ nonisolated enum AppleIntelligenceModelReader {
             recordsOnDisk: onDisk.count,
             eliminating: records.filter(\.isEliminating).count,
             latestBytes: bytes,
-            folder: folder
+            folder: folder,
+            specifiers: latest.keys.sorted()
         )
     }
 
@@ -142,15 +143,34 @@ nonisolated enum AppleIntelligenceModelReader {
         return (type, specifier, version)
     }
 
-    static func record(identity: (type: String, specifier: String, version: String), data: Data) -> Record {
-        var descriptor: [String: Any] = [:]
-        if let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-           let coded = plist["SUCorePersistedStatePolicySecureCodedObjectsFields"] as? [String: Any],
-           let blob = coded["assetDescriptor"] as? Data,
-           let archive = try? PropertyListSerialization.propertyList(from: blob, format: nil),
-           let root = KeyedArchiveReader.root(of: archive) as? [String: Any] {
-            descriptor = root
+    /// The descriptor a record wraps, or empty when it can't be read.
+    static func descriptor(from data: Data) -> [String: Any] {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let coded = plist["SUCorePersistedStatePolicySecureCodedObjectsFields"] as? [String: Any],
+              let blob = coded["assetDescriptor"] as? Data,
+              let archive = try? PropertyListSerialization.propertyList(from: blob, format: nil),
+              let root = KeyedArchiveReader.root(of: archive) as? [String: Any]
+        else { return [:] }
+        return root
+    }
+
+    /// Every key the descriptors of the Unified Asset Framework's records
+    /// hold, sorted, for the fingerprint of a macOS build (#387). A key the
+    /// reader needs going missing shows up there before it shows up as a
+    /// wrong size.
+    static func descriptorKeys(fileManager: FileManager = .default, root: String = descriptorsRoot) -> [String] {
+        guard let names = try? fileManager.contentsOfDirectory(atPath: root) else { return [] }
+        var keys = Set<String>()
+        for name in names {
+            guard let identity = identity(fromFileName: name), identity.type.hasPrefix("com.apple.MobileAsset.UAF."),
+                  let data = fileManager.contents(atPath: root + "/" + name) else { continue }
+            keys.formUnion(descriptor(from: data).keys)
         }
+        return keys.sorted()
+    }
+
+    static func record(identity: (type: String, specifier: String, version: String), data: Data) -> Record {
+        let descriptor = descriptor(from: data)
         let bytes = (descriptor["downloadedFilesystemBytes"] as? NSNumber)?.int64Value
         let assetID = (descriptor["assetID"] as? String).flatMap { id in
             id.utf8.count == 40 && id.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) || (65...70).contains($0) }
