@@ -275,6 +275,7 @@ final class PurgeStore: ObservableObject {
     @Published var selectedTab: Tab = .overview {
         didSet {
             if selectedTab != safetyFilterVisitTab { safetyFilterVisitTab = nil }
+            if selectedTab != oldValue { everythingElseVisibilityChanged() }
         }
     }
 
@@ -697,18 +698,37 @@ final class PurgeStore: ObservableObject {
     /// folder ends the walk's wait for it.
     var everythingElsePreSizing: EverythingElsePreSizing?
     /// Folders whose contents in `everythingElseFolderContents` are from the
-    /// walk before the one on screen, by normalized path. Opening one sizes it
-    /// again; sizing it takes it off. However a sizing was stopped (a folder
-    /// closed, a new walk started, Stop), its folder is still here.
+    /// walk before the one on screen, or from before a change on disk under
+    /// them (#527), by normalized path. Opening one sizes it again; sizing it
+    /// takes it off. However a sizing was stopped (a folder closed, a new walk
+    /// started, Stop), its folder is still here.
     var everythingElseStaleContents: Set<String> = []
+    /// The watch on the outermost open folder, and which folder it is (#527).
+    var everythingElseFolderWatch: (path: String, watch: FolderChangeWatch)?
+    /// Sizes the folder on screen again after a change on disk, once any
+    /// sizing still running is done.
+    var everythingElseWatchTask: Task<Void, Never>?
+    /// When the last sizing a change on disk asked for ended.
+    var everythingElseLastWatchResize: ContinuousClock.Instant?
+    /// Counts the changes on disk under the open folders (#527). A sizing
+    /// notes the count when it starts, so a change that comes in while it
+    /// reads is not cleared when it lands.
+    var everythingElseChangeCount = 0
+    /// The count at the last change that touched each open folder, by
+    /// normalized path. Kept for a folder still on its first sizing too.
+    var everythingElseChangedAt: [String: Int] = [:]
     /// Which page the Overview tab shows: the summary, or Everything else opened.
-    @Published var overviewPage: OverviewPage = .summary
+    @Published var overviewPage: OverviewPage = .summary {
+        didSet { if overviewPage != oldValue { everythingElseVisibilityChanged() } }
+    }
     var everythingElseMeasureGeneration = 0
     var everythingElseBreakdownCache: (key: EverythingElseBreakdownKey, breakdown: EverythingElseBreakdown)?
     /// The folders opened on the Everything else map, outermost first (#437).
     /// Empty shows the whole map. Read only, like the rest of the page, and
     /// written only in `PurgeStore+EverythingElse.swift`.
-    @Published var everythingElseOpenFolders: [EverythingElseFolder] = []
+    @Published var everythingElseOpenFolders: [EverythingElseFolder] = [] {
+        didSet { syncEverythingElseFolderWatch() }
+    }
     /// What each opened folder holds, by normalized path, for the current walk.
     /// A new walk clears it, since the figures it is claimed against change.
     @Published var everythingElseFolderContents: [String: EverythingElseFolderContents] = [:]

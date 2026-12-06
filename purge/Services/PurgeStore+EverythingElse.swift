@@ -210,8 +210,12 @@ extension PurgeStore {
             let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
             let openPaths = Set(openFolders.map { OverviewSizedItem.normalized($0.path) })
             everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
-            // The rest of what is kept was sized against the walk before.
-            everythingElseStaleContents = Set(everythingElseFolderContents.keys).subtracting(sizedBeforeWalk)
+            // The rest of what is kept was sized against the walk before. A
+            // folder sized before the walk that changed on disk since stays
+            // stale too.
+            let changedSince = everythingElseStaleContents
+            everythingElseStaleContents = Set(everythingElseFolderContents.keys)
+                .subtracting(sizedBeforeWalk.subtracting(changedSince))
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
             everythingElseRefreshLandedCount &+= 1
@@ -363,6 +367,12 @@ extension PurgeStore {
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == preSizing.path }) {
             preSizing.abandon()
         }
+        // Back up to a folder that changed on disk while a folder below it
+        // was on screen (#527): its old tiles show until the new ones land.
+        if let shown = everythingElseOpenFolders.last,
+           everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path)) {
+            scheduleEverythingElseWatchResize()
+        }
     }
 
     /// The tiles for the folder open now, or nil on the whole map and while its
@@ -502,6 +512,7 @@ extension PurgeStore {
     private func resizeEverythingElseFolders(_ folders: [EverythingElseFolder]) {
         guard !folders.isEmpty else { return }
         let generation = everythingElseMeasureGeneration
+        let since = everythingElseChangeCount
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         let sources = scanSources
         everythingElseResizeTask?.cancel()
@@ -519,7 +530,7 @@ extension PurgeStore {
             }
             guard let self, !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
             self.everythingElseResizeTask = nil
-            self.landResizedEverythingElseFolders(sized, unreadable: unreadable)
+            self.landResizedEverythingElseFolders(sized, unreadable: unreadable, since: since)
         }
     }
 
@@ -533,6 +544,9 @@ extension PurgeStore {
     /// the contents they had, which were sized against the walk still on
     /// screen.
     private func resizeOpenEverythingElseFoldersFirst(generation: Int, access: ScanAccess) async -> Set<String> {
+        // A change on disk during these sizings waited for them: the folder on
+        // screen is sized again now if it is still stale.
+        defer { everythingElseVisibilityChanged() }
         // A folder waiting to open with no contents yet is being sized now.
         let folders = (everythingElseOpenFolders + everythingElsePendingFolders)
             .filter { everythingElseFolderContents[OverviewSizedItem.normalized($0.path)] != nil }
@@ -545,6 +559,7 @@ extension PurgeStore {
             guard isOpen else { continue }
             let preSizing = EverythingElsePreSizing(path: path)
             everythingElsePreSizing = preSizing
+            let since = everythingElseChangeCount
             let outcome = await withTaskCancellationHandler {
                 await preSizing.run { await sources.everythingElseFolder(folder.url, folder.group, access, { _ in }) }
             } onCancel: {
@@ -558,9 +573,9 @@ extension PurgeStore {
             case .abandoned:
                 continue
             case .sized(let contents?):
-                sized.formUnion(landResizedEverythingElseFolders([path: contents], unreadable: []))
+                sized.formUnion(landResizedEverythingElseFolders([path: contents], unreadable: [], since: since))
             case .sized(nil):
-                landResizedEverythingElseFolders([:], unreadable: [path])
+                landResizedEverythingElseFolders([:], unreadable: [path], since: since)
             }
         }
         return sized
@@ -570,11 +585,13 @@ extension PurgeStore {
     /// longer be read closes, with the folders under it, rather than keep
     /// tiles that no longer add up. Returns the folders that landed: only
     /// folders still open, since one closed meanwhile is sized again when
-    /// next opened.
+    /// next opened. `since` is the change count when the sizing started: a
+    /// folder that changed on disk after that stays stale.
     @discardableResult
     private func landResizedEverythingElseFolders(
         _ sized: [String: EverythingElseFolderContents],
-        unreadable: Set<String>
+        unreadable: Set<String>,
+        since: Int
     ) -> Set<String> {
         if let index = everythingElseOpenFolders.firstIndex(where: {
             unreadable.contains(OverviewSizedItem.normalized($0.path))
@@ -601,6 +618,7 @@ extension PurgeStore {
         guard !landed.isEmpty else { return [] }
         everythingElseFolderContents.merge(landed) { _, new in new }
         everythingElseStaleContents.subtract(landed.keys)
+        keepEverythingElseChanges(since: since, in: landed.keys)
         everythingElseFolderContentsRevision &+= 1
         everythingElseRefreshLandedCount &+= 1
         return Set(landed.keys)
@@ -611,6 +629,7 @@ extension PurgeStore {
         everythingElseFolderGeneration += 1
         let generation = everythingElseFolderGeneration
         let path = OverviewSizedItem.normalized(folder.path)
+        let since = everythingElseChangeCount
         everythingElseFolderSizing = EverythingElseFolderSizing(path: path, name: folder.displayName, fraction: 0)
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         let sources = scanSources
@@ -648,6 +667,7 @@ extension PurgeStore {
             self.everythingElseStaleContents.remove(path)
             self.everythingElseFolderContentsRevision &+= 1
             self.everythingElseFolderLanded(folder)
+            self.keepEverythingElseChanges(since: since, in: [path])
         }
     }
 
@@ -656,6 +676,138 @@ extension PurgeStore {
         everythingElseFolderTask?.cancel()
         everythingElseFolderTask = nil
         everythingElseFolderSizing = nil
+    }
+
+    // MARK: Following changes on disk (#527)
+
+    /// The shortest time between two sizings of the folder on screen that
+    /// changes on disk asked for, so an app writing to its cache all the time
+    /// can't keep the disk busy re-reading it.
+    static let everythingElseWatchInterval: Duration = .seconds(2)
+
+    /// Keeps one watch on the outermost open folder, which covers every folder
+    /// on the path below it. With no folder open, nothing is watched: the
+    /// whole map keeps the walk's figures until Measure again.
+    func syncEverythingElseFolderWatch() {
+        let top = everythingElseOpenFolders.first
+        let topPath = top.map { OverviewSizedItem.normalized($0.path) }
+        guard everythingElseFolderWatch?.path != topPath else { return }
+        everythingElseFolderWatch?.watch.stop()
+        everythingElseFolderWatch = nil
+        guard let top, let topPath, let watchFolder = scanSources.watchFolder else {
+            everythingElseWatchTask?.cancel()
+            everythingElseWatchTask = nil
+            everythingElseChangedAt = [:]
+            return
+        }
+        // A watch that could not start is not recorded, so the next open or
+        // close tries again.
+        guard let watch = watchFolder(top.url, { [weak self] changes in
+            self?.everythingElseFoldersChanged(changes)
+        }) else { return }
+        everythingElseFolderWatch = (topPath, watch)
+    }
+
+    /// Something changed on disk under the open folders. Every folder sized
+    /// this walk that the change touches is marked stale. The folder on screen
+    /// is sized again now; a folder above it when the map goes back up to it;
+    /// any other when it is next opened. While the page is out of sight the
+    /// folder on screen waits too, until the page shows again. Nothing is read
+    /// here.
+    func everythingElseFoldersChanged(_ changes: EverythingElseFolderChanges) {
+        // A folder still on its first sizing has no contents yet, but the
+        // change is noted so that sizing doesn't land as current.
+        let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
+        let openPaths = openFolders.map { OverviewSizedItem.normalized($0.path) }
+        var touched = Set(everythingElseFolderContents.keys).union(openPaths).filter { changes.touches($0) }
+        // Finder's Move to Trash shows only as a change in the folder that held
+        // the open folder. An open folder in a folder that changed and that is
+        // gone counts as changed, with the open folders inside it, so its
+        // sizing finds it can't be read and it closes.
+        if let folderExists = scanSources.folderExists {
+            for folder in openFolders {
+                let path = OverviewSizedItem.normalized(folder.path)
+                let parent = OverviewSizedItem.normalized((path as NSString).deletingLastPathComponent)
+                guard changes.folders.contains(parent), !touched.contains(path), !folderExists(folder.url) else { continue }
+                touched.formUnion(openPaths.filter { PathContainment.isSameOrInside($0, path) })
+            }
+        }
+        guard !touched.isEmpty else { return }
+        everythingElseChangeCount += 1
+        for path in touched { everythingElseChangedAt[path] = everythingElseChangeCount }
+        let sized = touched.filter { everythingElseFolderContents[$0] != nil }
+        everythingElseStaleContents.formUnion(sized)
+        if let shown = everythingElseOpenFolders.last,
+           sized.contains(OverviewSizedItem.normalized(shown.path)) {
+            scheduleEverythingElseWatchResize()
+        }
+    }
+
+    /// After a sizing that started at change count `since` lands: the folders
+    /// among `paths` that changed on disk while it read are stale again, and
+    /// the folder on screen is sized again if it is one of them.
+    private func keepEverythingElseChanges(since: Int, in paths: some Sequence<String>) {
+        let changed = paths.filter {
+            (everythingElseChangedAt[$0] ?? 0) > since && everythingElseFolderContents[$0] != nil
+        }
+        guard !changed.isEmpty else { return }
+        everythingElseStaleContents.formUnion(changed)
+        if let shown = everythingElseOpenFolders.last,
+           changed.contains(OverviewSizedItem.normalized(shown.path)) {
+            scheduleEverythingElseWatchResize()
+        }
+    }
+
+    /// Whether the Everything else page is the one showing in the window.
+    var isEverythingElsePageShown: Bool {
+        selectedTab == .overview && overviewPage == .everythingElse
+    }
+
+    /// The tab or the Overview page changed. Back on Everything else, a folder
+    /// on screen that changed on disk while the page was away is sized again.
+    func everythingElseVisibilityChanged() {
+        guard isEverythingElsePageShown,
+              let shown = everythingElseOpenFolders.last,
+              everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path))
+        else { return }
+        scheduleEverythingElseWatchResize()
+    }
+
+    /// Sizes the folder on screen again while it is stale, after any sizing
+    /// still running and no sooner than `everythingElseWatchInterval` after the
+    /// last one a change asked for ended. Its old tiles show until the new ones
+    /// land. One loop runs at a time and reads the open path each round; a
+    /// change during a round leaves the folder stale, so the loop goes again.
+    private func scheduleEverythingElseWatchResize() {
+        guard everythingElseWatchTask == nil, isEverythingElsePageShown else { return }
+        everythingElseWatchTask = Task { [weak self] in
+            while true {
+                guard let self, !Task.isCancelled else { return }
+                if let running = self.everythingElseResizeTask { await running.value }
+                if let last = self.everythingElseLastWatchResize {
+                    let wait = Self.everythingElseWatchInterval - last.duration(to: .now)
+                    if wait > .zero { try? await Task.sleep(for: wait) }
+                }
+                // Cancelled means the watch was replaced, and its owner already
+                // let this task go.
+                guard !Task.isCancelled else { return }
+                if let running = self.everythingElseResizeTask { await running.value }
+                guard !Task.isCancelled else { return }
+                // A sizing before a walk reads the open folders already. When
+                // those are done, the folder on screen is looked at again.
+                guard self.everythingElsePreSizing == nil,
+                      self.isEverythingElsePageShown, let shown = self.everythingElseOpenFolders.last,
+                      self.everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path)),
+                      self.everythingElseFolderContents[OverviewSizedItem.normalized(shown.path)] != nil
+                else {
+                    self.everythingElseWatchTask = nil
+                    return
+                }
+                self.resizeEverythingElseFolders([shown])
+                if let sizing = self.everythingElseResizeTask { await sizing.value }
+                self.everythingElseLastWatchResize = .now
+            }
+        }
     }
 
     /// The app that owns a folder, when its name is a bundle id (a container) and

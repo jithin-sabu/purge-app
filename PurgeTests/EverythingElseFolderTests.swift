@@ -1,3 +1,4 @@
+import CoreServices
 import Foundation
 import Testing
 @testable import Purge
@@ -906,7 +907,396 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
+    // MARK: Following changes on disk (#527)
+
+    /// One watch, on the outermost open folder, which covers the folders
+    /// opened below it. Back on the whole map, nothing is watched.
+    @Test func theWatchFollowsTheOutermostOpenFolder() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        #expect(fake.watchedFolderRequests.isEmpty)
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        #expect(fake.watchedFolderRequests == ["\(base)/Work"])
+        store.openEverythingElseFolder(try child(store.everythingElseOpenLevel(), "Renders"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 2 })
+        #expect(fake.watchedFolderRequests == ["\(base)/Work"])
+        #expect(fake.activeFolderWatch?.path == "\(base)/Work")
+        store.closeEverythingElseFolders(keeping: 1)
+        #expect(fake.activeFolderWatch?.path == "\(base)/Work")
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(fake.activeFolderWatch == nil)
+        #expect(store.everythingElseFolderWatch == nil)
+        fake.cleanUp()
+    }
+
+    /// A watch that could not start is not kept: opening the next folder
+    /// tries again.
+    @Test func aWatchThatFailsToStartIsTriedAgain() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        fake.failsFolderWatch = true
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        #expect(fake.watchedFolderRequests == ["\(base)/Work"])
+        #expect(store.everythingElseFolderWatch == nil)
+        fake.failsFolderWatch = false
+        store.openEverythingElseFolder(try child(store.everythingElseOpenLevel(), "Renders"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 2 })
+        #expect(fake.watchedFolderRequests == ["\(base)/Work", "\(base)/Work"])
+        #expect(store.everythingElseFolderWatch?.path == "\(base)/Work")
+        #expect(fake.activeFolderWatch != nil)
+        fake.cleanUp()
+    }
+
+    /// A folder deleted inside the folder on screen: it is sized again and
+    /// its new tiles show, without Measure again. A second change right after
+    /// waits out the gap rather than sizing it again at once.
+    @Test func aChangeInTheFolderOnScreenSizesItAgain() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        // Source went to the Trash in Finder.
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [OverviewSizedItem(path: "\(base)/Work/Renders", bytes: 50 * gb)],
+            openablePaths: ["\(base)/Work/Renders"],
+            looseFileBytes: 2 * gb
+        )
+        let requests = fake.everythingElseFolderRequests.count
+        let walks = fake.everythingElseAccesses.count
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(await eventually { store.everythingElseFolderContents["\(base)/Work"]?.folders.count == 1 })
+        #expect(store.everythingElseOpenLevel()?.items.contains { $0.bytes == 8 * gb } == false)
+        #expect(store.everythingElseStaleContents.isEmpty)
+        #expect(fake.everythingElseAccesses.count == walks)
+
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(fake.everythingElseFolderRequests.count == requests + 1)
+        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count == requests + 2 })
+        fake.cleanUp()
+    }
+
+    /// A change deep down marks every folder on the path above it. The folder
+    /// on screen is sized again at once, the folder above it only when the
+    /// map goes back up to it. A change in the folder above leaves the folder
+    /// on screen alone.
+    @Test func aChangeBelowIsSizedWhenTheMapGoesBackUp() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let renders = "\(base)/Work/Renders"
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        store.openEverythingElseFolder(try child(store.everythingElseOpenLevel(), "Renders"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 2 && store.everythingElseOpenLevel() != nil })
+
+        // A change in Work itself, beside Renders: Work is stale, Renders is not.
+        var requests = fake.everythingElseFolderRequests.count
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
+        #expect(store.everythingElseStaleContents == ["\(base)/Work"])
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(fake.everythingElseFolderRequests.count == requests)
+
+        // 30 GB of 2023 deleted, under Renders.
+        fake.everythingElseFolders[renders] = EverythingElseFolderContents(
+            path: renders,
+            folders: [OverviewSizedItem(path: "\(renders)/2023", bytes: 20 * gb)],
+            openablePaths: [],
+            looseFileBytes: 0
+        )
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [
+                OverviewSizedItem(path: renders, bytes: 20 * gb),
+                OverviewSizedItem(path: "\(base)/Work/Source", bytes: 8 * gb)
+            ],
+            openablePaths: [renders],
+            looseFileBytes: 2 * gb
+        )
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(renders)/2023"]))
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(fake.everythingElseFolderRequests.last?.path == renders)
+        #expect(await eventually { store.everythingElseOpenLevel()?.bytes == 20 * gb })
+        #expect(store.everythingElseStaleContents == ["\(base)/Work"])
+
+        requests = fake.everythingElseFolderRequests.count
+        store.closeEverythingElseFolders(keeping: 1)
+        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(fake.everythingElseFolderRequests.last?.path == "\(base)/Work")
+        #expect(await eventually { store.everythingElseStaleContents.isEmpty })
+        #expect(store.everythingElseFolderContents["\(base)/Work"]?.folders.first?.bytes == 20 * gb)
+        fake.cleanUp()
+    }
+
+    /// A change that comes in while the folder on screen is being sized is
+    /// not cleared when that sizing lands: the folder is sized again. The gap
+    /// before that counts from when the slow sizing ended, not when it began.
+    @Test func aChangeDuringASizingIsSizedAgainAfterTheGap() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        let requests = fake.everythingElseFolderRequests.count
+        // Source went: the sizing that change asks for is held, as a slow one.
+        let withoutSource = EverythingElseFolderContents(
+            path: work,
+            folders: [OverviewSizedItem(path: "\(work)/Renders", bytes: 50 * gb)],
+            openablePaths: ["\(work)/Renders"],
+            looseFileBytes: 2 * gb
+        )
+        fake.everythingElseFolders[work] = withoutSource
+        fake.holdsEverythingElseFolders = true
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        // Renders goes too while that sizing reads, after it counted Renders.
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
+        try await Task.sleep(for: .milliseconds(2500))
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        #expect(await eventually { store.everythingElseFolderContents[work] == withoutSource })
+        // The folder is still stale, so it is sized again, but not at once.
+        #expect(store.everythingElseStaleContents.contains(work))
+        fake.everythingElseFolders[work] = EverythingElseFolderContents(
+            path: work, folders: [], openablePaths: [], looseFileBytes: 2 * gb
+        )
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(fake.everythingElseFolderRequests.count == requests + 1)
+        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count == requests + 2 })
+        #expect(await eventually { store.everythingElseFolderContents[work]?.folders.isEmpty == true })
+        #expect(await eventually { store.everythingElseStaleContents.isEmpty })
+        fake.cleanUp()
+    }
+
+    /// A change in a folder still on its first sizing: once that sizing
+    /// lands, the folder is sized again.
+    @Test func aChangeDuringTheFirstSizingIsNotLost() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        fake.holdsEverythingElseFolders = true
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { fake.everythingElseFolderRequests.last?.path == work })
+        let requests = fake.everythingElseFolderRequests.count
+        #expect(await eventually { fake.activeFolderWatch != nil })
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(fake.everythingElseFolderRequests.last?.path == work)
+        #expect(await eventually { store.everythingElseStaleContents.isEmpty })
+        fake.cleanUp()
+    }
+
+    /// The folder on screen moved to the Trash in Finder, with the folder
+    /// above it open: FSEvents reports only a change in that folder. The
+    /// folder on screen is found gone and closes.
+    @Test func anOpenFolderTrashedFromTheFolderAboveCloses() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let renders = "\(base)/Work/Renders"
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        store.openEverythingElseFolder(try child(store.everythingElseOpenLevel(), "Renders"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 2 && store.everythingElseOpenLevel() != nil })
+        let requests = fake.everythingElseFolderRequests.count
+        fake.missingFolders = [renders]
+        fake.everythingElseFolders[renders] = nil
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
+        #expect(store.everythingElseStaleContents.contains(renders))
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(fake.everythingElseFolderRequests.last?.path == renders)
+        #expect(await eventually { store.everythingElseOpenFolders.count == 1 })
+        #expect(store.everythingElseFolderContents[renders] == nil)
+        fake.cleanUp()
+    }
+
+    /// A change while Measure again sizes the open folder before its walk:
+    /// no second sizing runs beside it. Once those sizings are done, the
+    /// folder is sized again.
+    @Test func aChangeDuringTheSizingBeforeAWalkWaitsForIt() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        let requests = fake.everythingElseFolderRequests.count
+        fake.holdsEverythingElseFolders = true
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(store.everythingElsePreSizing != nil)
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(fake.everythingElseFolderRequests.count == requests + 1)
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        // Sized again after the walk or by the watch, whichever comes first.
+        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count >= requests + 2 })
+        #expect(fake.everythingElseFolderRequests.last?.path == work)
+        #expect(await eventually { isIdle(store) && store.everythingElseStaleContents.isEmpty })
+        fake.cleanUp()
+    }
+
+    /// A change while another tab shows: nothing is read until the page
+    /// shows again, and then the folder on screen is sized again.
+    @Test func aChangeWhileThePageIsAwayWaitsForThePage() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        store.selectedTab = .largeFiles
+        let requests = fake.everythingElseFolderRequests.count
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
+        #expect(store.everythingElseStaleContents == ["\(base)/Work"])
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(fake.everythingElseFolderRequests.count == requests)
+        // The Overview summary is out of sight too.
+        store.selectedTab = .overview
+        store.showOverviewSummary()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(fake.everythingElseFolderRequests.count == requests)
+        store.overviewPage = .everythingElse
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(await eventually { store.everythingElseStaleContents.isEmpty })
+        fake.cleanUp()
+    }
+
+    /// A change in a folder sized just before a walk, while the walk runs:
+    /// the walk landing sizes it again rather than trust the earlier sizing.
+    @Test func aChangeDuringTheWalkIsNotLostWhenItLands() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        fake.holdsEverythingElse = true
+        let requests = fake.everythingElseFolderRequests.count
+        let walks = fake.everythingElseAccesses.count
+        store.measureEverythingElseAgain()
+        // Work is sized before the walk, then the walk is held.
+        #expect(await eventually { fake.everythingElseAccesses.count == walks + 1 })
+        #expect(fake.everythingElseFolderRequests.count == requests + 1)
+        // A change while the walk runs, with the gap still running from no
+        // earlier change-driven sizing: Work is sized again at once...
+        fake.everythingElseFolders["\(base)/Work"] = EverythingElseFolderContents(
+            path: "\(base)/Work",
+            folders: [OverviewSizedItem(path: "\(base)/Work/Renders", bytes: 50 * gb)],
+            openablePaths: ["\(base)/Work/Renders"],
+            looseFileBytes: 2 * gb
+        )
+        fake.holdsEverythingElseFolders = true
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 2 })
+        // ...and the walk lands while that sizing is held, which stops it:
+        // Work is still stale, so the landing sizes it again.
+        fake.holdsEverythingElse = false
+        fake.finishHeldEverythingElse()
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 3 })
+        fake.holdsEverythingElseFolders = false
+        fake.finishHeldEverythingElseFolders()
+        #expect(await eventually { isIdle(store) && store.everythingElseStaleContents.isEmpty })
+        #expect(store.everythingElseFolderContents["\(base)/Work"]?.folders.count == 1)
+        fake.cleanUp()
+    }
+
     private func isIdle(_ store: PurgeStore) -> Bool {
         store.scanQueueTask == nil && !store.scanQueue.isRunning && !store.isScanningAll && !store.isMeasuringEverythingElse
+    }
+}
+
+/// Which sized folders a change on disk touches, and how FSEvents paths are
+/// read back into the map's spelling (#527).
+@Suite("Everything else folder changes")
+struct EverythingElseFolderChangeTests {
+    @Test func aChangeTouchesTheFolderItIsInAndEveryFolderAbove() {
+        let changes = EverythingElseFolderChanges(folders: ["/Users/t/.cache/hub/models--a"])
+        #expect(changes.touches("/Users/t/.cache/hub/models--a"))
+        #expect(changes.touches("/Users/t/.cache/hub"))
+        #expect(changes.touches("/Users/t/.cache"))
+        #expect(!changes.touches("/Users/t/.cache/hub/models--a/blobs"))
+        #expect(!changes.touches("/Users/t/.cache/hub/models--b"))
+        // A sibling whose name starts the same is not inside.
+        #expect(!changes.touches("/Users/t/.cache/hu"))
+    }
+
+    @Test func aSubtreeChangeTouchesEverythingUnderItToo() {
+        let changes = EverythingElseFolderChanges(subtrees: ["/Users/t/.cache/hub"])
+        #expect(changes.touches("/Users/t/.cache/hub/models--a/blobs"))
+        #expect(changes.touches("/Users/t/.cache"))
+        #expect(!changes.touches("/Users/t/Documents"))
+    }
+
+    @Test func eventPathsAreReadBackIntoTheMapsSpelling() {
+        let plain = FSEventStreamEventFlags(kFSEventStreamEventFlagNone)
+        let dropped = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs)
+        let changes = EverythingElseFolderWatcher.changes(
+            paths: ["/private/var/x/hub/models--a/", "/private/var/x/hub", "/Users/t/elsewhere", "/private/var/x/hub/models--b"],
+            flags: [plain, plain, plain, dropped],
+            folder: "/private/var/x/hub",
+            eventFolder: "/private/var/x/hub"
+        )
+        #expect(changes.folders == ["/private/var/x/hub/models--a", "/private/var/x/hub"])
+        #expect(changes.subtrees == ["/private/var/x/hub/models--b"])
+
+        // A folder reached through a link: events come under the link's target.
+        let linked = EverythingElseFolderWatcher.changes(
+            paths: ["/Volumes/Work/cache/models--a"],
+            flags: [plain],
+            folder: "/Users/t/.cache",
+            eventFolder: "/Volumes/Work/cache"
+        )
+        #expect(linked.folders == ["/Users/t/.cache/models--a"])
+    }
+}
+
+/// The real FSEvents watch on a folder made for the test (#527). The temp
+/// folder sits under `/var`, which FSEvents spells `/private/var`, so this
+/// also checks that paths come back in the map's spelling.
+@MainActor
+@Suite("Everything else folder watcher on disk")
+struct EverythingElseFolderWatcherDiskTests {
+    private func makeFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-527-watch-\(UUID().uuidString)", isDirectory: true)
+        let model = folder.appendingPathComponent("hub/models--a", isDirectory: true)
+        try FileManager.default.createDirectory(at: model, withIntermediateDirectories: true)
+        try Data(count: 4096).write(to: model.appendingPathComponent("weights.bin"))
+        return folder
+    }
+
+    @Test func aFolderDeletedInsideIsReportedForTheFolderThatHeldIt() async throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let mapPath = OverviewSizedItem.normalized(folder.standardizedFileURL.path)
+        var received: [EverythingElseFolderChanges] = []
+        let watcher = try #require(EverythingElseFolderWatcher(folder: folder, latency: 0.1) { received.append($0) })
+        defer { watcher.stop() }
+        // FSEvents only reports what happens after the stream is running.
+        try await Task.sleep(for: .milliseconds(500))
+        received = []
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("hub/models--a"))
+        #expect(await eventually(timeout: 10) {
+            received.contains { $0.touches("\(mapPath)/hub") }
+        })
+        // Paths come back as the map spells them, not as `/private/var/...`.
+        let paths = received.flatMap { $0.folders + $0.subtrees }
+        #expect(!paths.isEmpty)
+        #expect(paths.allSatisfy { PathContainment.isSameOrInside($0, mapPath) })
+    }
+
+    @Test func aStoppedWatchReportsNothing() async throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var received: [EverythingElseFolderChanges] = []
+        let watcher = try #require(EverythingElseFolderWatcher(folder: folder, latency: 0.1) { received.append($0) })
+        try await Task.sleep(for: .milliseconds(500))
+        watcher.stop()
+        received = []
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("hub/models--a"))
+        try await Task.sleep(for: .seconds(1))
+        #expect(received.isEmpty)
     }
 }
