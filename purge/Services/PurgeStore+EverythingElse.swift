@@ -210,8 +210,12 @@ extension PurgeStore {
             let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
             let openPaths = Set(openFolders.map { OverviewSizedItem.normalized($0.path) })
             everythingElseFolderContents = everythingElseFolderContents.filter { openPaths.contains($0.key) }
-            // The rest of what is kept was sized against the walk before.
-            everythingElseStaleContents = Set(everythingElseFolderContents.keys).subtracting(sizedBeforeWalk)
+            // The rest of what is kept was sized against the walk before. A
+            // folder sized before the walk that changed on disk since stays
+            // stale too.
+            let changedSince = everythingElseStaleContents
+            everythingElseStaleContents = Set(everythingElseFolderContents.keys)
+                .subtracting(sizedBeforeWalk.subtracting(changedSince))
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
             everythingElseRefreshLandedCount &+= 1
@@ -362,6 +366,12 @@ extension PurgeStore {
         if let preSizing = everythingElsePreSizing,
            !everythingElseOpenFolders.contains(where: { OverviewSizedItem.normalized($0.path) == preSizing.path }) {
             preSizing.abandon()
+        }
+        // Back up to a folder that changed on disk while a folder below it
+        // was on screen (#527): its old tiles show until the new ones land.
+        if let shown = everythingElseOpenFolders.last,
+           everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path)) {
+            scheduleEverythingElseWatchResize()
         }
     }
 
@@ -656,6 +666,89 @@ extension PurgeStore {
         everythingElseFolderTask?.cancel()
         everythingElseFolderTask = nil
         everythingElseFolderSizing = nil
+    }
+
+    // MARK: Following changes on disk (#527)
+
+    /// The shortest time between two sizings of the folder on screen that
+    /// changes on disk asked for, so an app writing to its cache all the time
+    /// can't keep the disk busy re-reading it.
+    static let everythingElseWatchInterval: Duration = .seconds(2)
+
+    /// Keeps one watch on the outermost open folder, which covers every folder
+    /// on the path below it. With no folder open, nothing is watched: the
+    /// whole map keeps the walk's figures until Measure again.
+    func syncEverythingElseFolderWatch() {
+        let top = everythingElseOpenFolders.first
+        let topPath = top.map { OverviewSizedItem.normalized($0.path) }
+        guard everythingElseFolderWatch?.path != topPath else { return }
+        everythingElseFolderWatch?.watch.stop()
+        everythingElseFolderWatch = nil
+        guard let top, let topPath, let watchFolder = scanSources.watchFolder else {
+            everythingElseWatchTask?.cancel()
+            everythingElseWatchTask = nil
+            return
+        }
+        let watch = watchFolder(top.url) { [weak self] changes in
+            self?.everythingElseFoldersChanged(changes)
+        }
+        everythingElseFolderWatch = (topPath, watch)
+    }
+
+    /// Something changed on disk under the open folders. Every folder sized
+    /// this walk that the change touches is marked stale. The folder on screen
+    /// is sized again now; a folder above it when the map goes back up to it;
+    /// any other when it is next opened. While the page is out of sight the
+    /// folder on screen waits too, until the page shows again. Nothing is read
+    /// here.
+    func everythingElseFoldersChanged(_ changes: EverythingElseFolderChanges) {
+        let touched = everythingElseFolderContents.keys.filter { changes.touches($0) }
+        guard !touched.isEmpty else { return }
+        everythingElseStaleContents.formUnion(touched)
+        if let shown = everythingElseOpenFolders.last,
+           touched.contains(OverviewSizedItem.normalized(shown.path)) {
+            scheduleEverythingElseWatchResize()
+        }
+    }
+
+    /// Whether the Everything else page is the one showing in the window.
+    var isEverythingElsePageShown: Bool {
+        selectedTab == .overview && overviewPage == .everythingElse
+    }
+
+    /// The tab or the Overview page changed. Back on Everything else, a folder
+    /// on screen that changed on disk while the page was away is sized again.
+    func everythingElseVisibilityChanged() {
+        guard isEverythingElsePageShown,
+              let shown = everythingElseOpenFolders.last,
+              everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path))
+        else { return }
+        scheduleEverythingElseWatchResize()
+    }
+
+    /// Sizes the folder on screen again if it is stale, after any sizing
+    /// still running and no sooner than `everythingElseWatchInterval` after the
+    /// last one a change asked for. Its old tiles show until the new ones
+    /// land. One waits at a time; it reads the open path when it runs.
+    private func scheduleEverythingElseWatchResize() {
+        guard everythingElseWatchTask == nil, isEverythingElsePageShown else { return }
+        let wait = everythingElseLastWatchResize.map {
+            max(.zero, Self.everythingElseWatchInterval - $0.duration(to: .now))
+        } ?? .zero
+        everythingElseWatchTask = Task { [weak self] in
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            guard let self, !Task.isCancelled else { return }
+            if let running = self.everythingElseResizeTask { await running.value }
+            guard !Task.isCancelled else { return }
+            self.everythingElseWatchTask = nil
+            guard self.isEverythingElsePageShown, let shown = self.everythingElseOpenFolders.last else { return }
+            let path = OverviewSizedItem.normalized(shown.path)
+            guard self.everythingElseStaleContents.contains(path),
+                  self.everythingElseFolderContents[path] != nil
+            else { return }
+            self.everythingElseLastWatchResize = .now
+            self.resizeEverythingElseFolders([shown])
+        }
     }
 
     /// The app that owns a folder, when its name is a bundle id (a container) and

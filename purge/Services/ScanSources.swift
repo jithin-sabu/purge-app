@@ -38,6 +38,10 @@ struct ScanSources {
     /// `PurgeStore.runFullScan`); tests leave it nil or pass a hook, and read
     /// none of the user's folders.
     var prepareFullScan: ((ScanAccess) async -> Void)? = nil
+    /// Watches the outermost folder open on the Everything else map and
+    /// everything under it (#527), calling back with what changed. Nil
+    /// watches nothing; the live one uses FSEvents.
+    var watchFolder: ((URL, @escaping (EverythingElseFolderChanges) -> Void) -> FolderChangeWatch)? = nil
 
     static func live(
         cacheScanner: CacheScanner,
@@ -74,7 +78,8 @@ struct ScanSources {
                 await Task.detached(priority: .userInitiated) {
                     CacheDiscoveryPaths.touchContainerCaches(home: FileManager.default.homeDirectoryForCurrentUser)
                 }.value
-            }
+            },
+            watchFolder: { url, onChange in EverythingElseFolderWatcher(folder: url, onChange: onChange) }
         )
     }
 }

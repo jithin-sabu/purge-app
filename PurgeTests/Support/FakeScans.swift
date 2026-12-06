@@ -33,6 +33,15 @@ final class FakeScans {
     var holdsEverythingElseFolders = false
     /// Every folder sizing asked for, in order, with the access it was given.
     private(set) var everythingElseFolderRequests: [(path: String, access: ScanAccess)] = []
+    /// Every folder the Everything else map asked to watch (#527), in order.
+    private(set) var watchedFolderRequests: [String] = []
+    /// The watch running now, if any. `sendFolderChanges` reaches it.
+    private(set) var activeFolderWatch: FakeFolderWatch?
+
+    /// Delivers changes to the running folder watch, as FSEvents would.
+    func sendFolderChanges(_ changes: EverythingElseFolderChanges) {
+        activeFolderWatch?.deliver(changes)
+    }
     /// Yielded by an App Caches scan as soon as it starts. A held scan then stays
     /// open until it is let go.
     var generalEvents: [CacheScanEvent] = []
@@ -304,7 +313,41 @@ final class FakeScans {
                 self.gitStatusAnswerCount += 1
                 return answers
             },
-            prepareFullScan: { _ in self.onPrepareFullScan?() }
+            prepareFullScan: { _ in self.onPrepareFullScan?() },
+            watchFolder: { url, onChange in
+                let path = OverviewSizedItem.normalized(url.standardizedFileURL.path)
+                self.watchedFolderRequests.append(path)
+                let watch = FakeFolderWatch(path: path, onChange: onChange) { [weak self] stopped in
+                    if self?.activeFolderWatch === stopped { self?.activeFolderWatch = nil }
+                }
+                self.activeFolderWatch = watch
+                return watch
+            }
         )
+    }
+}
+
+/// A folder watch that only reports what a test sends it (#527).
+@MainActor
+final class FakeFolderWatch: FolderChangeWatch {
+    let path: String
+    private(set) var isStopped = false
+    private let onChange: (EverythingElseFolderChanges) -> Void
+    private let onStop: (FakeFolderWatch) -> Void
+
+    init(path: String, onChange: @escaping (EverythingElseFolderChanges) -> Void, onStop: @escaping (FakeFolderWatch) -> Void) {
+        self.path = path
+        self.onChange = onChange
+        self.onStop = onStop
+    }
+
+    func deliver(_ changes: EverythingElseFolderChanges) {
+        guard !isStopped else { return }
+        onChange(changes)
+    }
+
+    func stop() {
+        isStopped = true
+        onStop(self)
     }
 }

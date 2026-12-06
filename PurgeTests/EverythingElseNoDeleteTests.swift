@@ -26,6 +26,7 @@ struct EverythingElseNoDeleteTests {
         "purge/Models/EverythingElseFolderContents.swift",
         "purge/Services/EverythingElseFolderSizer.swift",
         "purge/Services/EverythingElsePreSizing.swift",
+        "purge/Services/EverythingElseFolderWatcher.swift",
         "purge/Models/TreemapLayout.swift",
         "purge/Models/SavedEverythingElse.swift",
         "purge/Models/SoundLibraryFolders.swift"
@@ -127,6 +128,10 @@ struct EverythingElseNoDeleteTests {
             "resizeEverythingElseFolders",
             "resizeOpenEverythingElseFoldersFirst",
             "landResizedEverythingElseFolders",
+            "syncEverythingElseFolderWatch",
+            "everythingElseFoldersChanged",
+            "scheduleEverythingElseWatchResize",
+            "everythingElseVisibilityChanged",
             "cancelEverythingElseFolderSizing",
             "everythingElseLevel",
             "showPendingEverythingElseFolders",
