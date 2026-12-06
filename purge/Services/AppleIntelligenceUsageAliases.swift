@@ -21,19 +21,40 @@ nonisolated struct AppleIntelligenceAliasTable: Equatable, Sendable, Codable {
     var current: [String: [String: Models]]
     /// alias → value → models, for values only `Deprecated/` still lists.
     var deprecated: [String: [String: Models]]
+    /// asset set name → the specifier a model's record has on disk → the
+    /// model's name, only where the two differ. Aliases and subscriptions use
+    /// the name: `com.apple.fm.code.generate_small_v3.base.generic` is
+    /// recorded on disk as `com.apple.fm.code.generate_small_v3.base`. Read
+    /// from `/System/Library/UnifiedAssetFramework/AssetSets`. On 27.0 they
+    /// differ for 32 of Code generation's 33 models and 17 of Image
+    /// generation's 38. The set's metadata asset maps to no name: it comes
+    /// with the set, and macOS refuses it as a model name.
+    var assetNames: [String: [String: [String]]]
 
     static let root = "/System/Library/UnifiedAssetFramework/UsageAliases"
+    static let assetSetsRoot = "/System/Library/UnifiedAssetFramework/AssetSets"
 
-    init(current: [String: [String: Models]] = [:], deprecated: [String: [String: Models]] = [:]) {
+    init(current: [String: [String: Models]] = [:], deprecated: [String: [String: Models]] = [:],
+         assetNames: [String: [String: [String]]] = [:]) {
         self.current = current
         self.deprecated = deprecated
+        self.assetNames = assetNames
+    }
+
+    /// The model names for `specifiers` read from records of `set`. A
+    /// specifier the asset set doesn't map is its own name; the metadata
+    /// asset has none.
+    func modelNames(forRecorded specifiers: [String], in set: String) -> [String] {
+        let map = assetNames[set] ?? [:]
+        return Array(Set(specifiers.flatMap { map[$0] ?? [$0] })).sorted()
     }
 
     /// The table for `root`, or nil when the folder can't be read: then
     /// Download Again falls back to the saved specifiers and to pared's copy.
-    static func read(root: String = root, fileManager: FileManager = .default) -> AppleIntelligenceAliasTable? {
+    static func read(root: String = root, assetSetsRoot: String = assetSetsRoot,
+                     fileManager: FileManager = .default) -> AppleIntelligenceAliasTable? {
         guard let enumerator = fileManager.enumerator(atPath: root) else { return nil }
-        var table = AppleIntelligenceAliasTable()
+        var table = AppleIntelligenceAliasTable(assetNames: readAssetNames(root: assetSetsRoot, fileManager: fileManager))
         var readAny = false
         while let relative = enumerator.nextObject() as? String {
             guard relative.hasSuffix(".plist"),
@@ -44,6 +65,43 @@ nonisolated struct AppleIntelligenceAliasTable: Equatable, Sendable, Codable {
             table.add(alias: parsed.alias, values: parsed.values, deprecated: isDeprecated)
         }
         return readAny ? table : nil
+    }
+
+    /// Every asset set's recorded specifiers that differ from the model's
+    /// name. Empty when the folder can't be read: then saved specifiers are
+    /// taken as names, as before.
+    static func readAssetNames(root: String = assetSetsRoot, fileManager: FileManager = .default)
+        -> [String: [String: [String]]] {
+        guard let files = try? fileManager.contentsOfDirectory(atPath: root) else { return [:] }
+        var out: [String: [String: [String]]] = [:]
+        for file in files.sorted() where file.hasSuffix(".plist") {
+            guard let data = fileManager.contents(atPath: root + "/" + file),
+                  let parsed = parseAssetSet(data), !parsed.names.isEmpty else { continue }
+            out[parsed.set] = parsed.names
+        }
+        return out
+    }
+
+    /// One asset set plist: its `AssetSetName`, and for each asset's
+    /// `AutoAssetSpecifierTemplate`, the usage types a subscription asks for
+    /// it by (`RequiredUsageTypes`, which on 27.0 is the `AssetName`), where
+    /// they differ from the specifier. An asset with none, such as the set's
+    /// metadata, maps to no names: it comes with the set, and macOS refuses
+    /// it as a name. Nil when it isn't one.
+    static func parseAssetSet(_ data: Data) -> (set: String, names: [String: [String]])? {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let set = plist["AssetSetName"] as? String, !set.isEmpty,
+              let assets = plist["Assets"] as? [[String: Any]]
+        else { return nil }
+        var names: [String: Set<String>] = [:]
+        for asset in assets {
+            for expansion in asset["Expansions"] as? [[String: Any]] ?? [] {
+                guard let specifier = expansion["AutoAssetSpecifierTemplate"] as? String, !specifier.isEmpty else { continue }
+                let usages = (expansion["RequiredUsageTypes"] as? [String] ?? []).filter { !$0.isEmpty }
+                names[specifier, default: []].formUnion(usages)
+            }
+        }
+        return (set, names.filter { $0.value != [$0.key] }.mapValues { $0.sorted() })
     }
 
     /// One alias plist, or nil when it isn't one.
@@ -111,6 +169,7 @@ nonisolated struct AppleIntelligenceAliasTable: Equatable, Sendable, Codable {
             values.values.contains { models in sets.contains { !(models[$0] ?? []).isEmpty } }
         }
         return AppleIntelligenceAliasTable(current: current.filter { keep($0.value) },
-                                           deprecated: deprecated.filter { keep($0.value) })
+                                           deprecated: deprecated.filter { keep($0.value) },
+                                           assetNames: assetNames.filter { sets.contains($0.key) })
     }
 }

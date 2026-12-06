@@ -1022,6 +1022,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
             aliases: AppleIntelligenceFingerprint.Aliases(table ?? AppleIntelligenceAliasTable(), sets: names),
             subscriptions: feeding,
             modelsOnDisk: onDisk,
+            assetNames: table?.assetNames,
             recordKeys: recordKeys,
             worker: AppleIntelligenceFingerprint.worker(from: worker))
     }

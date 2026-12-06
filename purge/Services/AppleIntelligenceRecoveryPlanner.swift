@@ -8,7 +8,9 @@ nonisolated struct AppleIntelligenceSetSnapshot: Equatable, Sendable, Codable {
     /// between builds (#305), so the saved names are only sent on this build.
     let osBuild: String
     let savedAt: Date
-    /// The models of this set on disk: the newest record of each.
+    /// The models of this set on disk, the newest record of each, by the
+    /// names aliases and subscriptions use (`AppleIntelligenceAliasTable.modelNames`),
+    /// which for many models differ from the specifier on disk.
     let specifiers: [String]
     /// Apple's own subscriptions that brought in models of this set.
     let subscriptions: [AppleIntelligenceSavedSubscription]
@@ -73,8 +75,9 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
 
     // MARK: Snapshot
 
-    /// What to save for `reading` before it is removed: its models on disk
-    /// and Apple's subscriptions that bring in any of the set's models.
+    /// What to save for `reading` before it is removed: its models on disk,
+    /// by the names aliases and subscriptions use, and Apple's subscriptions
+    /// that bring in any of the set's models.
     static func snapshot(
         of reading: AppleIntelligenceSetReading,
         subscriptions: [AppleIntelligenceSavedSubscription],
@@ -86,7 +89,9 @@ nonisolated enum AppleIntelligenceRecoveryPlanner {
             subscriptions.filter { !$0.models(for: reading.set.name, table: table).isEmpty }
         } ?? subscriptions.filter { $0.assetSetUsages[reading.set.name] != nil }
         return AppleIntelligenceSetSnapshot(
-            osBuild: osBuild, savedAt: date, specifiers: reading.specifiers.sorted(), subscriptions: feeding)
+            osBuild: osBuild, savedAt: date,
+            specifiers: table?.modelNames(forRecorded: reading.specifiers, in: reading.set.name) ?? reading.specifiers.sorted(),
+            subscriptions: feeding)
     }
 
     // MARK: Plan

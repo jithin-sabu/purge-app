@@ -196,6 +196,42 @@ struct AppleIntelligenceRecoveryTests {
         #expect(AppleIntelligenceAliasTable.read(root: root.appendingPathComponent("missing").path) == nil)
     }
 
+    /// Records on disk name a model by its `AutoAssetSpecifierTemplate`,
+    /// and aliases by its `AssetName`. Only the ones that differ are kept.
+    @Test func readsHowRecordsNameEachModel() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        func asset(_ name: String, _ specifier: String) -> [String: Any] {
+            ["AssetName": name, "Expansions": [["AutoAssetSpecifierTemplate": specifier, "RequiredUsageTypes": [name]]]]
+        }
+        let codeLM: [String: Any] = [
+            "AssetSetName": "com.apple.MobileAsset.UAF.FM.CodeLM",
+            "MetadataAsset": "com.apple.fm.codelm.uaf.metadata",
+            "Assets": [
+                asset("com.apple.fm.code.generate_small_v3.base.generic", "com.apple.fm.code.generate_small_v3.base"),
+                asset("com.apple.fm.code.same.generic", "com.apple.fm.code.same.generic"),
+                ["AssetName": "com.apple.fm.codelm.uaf.metadata",
+                 "Expansions": [["AutoAssetSpecifierTemplate": "com.apple.fm.codelm.uaf.metadata"]]],
+            ],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: codeLM, format: .xml, options: 0)
+            .write(to: root.appendingPathComponent("com.apple.MobileAsset.UAF.FM.CodeLM.plist"))
+        try Data("not a plist".utf8).write(to: root.appendingPathComponent("broken.plist"))
+
+        let names = AppleIntelligenceAliasTable.readAssetNames(root: root.path)
+        #expect(names == ["com.apple.MobileAsset.UAF.FM.CodeLM": [
+            "com.apple.fm.code.generate_small_v3.base": ["com.apple.fm.code.generate_small_v3.base.generic"],
+            "com.apple.fm.codelm.uaf.metadata": [],
+        ]])
+        let table = AppleIntelligenceAliasTable(assetNames: names)
+        #expect(table.modelNames(forRecorded: ["com.apple.fm.code.generate_small_v3.base", "com.apple.fm.code.same.generic",
+                                               "com.apple.fm.codelm.uaf.metadata"],
+                                 in: "com.apple.MobileAsset.UAF.FM.CodeLM")
+            == ["com.apple.fm.code.generate_small_v3.base.generic", "com.apple.fm.code.same.generic"])
+        #expect(AppleIntelligenceAliasTable.readAssetNames(root: root.appendingPathComponent("missing").path).isEmpty)
+    }
+
     // MARK: Planner
 
     private let coreModels = ["m.base", "m.tokenizer", "m.safety"]

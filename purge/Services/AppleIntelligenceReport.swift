@@ -88,13 +88,24 @@ nonisolated struct AppleIntelligenceFingerprint: Codable, Equatable, Sendable {
     var aliases: Aliases
     /// Apple's subscriptions that bring in models of Purge's sets.
     var subscriptions: [AppleIntelligenceSavedSubscription]
-    /// Set name → the models on disk, for the sets that have any.
+    /// Set name → the models on disk, for the sets that have any, by the
+    /// specifier on disk.
     var modelsOnDisk: [String: [String]]
+    /// Set name → specifier on disk → model name, where they differ. Nil in
+    /// reports from before Purge read it.
+    var assetNames: [String: [String: [String]]]?
     /// Every key in the asset records' descriptors.
     var recordKeys: [String]
     var worker: Worker
 
     var fileName: String { "\(macOS)-\(build).json" }
+
+    /// The alias table with the name map, as Purge reads it on that build.
+    var table: AppleIntelligenceAliasTable {
+        var table = aliases.table
+        table.assetNames = assetNames ?? [:]
+        return table
+    }
 
     func encoded() throws -> Data {
         let encoder = JSONEncoder()

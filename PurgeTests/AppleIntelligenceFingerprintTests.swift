@@ -82,7 +82,7 @@ struct AppleIntelligenceFingerprintTests {
     /// Again asks for something in every set, in each language tried.
     @Test func downloadAgainAsksForEverySetWithoutASnapshot() throws {
         for (name, fingerprint) in try Self.fixtures() {
-            let table = fingerprint.aliases.table
+            let table = fingerprint.table
             for siri in ["en-US", "zh-TW", "ko-KR", nil] as [String?] {
                 let languages = AppleIntelligenceAliasLanguage.values(siriLanguage: siri)
                 for set in catalog {
@@ -102,10 +102,10 @@ struct AppleIntelligenceFingerprintTests {
     /// Apple's rows bring in, which is what the Mac downloads.
     @Test func downloadAgainCoversEverySavedModel() throws {
         for (name, fingerprint) in try Self.fixtures() {
-            let table = fingerprint.aliases.table
+            let table = fingerprint.table
             let languages = AppleIntelligenceAliasLanguage.values(siriLanguage: "en-US")
             for set in catalog {
-                var saved = Set(fingerprint.modelsOnDisk[set.name] ?? [])
+                var saved = Set(table.modelNames(forRecorded: fingerprint.modelsOnDisk[set.name] ?? [], in: set.name))
                 if saved.isEmpty {
                     saved = fingerprint.subscriptions.reduce(into: Set<String>()) {
                         $0.formUnion($1.models(for: set.name, table: table))
@@ -126,5 +126,37 @@ struct AppleIntelligenceFingerprintTests {
                         "\(name): \(set.name) leaves out \(saved.subtracting(covered).sorted())")
             }
         }
+    }
+
+    /// The records on disk name many models differently from aliases and
+    /// subscriptions. Code generation as a live Remove on 27.0 saved it: by
+    /// the recorded specifiers, Download Again asked for nothing macOS knew.
+    @Test func savedCodeGenerationModelsGoByTheirNames() throws {
+        let fingerprint = try #require(try Self.fixtures().first { $0.name == "27.0-26A428.json" }).fingerprint
+        let table = fingerprint.table
+        let set = try #require(catalog.first { $0.name == "com.apple.MobileAsset.UAF.FM.CodeLM" })
+        let recorded = [
+            "com.apple.fm.code.generate_safety_guardrail.base", "com.apple.fm.code.generate_safety_guardrail.tokenizer",
+            "com.apple.fm.code.generate_small_v1.base", "com.apple.fm.code.generate_small_v1.tokenizer",
+            "com.apple.fm.code.generate_small_v3.base", "com.apple.fm.code.generate_small_v3.tokenizer",
+        ]
+        let names = table.modelNames(forRecorded: recorded + ["com.apple.fm.codelm.uaf.metadata"], in: set.name)
+        #expect(names == recorded.map { $0 + ".generic" }.sorted())
+        #expect(table.modelNames(forRecorded: ["com.apple.fm.language.instruct_300m.base.generic"], in: "com.apple.modelcatalog")
+                == ["com.apple.fm.language.instruct_300m.base.generic"])
+
+        let snapshot = AppleIntelligenceRecoveryPlanner.snapshot(
+            of: AppleIntelligenceSetReading(set: set, recordsOnDisk: 6, eliminating: 0, latestBytes: 1,
+                                            folder: .holdsFiles, specifiers: recorded + ["com.apple.fm.codelm.uaf.metadata"]),
+            subscriptions: fingerprint.subscriptions, table: table, osBuild: fingerprint.build, at: Date())
+        #expect(snapshot.specifiers == names)
+        let request = AppleIntelligenceRecoveryPlanner.plan(
+            for: set, snapshot: snapshot, live: [], table: table, osBuild: fingerprint.build,
+            languageValues: AppleIntelligenceAliasLanguage.values(siriLanguage: "en-US"))
+        let aliases = sent(request, worker: fingerprint.worker)
+        #expect(!aliases.isEmpty, "an alias asks for Code generation")
+        var covered = Set((request.assetSetUsages[set.name] ?? [:]).keys)
+        for (alias, value) in aliases { covered.formUnion(table.models(alias: alias, value: value, set: set.name)) }
+        #expect(Set(names).subtracting(covered).isEmpty)
     }
 }

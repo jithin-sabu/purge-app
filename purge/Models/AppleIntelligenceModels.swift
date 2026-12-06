@@ -152,8 +152,9 @@ nonisolated struct AppleIntelligenceSetReading: Equatable, Sendable {
     /// size or its asset folder couldn't be checked.
     let latestBytes: Int64?
     let folder: AppleIntelligenceFolderState
-    /// The models on disk, newest record of each, sorted. Saved before a
-    /// removal so Download Again can ask for these by name (#387).
+    /// The models on disk, newest record of each, sorted, by the specifier
+    /// on disk. Saved before a removal, by the names aliases use, so Download
+    /// Again can ask for these by name (#387).
     var specifiers: [String] = []
 
     var isPresent: Bool { recordsOnDisk > 0 || folder == .holdsFiles }
