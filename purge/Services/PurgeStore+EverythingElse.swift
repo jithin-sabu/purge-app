@@ -88,6 +88,32 @@ extension PurgeStore {
         requestScan(.everythingElse)
     }
 
+    /// Returns once no walk is running or waiting and the open folders sized
+    /// again after the last one landed have landed too. Anything that has to
+    /// see a walk's whole outcome waits here, not on a clock.
+    func waitUntilEverythingElseSettled() async {
+        await waitUntilSettled(.everythingElse)
+        await everythingElseResizeTask?.value
+    }
+
+    /// Returns once the folder opened last is sized and on the map, the
+    /// folders it passes through to included, or has closed because it can't
+    /// be read. Returns at once when nothing is being sized.
+    func waitForEverythingElseFolderSizing() async {
+        // A sizing that lands on a folder it passes through starts the next
+        // one before it ends, so this follows the chain to its last link.
+        while let sizing = everythingElseFolderTask {
+            await sizing.value
+            if everythingElseFolderTask == sizing { return }
+        }
+    }
+
+    /// Returns once the grace period of the last open is over: the map has
+    /// moved, with or without the folder's tiles.
+    func waitForEverythingElseOpenGrace() async {
+        await everythingElseOpenGraceTask?.value
+    }
+
     /// Stops the walk, running or waiting, and leaves the rest of the queue alone.
     /// The page goes back to the last walk that finished, or to "Not measured".
     func stopEverythingElse() {
@@ -328,7 +354,7 @@ extension PurgeStore {
         everythingElseOpenGeneration += 1
         let generation = everythingElseOpenGeneration
         everythingElsePendingFolders = [folder]
-        Task { @MainActor [weak self] in
+        everythingElseOpenGraceTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: Self.everythingElseOpenGrace)
             guard let self, self.everythingElseOpenGeneration == generation else { return }
             self.showPendingEverythingElseFolders()

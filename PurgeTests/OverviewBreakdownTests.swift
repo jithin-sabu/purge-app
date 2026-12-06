@@ -257,7 +257,7 @@ struct OverviewPresentationTests {
         let fake = FakeScans()
         defer { fake.cleanUp() }
         let saved = Date(timeIntervalSinceNow: -2 * 24 * 60 * 60)
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: saved, bytes: 7_000_000_000, count: 40, safeBytes: 5_000_000_000),
             for: .appCaches
         )
@@ -276,7 +276,7 @@ struct OverviewPresentationTests {
     @Test func aScanningCategoryKeepsItsSavedFigureUntilTheStepFinishes() async {
         let fake = FakeScans()
         defer { fake.cleanUp() }
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: Date(timeIntervalSinceNow: -3600), bytes: 7_000_000_000, count: 40, safeBytes: 5_000_000_000),
             for: .appCaches
         )

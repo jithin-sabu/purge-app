@@ -113,6 +113,10 @@ struct EverythingElseNoDeleteTests {
             "showEverythingElsePage",
             "showOverviewSummary",
             "measureEverythingElseAgain",
+            // Waits for the walk, a folder sizing or the open grace period to end.
+            "waitUntilEverythingElseSettled",
+            "waitForEverythingElseFolderSizing",
+            "waitForEverythingElseOpenGrace",
             "stopEverythingElse",
             "measureEverythingElse",
             "everythingElseBreakdown",

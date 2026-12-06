@@ -291,7 +291,7 @@ struct ScanQueueStoreTests {
     func appCachesThatFoundNothingIsDoneWhileDevToolsScans() async {
         let fake = FakeScans()
         fake.hasAccess = true
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: .distantPast, bytes: 5_000_000_000, count: 12),
             for: .appCaches
         )
@@ -313,7 +313,7 @@ struct ScanQueueStoreTests {
     func theLeftoversRowOpensLeftoversUntilAScanFindsNone() async {
         let fake = FakeScans()
         fake.hasAccess = true
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: .distantPast, bytes: 2_000_000_000, count: 12),
             for: .leftovers
         )

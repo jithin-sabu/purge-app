@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import Purge
@@ -20,7 +21,7 @@ struct LargeFileScanStopTests {
         let store = fake.makeStore()
 
         let scan = Task { await store.scanLargeFiles() }
-        #expect(await eventually { fake.largeFileScanCount == 1 })
+        await fake.until { fake.largeFileScanCount == 1 }
         #expect(store.isScanningLargeFiles)
         scan.cancel()
         await scan.value
@@ -29,7 +30,7 @@ struct LargeFileScanStopTests {
         #expect(!store.hasSessionResults(for: .largeFiles))
         #expect(!store.isSettled(.largeFiles))
         #expect(store.scanRecords[.largeFiles] == nil)
-        #expect(ScanRecordStore(defaults: fake.defaults).record(for: .largeFiles) == nil)
+        #expect(fake.scanRecordStore.record(for: .largeFiles) == nil)
     }
 
     /// The flag a finished scan sets used to stay set for every later scan, so a
@@ -52,7 +53,7 @@ struct LargeFileScanStopTests {
         fake.holdsLargeFiles = true
         fake.largeFileEvents = [.file(file("/Users/someone/Movies/clip.mov", bytes: 1_000_000))]
         let rescan = Task { await store.scanLargeFiles() }
-        #expect(await eventually { fake.largeFileScanCount == 2 })
+        await fake.until { fake.largeFileScanCount == 2 }
         rescan.cancel()
         await rescan.value
 
@@ -60,7 +61,7 @@ struct LargeFileScanStopTests {
         #expect(!store.hasSessionResults(for: .largeFiles))
         #expect(!store.isSettled(.largeFiles))
         #expect(store.scanRecords[.largeFiles] == finished)
-        #expect(ScanRecordStore(defaults: fake.defaults).record(for: .largeFiles) == finished)
+        #expect(fake.scanRecordStore.record(for: .largeFiles) == finished)
 
         // Opening the tab does not trust the stopped scan: it scans again, and
         // only that full scan replaces the record.
@@ -96,7 +97,8 @@ struct LargeFileScanStopTests {
         // them, so wait for the rescan's walk to have started as well.
         fake.holdsLargeFiles = true
         let rescan = Task { await store.scanLargeFiles() }
-        #expect(await eventually { fake.largeFileScanCount == 2 && store.largeFiles.count == 25 })
+        await fake.until { fake.largeFileScanCount == 2 }
+        await rowsListed(25, by: store)
         rescan.cancel()
         await rescan.value
         #expect(fake.largeFileScanCount == 2)
@@ -111,7 +113,7 @@ struct LargeFileScanStopTests {
         #expect(adjusted?.bytes == clipBytes - clips[0].sizeBytes)
         #expect(adjusted?.count == 24)
         #expect(adjusted?.completedAt == finished?.completedAt)
-        #expect(ScanRecordStore(defaults: fake.defaults).record(for: .largeFiles) == adjusted)
+        #expect(fake.scanRecordStore.record(for: .largeFiles) == adjusted)
     }
 
     /// A stopped rescan can list a row the last full scan never saw. The saved record
@@ -137,7 +139,8 @@ struct LargeFileScanStopTests {
         fake.holdsLargeFiles = true
         fake.largeFileEvents = [LargeFileScanEvent.file(newFile)] + takes.prefix(24).map { LargeFileScanEvent.file($0) }
         let rescan = Task { await store.scanLargeFiles() }
-        #expect(await eventually { fake.largeFileScanCount == 2 && store.largeFiles.count == 25 })
+        await fake.until { fake.largeFileScanCount == 2 }
+        await rowsListed(25, by: store)
         rescan.cancel()
         await rescan.value
         #expect(!store.isSettled(.largeFiles))
@@ -150,6 +153,14 @@ struct LargeFileScanStopTests {
         #expect(store.largeFiles.count == 23)
         #expect(store.scanRecords[.largeFiles]?.bytes == takeBytes - takes[0].sizeBytes)
         #expect(store.scanRecords[.largeFiles]?.count == 24)
+    }
+
+    /// Returns once `store` lists `count` rows. Called once the rescan's walk
+    /// has started, which is after the rescan cleared the first scan's rows.
+    private func rowsListed(_ count: Int, by store: PurgeStore) async {
+        for await rows in store.$largeFiles.values where rows.count == count {
+            return
+        }
     }
 
     /// A video row at `path`. Nothing exists at the path, so nothing could ever move.
