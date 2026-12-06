@@ -37,6 +37,8 @@ final class FakeScans {
     private(set) var watchedFolderRequests: [String] = []
     /// Makes the next folder watches fail to start, as FSEvents can.
     var failsFolderWatch = false
+    /// Folders the store is told are gone from disk, by normalized path.
+    var missingFolders: Set<String> = []
     /// The watch running now, if any. `sendFolderChanges` reaches it.
     private(set) var activeFolderWatch: FakeFolderWatch?
 
@@ -325,6 +327,9 @@ final class FakeScans {
                 }
                 self.activeFolderWatch = watch
                 return watch
+            },
+            folderExists: { url in
+                !self.missingFolders.contains(OverviewSizedItem.normalized(url.standardizedFileURL.path))
             }
         )
     }

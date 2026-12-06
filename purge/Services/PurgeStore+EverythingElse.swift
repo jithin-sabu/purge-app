@@ -544,6 +544,9 @@ extension PurgeStore {
     /// the contents they had, which were sized against the walk still on
     /// screen.
     private func resizeOpenEverythingElseFoldersFirst(generation: Int, access: ScanAccess) async -> Set<String> {
+        // A change on disk during these sizings waited for them: the folder on
+        // screen is sized again now if it is still stale.
+        defer { everythingElseVisibilityChanged() }
         // A folder waiting to open with no contents yet is being sized now.
         let folders = (everythingElseOpenFolders + everythingElsePendingFolders)
             .filter { everythingElseFolderContents[OverviewSizedItem.normalized($0.path)] != nil }
@@ -714,9 +717,21 @@ extension PurgeStore {
     func everythingElseFoldersChanged(_ changes: EverythingElseFolderChanges) {
         // A folder still on its first sizing has no contents yet, but the
         // change is noted so that sizing doesn't land as current.
-        let openPaths = (everythingElseOpenFolders + everythingElsePendingFolders)
-            .map { OverviewSizedItem.normalized($0.path) }
-        let touched = Set(everythingElseFolderContents.keys).union(openPaths).filter { changes.touches($0) }
+        let openFolders = everythingElseOpenFolders + everythingElsePendingFolders
+        let openPaths = openFolders.map { OverviewSizedItem.normalized($0.path) }
+        var touched = Set(everythingElseFolderContents.keys).union(openPaths).filter { changes.touches($0) }
+        // Finder's Move to Trash shows only as a change in the folder that held
+        // the open folder. An open folder in a folder that changed and that is
+        // gone counts as changed, with the open folders inside it, so its
+        // sizing finds it can't be read and it closes.
+        if let folderExists = scanSources.folderExists {
+            for folder in openFolders {
+                let path = OverviewSizedItem.normalized(folder.path)
+                let parent = OverviewSizedItem.normalized((path as NSString).deletingLastPathComponent)
+                guard changes.folders.contains(parent), !touched.contains(path), !folderExists(folder.url) else { continue }
+                touched.formUnion(openPaths.filter { PathContainment.isSameOrInside($0, path) })
+            }
+        }
         guard !touched.isEmpty else { return }
         everythingElseChangeCount += 1
         for path in touched { everythingElseChangedAt[path] = everythingElseChangeCount }
@@ -778,7 +793,10 @@ extension PurgeStore {
                 guard !Task.isCancelled else { return }
                 if let running = self.everythingElseResizeTask { await running.value }
                 guard !Task.isCancelled else { return }
-                guard self.isEverythingElsePageShown, let shown = self.everythingElseOpenFolders.last,
+                // A sizing before a walk reads the open folders already. When
+                // those are done, the folder on screen is looked at again.
+                guard self.everythingElsePreSizing == nil,
+                      self.isEverythingElsePageShown, let shown = self.everythingElseOpenFolders.last,
                       self.everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path)),
                       self.everythingElseFolderContents[OverviewSizedItem.normalized(shown.path)] != nil
                 else {
