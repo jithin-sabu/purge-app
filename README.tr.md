@@ -1,4 +1,4 @@
-[English](README.md) | [简体中文](README.zh-CN.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [العربية](README.ar.md) | Türkçe
+[English](README.md) | [简体中文](README.zh-CN.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [العربية](README.ar.md) | Türkçe | [Português (Brasil)](README.pt-BR.md)
 
 <div align="center">
 
@@ -99,7 +99,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 
 - Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform ve diğerlerinin önbellekleri.
 - `xcodebuild -derivedDataPath` komutunun Derived Data dışına koyduğu Xcode derleme klasörleri. Her biri "Önce Kontrol Et" olarak işaretlenir ve hangi projeden derlendiğini gösterir.
-- Tamamlanmış Git çalışma ağaçları: çalışması zaten varsayılan dalda olan ve commit edilmemiş bir şey içermeyen bağlı çalışma ağaçları. Her biri "Önce Kontrol Et" olarak işaretlenir ve ondan derlenen Xcode derleme klasörleriyle birlikte gelir. Çalışma ağacı ve Git'teki kaydı birlikte Çöp Sepeti'ne taşınır.
+- Git çalışma ağaçları: commit edilmemiş bir şey içermeyen, commit'leri zaten varsayılan dalda olan ya da kendi dalında kalan bağlı çalışma ağaçları. Her biri "Önce Kontrol Et" olarak işaretlenir, ondan derlenen Xcode derleme klasörleriyle birlikte gelir ve birleştirilip birleştirilmediğine göre gruplanır. Hangi pull request'lerin kapatıldığını ya da hâlâ açık olduğunu GitHub CLI ile görmek için Ayarlar'da "GitHub'daki pull request'leri göster"i açın (varsayılan olarak kapalı). Çalışma ağacı ve Git'teki kaydı birlikte Çöp Sepeti'ne taşınır, dal kalır. İçindeki .env gibi yok sayılan dosyalar da gider. Commit edilmemiş değişiklikleri, stash'i ya da kilidi olan veya bir programın kullandığı çalışma ağaçları gri olarak, nedeniyle birlikte listelenir. Purge'ün güvenle denetleyemedikleri listelenmez: iCloud'da ya da başka eşitlenen klasörlerde olanlar, ya da alt modülleri veya kendi git filtreleri ya da birleştirme sürücüleri olan bir depodakiler.
 - iOS simülatörleri, simülatör çalışma zamanları ve Xcode'un isteğe bağlı Metal Araç Zinciri.
 - Artık üzerinde çalışmadığınız projelerdeki derleme klasörleri: `node_modules`, Python sanal ortamları, Rust `target`, Flutter derleme çıktısı, `Pods` ve diğerleri. Bunlar projeye göre gruplanır. Bir projenin ne kadar eski olması gerektiğini 1 aydan 2 yıla kadar siz seçersiniz. Yaş, git etkinliği dahil projenin herhangi bir yerindeki son değişiklikten itibaren sayılır. İçinde terminal veya geliştirme sunucusu çalışan bir proje hiç gösterilmez.
 - Yapay zekâ kodlama araçlarının geride bıraktığı git worktree'leri. Bunlar, ait oldukları depo artık onları listelemediğinde gösterilir.
@@ -146,7 +146,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 
 - **Menü çubuğu**: ne kadar yer açabileceğinizi gösteren ve güvenli bir temizlik çalıştıran isteğe bağlı bir simge.
 - **Kestirmeler ve Spotlight**: Gereksizleri Tara, Güvenli Gereksizleri Temizle ve Bir Uygulamayı Kaldır.
-- **Diller**: İngilizce, Basitleştirilmiş Çince, Rusça, Türkçe ve Arapça. Purge sistem dilinizi izler.
+- **Diller**: İngilizce, Basitleştirilmiş Çince, Rusça, Türkçe, Arapça ve Brezilya Portekizcesi. Purge sistem dilinizi izler.
 
 Her özellik ve ayar [Purge in detail](docs/features.md) sayfasında (İngilizce) anlatılır.
 

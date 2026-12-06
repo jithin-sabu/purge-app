@@ -38,12 +38,14 @@ struct AgentWorktreeScanPolicyTests {
         try orphan(at: home.appendingPathComponent(".codex/worktrees/1f2e/app"))
         try orphan(at: home.appendingPathComponent("conductor/workspaces/app/lisbon"))
         try orphan(at: home.appendingPathComponent(".t3/worktrees/app/feature"))
+        try orphan(at: home.appendingPathComponent(".grok/worktrees/app/feat"))
         let project = home.appendingPathComponent("Documents/app", isDirectory: true)
         try orphan(at: project.appendingPathComponent(".claude/worktrees/brave-turing"))
 
         #expect(found(home, projects: [project]).sorted() == [
             ".codex/worktrees/1f2e/app",
             ".cursor/worktrees/app/abc",
+            ".grok/worktrees/app/feat",
             ".t3/worktrees/app/feature",
             "Documents/app/.claude/worktrees/brave-turing",
             "conductor/workspaces/app/lisbon"
@@ -76,6 +78,23 @@ struct AgentWorktreeScanPolicyTests {
         try orphan(at: project.appendingPathComponent(".claude/worktrees/brave-turing"))
 
         #expect(found(home).isEmpty)
+    }
+
+    /// Grok keeps its worktree list in `~/.grok/worktrees.db`, next to the root, and
+    /// real Git checkouts in its plugin cache. Only `~/.grok/worktrees` is walked.
+    @Test
+    func groksOwnFilesBesideItsWorktreesAreNeverFound() throws {
+        let fm = FileManager.default
+        let home = try makeHome()
+        defer { try? fm.removeItem(at: home) }
+        let grok = home.appendingPathComponent(".grok", isDirectory: true)
+        try fm.createDirectory(at: grok, withIntermediateDirectories: true)
+        try Data().write(to: grok.appendingPathComponent("worktrees.db"))
+        try orphan(at: grok.appendingPathComponent("marketplace-cache/c6b314fa"))
+        try orphan(at: grok.appendingPathComponent("sessions/app/abc"))
+        try orphan(at: grok.appendingPathComponent("worktrees/app/feat"))
+
+        #expect(found(home) == [".grok/worktrees/app/feat"])
     }
 
     @Test
@@ -152,6 +171,80 @@ struct AgentWorktreeScanPolicyTests {
         #expect(found(home).isEmpty)
     }
 
+    /// The scan's in-use check runs again right before the move (#528): a process,
+    /// a Cursor window or an unreadable process list arriving after the scan keeps
+    /// the worktree out of the Trash. The home is resolved because the temp folder
+    /// sits behind the `/var` link.
+    @Test
+    func theMoveCheckReadsTheInUseStateAgain() throws {
+        let home = try makeHome().resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let leaf = try orphan(at: home.appendingPathComponent(".grok/worktrees/app/feat"))
+        let passes = { (live: AgentWorktreeScanPolicy.LiveContext) in
+            AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home, live: live)
+        }
+        #expect(passes(idle))
+
+        var working = idle
+        working.processWorkingDirectories = [leaf.appendingPathComponent("src").path]
+        #expect(!passes(working))
+
+        var unreadable = idle
+        unreadable.processWorkingDirectories = nil
+        #expect(!passes(unreadable))
+
+        var openInCursor = idle
+        openInCursor.openWorkspacePaths = [leaf.path]
+        #expect(!passes(openInCursor))
+    }
+
+    /// A Git lock that appears after the scan keeps the worktree out of the Trash.
+    /// The leaf's admin folder names another checkout, so it reads as orphaned and
+    /// the lock is the only thing in the way.
+    @Test
+    func aGitLockAfterTheScanFailsTheMoveCheck() throws {
+        let fm = FileManager.default
+        let home = try makeHome().resolvingSymlinksInPath()
+        defer { try? fm.removeItem(at: home) }
+        let leaf = home.appendingPathComponent(".grok/worktrees/app/feat", isDirectory: true)
+        let adminDir = home.appendingPathComponent("repo/.git/worktrees/feat", isDirectory: true)
+        let other = home.appendingPathComponent("other", isDirectory: true)
+        try fm.createDirectory(at: leaf, withIntermediateDirectories: true)
+        try fm.createDirectory(at: adminDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data().write(to: other.appendingPathComponent(".git"))
+        try "\(other.path)/.git\n".write(to: adminDir.appendingPathComponent("gitdir"), atomically: true, encoding: .utf8)
+        try "gitdir: \(adminDir.path)\n".write(to: leaf.appendingPathComponent(".git"), atomically: true, encoding: .utf8)
+        #expect(AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home, live: idle))
+
+        try Data().write(to: adminDir.appendingPathComponent("index.lock"))
+        #expect(!AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home, live: idle))
+    }
+
+    /// `FileDeleter` asks the agent worktree check once before sizing and again in
+    /// its last move check, after sizing (#528). The last check must refuse an
+    /// orphan that a process entered in between, and leave other paths alone.
+    @Test
+    func theDeletersLastMoveCheckRefusesAnOrphanThatBecameBusy() throws {
+        let fm = FileManager.default
+        let home = try makeHome().resolvingSymlinksInPath()
+        defer { try? fm.removeItem(at: home) }
+        let leaf = try orphan(at: home.appendingPathComponent(".grok/worktrees/app/feat"))
+        let check = { (live: AgentWorktreeScanPolicy.LiveContext) in
+            FileDeleter.defaultImmediateMoveCheck(home: home.path, openFiles: { "" }, agentWorktreeLive: live)
+        }
+        #expect(check(idle)(leaf))
+
+        var working = idle
+        working.processWorkingDirectories = [leaf.path]
+        #expect(!check(working)(leaf))
+
+        // A path that is not an agent worktree is not this check's to refuse.
+        let other = home.appendingPathComponent("Documents/notes", isDirectory: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        #expect(AgentWorktreeScanPolicy.passesMoveCheck(other, home: home.path, live: working))
+    }
+
     // MARK: - Claude Code project list
 
     @Test
@@ -193,6 +286,10 @@ struct AgentWorktreeScanPolicyTests {
         defer { folders.remove() }
         let home = folders.home
         let token = "purge-test-\(UUID().uuidString.prefix(8))"
+        // `evaluate` reads the real home, so these leaves are made there. Grok is
+        // left out: `~/.grok` holds a real user's sessions and settings, and
+        // `linkedToolFolderRootOrGroupIsRefusedForEveryTool` proves its leaf passes
+        // the same path rule in a throwaway home (#528).
         for root in [".cursor/worktrees", ".codex/worktrees", ".t3/worktrees"] {
             let group = try folders.make("\(root)/\(token)")
             let leaf = group.appendingPathComponent("leaf", isDirectory: true)
@@ -207,6 +304,10 @@ struct AgentWorktreeScanPolicyTests {
         #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".codex")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".t3")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent("conductor")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok/worktrees")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok/worktrees.db")) != .allow)
+        #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(".grok/config.toml")) != .allow)
     }
 
     @Test
@@ -257,6 +358,69 @@ struct AgentWorktreeScanPolicyTests {
         let viaLink = link.appendingPathComponent("abc")
         #expect(DeletionSafetyPolicy.evaluate(viaLink) != .allow)
         #expect(!AgentWorktreeScanPolicy.passesImmediateTrashBoundary(viaLink))
+    }
+
+    /// A dotfiles setup can make the tool folder (`~/.grok`) or its worktree root a
+    /// link. The scan walk follows such a link, so the gate must refuse every leaf
+    /// reached through it, for every tool. A throwaway home keeps the real
+    /// `~/.grok` and the others untouched; it is resolved first because the temp
+    /// folder sits behind the `/var` link.
+    @Test
+    func linkedToolFolderRootOrGroupIsRefusedForEveryTool() throws {
+        let fm = FileManager.default
+        let base = try makeHome().resolvingSymlinksInPath()
+        defer { try? fm.removeItem(at: base) }
+
+        for (index, root) in AgentWorktreeScanPolicy.homeRoots.enumerated() {
+            let parts = root.split(separator: "/").map(String.init)
+            #expect(parts.count == 2, "\(root)")
+            let toolFolder = parts[0]
+            let elsewhere = base.appendingPathComponent("elsewhere-\(index)", isDirectory: true)
+
+            // Each case gets its own home, so one case's links can't shape another's.
+            func home(_ name: String) throws -> URL {
+                let home = base.appendingPathComponent("\(name)-\(index)", isDirectory: true)
+                try fm.createDirectory(at: home, withIntermediateDirectories: true)
+                return home
+            }
+            func leaf(in home: URL) -> URL {
+                home.appendingPathComponent("\(root)/app/feat", isDirectory: true)
+            }
+            func refused(_ leaf: URL, home: URL) -> Bool {
+                !AgentWorktreeScanPolicy.isWhitelistedHomeRootPath(leaf.path, home: home.path)
+                    && !AgentWorktreeScanPolicy.passesImmediateTrashBoundary(leaf, home: home)
+            }
+
+            // Control: with no link the same orphan passes the path rule.
+            let plain = try home("plain")
+            try orphan(at: leaf(in: plain))
+            #expect(AgentWorktreeScanPolicy.isWhitelistedHomeRootPath(leaf(in: plain).path, home: plain.path), "\(root)")
+
+            // The tool folder is a link: `~/.grok -> elsewhere/tool`.
+            let linkedTool = try home("tool")
+            let toolTarget = elsewhere.appendingPathComponent("tool", isDirectory: true)
+            try orphan(at: toolTarget.appendingPathComponent("\(parts[1])/app/feat"))
+            try fm.createSymbolicLink(at: linkedTool.appendingPathComponent(toolFolder), withDestinationURL: toolTarget)
+            #expect(refused(leaf(in: linkedTool), home: linkedTool), "\(root): linked tool folder")
+
+            // The root is a link: `~/.grok/worktrees -> elsewhere/root`.
+            let linkedRoot = try home("root")
+            let rootTarget = elsewhere.appendingPathComponent("root", isDirectory: true)
+            try orphan(at: rootTarget.appendingPathComponent("app/feat"))
+            try fm.createDirectory(at: linkedRoot.appendingPathComponent(toolFolder), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: linkedRoot.appendingPathComponent(root), withDestinationURL: rootTarget)
+            #expect(refused(leaf(in: linkedRoot), home: linkedRoot), "\(root): linked root")
+
+            // A group is a link: `~/.grok/worktrees/app -> elsewhere/group`.
+            let linkedGroup = try home("group")
+            let groupTarget = elsewhere.appendingPathComponent("group", isDirectory: true)
+            try orphan(at: groupTarget.appendingPathComponent("feat"))
+            try fm.createDirectory(at: linkedGroup.appendingPathComponent(root), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(
+                at: linkedGroup.appendingPathComponent("\(root)/app"), withDestinationURL: groupTarget
+            )
+            #expect(refused(leaf(in: linkedGroup), home: linkedGroup), "\(root): linked group")
+        }
     }
 
     // MARK: - Row

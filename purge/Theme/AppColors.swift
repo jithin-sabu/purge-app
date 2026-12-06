@@ -69,6 +69,17 @@ enum AppColors {
     static let statusUnsureText = Color(light: 0x5A5853, dark: 0xA9A6A0)
     static let statusUnsureFill = Color(light: 0xEFEDEA, dark: 0x282725)
 
+    // MARK: - Pull requests
+
+    /// The Git Worktrees card's icons (#530), in the colours GitHub gives
+    /// these states, so they read at a glance. Icons only, never text; each
+    /// state has its own shape too, so colour is never the only difference.
+    enum PullRequest {
+        static let open = Color(light: 0x1A7F37, dark: 0x3FB950)
+        static let merged = Color(light: 0x8250DF, dark: 0xA371F7)
+        static let closed = Color(light: 0xCF222E, dark: 0xF85149)
+    }
+
     // MARK: - Overlays
 
     /// The dimming layer behind the cleanup celebration while it fades in. The

@@ -11,12 +11,18 @@ import os
 ///
 /// A worktree is offered when everything in it is already kept somewhere
 /// else, which `GitWorktreeInspector` checks: its work is in the default
-/// branch, by history or by a merge or squash commit; it holds nothing
-/// uncommitted or untracked; no commit is missing from its upstream; no
-/// stash was made on its branch; and it is not locked. Nothing may be using
-/// it either: no process works in it or has a file open there, Cursor
-/// doesn't have it open, and no LaunchAgent starts a program from it. All of
-/// it is checked again right before the move.
+/// branch, by history or by a merge or squash commit, or (#530) on its
+/// branch, which the move leaves alone; it holds nothing uncommitted or
+/// untracked; no commit is missing from its upstream; no stash was made on
+/// its branch; and it is not locked. A detached HEAD has no branch, so it
+/// must be in the default branch. Nothing may be using it either: no process
+/// works in it or has a file open there, Cursor doesn't have it open, and no
+/// LaunchAgent starts a program from it. All of it is checked again right
+/// before the move.
+///
+/// Every other linked worktree is listed greyed out with why it stays, and
+/// never becomes a row Purge can clean. Each row's icon says what happened
+/// to its pull request on GitHub (`GitHubPullRequests`), for display only.
 ///
 /// Each worktree is a Check First row of its own, with the build folders
 /// whose `WorkspacePath` is inside it. The move takes the worktree, then its
@@ -46,30 +52,106 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let name: String
         let branch: String?
         let defaultBranch: String
-        let finish: GitWorktreeInspector.Finish
+        /// Nil on a kept worktree whose checks stopped before git said.
+        let work: GitWorktreeInspector.Work?
+        /// The branch's latest pull request on GitHub, display only (#530).
+        var pullRequest: GitHubPullRequests.PullRequest? = nil
+        /// Whether GitHub was read for this repository, so no pull request
+        /// means there is none rather than that nobody asked.
+        var pullRequestsKnown = false
+
+        init(
+            name: String,
+            branch: String?,
+            defaultBranch: String,
+            work: GitWorktreeInspector.Work?,
+            pullRequest: GitHubPullRequests.PullRequest? = nil,
+            pullRequestsKnown: Bool = false
+        ) {
+            self.name = name
+            self.branch = branch
+            self.defaultBranch = defaultBranch
+            self.work = work
+            self.pullRequest = pullRequest
+            self.pullRequestsKnown = pullRequestsKnown
+        }
+
+        init(name: String, branch: String?, defaultBranch: String, finish: GitWorktreeInspector.Finish) {
+            self.init(name: name, branch: branch, defaultBranch: defaultBranch, work: .merged(finish))
+        }
+
+        /// How its work got into the default branch, when git found it there.
+        var finish: GitWorktreeInspector.Finish? {
+            if case .merged(let finish) = work { return finish }
+            return nil
+        }
     }
 
-    /// A worktree the scan found finished.
+    /// A worktree the scan offers.
     struct Found: Equatable {
         let worktree: URL
         let facts: Facts
+    }
+
+    /// A worktree listed greyed out, with why it stays (#530). Never a row
+    /// Purge can clean: it is not a scan result and reaches no deletion gate.
+    struct Kept: Equatable, Sendable {
+        let worktree: URL
+        let facts: Facts
+        let reason: GitWorktreeInspector.KeptReason
+    }
+
+    /// What the card's icon and select controls go by (#530).
+    enum PullRequestState: CaseIterable, Equatable, Sendable {
+        case merged
+        /// Git hasn't found its work in the default branch, and GitHub wasn't
+        /// asked or couldn't say: Settings' switch is off, or `gh` failed.
+        case notMerged
+        case closed
+        case noPullRequest
+        case open
+    }
+
+    /// Without GitHub, only git's answer: merged or not. With it, an open
+    /// pull request wins: the task is still going, even when its branch has
+    /// nothing the default branch lacks. Then git's merge, then GitHub's
+    /// state. Merged always comes from git (#530): a branch GitHub calls
+    /// merged and git hasn't found in the default branch, such as one whose
+    /// squash this Mac hasn't fetched, is not merged, and its row says
+    /// GitHub merged it.
+    static func state(of facts: Facts) -> PullRequestState {
+        guard facts.pullRequestsKnown else { return facts.finish != nil ? .merged : .notMerged }
+        if facts.pullRequest?.state == .open { return .open }
+        if facts.finish != nil { return .merged }
+        switch facts.pullRequest?.state {
+        case .merged: return .notMerged
+        case .closed: return .closed
+        case .open: return .open
+        case nil: return .noPullRequest
+        }
     }
 
     // MARK: - Discovery
 
     /// Rows for the finished worktrees, each with the build folders built
     /// from it, and the build folders that belong to no finished worktree,
-    /// which stay rows of their own.
+    /// which stay rows of their own. GitHub is asked only while Settings'
+    /// switch is on (#530).
     static func definitions(
         home: URL,
         access: ScanAccess,
         buildFolders: [URL],
+        askGitHub: Bool = GitHubPullRequests.isEnabled(),
         isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> (worktrees: [(label: String, paths: [URL])], otherBuildFolders: [URL]) {
-        let found = finishedWorktrees(home: home, access: access, isCancelled: isCancelled)
+        let listed = worktrees(
+            home: home, access: access, pullRequests: GitHubPullRequests.lookup(enabled: askGitHub), isCancelled: isCancelled
+        )
+        let found = listed.offered
         for item in found {
             record(item.facts, ofWorktree: item.worktree.path)
         }
+        recordKept(isCancelled() ? [] : listed.kept)
         let (attached, rest) = attach(buildFolders, to: found.map(\.worktree))
         // A build folder on a worktree's row shows its name and when it was
         // built, which reading it as a row of its own records.
@@ -82,9 +164,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
         return (rows, rest)
     }
 
-    /// Every finished worktree inside home, in path order. Nothing when the
-    /// processes or the open files can't be read: an empty answer is not
-    /// proof that nothing is using one.
+    /// Every finished worktree inside home, in path order: the offered ones
+    /// whose work git found in the default branch.
     static func finishedWorktrees(
         home: URL,
         access: ScanAccess,
@@ -93,11 +174,41 @@ nonisolated enum FinishedWorktreeScanPolicy {
         budget: TimeInterval = inspectionBudget,
         isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> [Found] {
-        guard DeveloperDirectory.exists else { return [] }
+        worktrees(
+            home: home, access: access, lister: lister, gitVersion: gitVersion, budget: budget,
+            pullRequests: { _, _ in nil }, isCancelled: isCancelled
+        ).offered.filter { $0.facts.finish != nil }
+    }
+
+    /// Reads one repository's pull requests by branch, or nil.
+    typealias PullRequestLookup = @Sendable (_ repository: String, _ deadline: Date) -> GitHubPullRequests.Listing?
+
+    /// How many repositories ask GitHub at once.
+    static let pullRequestWidth = 4
+
+    /// How long the GitHub lookups may take in all, after git's checks.
+    static let pullRequestBudget = GitHubPullRequests.timeout
+
+    /// Every linked worktree inside home, in path order: the ones that may
+    /// go (#530: merged or not, since a branch keeps its commits), and the
+    /// ones that stay, with why. Nothing is offered when the processes or the
+    /// open files can't be read: an empty answer is not proof that nothing
+    /// is using one. `pullRequests` asks nothing unless a caller passes a
+    /// lookup that does: GitHub is never asked by default.
+    static func worktrees(
+        home: URL,
+        access: ScanAccess,
+        lister: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
+        gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion,
+        budget: TimeInterval = inspectionBudget,
+        pullRequests: @escaping PullRequestLookup = GitHubPullRequests.lookup(enabled: false),
+        isCancelled: @escaping @Sendable () -> Bool = { false }
+    ) -> (offered: [Found], kept: [Kept]) {
+        guard DeveloperDirectory.exists else { return ([], []) }
         let deadline = Date().addingTimeInterval(budget)
         let homePath = home.standardizedFileURL.path
         let repositories = repositories(home: home, access: access, deadline: deadline)
-        guard !repositories.isEmpty else { return [] }
+        guard !repositories.isEmpty else { return ([], []) }
 
         // Each repository's facts once, then every linked worktree of each.
         let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in autoreleasepool {
@@ -115,47 +226,122 @@ nonisolated enum FinishedWorktreeScanPolicy {
                 isCandidateLocation($0.path, home: homePath, access: access)
             }.map { (repository, $0) }
         } }
-        guard !pairs.isEmpty else { return [] }
+        guard !pairs.isEmpty else { return ([], []) }
 
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: home)
-        guard live.processWorkingDirectories != nil else { return [] }
+        guard live.processWorkingDirectories != nil else { return ([], []) }
+
+        // GitHub is asked last, with a budget of its own, so a slow `gh` never
+        // costs a worktree its git checks: what may go is git's answer alone.
+        var repositoryByWorktree: [String: String] = [:]
+        for (repository, entry) in pairs { repositoryByWorktree[entry.path] = repository.path }
+        func withPullRequests(_ result: (offered: [Found], kept: [Kept])) -> (offered: [Found], kept: [Kept]) {
+            let worktrees = result.offered.map(\.worktree.path) + result.kept.map(\.worktree.path)
+            let repositoryPaths = Set(worktrees.compactMap { repositoryByWorktree[$0] }).sorted()
+            guard !repositoryPaths.isEmpty, !isCancelled() else { return result }
+            let lookupDeadline = Date().addingTimeInterval(pullRequestBudget)
+            let lookups = ConcurrentMap.values(repositoryPaths, width: pullRequestWidth) { path in autoreleasepool {
+                isCancelled() ? nil : pullRequests(path, lookupDeadline)
+            } }
+            var byRepository: [String: GitHubPullRequests.Listing] = [:]
+            for (path, found) in zip(repositoryPaths, lookups) {
+                if let found { byRepository[path] = found }
+            }
+            guard !byRepository.isEmpty else { return result }
+            func filled(_ facts: Facts, of worktree: URL) -> Facts {
+                guard let known = repositoryByWorktree[worktree.path].flatMap({ byRepository[$0] }) else { return facts }
+                var facts = facts
+                facts.pullRequest = facts.branch.flatMap { known.byBranch[$0] }
+                // A listing cut off at its limit can't show that a branch has
+                // no pull request, only which ones it found.
+                facts.pullRequestsKnown = facts.pullRequest != nil || known.isComplete
+                return facts
+            }
+            return (
+                result.offered.map { Found(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree)) },
+                result.kept.map { Kept(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree), reason: $0.reason) }
+            )
+        }
+
+        enum Outcome {
+            case offered(Found)
+            case kept(Kept)
+        }
 
         // Each git command leaves its pipe handles to the autorelease pool,
         // which these worker threads never drain on their own. Without a pool
         // per worktree the handles pile up, several hundred in one scan, and
         // past a point every command stalls until its timeout.
-        let finished = ConcurrentMap.values(pairs, width: inspectionWidth) { pair -> Found? in autoreleasepool {
+        let outcomes = ConcurrentMap.values(pairs, width: inspectionWidth) { pair -> Outcome? in autoreleasepool {
             let (repository, entry) = pair
             let url = URL(fileURLWithPath: entry.path, isDirectory: true)
+            guard !isCancelled(), GitWorktreeRegistration.state(of: url) == .registered else { return nil }
+            func facts(_ work: GitWorktreeInspector.Work?) -> Facts {
+                Facts(name: url.lastPathComponent, branch: entry.branch, defaultBranch: repository.defaultName, work: work)
+            }
+            func kept(_ reason: GitWorktreeInspector.KeptReason, _ work: GitWorktreeInspector.Work? = nil) -> Outcome {
+                .kept(Kept(worktree: url, facts: facts(work), reason: reason))
+            }
             // A cancelled scan stops starting new worktrees; the git commands
             // already running end at the deadline.
-            guard Date() < deadline, !isCancelled(),
-                  GitWorktreeRegistration.state(of: url) == .registered,
-                  !AgentWorktreeScanPolicy.isLive(url, live: live),
-                  let finish = GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline),
-                  holdsAnotherRepository(entry.path, deadline: deadline) == false,
-                  Date() < deadline else { return nil }
-            return Found(worktree: url, facts: Facts(
-                name: url.lastPathComponent,
-                branch: entry.branch,
-                defaultBranch: repository.defaultName,
-                finish: finish
-            ))
+            guard Date() < deadline else { return kept(.unknown) }
+            if AgentWorktreeScanPolicy.isLive(url, live: live) { return kept(.inUse) }
+            guard let verdict = GitWorktreeInspector.verdict(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline)
+            else { return nil }
+            switch verdict {
+            case .kept(let reason):
+                return kept(reason)
+            case .offered(let work):
+                switch holdsAnotherRepository(entry.path, deadline: deadline) {
+                case false?: break
+                case true?: return kept(.holdsAnotherRepository, work)
+                case nil: return kept(.unknown, work)
+                }
+                guard Date() < deadline else { return kept(.unknown, work) }
+                return .offered(Found(worktree: url, facts: facts(work)))
+            }
         } }.compactMap { $0 }
-        guard !finished.isEmpty, !isCancelled(), let listing = ignoringGitFileWatchers(lister)() else { return [] }
+        guard !isCancelled() else { return ([], []) }
 
-        var worktreeBySpelling: [String: String] = [:]
-        for item in finished {
-            for spelling in OpenFileCheck.spellings(of: item.worktree) { worktreeBySpelling[spelling] = item.worktree.path }
+        var offered: [Found] = []
+        var kept: [Kept] = []
+        for outcome in outcomes {
+            switch outcome {
+            case .offered(let found): offered.append(found)
+            case .kept(let item): kept.append(item)
+            }
         }
-        var inUse = XcodeBuildFolderScanPolicy.foldersNamed(in: listing, folderBySpelling: worktreeBySpelling)
-        for program in XcodeBuildFolderScanPolicy.launchAgentPrograms(home: home) {
-            inUse.formUnion(XcodeBuildFolderScanPolicy.foldersHolding(program, folderBySpelling: worktreeBySpelling))
+
+        // One `lsof` listing for all of them. When it can't be read none is
+        // offered, and each says it couldn't be checked.
+        if !offered.isEmpty {
+            guard let listing = ignoringGitFileWatchers(lister)() else {
+                kept += offered.map { Kept(worktree: $0.worktree, facts: $0.facts, reason: .unknown) }
+                return withPullRequests(([], sortedUnique(kept)))
+            }
+            var worktreeBySpelling: [String: String] = [:]
+            for item in offered {
+                for spelling in OpenFileCheck.spellings(of: item.worktree) { worktreeBySpelling[spelling] = item.worktree.path }
+            }
+            var inUse = XcodeBuildFolderScanPolicy.foldersNamed(in: listing, folderBySpelling: worktreeBySpelling)
+            for program in XcodeBuildFolderScanPolicy.launchAgentPrograms(home: home) {
+                inUse.formUnion(XcodeBuildFolderScanPolicy.foldersHolding(program, folderBySpelling: worktreeBySpelling))
+            }
+            kept += offered.filter { inUse.contains($0.worktree.path) }.map {
+                Kept(worktree: $0.worktree, facts: $0.facts, reason: .inUse)
+            }
+            offered.removeAll { inUse.contains($0.worktree.path) }
         }
         var seen: Set<String> = []
-        return finished
-            .filter { !inUse.contains($0.worktree.path) && seen.insert($0.worktree.path).inserted }
+        let unique = offered
+            .filter { seen.insert($0.worktree.path).inserted }
             .sorted { $0.worktree.path < $1.worktree.path }
+        return withPullRequests((unique, sortedUnique(kept.filter { !seen.contains($0.worktree.path) })))
+    }
+
+    private static func sortedUnique(_ kept: [Kept]) -> [Kept] {
+        var seen: Set<String> = []
+        return kept.filter { seen.insert($0.worktree.path).inserted }.sorted { $0.worktree.path < $1.worktree.path }
     }
 
     /// The folders more than one of a repository's entries name.
@@ -439,18 +625,80 @@ nonisolated enum FinishedWorktreeScanPolicy {
         self.facts.withLock { $0[path] = facts }
     }
 
-    /// "Branch feature-x · merged into main in abc1234", or for a detached
-    /// worktree "Detached · already in main".
+    private static let kept = OSAllocatedUnfairLock<[Kept]>(initialState: [])
+
+    /// The last scan's kept worktrees, read by the view, so it never touches
+    /// the disk. Display only: none of them is a scan row.
+    static func keptWorktrees() -> [Kept] {
+        kept.withLock { $0 }
+    }
+
+    /// Replaces the list each scan, so a worktree that went stops showing.
+    static func recordKept(_ items: [Kept]) {
+        kept.withLock { $0 = items }
+    }
+
+    /// "Branch feature-x · merged into main in abc1234", "Branch feature-x ·
+    /// pull request #12 open", or for a detached worktree "Detached · already
+    /// in main".
     static func detail(of facts: Facts) -> String {
         let branch = facts.branch.map { String(localized: "Branch \($0)") } ?? String(localized: "Detached")
-        let finish: String
+        return branch + " · " + outcome(of: facts, short: false)
+    }
+
+    /// What happened to the worktree's work, for its row and its review.
+    /// `short` leaves out the default branch's name where the card says it.
+    static func outcome(of facts: Facts, short: Bool) -> String {
+        let pullRequest = facts.pullRequest
+        let finish: String?
         switch facts.finish {
-        case .contained:
+        case .contained?:
             finish = String(localized: "already in \(facts.defaultBranch)")
-        case .mergedIn(let commit):
-            finish = String(localized: "merged into \(facts.defaultBranch) in \(String(commit.prefix(7)))")
+        case .mergedIn(let commit)?:
+            let commit = String(commit.prefix(7))
+            finish = short
+                ? String(localized: "merged in \(commit)")
+                : String(localized: "merged into \(facts.defaultBranch) in \(commit)")
+        case nil:
+            finish = nil
         }
-        return branch + " · " + finish
+        switch state(of: facts) {
+        case .open:
+            let number = pullRequest?.number ?? 0
+            return String(localized: "pull request #\(number) open")
+        case .merged:
+            // Merged only ever comes from git, so `finish` is there.
+            let finish = finish ?? String(localized: "already in \(facts.defaultBranch)")
+            return pullRequest.map { String(localized: "#\($0.number) \(finish)") } ?? finish
+        case .closed:
+            let number = pullRequest?.number ?? 0
+            return String(localized: "pull request #\(number) closed without merging")
+        case .notMerged:
+            if let pullRequest, pullRequest.state == .merged {
+                return String(
+                    localized: "pull request #\(pullRequest.number) merged on GitHub, not yet in \(facts.defaultBranch) here"
+                )
+            }
+            return String(localized: "not in \(facts.defaultBranch), its branch stays")
+        case .noPullRequest:
+            return String(localized: "no pull request")
+        }
+    }
+
+    /// Why a kept worktree stays, for its greyed row.
+    static func reasonText(_ reason: GitWorktreeInspector.KeptReason, defaultBranch: String) -> String {
+        switch reason {
+        case .locked: String(localized: "Locked with git worktree lock")
+        case .operationInProgress: String(localized: "A git operation is under way in it")
+        case .defaultBranch: String(localized: "Checks out \(defaultBranch)")
+        case .stash: String(localized: "Has a stash on its branch")
+        case .unpushed: String(localized: "Has commits not pushed to its upstream")
+        case .uncommitted: String(localized: "Has uncommitted or untracked changes")
+        case .detachedNotMerged: String(localized: "Has commits no branch keeps")
+        case .unknown: String(localized: "Couldn't be checked in time")
+        case .inUse: String(localized: "In use")
+        case .holdsAnotherRepository: String(localized: "Holds another repository")
+        }
     }
 
     static func safetyInfo(forWorktree path: String) -> SafetyInfo {
@@ -459,7 +707,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let explanation = facts(ofWorktree: path).map { detail(of: $0) + ". " + base.explanation } ?? base.explanation
         return SafetyInfo(
             level: .medium,
-            headline: String(localized: "Finished Worktree \(name)"),
+            headline: String(localized: "Git Worktree \(name)"),
             explanation: explanation,
             recoverySteps: base.recoverySteps,
             reinstallCommand: nil
@@ -524,8 +772,10 @@ nonisolated enum FinishedWorktreeScanPolicy {
               isFreeOfOtherProcesses(worktree, lister: lister),
               !XcodeBuildFolderScanPolicy.launchAgentStartsProgram(from: worktree, home: homeURL) else { return false }
         // Git's checks come last, status last of all, so the clean answer is
-        // the newest thing read before the move.
-        return GitWorktreeInspector.finish(of: entry, in: repository, gitVersion: gitVersion) != nil
+        // the newest thing read before the move. Merged or not (#530): a
+        // worktree on a branch leaves its commits on the branch.
+        guard case .offered = GitWorktreeInspector.verdict(of: entry, in: repository, gitVersion: gitVersion) else { return false }
+        return true
     }
 
     /// A worktree's entry in its repository's `.git/worktrees`, the path

@@ -1,4 +1,4 @@
-[English](README.md) | 简体中文 | [Русский](README.ru.md) | [Українська](README.uk.md) | [العربية](README.ar.md) | [Türkçe](README.tr.md)
+[English](README.md) | 简体中文 | [Русский](README.ru.md) | [Українська](README.uk.md) | [العربية](README.ar.md) | [Türkçe](README.tr.md) | [Português (Brasil)](README.pt-BR.md)
 
 <div align="center">
 
@@ -44,7 +44,7 @@
 
 > 本应用的简体中文界面基于 [@zihua-zhang](https://github.com/zihua-zhang) 的社区翻译（[Purge-zh](https://github.com/zihua-zhang/Purge-zh)）。如果本文与英文 README 有出入，请以英文 README 为准。
 >
-> Purge 现在支持英文、简体中文、俄文、土耳其文和阿拉伯文，并跟随 macOS 的系统语言。你也可以在“系统设置 > 通用 > 语言与地区 > 应用程序”中单独为 Purge 设置语言。
+> Purge 现在支持英文、简体中文、俄文、土耳其文、阿拉伯文和巴西葡萄牙文，并跟随 macOS 的系统语言。你也可以在“系统设置 > 通用 > 语言与地区 > 应用程序”中单独为 Purge 设置语言。
 
 你的 Mac 里会堆满你从没要过的文件：应用缓存、日志、旧的安装器、构建文件夹、模拟器、早已忘掉的下载，以及很久以前删掉的应用留下的残留文件。Purge 会找出它们，用通俗的话告诉你每一项是什么、能否安全移除，然后一键清理其中安全的项目。
 
@@ -103,7 +103,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 - Xcode（Derived Data、Archives、Device Support）、Homebrew、npm、pnpm、Yarn、CocoaPods、Gradle、Flutter、Docker Desktop、VS Code、Cursor、JetBrains、Cargo、Terraform 等工具的缓存。
 - `xcodebuild -derivedDataPath` 放在 Derived Data 以外的 Xcode 构建文件夹。每个都标为“先检查”，并写明它来自哪个项目。
-- 已完成的 Git 工作树：工作已在默认分支中、且没有未提交内容的关联工作树。每个都标为“先检查”，并附带从它构建的 Xcode 构建文件夹。工作树和它在 Git 中的记录会一起移到废纸篓。
+- Git 工作树：没有未提交内容、提交已在默认分支中或保留在自己分支上的关联工作树。每个都标为“先检查”，附带从它构建的 Xcode 构建文件夹，并按是否已合并分组。在设置中打开“显示 GitHub 上的拉取请求”（默认关闭），即可通过 GitHub CLI 看到哪些拉取请求已关闭或仍在进行。工作树和它在 Git 中的记录会一起移到废纸篓，分支会保留。其中被忽略的文件（如 .env）也会一起移走。有未提交内容、储藏、锁定或正被程序使用的工作树会以灰色列出并说明原因；Purge 无法安全检查的不会列出：位于 iCloud 或其他同步文件夹中的，或所在仓库带有子模块、或自带 git 过滤器或合并驱动的。
 - iOS 模拟器、模拟器运行时，以及 Xcode 的可选组件 Metal 工具链。
 - 你已不再开发的项目中的构建文件夹：`node_modules`、Python 虚拟环境、Rust 的 `target`、Flutter 构建输出、`Pods` 等，按项目分组。项目要闲置多久才显示由你决定，从 1 个月到 2 年不等。闲置时间从项目中任意位置的最后一次改动算起，包括 git 活动。如果项目中正运行着终端或开发服务器，它就不会显示。
 - AI 编程工具留下、所属仓库已不再列出的 git worktree。
@@ -150,7 +150,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 
 - **菜单栏**：一个可选的图标，显示你可以释放多少空间，并可以执行一次安全清理。
 - **快捷指令和聚焦**：扫描垃圾文件、清理安全垃圾文件和卸载应用。
-- **语言**：英文、简体中文、俄文、土耳其文和阿拉伯文。Purge 会跟随你的系统语言。
+- **语言**：英文、简体中文、俄文、土耳其文、阿拉伯文和巴西葡萄牙文。Purge 会跟随你的系统语言。
 
 每项功能和设置的说明都在 [Purge 详细说明](docs/features.md)（英文）中。
 

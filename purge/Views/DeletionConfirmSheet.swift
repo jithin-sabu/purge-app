@@ -37,13 +37,14 @@ struct DeletionConfirmSheet: View {
             .sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
-    /// A finished worktree (#483), whose git entry goes to the Trash with it.
+    /// A git worktree (#483, #530), whose git entry goes to the Trash with it
+    /// while its branch stays.
     static func isFinishedWorktree(_ item: PurgeStore.DeletionCandidate) -> Bool {
         FinishedWorktreeScanPolicy.facts(ofWorktree: item.path.standardizedFileURL.path) != nil
     }
 
     static let finishedWorktreeRowNote = String(
-        localized: "Its entry in the repository's .git folder goes too. Put both back to restore it."
+        localized: "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it."
     )
 
     private var showsElevatedRiskLayout: Bool {

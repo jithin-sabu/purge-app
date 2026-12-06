@@ -18,7 +18,8 @@ nonisolated enum AgentWorktreeScanPolicy {
         ".cursor/worktrees",    // Cursor
         ".codex/worktrees",     // Codex app
         "conductor/workspaces", // Conductor
-        ".t3/worktrees"         // T3 Code
+        ".t3/worktrees",        // T3 Code
+        ".grok/worktrees"       // Grok Build's terminal app (#528)
     ]
 
     /// Claude Code puts them inside the project: `<project>/.claude/worktrees/<name>`.
@@ -160,13 +161,17 @@ nonisolated enum AgentWorktreeScanPolicy {
         return !name.isEmpty && !name.contains("/")
     }
 
-    /// The last check before Trash: the path shape, and the repository still not
-    /// listing the folder. A checkout its repository lists fails here, even if the
-    /// repository took it back after the scan; it can go only as a finished
-    /// worktree (#483), which `FinishedWorktreeScanPolicy` checks before the move.
+    /// The last check before Trash: the path shape, the repository still not
+    /// listing the folder, and nothing using it now. A checkout its repository
+    /// lists fails here, even if the repository took it back after the scan; it
+    /// can go only as a finished worktree (#483), which `FinishedWorktreeScanPolicy`
+    /// checks before the move. The scan's in-use check is read again, because a
+    /// process, a Cursor window or a Git lock can arrive between the scan and the
+    /// move (#528). `live` is for tests; nil reads the Mac as it is.
     static func passesImmediateTrashBoundary(
         _ url: URL,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        live: LiveContext? = nil
     ) -> Bool {
         let path = url.standardizedFileURL.path
         let homePath = home.standardizedFileURL.path
@@ -174,7 +179,23 @@ nonisolated enum AgentWorktreeScanPolicy {
                 || isWhitelistedProjectWorktreePath(path, home: homePath) else {
             return false
         }
-        return GitWorktreeRegistration.state(of: URL(fileURLWithPath: path, isDirectory: true)) == .orphaned
+        let worktree = URL(fileURLWithPath: path, isDirectory: true)
+        guard GitWorktreeRegistration.state(of: worktree) == .orphaned else { return false }
+        return !isLive(worktree, live: live ?? .current(home: home))
+    }
+
+    /// The part of `FileDeleter`'s move check that is this policy's, run again
+    /// right before the move, after sizing, which can take a while (#528). A path
+    /// shaped like an agent worktree must pass `passesImmediateTrashBoundary`,
+    /// unless git lists it: a finished worktree (#483) has its own check. Any
+    /// other path is not this policy's and passes.
+    static func passesMoveCheck(_ url: URL, home: String, live: LiveContext? = nil) -> Bool {
+        let homeURL = URL(fileURLWithPath: home, isDirectory: true)
+        guard looksLikeAgentWorktreePath(url, home: homeURL),
+              !FinishedWorktreeScanPolicy.isRegisteredWorktree(url) else {
+            return true
+        }
+        return passesImmediateTrashBoundary(url, home: homeURL, live: live)
     }
 
     // MARK: - Layout

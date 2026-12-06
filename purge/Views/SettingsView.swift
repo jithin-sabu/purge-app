@@ -14,6 +14,10 @@ struct SettingsView: View {
     @ObservedObject private var language = AppLanguagePreference.shared
     @AppStorage(DevToolsStalenessOption.userDefaultsKey)
     private var devToolsStalenessThresholdRaw = DevToolsStalenessOption.defaultOption.rawValue
+    @AppStorage(GitHubPullRequests.userDefaultsKey)
+    private var showsPullRequestsFromGitHub = false
+    /// The flash on a row another tab sent the user to (#530).
+    @State private var spotlightLevel = SpotlightLevel.off
     @AppStorage(AppearanceMode.userDefaultsKey)
     private var appearanceModeRaw = AppearanceMode.system.rawValue
     @AppStorage(DeveloperMode.userDefaultsKey)
@@ -107,6 +111,10 @@ struct SettingsView: View {
         }
         .onChange(of: devToolsStalenessThresholdRaw) { _ in
             // Through the queue, so it waits its turn behind a running scan.
+            store.requestScan(.cachesAndDevTools)
+        }
+        .onChange(of: showsPullRequestsFromGitHub) { _ in
+            // The git worktrees card regroups by what GitHub says, or stops.
             store.requestScan(.cachesAndDevTools)
         }
         .alert(
@@ -306,6 +314,30 @@ struct SettingsView: View {
                 options: DevToolsStalenessOption.allCases,
                 optionLabel: \.label
             )
+
+            // Off by default: turning it on sends GitHub the names of the
+            // user's repositories (#530). Shown only where `gh` is installed.
+            if GitHubPullRequests.isInstalled {
+                settingsSectionDivider
+
+                settingsToggleRow(
+                    title: String(localized: "Show pull requests from GitHub"),
+                    caption: String(
+                        localized: "Marks each git worktree merged, closed or still open. Purge asks GitHub with your GitHub CLI (gh), which sends GitHub the names of your repositories."
+                    ),
+                    isOn: $showsPullRequestsFromGitHub
+                )
+                .background {
+                    RoundedRectangle(cornerRadius: AppStyle.Radius.md, style: .continuous)
+                        .fill(AppColors.statusSafeText.opacity(Self.spotlightOpacity(spotlightLevel)))
+                        .accessibilityHidden(true)
+                }
+                .id(SettingsSpotlight.pullRequestsFromGitHub)
+                .task(id: store.settingsSpotlight) {
+                    guard store.settingsSpotlight == .pullRequestsFromGitHub else { return }
+                    await flashSpotlight()
+                }
+            }
 
             settingsSectionDivider
 
@@ -530,6 +562,8 @@ struct SettingsView: View {
             removedNothing = latest.bytesMovedToTrash + latest.bytesDeletedPermanently == 0
         case .appleIntelligenceModels?, .iCloudDownloadsRemoved?:
             removedNothing = false
+        case .movedToAnotherDrive?:
+            removedNothing = latest.deletedItems.isEmpty
         }
         guard !removedNothing else {
             return String(localized: "Last: nothing moved, \(relative)")
@@ -1336,6 +1370,43 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeInOut(duration: 0.2), value: status)
+    }
+
+    // MARK: - Spotlight (#530)
+
+    enum SpotlightLevel {
+        case off, faint, strong
+    }
+
+    /// The green of a switch that is on, faint enough to read the row through.
+    static func spotlightOpacity(_ level: SpotlightLevel) -> Double {
+        switch level {
+        case .off: 0
+        case .faint: 0.08
+        case .strong: 0.22
+        }
+    }
+
+    /// Flashes the row twice once the scroll has brought it into view, then
+    /// fades it and clears the store's spotlight, so Settings opened any other
+    /// way doesn't flash. With Reduce Motion on, the row is tinted for a moment
+    /// instead, without the pulses.
+    private func flashSpotlight() async {
+        try? await Task.sleep(for: .milliseconds(450))
+        if reduceMotion {
+            spotlightLevel = .strong
+            try? await Task.sleep(for: .milliseconds(1600))
+            spotlightLevel = .off
+        } else {
+            for _ in 0..<2 {
+                withAnimation(.easeOut(duration: 0.2)) { spotlightLevel = .strong }
+                try? await Task.sleep(for: .milliseconds(380))
+                withAnimation(.easeInOut(duration: 0.3)) { spotlightLevel = .faint }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            withAnimation(.easeOut(duration: 0.8)) { spotlightLevel = .off }
+        }
+        if store.settingsSpotlight == .pullRequestsFromGitHub { store.settingsSpotlight = nil }
     }
 
     private func settingsToggleRow(

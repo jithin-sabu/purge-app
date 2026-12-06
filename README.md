@@ -6,7 +6,7 @@
 
   <p><b>Free up your Mac. Safely.</b></p>
 
-  <p>English | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ru.md">Русский</a> | <a href="README.uk.md">Українська</a> | <a href="README.ar.md">العربية</a> | <a href="README.tr.md">Türkçe</a></p>
+  <p>English | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ru.md">Русский</a> | <a href="README.uk.md">Українська</a> | <a href="README.ar.md">العربية</a> | <a href="README.tr.md">Türkçe</a> | <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
   <p>
     A free, open-source native Mac app that clears the cache and junk your Mac piles up on its own.<br/>
@@ -99,7 +99,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 - Caches from Xcode (Derived Data, Archives, Device Support), Homebrew, npm, pnpm, Yarn, CocoaPods, Gradle, Flutter, Docker Desktop, VS Code, Cursor, JetBrains, Cargo, Terraform and more.
 - Xcode build folders that `xcodebuild -derivedDataPath` put outside Derived Data. Each one is Check First and names the project it was built from.
-- Finished Git worktrees: linked worktrees whose work is already in the default branch, with nothing uncommitted. Each is Check First, with the Xcode build folders built from it. The worktree and Git's entry for it go to the Trash together.
+- Git worktrees: linked worktrees with nothing uncommitted, whose commits are already in the default branch or stay on their branch. Each is Check First, with the Xcode build folders built from it, grouped by whether it's merged. Turn on Show pull requests from GitHub in Settings (off by default) to see which pull requests were closed or are still open, read with the GitHub CLI. The worktree and Git's entry for it go to the Trash together, and the branch stays. Ignored files in it, such as .env, go too. Worktrees with uncommitted work, a stash, a lock or a program using them are listed greyed out with the reason. Ones Purge can't check safely aren't listed: those in iCloud or other synced folders, or in a repository with submodules or its own git filters or merge drivers.
 - iOS simulators, simulator runtimes, and Xcode's optional Metal Toolchain.
 - Build folders in projects you no longer work on: `node_modules`, Python virtual environments, Rust `target`, Flutter build output, `Pods` and more, grouped by project. You choose how old a project must be, from 1 month to 2 years. Age counts from the last change anywhere in the project, git activity included, and a project with a terminal or dev server running in it never shows.
 - Git worktrees that AI coding tools left behind, once their repository no longer lists them.
@@ -146,7 +146,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 - **Menu bar**: an optional icon that shows how much space you can free and runs a safe clean.
 - **Shortcuts and Spotlight**: Scan for Junk, Clean Safe Junk and Uninstall an App.
-- **Languages**: English, Simplified Chinese, Russian, Turkish and Arabic. Purge follows your system language.
+- **Languages**: English, Simplified Chinese, Russian, Turkish, Arabic and Brazilian Portuguese. Purge follows your system language.
 
 Every feature and setting is described in [Purge in detail](docs/features.md).
 

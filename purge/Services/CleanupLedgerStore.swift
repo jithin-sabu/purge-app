@@ -240,6 +240,10 @@ final class CleanupLedgerStore {
             // recap counts what went to the Trash.
             case .iCloudDownloadsRemoved?:
                 return false
+            // Kept on another drive, not cleaned: the recap counts what Purge
+            // cleaned (#434).
+            case .movedToAnotherDrive?:
+                return false
             }
         }
     }

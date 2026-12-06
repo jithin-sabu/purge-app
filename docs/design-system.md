@@ -36,6 +36,8 @@ Tokens are named by job. The neutrals are a warm graphite: low-chroma greys lean
 
 Hover and pressed shades exist for `actionPrimary` and `actionDestructive` too. `AppColors.Chart` holds the Overview breakdown colours (Okabe and Ito, colour-blind safe) and the warm greys for "everything else" and free space, and `purgeableStripe`, the stripes drawn over free space to mark purgeable space. It also holds the four Everything else page colours (#159), named for what the user can do: `managedInApps` blue, `yourFiles` amber, `leftAlone` coral and `managedByMacOS` grey. They differ in lightness as well as hue. Text on them is `bucketLabel`, except on the grey tile, which uses `managedByMacOSLabel`.
 
+`AppColors.PullRequest` holds the Git Worktrees card's state icons (#530), in GitHub's colours: `open` green (`#1A7F37` / `#3FB950`), `merged` purple (`#8250DF` / `#A371F7`) and `closed` red (`#CF222E` / `#F85149`), each at least 5:1 on `surfaceCard`. A worktree with no pull request uses `textTertiary`. They colour icons only, never text. The icons are GitHub's own Octicons (git-merge, git-pull-request, git-pull-request-closed, git-branch, MIT, licence in `purge/Resources/Octicons-LICENSE.txt`), template images in `Assets.xcassets`, so every state has its own shape and colour is never the only difference.
+
 The cleanup celebration follows the app's appearance and draws on `surfaceBase`, so it uses the ordinary tokens in both modes. Plain white and black are only for shadows, masks, glyphs on coloured chart tiles, and the menu bar dropdown's native selection highlight. `systemControlAccent` and `systemControlKnob` are the user's macOS accent and white, only for copies of macOS's own controls, like the switch in the System Settings guide.
 
 ## Buttons

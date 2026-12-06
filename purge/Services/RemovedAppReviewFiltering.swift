@@ -31,7 +31,8 @@ enum RemovedAppReviewFiltering {
                 category: item.category,
                 ownerID: owner.id,
                 among: survivors,
-                appGroupClaims: appGroupClaims
+                appGroupClaims: appGroupClaims,
+                path: item.path
             )
             guard sharedWith == nil else { return nil }
             var reviewed = item

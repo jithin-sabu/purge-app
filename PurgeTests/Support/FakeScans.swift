@@ -98,6 +98,9 @@ final class FakeScans {
             fileDeleter: fileDeleter,
             lastScanStore: lastScanStore
         )
+        // No test stops or starts a real launchd job (#462).
+        store.startupJobStopper = { _ in .notLoaded }
+        store.startupJobStarter = { _ in true }
         store.refreshPermission()
         return store
     }
