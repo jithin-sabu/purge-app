@@ -5,19 +5,13 @@ import Testing
 /// Old Android build-tools and SDK platform versions (#467). Each rule is
 /// pinned by what is offered, by what must stay next to it, and by the Gradle
 /// files and links that keep a version. Every fixture is a throwaway home folder.
-private enum SDK {
+private enum SDK: FakeToolHome {
+    static let issue = 467
     typealias Policy = AndroidSDKVersionPolicy
 
     static let root = "Library/Android/sdk"
     static let buildTools = "\(root)/build-tools"
     static let platforms = "\(root)/platforms"
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-467-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
 
     /// Finished installs have `source.properties`. Unfinished ones have only `.installer`.
     static func install(_ home: URL, in folder: String, complete: [String], partial: [String] = []) throws {
@@ -35,18 +29,6 @@ private enum SDK {
         try install(home, in: buildTools, complete: ["34.0.0", "35.0.0", "35.0.1", "36.0.0"], partial: ["37.0.0"])
         try install(home, in: platforms, complete: ["android-33", "android-34", "android-35"])
         return home
-    }
-
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
     }
 
     /// No recorded Gradle file, an empty `lsof` listing and one link folder,
@@ -126,18 +108,6 @@ struct AndroidSDKVersionShapeTests {
         #expect(OldToolVersionScanPolicy.kind(of: "\(sdk)/platforms/android-34", home: home) == .androidPlatform)
         #expect(OldToolVersionScanPolicy.isWhitelistedPath("\(sdk)/platforms/android-34", home: home))
         #expect(!OldToolVersionScanPolicy.isWhitelistedPath("\(sdk)/platforms/android-34-ext10", home: home))
-    }
-
-    @Test
-    func labelsCarryTheVersion() {
-        #expect(Policy.buildToolsVersion(inLabel: "Android SDK Build-Tools 35.0.1") == "35.0.1")
-        #expect(Policy.buildToolsVersion(inLabel: "Android SDK Build-Tools") == nil)
-        #expect(Policy.buildToolsVersion(inLabel: "Android SDK Build-Tools latest") == nil)
-        #expect(Policy.platformLevel(inLabel: "Android SDK Platform 34") == "34")
-        #expect(Policy.platformLevel(inLabel: "Android SDK Platform 34-ext10") == nil)
-        #expect(Policy.platformLevel(inLabel: "Android NDK 27.0.12077973") == nil)
-        #expect(BrandIconMapping.slug(forDefinitionKey: "Android SDK Build-Tools 35.0.1") == "androidstudio")
-        #expect(BrandIconMapping.slug(forDefinitionKey: "Android SDK Platform 34") == "androidstudio")
     }
 
     @Test

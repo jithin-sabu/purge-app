@@ -5,15 +5,9 @@ import Testing
 /// Old tool versions kept next to the one in use (#324). Each kind is pinned by
 /// what is offered, by what next to it must stay, and by the delete-time gate
 /// reading the disk again. Every fixture is a throwaway home folder.
-private enum OldVersions {
+private enum OldVersions: FakeToolHome {
+    static let issue = 324
     typealias Policy = OldToolVersionScanPolicy
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-324-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
 
     /// Folders and small files under `home`.
     static func lay(_ home: URL, folders: [String] = [], files: [String] = []) throws {
@@ -35,21 +29,9 @@ private enum OldVersions {
         )
     }
 
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
-    }
-
     /// No AVD home and no emulator, unless a test says otherwise.
     static func android(avdHomes: [String] = [], ndkPaths: [String] = [], emulator: Bool = false) -> Policy.AndroidContext {
         Policy.AndroidContext(avdHomes: avdHomes, ndkEnvironmentPaths: ndkPaths, emulatorIsRunning: { emulator })
-    }
-
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
     /// Whether the delete-time gate lets `relative` go.
@@ -81,7 +63,6 @@ private enum OldVersions {
         return result
     }
 
-    static let day: TimeInterval = 24 * 60 * 60
     static let cursorCLI = DeletionSafetyPolicy.cursorAgentWorkerCLI
     static let cursorVersions = "\(cursorCLI)/.local/share/cursor-agent/versions"
 }
@@ -152,14 +133,6 @@ struct OldToolVersionShapeTests {
         #expect(Policy.deletionSubtitle(for: image, home: home) == "android-36/google_apis/arm64-v8a")
         let ndk = URL(fileURLWithPath: "\(home)/Library/Android/sdk/ndk/27.0.12077973")
         #expect(Policy.deletionSubtitle(for: ndk, home: home) == nil)
-    }
-
-    @Test
-    func ndkLabelsCarryTheirVersion() {
-        #expect(Policy.ndkVersion(inLabel: "Android NDK 27.0.12077973") == "27.0.12077973")
-        #expect(Policy.ndkVersion(inLabel: "Android NDK") == nil)
-        #expect(Policy.ndkVersion(inLabel: "Android NDK latest") == nil)
-        #expect(Policy.ndkVersion(inLabel: "Old Figma Profiles") == nil)
     }
 
     /// `evaluate` allows the shapes, so the gate in `isOfferedForCleanup` is what

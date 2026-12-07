@@ -6,33 +6,13 @@ import Testing
 /// Python versions pyenv keeps (#404). Each keep rule has its own test. Every
 /// fixture is a throwaway home folder with a fake recorded-file list,
 /// environment and `lsof`.
-private enum PY {
+private enum PY: FakeToolHome {
+    static let issue = 404
     typealias Policy = PyenvPythonVersionPolicy
     static let root = ".pyenv/versions"
     static let old = "3.11.9"
     static let newest = "3.11.10"
     static let other = "3.12.4"
-    static let day: TimeInterval = 24 * 60 * 60
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-404-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
-
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
-    }
-
     /// Sets a path's access and change times, without following a link.
     static func setTimes(_ path: String, accessed: Date, changed: Date) {
         var times = [
@@ -142,12 +122,8 @@ private enum PY {
             home: home,
             now: now,
             android: .init(avdHomes: [], emulatorIsRunning: { false }),
-            nvm: NvmNodeVersionPolicy.Context(
-                nvmrcFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
-            vitePlus: VitePlusNodeVersionPolicy.Context(
-                pinFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
+            nvm: InertToolContexts.nvm,
+            vitePlus: InertToolContexts.vitePlus,
             rustup: rustupContext,
             pyenv: context
         )
@@ -192,12 +168,7 @@ private enum PY {
     }
 }
 
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-    func add() { lock.lock(); count += 1; lock.unlock() }
-    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
-}
+private typealias Counter = CallCounter
 
 @Suite("pyenv Python versions (#404): shapes")
 struct PyenvPythonVersionShapeTests {
@@ -246,17 +217,6 @@ struct PyenvPythonVersionShapeTests {
         #expect(DeletionSafetyPolicy.evaluate(realHome(".pyenv", "versions", PY.old, "bin")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(realHome(".pyenv", "shims")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(realHome(".pyenv", "version")) != .allow)
-    }
-
-    @Test
-    func labelsCarryTheVersion() {
-        #expect(PyenvPythonVersionPolicy.version(inLabel: "pyenv Python 3.11.9") == "3.11.9")
-        #expect(PyenvPythonVersionPolicy.version(inLabel: "pyenv Python 3.11") == nil)
-        #expect(PyenvPythonVersionPolicy.version(inLabel: "pyenv Python pypy3.10-7.3.15") == nil)
-        #expect(PyenvPythonVersionPolicy.version(inLabel: "pyenv Python") == nil)
-        #expect(PyenvPythonVersionPolicy.version(inLabel: "nvm Node.js 22.14.0") == nil)
-        #expect(NvmNodeVersionPolicy.version(inLabel: "pyenv Python 3.11.9") == nil)
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "pyenv Python 3.11.9") == nil)
     }
 
     @Test

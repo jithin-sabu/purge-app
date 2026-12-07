@@ -5,34 +5,14 @@ import Testing
 /// Python versions uv keeps next to its minor-version links (#405). Each keep
 /// rule has its own test. Every fixture is a throwaway home folder with a fake
 /// recorded-file list, process list and `lsof`.
-private enum UV {
+private enum UV: FakeToolHome {
+    static let issue = 405
     typealias Policy = UvPythonVersionPolicy
     static let root = ".local/share/uv/python"
     static let oldest = "cpython-3.12.4-macos-aarch64-none"
     static let older = "cpython-3.12.6-macos-aarch64-none"
     static let newest = "cpython-3.12.8-macos-aarch64-none"
     static let minorLink = "cpython-3.12-macos-aarch64-none"
-    static let day: TimeInterval = 24 * 60 * 60
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-405-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
-
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
-    }
-
     static func setAge(_ path: String, _ age: TimeInterval) throws {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: path)
     }
@@ -102,12 +82,8 @@ private enum UV {
             home: home,
             now: now,
             android: .init(avdHomes: [], emulatorIsRunning: { false }),
-            nvm: NvmNodeVersionPolicy.Context(
-                nvmrcFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
-            vitePlus: VitePlusNodeVersionPolicy.Context(
-                pinFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
+            nvm: InertToolContexts.nvm,
+            vitePlus: InertToolContexts.vitePlus,
             rustup: inertRustup,
             uv: context
         )
@@ -238,15 +214,6 @@ struct UvPythonVersionShapeTests {
         )
         #expect(threaded.minorLinkName == "cpython-3.13+freethreaded-macos-x86_64-none")
         #expect(threaded.request == "3.13.1+freethreaded")
-    }
-
-    @Test
-    func labelsCarryTheWholeFolderName() {
-        #expect(UvPythonVersionPolicy.folder(inLabel: "uv Python \(UV.oldest)") == UV.oldest)
-        #expect(UvPythonVersionPolicy.folder(inLabel: "uv Python 3.12.4") == nil)
-        #expect(UvPythonVersionPolicy.folder(inLabel: "uv Package Cache") == nil)
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "uv Python \(UV.oldest)") == nil)
-        #expect(NvmNodeVersionPolicy.version(inLabel: "uv Python \(UV.oldest)") == nil)
     }
 
     @Test

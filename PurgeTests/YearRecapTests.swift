@@ -929,24 +929,59 @@ struct YearRecapTests {
         }
     }
 
-    @Test
-    func drawsEveryScreen() throws {
-        AppFonts.register()
-        let recaps = [
-            ("heavy", Self.heavyRecap(), Int64(494_400_000_000)),
-            ("light", YearRecap.compute(year: 2026, sessions: Self.lightYear(), calendar: Self.utc), Int64(245_000_000_000)),
+    private static func snapshotRecaps() -> [(name: String, recap: YearRecap, disk: Int64)] {
+        [
+            ("heavy", heavyRecap(), Int64(494_400_000_000)),
+            ("light", YearRecap.compute(year: 2026, sessions: lightYear(), calendar: utc), Int64(245_000_000_000)),
         ]
-        let folder = ProcessInfo.processInfo.environment["PURGE_RECAP_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) }
-        if let folder {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        for (name, recap, disk) in recaps {
+    }
+
+    /// One screen for each way a screen is drawn. The heavy year has a fact of
+    /// every kind, the cover, the thank-you, and a share screen offering both
+    /// cards, so all of its screens count. The light year's share screen offers
+    /// only one card, which is the one path the heavy year can't reach. Its
+    /// other screens draw through the same code as the heavy year's.
+    static let screensToDraw: [(recap: String, screen: Int)] = {
+        let heavy = YearRecapView.screenCount(for: heavyRecap())
+        let light = YearRecapView.screenCount(for: YearRecap.compute(year: 2026, sessions: lightYear(), calendar: utc))
+        return (0..<heavy).map { ("heavy", $0) } + [("light", light - 1)]
+    }()
+
+    @Test(arguments: screensToDraw)
+    func drawsEachKindOfScreen(recap name: String, screen: Int) throws {
+        AppFonts.register()
+        let (_, recap, disk) = try #require(Self.snapshotRecaps().first { $0.name == name })
+        let renderer = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: screen) {}.environment(\.layoutDirection, Self.direction))
+        renderer.scale = 2
+        let image = try #require(renderer.nsImage)
+        #expect(image.size.width == AppStyle.Recap.sheetWidth)
+    }
+
+    @Test
+    func theShareCardsDrawAtExportSize() throws {
+        AppFonts.register()
+        let recap = Self.heavyRecap()
+        #expect(recap.offersTopCard)
+        _ = try #require(YearRecapShareImage.render(recap, kind: .top))
+        let card = try #require(YearRecapShareImage.render(recap))
+        // 1080 by 1350 pixels, drawn at 2x so the figures match the screen's.
+        let pixels = card.representations.first.map { CGSize(width: $0.pixelsWide, height: $0.pixelsHigh) }
+        #expect(pixels == AppStyle.Recap.exportSize)
+    }
+
+    /// Every screen of both years and the in-between states, saved for review
+    /// when `PURGE_RECAP_SNAPSHOT_DIR` is set. Without it this draws nothing.
+    @Test
+    func savesEveryScreenForReview() throws {
+        AppFonts.register()
+        guard let folder = ProcessInfo.processInfo.environment["PURGE_RECAP_SNAPSHOT_DIR"].map({ URL(fileURLWithPath: $0) }) else { return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (name, recap, disk) in Self.snapshotRecaps() {
             for screen in 0..<YearRecapView.screenCount(for: recap) {
                 let renderer = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: screen) {}.environment(\.layoutDirection, Self.direction))
                 renderer.scale = 2
                 let image = try #require(renderer.nsImage)
-                #expect(image.size.width == AppStyle.Recap.sheetWidth)
-                if let folder, let data = YearRecapShareImage.pngData(image) {
+                if let data = YearRecapShareImage.pngData(image) {
                     try data.write(to: folder.appendingPathComponent("\(name)-\(screen).png"))
                 }
             }
@@ -958,7 +993,7 @@ struct YearRecapTests {
                     .environment(\.colorScheme, .dark)
             )
             row.scale = 2
-            if let folder, let image = row.nsImage, let data = YearRecapShareImage.pngData(image) {
+            if let image = row.nsImage, let data = YearRecapShareImage.pngData(image) {
                 try data.write(to: folder.appendingPathComponent("\(name)-row.png"))
             }
             // A repeat offender with no band of its own, marked out inside "Other caches".
@@ -973,13 +1008,13 @@ struct YearRecapTests {
                 .background(AppColors.Recap.paper)
             )
             carved.scale = 2
-            if let folder, let image = carved.nsImage, let data = YearRecapShareImage.pngData(image) {
+            if let image = carved.nsImage, let data = YearRecapShareImage.pngData(image) {
                 try data.write(to: folder.appendingPathComponent("\(name)-carved.png"))
             }
             // A fact's words part of the way through deleting themselves.
             let leaving = ImageRenderer(content: YearRecapView(recap: recap, diskBytes: disk, startingAt: 1, wordsLeaving: 0.3) {})
             leaving.scale = 2
-            if let folder, let image = leaving.nsImage, let data = YearRecapShareImage.pngData(image) {
+            if let image = leaving.nsImage, let data = YearRecapShareImage.pngData(image) {
                 try data.write(to: folder.appendingPathComponent("\(name)-leaving.png"))
             }
             // The day graph with the light part-way along the busiest row.
@@ -990,7 +1025,7 @@ struct YearRecapTests {
                         .background(AppColors.Recap.paper)
                 )
                 shining.scale = 2
-                if let folder, let image = shining.nsImage, let data = YearRecapShareImage.pngData(image) {
+                if let image = shining.nsImage, let data = YearRecapShareImage.pngData(image) {
                     try data.write(to: folder.appendingPathComponent("\(name)-shine.png"))
                 }
             }
@@ -1006,7 +1041,7 @@ struct YearRecapTests {
                     .background(AppColors.Recap.otherCaches.fill)
             )
             peeled.scale = 2
-            if let folder, let image = peeled.nsImage, let data = YearRecapShareImage.pngData(image) {
+            if let image = peeled.nsImage, let data = YearRecapShareImage.pngData(image) {
                 try data.write(to: folder.appendingPathComponent("\(name)-stamp-peel.png"))
             }
             // The on-screen card at each end and half-way between. At the ends
@@ -1014,14 +1049,14 @@ struct YearRecapTests {
             for (step, progress) in [(0, 0.0), (1, 0.5), (2, 1.0)] {
                 let morph = ImageRenderer(content: YearRecapMorphCard(recap: recap, width: 540, progress: progress))
                 morph.scale = 1
-                if let folder, let image = morph.nsImage, let data = YearRecapShareImage.pngData(image) {
+                if let image = morph.nsImage, let data = YearRecapShareImage.pngData(image) {
                     try data.write(to: folder.appendingPathComponent("\(name)-morph-\(step).png"))
                 }
             }
             // The second card, and the share screen with it chosen.
             if recap.offersTopCard {
                 let top = try #require(YearRecapShareImage.render(recap, kind: .top))
-                if let folder, let data = YearRecapShareImage.pngData(top) {
+                if let data = YearRecapShareImage.pngData(top) {
                     try data.write(to: folder.appendingPathComponent("\(name)-card-top.png"))
                 }
                 let screen = ImageRenderer(content:
@@ -1029,7 +1064,7 @@ struct YearRecapTests {
                         .background(AppColors.Recap.paper)
                 )
                 screen.scale = 2
-                if let folder, let image = screen.nsImage, let data = YearRecapShareImage.pngData(image) {
+                if let image = screen.nsImage, let data = YearRecapShareImage.pngData(image) {
                     try data.write(to: folder.appendingPathComponent("\(name)-share-top.png"))
                 }
             }
@@ -1044,14 +1079,11 @@ struct YearRecapTests {
                 .background(AppColors.Recap.paper)
             )
             filling.scale = 2
-            if let folder, let image = filling.nsImage, let data = YearRecapShareImage.pngData(image) {
+            if let image = filling.nsImage, let data = YearRecapShareImage.pngData(image) {
                 try data.write(to: folder.appendingPathComponent("\(name)-filling.png"))
             }
             let card = try #require(YearRecapShareImage.render(recap))
-            // 1080 by 1350 pixels, drawn at 2x so the figures match the screen's.
-            let pixels = card.representations.first.map { CGSize(width: $0.pixelsWide, height: $0.pixelsHigh) }
-            #expect(pixels == AppStyle.Recap.exportSize)
-            if let folder, let data = YearRecapShareImage.pngData(card) {
+            if let data = YearRecapShareImage.pngData(card) {
                 try data.write(to: folder.appendingPathComponent("\(name)-card.png"))
             }
         }

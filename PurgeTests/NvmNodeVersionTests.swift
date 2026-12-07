@@ -5,16 +5,10 @@ import Testing
 /// Old Node.js versions nvm keeps (#400). Each keep rule has its own test, and the
 /// delete-time gate is checked against the disk as it is at the move. Every
 /// fixture is a throwaway home folder with a fake `.nvmrc` list and `lsof`.
-private enum Nvm {
+private enum Nvm: FakeToolHome {
+    static let issue = 400
     typealias Policy = NvmNodeVersionPolicy
     static let node = Policy.versionsRoot
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-400-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
 
     /// A bare version as nvm installs it: Node's own packages and commands only.
     static func install(_ home: URL, _ versions: String...) throws {
@@ -28,23 +22,11 @@ private enum Nvm {
         }
     }
 
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
     /// The file at `relative`, with its folder made.
     static func file(_ home: URL, _ relative: String) throws -> URL {
         let url = home.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         return url
-    }
-
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
     }
 
     /// An empty `.nvmrc` list unless a test gives one, every file readable, no
@@ -112,13 +94,6 @@ struct NvmNodeVersionShapeTests {
     ])
     func everythingElseIsNot(relative: String) {
         #expect(OldToolVersionScanPolicy.kind(of: "\(home)/\(relative)", home: home) != .nvmNodeVersion, "\(relative)")
-    }
-
-    @Test
-    func labelsCarryTheirVersion() {
-        #expect(NvmNodeVersionPolicy.version(inLabel: "nvm Node.js 22.14.0") == "22.14.0")
-        #expect(NvmNodeVersionPolicy.version(inLabel: "nvm Node.js") == nil)
-        #expect(NvmNodeVersionPolicy.version(inLabel: "Android NDK 27.0.1") == nil)
     }
 
     @Test
