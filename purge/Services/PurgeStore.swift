@@ -322,6 +322,12 @@ final class PurgeStore: ObservableObject {
     @Published var runningSimulatorDevices: [SimulatorDevice] = [] {
         didSet { confirmLastScanRows(.simulators) }
     }
+    /// Claude's Cowork VM disk while it can't be removed, such as while Claude is
+    /// open (#545). Shown with its checkbox off, never selected, never counted as
+    /// recoverable, never deleted: it holds no path a clean could take.
+    @Published var coworkVMImageHold: CoworkVMImageScanPolicy.Hold? {
+        didSet { confirmLastScanRows(.devTools) }
+    }
     /// Runtime images the simulators boot from. Sized by `simctl` on arrival, so
     /// there is no staged set; removed through `simctl runtime delete`, never
     /// trashed, so never part of the one-click safe clean or a scheduled clean.
@@ -2352,6 +2358,9 @@ final class PurgeStore: ObservableObject {
 
             simulatorDevices.removeAll { isRemoved($0.folderURL) }
             runningSimulatorDevices.removeAll { isRemoved($0.folderURL) }
+            if let hold = coworkVMImageHold, hold.paths.contains(where: isRemoved) {
+                coworkVMImageHold = nil
+            }
             simulatorRuntimes.removeAll { isRemoved($0.locationURL) }
             xcodeComponents.removeAll { isRemoved($0.assetURL) }
 
@@ -4963,6 +4972,12 @@ final class PurgeStore: ObservableObject {
                 scheduleDeveloperScanFlush(coalesce: coalesce, generation: generation)
             case .runningSimulatorsFound(let devices):
                 runningSimulatorDevices = devices.sorted { ($0.sizeOnDisk ?? 0) > ($1.sizeOnDisk ?? 0) }
+            case .coworkVMImageHeld(let hold):
+                // The scan read the exclusions before it sent this; one added
+                // since then still keeps the row off screen.
+                if !hold.paths.contains(where: { ExcludedPathsStore.isExcluded($0) }) {
+                    coworkVMImageHold = hold
+                }
             case .xcodeComponentFound(let component):
                 // At most one per kind, so no coalescing pass.
                 xcodeComponents.removeAll { $0.kind == component.kind }
@@ -5051,7 +5066,7 @@ final class PurgeStore: ObservableObject {
                 case .projectScanIssue(let issue):
                     issues[issue.path] = issue
                 case .devToolFound, .devToolSizeResolved, .simulatorFound, .simulatorSizeResolved,
-                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound:
+                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound, .coworkVMImageHeld:
                     // The developer scan's stream carries these; project discovery never sends them.
                     break
                 }
@@ -5859,6 +5874,7 @@ final class PurgeStore: ObservableObject {
         simulatorRuntimes = []
         xcodeComponents = []
         runningSimulatorDevices = []
+        coworkVMImageHold = nil
         projectGroups = []
         scanSelection.devToolIDs.removeAll()
         scanSelection.simulatorIDs.removeAll()

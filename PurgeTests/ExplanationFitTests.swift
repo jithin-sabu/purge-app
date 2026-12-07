@@ -63,8 +63,12 @@ struct ExplanationFitTests {
     /// The trailing column is as wide as its widest line: the size or the badge.
     /// The badge is measured as `AppBadge` lays it out.
     static func trailingWidth(_ level: SafetyLevel, in bundle: Bundle, language: String) -> CGFloat {
+        trailingWidth(badge: badgeLabel(level, in: bundle), language: language)
+    }
+
+    static func trailingWidth(badge label: String, language: String) -> CGFloat {
         let badge = fittingSize(
-            styled(badgeLabel(level, in: bundle), AppStyle.Typography.metadataEmphasis, in: language)
+            styled(label, AppStyle.Typography.metadataEmphasis, in: language)
                 .padding(.horizontal, AppStyle.Spacing.xxSmallPlus)
                 .padding(.vertical, AppStyle.Spacing.xxxSmall)
         ).width
@@ -203,6 +207,31 @@ struct ExplanationFitTests {
         ]
         let tooLong = twoLines.filter { Self.lineCount($0, width: width, language: language) > 2 }
             + oneLine.filter { Self.lineCount($0, width: width, language: language) > 1 }
+        #expect(tooLong.isEmpty, "\(language): \(tooLong.joined(separator: "\n"))")
+    }
+
+    /// The Cowork VM disk's held row (#545) shows the offered row's explanation,
+    /// but its badge ("Quit Claude to clean", "Couldn't check") takes the safety
+    /// badge's place and is wider, so the column is narrower. Two lines, in every
+    /// language, beside each badge.
+    @Test(arguments: languages)
+    func heldCoworkDiskExplanationFitsBesideItsBadge(language: String) throws {
+        let bundle = try Self.bundle(for: language)
+        let record = try #require(ExplanationDatabase.record(forKey: CoworkVMImageScanPolicy.explanationKey))
+        let explanation = bundle.localizedString(forKey: record.explanation, value: record.explanation, table: "Explanations")
+        let reasons: [CoworkVMImageScanPolicy.HoldReason] = [.claudeRunning, .inUse, .cannotCheck]
+        let tooLong = reasons.compactMap { reason -> String? in
+            // The host builds English; read each language's own table for the same key.
+            let hold = CoworkVMImageScanPolicy.Hold(
+                image: URL(fileURLWithPath: "/rootfs.img"), sizeBytes: 0, lastModified: .distantPast,
+                reason: reason, safetyInfo: SafetyInfo(level: .medium, headline: "", explanation: "", recoverySteps: "", reinstallCommand: nil)
+            )
+            let badge = bundle.localizedString(forKey: hold.caption, value: hold.caption, table: nil)
+            if language != "en" { #expect(badge != hold.caption, "\(language) has no translation of: \(hold.caption)") }
+            let width = Self.sharedWidth - Self.trailingWidth(badge: badge, language: language) - Self.margin
+            let lines = Self.lineCount(explanation, width: width, language: language)
+            return lines > 2 ? "\(badge) (\(lines) lines at \(Int(width)) pt): \(explanation)" : nil
+        }
         #expect(tooLong.isEmpty, "\(language): \(tooLong.joined(separator: "\n"))")
     }
 }

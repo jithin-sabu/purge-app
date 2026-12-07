@@ -631,7 +631,7 @@
 "Xcode Build Files Elsewhere" = "ملفات بناء Xcode في مواقع أخرى";
 "Xcode makes these files again the next time you build the project." = "يعيد Xcode إنشاء هذه الملفات في المرة القادمة التي تبني فيها المشروع.";
 "Claude Cowork VM Disk" = "قرص آلة Claude Cowork الافتراضية";
-"The disk of Claude's Cowork VM, listed while Claude is quit. Claude rebuilds it from a local copy when Cowork next starts, so it only helps if you rarely use Cowork." = "قرص الآلة الافتراضية لـ Cowork في Claude، يظهر حين يكون Claude مغلقًا. يعيد Claude بناءه من نسخة محلية عند تشغيل Cowork التالي، فلا يفيد إلا إن كنت نادرًا ما تستخدم Cowork.";
+"Claude's Cowork VM disk. Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork." = "قرص الآلة الافتراضية لـ Cowork في Claude. يعيد Claude بناءه من نسخة محلية في نحو دقيقة، دون تنزيل. مفيد إن كنت نادرًا ما تستخدم Cowork.";
 
 /* unity-package-cache */
 "Unity Package Cache" = "ذاكرة حزم Unity المؤقتة";

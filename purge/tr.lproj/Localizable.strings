@@ -1867,3 +1867,10 @@
 "A file may still be on the drive: %@" = "Sürücüde hâlâ bir dosya olabilir: %@";
 "Purge couldn't confirm the copy on the drive, so the original stays." = "Purge sürücüdeki kopyayı doğrulayamadı, bu yüzden asıl dosya kalıyor.";
 "The copy on the drive is gone, so the original stays." = "Sürücüdeki kopya artık yok, bu yüzden asıl dosya kalıyor.";
+
+/* Claude's Cowork VM disk while it can't be removed (#545) */
+"Quit Claude to clean" = "Claude'u kapatın";
+"Couldn't check" = "Denetlenemedi";
+"Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude açık, bu yüzden VM diski kaldırılamaz. Claude'dan çıkın, sonra tekrar tarayın. Claude, Cowork bir sonraki açılışta diski yeniden kurar.";
+"Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "Claude'un VM diskini bir şey kullanıyor, bu yüzden kaldırılamaz. Kapandığında tekrar tarayın.";
+"Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "Purge, Claude'un VM diskinin kullanımda olup olmadığını denetleyemedi, bu yüzden ona dokunmadı. Biraz sonra tekrar tarayın.";

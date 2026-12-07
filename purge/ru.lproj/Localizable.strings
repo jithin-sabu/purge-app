@@ -1826,3 +1826,10 @@
 "A file may still be on the drive: %@" = "На диске может остаться файл: %@";
 "Purge couldn't confirm the copy on the drive, so the original stays." = "Purge не удалось подтвердить копию на диске, поэтому оригинал останется.";
 "The copy on the drive is gone, so the original stays." = "Копии на диске больше нет, поэтому оригинал останется.";
+
+/* Claude's Cowork VM disk while it can't be removed (#545) */
+"Quit Claude to clean" = "Закройте Claude";
+"Couldn't check" = "Не удалось проверить";
+"Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude открыт, поэтому диск его ВМ удалить нельзя. Закройте Claude и сканируйте снова. Claude соберёт диск при следующем запуске Cowork.";
+"Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "Диск ВМ Claude кем-то используется, поэтому удалить его нельзя. Сканируйте снова, когда он освободится.";
+"Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "Purge не смог проверить, используется ли диск ВМ Claude, и не стал его трогать. Сканируйте снова чуть позже.";
