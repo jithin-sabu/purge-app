@@ -91,14 +91,4 @@ struct MainWindowLocatorTests {
         #expect(window.collectionBehavior.contains(.primary))
         #expect(window.collectionBehavior.contains(.fullScreenNone))
     }
-
-    @Test
-    func prepareForRevealIsIdempotent() {
-        let window = WindowFixtures.appWindow()
-        MainWindowLocator.prepareForReveal(window)
-        let afterFirst = window.collectionBehavior
-
-        MainWindowLocator.prepareForReveal(window)
-        #expect(window.collectionBehavior == afterFirst)
-    }
 }

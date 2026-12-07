@@ -74,45 +74,49 @@ struct GoModuleCacheScanPolicyTests {
 
     // MARK: Finding the folder
 
-    @Test
-    func goModCacheWinsOverGoPath() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let root = GoModuleCacheScanPolicy.configuredRoot(
+    struct Lookup: Sendable, CustomTestStringConvertible {
+        let name: String
+        let environment: [String: String]
+        /// What Go's env file holds, or nil when there is none.
+        let envFile: String?
+        /// The cache Go would use, or nil when Go would find none.
+        let root: String?
+        var testDescription: String { name }
+    }
+
+    @Test(arguments: [
+        Lookup(
+            name: "GOMODCACHE wins over GOPATH",
             environment: ["GOMODCACHE": "/Volumes/Fast/gomod", "GOPATH": "/Users/someone/gopath"],
-            home: home,
-            envFile: { _ in nil }
-        )
-        #expect(root?.path == "/Volumes/Fast/gomod")
-    }
-
-    @Test
-    func goPathUsesItsFirstEntry() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let root = GoModuleCacheScanPolicy.configuredRoot(
+            envFile: nil, root: "/Volumes/Fast/gomod"
+        ),
+        Lookup(
+            name: "GOPATH uses its first entry",
             environment: ["GOPATH": "/Users/someone/gopath:/Users/someone/other"],
-            home: home,
-            envFile: { _ in nil }
+            envFile: nil, root: "/Users/someone/gopath/pkg/mod"
+        ),
+        Lookup(name: "the default is go in home", environment: [:], envFile: nil, root: "/Users/someone/go/pkg/mod"),
+        // Go itself refuses a relative path, and `~` is not expanded.
+        Lookup(name: "a relative GOMODCACHE finds nothing", environment: ["GOMODCACHE": "~/gomod"], envFile: nil, root: nil),
+        Lookup(name: "a relative GOPATH finds nothing", environment: ["GOPATH": "gopath"], envFile: nil, root: nil),
+        Lookup(
+            name: "the environment wins over Go's env file",
+            environment: ["GOMODCACHE": "/Users/someone/fromenv"],
+            envFile: "GOMODCACHE=/Users/someone/fromfile\n", root: "/Users/someone/fromenv"
+        ),
+        Lookup(
+            name: "GOENV=off skips the file",
+            environment: ["GOENV": "off"],
+            envFile: "GOMODCACHE=/Users/someone/fromfile\n", root: "/Users/someone/go/pkg/mod"
+        ),
+    ])
+    func theCacheIsWhereGoLooks(lookup: Lookup) {
+        let root = GoModuleCacheScanPolicy.configuredRoot(
+            environment: lookup.environment,
+            home: URL(fileURLWithPath: "/Users/someone"),
+            envFile: { _ in lookup.envFile }
         )
-        #expect(root?.path == "/Users/someone/gopath/pkg/mod")
-    }
-
-    @Test
-    func defaultIsGoInHome() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let root = GoModuleCacheScanPolicy.configuredRoot(environment: [:], home: home, envFile: { _ in nil })
-        #expect(root?.path == "/Users/someone/go/pkg/mod")
-    }
-
-    /// Go itself refuses a relative path, and `~` is not expanded.
-    @Test
-    func relativeValuesFindNothing() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        #expect(GoModuleCacheScanPolicy.configuredRoot(
-            environment: ["GOMODCACHE": "~/gomod"], home: home, envFile: { _ in nil }
-        ) == nil)
-        #expect(GoModuleCacheScanPolicy.configuredRoot(
-            environment: ["GOPATH": "gopath"], home: home, envFile: { _ in nil }
-        ) == nil)
+        #expect(root?.path == lookup.root)
     }
 
     @Test
@@ -125,28 +129,6 @@ struct GoModuleCacheScanPolicyTests {
         }
         #expect(readFile == "/Users/someone/Library/Application Support/go/env")
         #expect(root?.path == "/Users/someone/gomod")
-    }
-
-    @Test
-    func theEnvironmentWinsOverGoEnvFile() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let root = GoModuleCacheScanPolicy.configuredRoot(
-            environment: ["GOMODCACHE": "/Users/someone/fromenv"],
-            home: home,
-            envFile: { _ in "GOMODCACHE=/Users/someone/fromfile\n" }
-        )
-        #expect(root?.path == "/Users/someone/fromenv")
-    }
-
-    @Test
-    func goEnvOffSkipsTheFile() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let root = GoModuleCacheScanPolicy.configuredRoot(
-            environment: ["GOENV": "off"],
-            home: home,
-            envFile: { _ in "GOMODCACHE=/Users/someone/fromfile\n" }
-        )
-        #expect(root?.path == "/Users/someone/go/pkg/mod")
     }
 
     // MARK: Judging the folder

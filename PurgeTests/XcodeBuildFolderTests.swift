@@ -4,15 +4,9 @@ import Testing
 
 /// Xcode build folders outside DerivedData (#480). Every fixture is a
 /// throwaway home folder, laid out as `xcodebuild -derivedDataPath` lays one out.
-private enum Fixture {
+private enum Fixture: FakeToolHome {
+    static let issue = 480
     typealias Policy = XcodeBuildFolderScanPolicy
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-480-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
 
     static func infoPlist(workspace: String?, lastAccessed: Date? = Date(timeIntervalSince1970: 1_793_000_000)) throws -> Data {
         var plist: [String: Any] = [:]

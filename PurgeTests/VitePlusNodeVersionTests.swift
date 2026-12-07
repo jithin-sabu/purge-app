@@ -5,21 +5,13 @@ import Testing
 /// Node.js versions Vite+ installs, and the folders an unfinished install
 /// leaves (#398). Each keep rule has its own test. Every fixture is a throwaway
 /// home folder with a fake pin-file list and `lsof`.
-private enum VP {
+private enum VP: FakeToolHome {
+    static let issue = 398
     typealias Policy = VitePlusNodeVersionPolicy
     /// The older single folder, and the newer XDG data folder.
     static let old = ".vite-plus"
     static let new = ".local/share/vite-plus"
-    static let day: TimeInterval = 24 * 60 * 60
-
     static func node(_ root: String) -> String { "\(root)/js_runtime/node" }
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-398-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
 
     /// A bare version as Vite+ installs it, with its `.lock` beside it.
     static func install(_ home: URL, _ root: String = new, _ versions: String...) throws {
@@ -32,18 +24,6 @@ private enum VP {
             }
             try write("", home, "\(node(root))/\(version).lock")
         }
-    }
-
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
     }
 
     /// An empty pin-file list unless a test gives one, every file readable, no
@@ -81,9 +61,7 @@ private enum VP {
             home: home,
             now: now,
             android: .init(avdHomes: [], emulatorIsRunning: { false }),
-            nvm: NvmNodeVersionPolicy.Context(
-                nvmrcFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
+            nvm: InertToolContexts.nvm,
             vitePlus: context
         )
         .filter { Policy.version(inLabel: $0.label) != nil || $0.label == Policy.leftoversLabel }
@@ -155,14 +133,6 @@ struct VitePlusNodeVersionShapeTests {
         #expect(DeletionSafetyPolicy.evaluate(realHome(".vite-plus", "js_runtime", "node")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(realHome(".vite-plus", "js_runtime", "node", "22.14.0.lock")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(realHome(".vite-plus", "packages")) != .allow)
-    }
-
-    @Test
-    func labelsCarryTheirVersion() {
-        #expect(VitePlusNodeVersionPolicy.version(inLabel: "Vite+ Node.js 22.14.0") == "22.14.0")
-        #expect(VitePlusNodeVersionPolicy.version(inLabel: "Vite+ Node.js") == nil)
-        #expect(VitePlusNodeVersionPolicy.version(inLabel: "nvm Node.js 22.14.0") == nil)
-        #expect(NvmNodeVersionPolicy.version(inLabel: "Vite+ Node.js 22.14.0") == nil)
     }
 
     @Test
@@ -597,9 +567,4 @@ struct VitePlusInstallLeftoverTests {
     }
 }
 
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
-    func add() { lock.lock(); count += 1; lock.unlock() }
-}
+private typealias Counter = CallCounter

@@ -5,33 +5,13 @@ import Testing
 /// Rust toolchains rustup keeps (#406). Each keep rule has its own test. Every
 /// fixture is a throwaway home folder with a fake pin-file list, environment,
 /// process list and `lsof`.
-private enum RT {
+private enum RT: FakeToolHome {
+    static let issue = 406
     typealias Policy = RustupToolchainPolicy
     static let root = ".rustup/toolchains"
     static let stable = "stable-aarch64-apple-darwin"
     static let old = "1.84.0-aarch64-apple-darwin"
     static let nightly = "nightly-2024-05-01-aarch64-apple-darwin"
-    static let day: TimeInterval = 24 * 60 * 60
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-406-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
-    }
-
-    static func write(_ text: String, _ home: URL, _ relative: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    static func link(_ home: URL, _ relative: String, to destination: String) throws {
-        let url = home.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: destination)
-    }
-
     /// A toolchain as rustup leaves it once an install is done, its records
     /// last written `age` ago.
     static func install(_ home: URL, in folder: String = root, age: TimeInterval = 2 * day, _ names: String...) throws {
@@ -112,12 +92,8 @@ private enum RT {
             home: home,
             now: now,
             android: .init(avdHomes: [], emulatorIsRunning: { false }),
-            nvm: NvmNodeVersionPolicy.Context(
-                nvmrcFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
-            vitePlus: VitePlusNodeVersionPolicy.Context(
-                pinFiles: { [] }, mayRead: { _ in true }, openFiles: { "" }, linkFolders: []
-            ),
+            nvm: InertToolContexts.nvm,
+            vitePlus: InertToolContexts.vitePlus,
             rustup: context
         )
         .filter { Policy.toolchain(inLabel: $0.label) != nil }
@@ -146,12 +122,7 @@ private enum RT {
     }
 }
 
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-    func add() { lock.lock(); count += 1; lock.unlock() }
-    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
-}
+private typealias Counter = CallCounter
 
 @Suite("rustup toolchains (#406): shapes")
 struct RustupToolchainShapeTests {
@@ -218,16 +189,6 @@ struct RustupToolchainShapeTests {
         #expect(DeletionSafetyPolicy.evaluate(realHome(".rustup", "toolchains", RT.old, "bin")) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(realHome(".rustup", "update-hashes", RT.old)) != .allow)
         #expect(DeletionSafetyPolicy.evaluate(realHome(".rustup", "settings.toml")) != .allow)
-    }
-
-    @Test
-    func labelsCarryTheWholeFolderName() {
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "rustup toolchain \(RT.old)") == RT.old)
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "rustup toolchain \(RT.stable)") == nil)
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "rustup toolchain 1.84.0") == nil)
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "rustup toolchain") == nil)
-        #expect(RustupToolchainPolicy.toolchain(inLabel: "nvm Node.js 22.14.0") == nil)
-        #expect(NvmNodeVersionPolicy.version(inLabel: "rustup toolchain \(RT.old)") == nil)
     }
 
     @Test

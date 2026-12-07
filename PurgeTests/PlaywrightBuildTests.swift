@@ -4,7 +4,8 @@ import Testing
 
 /// Playwright builds no installed Playwright uses (#328). Every fixture is a
 /// throwaway home folder, laid out as Playwright lays out `ms-playwright`.
-private enum Playwright {
+private enum Playwright: FakeToolHome {
+    static let issue = 328
     typealias Policy = PlaywrightBuildScanPolicy
 
     static let root = "Library/Caches/ms-playwright"
@@ -31,13 +32,6 @@ private enum Playwright {
     static func browsersJSON(_ entries: [(String, String)]) -> String {
         let list = entries.map { #"{ "name": "\#($0.0)", "revision": "\#($0.1)" }"# }.joined(separator: ", ")
         return #"{ "browsers": [\#(list)] }"#
-    }
-
-    static func makeHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("purge-test-328-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.standardizedFileURL
     }
 
     static func folders(_ home: URL, _ relatives: [String]) throws {
