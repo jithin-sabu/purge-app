@@ -53,11 +53,27 @@ nonisolated struct ScanRecord: Codable, Equatable, Sendable {
     }
 }
 
+/// Where scan records are kept. The app keeps them in its defaults.
+nonisolated protocol ScanRecordStorage {
+    func data(forKey key: String) -> Data?
+    func set(_ value: Any?, forKey key: String)
+}
+
+nonisolated extension UserDefaults: ScanRecordStorage {}
+
 nonisolated struct ScanRecordStore {
-    private let defaults: UserDefaults
+    private let storage: any ScanRecordStorage
 
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+        storage = defaults
+    }
+
+    /// Records kept in `storage` instead of defaults. A test passes storage of
+    /// its own, so a record it reads back is exactly the one the store wrote:
+    /// a path-named defaults suite has handed back the write before last
+    /// under a heavily loaded test run.
+    init(storage: any ScanRecordStorage) {
+        self.storage = storage
     }
 
     static func key(for category: OverviewCategory) -> String {
@@ -65,7 +81,7 @@ nonisolated struct ScanRecordStore {
     }
 
     func record(for category: OverviewCategory) -> ScanRecord? {
-        guard let data = defaults.data(forKey: Self.key(for: category)) else { return nil }
+        guard let data = storage.data(forKey: Self.key(for: category)) else { return nil }
         return try? JSONDecoder().decode(ScanRecord.self, from: data)
     }
 
@@ -79,6 +95,6 @@ nonisolated struct ScanRecordStore {
 
     func save(_ record: ScanRecord, for category: OverviewCategory) {
         guard let data = try? JSONEncoder().encode(record) else { return }
-        defaults.set(data, forKey: Self.key(for: category))
+        storage.set(data, forKey: Self.key(for: category))
     }
 }

@@ -31,7 +31,7 @@ struct LargeFilesLastScanTests {
             .init(category: "pdf", count: 1, bytes: 100_000_004),
             .init(category: "archive", count: 1, bytes: 2_000_000_003),
         ])
-        let saved = try #require(fake.defaults.data(forKey: ScanRecordStore.key(for: .largeFiles)))
+        let saved = try #require(fake.scanRecordStorage.data(forKey: ScanRecordStore.key(for: .largeFiles)))
         let written = String(decoding: saved, as: UTF8.self)
         for name in ["wedding-video", "holiday-clip", "client-backup", "tax-return", "someone"] {
             #expect(!written.contains(name), "\(name)")
@@ -94,7 +94,7 @@ struct LargeFilesLastScanTests {
         defer { fake.cleanUp() }
         fake.hasAccess = true
         let scannedAt = Date(timeIntervalSinceNow: -3_600)
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(
                 completedAt: scannedAt,
                 bytes: 6_710_000_000,
@@ -126,7 +126,7 @@ struct LargeFilesLastScanTests {
         let fake = FakeScans()
         defer { fake.cleanUp() }
         fake.hasAccess = true
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: Date(), bytes: 12_570_000_000, count: 109),
             for: .largeFiles
         )

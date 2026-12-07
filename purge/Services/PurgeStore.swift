@@ -746,6 +746,9 @@ final class PurgeStore: ObservableObject {
     /// sizing, so a quick folder zooms straight into its tiles.
     var everythingElsePendingFolders: [EverythingElseFolder] = []
     var everythingElseOpenGeneration = 0
+    /// Moves the map to the folders waiting to open once the grace period
+    /// runs out, unless their sizing landed first.
+    var everythingElseOpenGraceTask: Task<Void, Never>?
     var everythingElseFolderTask: Task<Void, Never>?
     var everythingElseLevelCache: (key: EverythingElseLevelKey, level: EverythingElseFolderLevel?)?
     /// The last Overview breakdown and what it was computed from. Scan flushes re-render
@@ -870,15 +873,17 @@ final class PurgeStore: ObservableObject {
         totalMovedToTrashBytes > 0
     }
 
-    /// `defaults`, `scanSources`, `gitChecker`, `fileDeleter` and `lastScanStore` are
-    /// for tests; the app uses the standard ones. A test's deleter keeps a fake Trash, so nothing
+    /// `defaults`, `scanSources`, `gitChecker`, `fileDeleter`, `lastScanStore` and
+    /// `scanRecordStore` are for tests; the app uses the standard ones. Without a
+    /// `scanRecordStore` the records go to `defaults`. A test's deleter keeps a fake Trash, so nothing
     /// a test makes reaches the user's own (#171).
     init(
         defaults: UserDefaults = .standard,
         scanSources: ScanSources? = nil,
         gitChecker: GitStatusChecker = GitStatusChecker(),
         fileDeleter: FileDeleter = FileDeleter(),
-        lastScanStore: LastScanStore? = TestHost.isActive() ? nil : LastScanStore()
+        lastScanStore: LastScanStore? = TestHost.isActive() ? nil : LastScanStore(),
+        scanRecordStore: ScanRecordStore? = nil
     ) {
         let cacheScanner = CacheScanner()
         let devScanner = DevScanner()
@@ -896,7 +901,7 @@ final class PurgeStore: ObservableObject {
                 everythingElseMeasurer: EverythingElseMeasurer()
             )
         self.defaults = defaults
-        self.scanRecordStore = ScanRecordStore(defaults: defaults)
+        self.scanRecordStore = scanRecordStore ?? ScanRecordStore(defaults: defaults)
         self.lastScanStore = lastScanStore
         var moved = Int64(defaults.integer(forKey: StorageKeys.totalMovedToTrashBytes))
         if moved > Self.maxStorableLifetimeMovedBytes {
@@ -908,7 +913,7 @@ final class PurgeStore: ObservableObject {
         if defaults.object(forKey: StorageKeys.lastScanSafeRecoverableBytes) != nil {
             lastScanSafeRecoverableBytes = Int64(defaults.integer(forKey: StorageKeys.lastScanSafeRecoverableBytes))
         }
-        scanRecords = scanRecordStore.allRecords()
+        scanRecords = self.scanRecordStore.allRecords()
     }
 
     var selectedTotalBytes: Int64 {

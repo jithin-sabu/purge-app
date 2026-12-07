@@ -23,7 +23,7 @@ final class FakeScans {
     var everythingElseEvents: [EverythingElseMeasureEvent] = []
     /// What the Command-line tools scan returns (#225).
     var commandLineTools = CommandLineToolScanResult()
-    private(set) var everythingElseAccesses: [ScanAccess] = []
+    private(set) var everythingElseAccesses: [ScanAccess] = [] { didSet { scanStarted() } }
     /// The sizes each walk was handed as already measured, in call order.
     private(set) var everythingElseKnownSizes: [[String: Int64]] = []
     /// What opening a folder on the Everything else map finds (#437), by
@@ -32,7 +32,7 @@ final class FakeScans {
     /// Holds each folder sizing open until `finishHeldEverythingElseFolders`.
     var holdsEverythingElseFolders = false
     /// Every folder sizing asked for, in order, with the access it was given.
-    private(set) var everythingElseFolderRequests: [(path: String, access: ScanAccess)] = []
+    private(set) var everythingElseFolderRequests: [(path: String, access: ScanAccess)] = [] { didSet { scanStarted() } }
     /// Every folder the Everything else map asked to watch (#527), in order.
     private(set) var watchedFolderRequests: [String] = []
     /// Makes the next folder watches fail to start, as FSEvents can.
@@ -62,7 +62,7 @@ final class FakeScans {
     /// open until it is let go; one that is not held ends with `.finished`.
     var largeFileEvents: [LargeFileScanEvent] = []
     /// How many Large Files walks have started. The AI model passes list nothing.
-    private(set) var largeFileScanCount = 0
+    private(set) var largeFileScanCount = 0 { didSet { scanStarted() } }
     /// What the git status check answers, by standardized path, once it returns.
     /// A path with no answer comes back clean, as a folder outside any repository does.
     var gitAnswers: [String: GitWorktreeStatus] = [:]
@@ -93,6 +93,22 @@ final class FakeScans {
     private var heldEverythingElse: [AsyncStream<EverythingElseMeasureEvent>.Continuation] = []
     private var heldEverythingElseFolders: [CheckedContinuation<Void, Never>] = []
     private let suite = ThrowawayDefaults()
+    private var scanWaiters: [CheckedContinuation<Void, Never>] = []
+
+    /// Returns once `condition` holds. It is checked again each time a Large
+    /// Files walk, an Everything else walk or a folder sizing starts here, so a
+    /// test waits for that moment itself rather than polling against a clock.
+    func until(_ condition: () -> Bool) async {
+        while !condition() {
+            await withCheckedContinuation { scanWaiters.append($0) }
+        }
+    }
+
+    private func scanStarted() {
+        let waiters = scanWaiters
+        scanWaiters = []
+        waiters.forEach { $0.resume() }
+    }
 
     /// `gitChecker` is the one a clean asks before it moves anything. `fileDeleter`
     /// is the engine a clean or a retry runs; pass one with a `FakeTrash` so a test
@@ -109,7 +125,8 @@ final class FakeScans {
             scanSources: sources,
             gitChecker: gitChecker,
             fileDeleter: fileDeleter,
-            lastScanStore: lastScanStore
+            lastScanStore: lastScanStore,
+            scanRecordStore: scanRecordStore
         )
         // No test stops or starts a real launchd job (#462).
         store.startupJobStopper = { _ in .notLoaded }
@@ -118,8 +135,14 @@ final class FakeScans {
         return store
     }
 
-    /// The throwaway defaults the store reads and writes, for seeding saved records.
+    /// The throwaway defaults the store reads and writes.
     var defaults: UserDefaults { suite.defaults }
+
+    /// The scan records the store saves and reads at launch, for seeding and
+    /// reading back. Kept in memory, so a read gives exactly the last write.
+    var scanRecordStore: ScanRecordStore { ScanRecordStore(storage: scanRecordStorage) }
+    /// The bytes behind `scanRecordStore`, by defaults key.
+    let scanRecordStorage = MemoryScanRecordStorage()
 
     func finishHeldSteps() {
         let steps = heldSteps

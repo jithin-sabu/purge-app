@@ -69,7 +69,7 @@ struct OverviewLargeFilesRowTests {
 
         let expected = LargeFileFilterSnapshot(size: .gb1, age: .year1)
         #expect(store.scanRecords[.largeFiles]?.largeFileFilter == expected)
-        #expect(ScanRecordStore(defaults: fake.defaults).record(for: .largeFiles)?.largeFileFilter == expected)
+        #expect(fake.scanRecordStore.record(for: .largeFiles)?.largeFileFilter == expected)
         #expect(store.applicableRecord(for: .largeFiles)?.count == 1)
     }
 
@@ -80,7 +80,7 @@ struct OverviewLargeFilesRowTests {
         fake.hasAccess = true
         fake.defaults.set(LargeFileSizeThreshold.gb1.rawValue, forKey: LargeFileSizeThreshold.userDefaultsKey)
         fake.defaults.set(LargeFileAgeThreshold.year1.rawValue, forKey: LargeFileAgeThreshold.userDefaultsKey)
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(
                 completedAt: .distantPast, bytes: 5_000_000_000, count: 12,
                 largeFileFilter: LargeFileFilterSnapshot(size: .gb1, age: .year1)
@@ -104,7 +104,7 @@ struct OverviewLargeFilesRowTests {
         defer { fake.cleanUp() }
         fake.hasAccess = true
         fake.defaults.set(LargeFileSizeThreshold.gb1.rawValue, forKey: LargeFileSizeThreshold.userDefaultsKey)
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(
                 completedAt: .distantPast, bytes: 70_000_000_000, count: 312,
                 largeFileFilter: LargeFileFilterSnapshot(size: .mb100, age: .anyTime)
@@ -131,7 +131,7 @@ struct OverviewLargeFilesRowTests {
         defer { fake.cleanUp() }
         fake.hasAccess = true
         fake.defaults.set(LargeFileSizeThreshold.gb1.rawValue, forKey: LargeFileSizeThreshold.userDefaultsKey)
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: .distantPast, bytes: 5_000_000_000, count: 12),
             for: .largeFiles
         )
@@ -179,7 +179,7 @@ struct OverviewLargeFilesRowTests {
         defer { fake.cleanUp() }
         fake.hasAccess = true
         fake.defaults.set(LargeFileSizeThreshold.gb1.rawValue, forKey: LargeFileSizeThreshold.userDefaultsKey)
-        ScanRecordStore(defaults: fake.defaults).save(
+        fake.scanRecordStore.save(
             ScanRecord(completedAt: .distantPast, bytes: 2_000_000_000, count: 12),
             for: .leftovers
         )
