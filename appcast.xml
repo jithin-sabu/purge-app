@@ -3,6 +3,25 @@
   <channel>
     <title>Purge</title>
     <item>
+      <title>Version 1.21.1</title>
+      <pubDate>Mon, 07 Dec 2026 20:01:12 +0000</pubDate>
+      <sparkle:version>52</sparkle:version>
+      <sparkle:shortVersionString>1.21.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Startup items and helper tools</strong>: Uninstalling an app also removes the startup items and helper tools it installed. Leftovers finds the ones whose app is already gone.</li>
+          <li><strong>Move to another drive</strong>: Large Files can move files to another drive. Purge checks the copy before the original goes to the Trash.</li>
+          <li><strong>Git Worktrees</strong>: Every linked worktree is listed by state, and unmerged ones can go while their branch keeps every commit. Purge also finds Grok Build's worktrees.</li>
+          <li><strong>Claude's Cowork disk</strong>: Dev Tools shows Claude's Cowork disk while Claude is open, dimmed, with "Quit Claude to clean".</li>
+          <li><strong>Everything else</strong>: The folder you have open updates when its contents change on disk.</li>
+          <li><strong>Apple Intelligence</strong>: Download Again keeps working across macOS versions.</li>
+          <li><strong>Português (Brasil)</strong>: Purge is now available in Brazilian Portuguese.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/jithin-sabu/purge-app/releases/download/v1.21.1/Purgev1.21.1.dmg" sparkle:edSignature="33VzDCI7zb02rzRWKp43fJZsl8RFPwxSmgM4eswLyJtbLa788SzLDdyqhClik/wgsFXkIgkpzsNYIe+IKI5zCA==" length="15976661" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.20.0</title>
       <pubDate>Fri, 04 Dec 2026 01:25:58 +0000</pubDate>
       <sparkle:version>51</sparkle:version>
