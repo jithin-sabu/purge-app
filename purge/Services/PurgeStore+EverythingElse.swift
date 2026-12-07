@@ -93,11 +93,13 @@ extension PurgeStore {
     /// see a walk's whole outcome waits here, not on a clock.
     func waitUntilEverythingElseSettled() async {
         // A walk asked for while the resize runs cancels it, so the queue is
-        // checked again once the resize ends.
+        // checked again once the resize ends. A cancelled caller stops: its
+        // waits return at once, so it would otherwise spin until the walk ends.
         repeat {
             await waitUntilSettled(.everythingElse)
             await everythingElseResizeTask?.value
-        } while scanQueue.active == .everythingElse || scanQueue.isQueued(.everythingElse)
+        } while !Task.isCancelled
+            && (scanQueue.active == .everythingElse || scanQueue.isQueued(.everythingElse))
     }
 
     /// Returns once the folder opened last is sized and on the map, the
