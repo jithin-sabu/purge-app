@@ -331,12 +331,22 @@ struct YearRecapMorphCard: View, Animatable {
 
     var body: some View {
         let metrics = Card(width: width)
-        let unit = metrics.unit
-        let height = width / AppStyle.Recap.cardAspectRatio
-        let seam = height * between(Card.patternHeightShare, Card.topPatternHeightShare)
-        let stampSize = between(metrics.stampSize, metrics.topStampSize)
-        let figureSize = between(unit * 28, unit * 15)
+        let unit: CGFloat = metrics.unit
+        let height: CGFloat = width / AppStyle.Recap.cardAspectRatio
+        let seam: CGFloat = height * between(Card.patternHeightShare, Card.topPatternHeightShare)
+        let stampSize: CGFloat = between(metrics.stampSize, metrics.topStampSize)
+        let figureSize: CGFloat = between(unit * 28, unit * 15)
+        let unitSize: CGFloat = between(unit * 8.4, unit * 4.8)
         let figure = YearRecapCopy.figure(recap.headlineBytes)
+        let labelY: CGFloat = seam - metrics.labelHeight / 2
+        let stampX: CGFloat = width - metrics.stampTrailing - stampSize
+        let stampY: CGFloat = seam - stampSize / 2
+        let figureTrimTop: CGFloat = -(figureSize * AppStyle.Recap.pixelTrimTop)
+        let figureTrimBottom: CGFloat = -(figureSize * AppStyle.Recap.pixelTrimBottom)
+        let captionGap: CGFloat = between(metrics.captionGap, metrics.topCaptionGap)
+        let columnWidth: CGFloat = width - metrics.margin * 2
+        let columnY: CGFloat = height * between(Card.bodyTopShare, Card.topBodyTopShare)
+        let footerY: CGFloat = height - metrics.bandHeight
         ZStack(alignment: .topLeading) {
             AppColors.Recap.paper
 
@@ -364,34 +374,35 @@ struct YearRecapMorphCard: View, Animatable {
                 .padding(.bottom, metrics.labelPaddingBottom)
                 .frame(height: metrics.labelHeight)
                 .background(AppColors.Recap.ink)
-                .offset(x: metrics.margin, y: seam - metrics.labelHeight / 2)
+                .offset(x: metrics.margin, y: labelY)
 
             YearRecapStamp(
                 size: stampSize,
                 shadowRadius: metrics.stampShadowRadius,
                 shadowOffset: metrics.stampShadowOffset
             )
-            .offset(x: width - metrics.stampTrailing - stampSize, y: seam - stampSize / 2)
+            .offset(x: stampX, y: stampY)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .lastTextBaseline, spacing: metrics.figureUnitGap) {
                     Text(verbatim: figure.value)
                         .font(AppStyle.Recap.pixelFigure(figureSize, tracking: -0.045))
                     Text(verbatim: figure.unit)
-                        .font(AppStyle.Recap.pixelFigure(between(unit * 8.4, unit * 4.8), tracking: 0.03))
+                        .font(AppStyle.Recap.pixelFigure(unitSize, tracking: 0.03))
                 }
                 .foregroundStyle(AppColors.Recap.ink)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.top, -(figureSize * AppStyle.Recap.pixelTrimTop))
-                .padding(.bottom, -(figureSize * AppStyle.Recap.pixelTrimBottom))
+                .padding(.top, figureTrimTop)
+                .padding(.bottom, figureTrimBottom)
 
                 caption(metrics)
-                    .padding(.top, between(metrics.captionGap, metrics.topCaptionGap))
+                    .padding(.top, captionGap)
                     .padding(.bottom, metrics.topRowsGap)
 
                 ForEach(Array(recap.topItems.enumerated()), id: \.element.id) { index, item in
-                    let arrived = arrival(ofRow: index)
+                    let arrived: Double = arrival(ofRow: index)
+                    let rise: CGFloat = metrics.topRowHeight * AppStyle.Recap.morphRowRise * CGFloat(1 - arrived)
                     Group {
                         if index > 0 {
                             Rectangle()
@@ -401,24 +412,29 @@ struct YearRecapMorphCard: View, Animatable {
                         YearRecapTopRow(recap: recap, item: item, metrics: metrics, rank: index + 1)
                     }
                     .opacity(arrived)
-                    .offset(y: metrics.topRowHeight * AppStyle.Recap.morphRowRise * (1 - arrived))
+                    .offset(y: rise)
                 }
             }
-            .frame(width: width - metrics.margin * 2, alignment: .leading)
-            .offset(x: metrics.margin, y: height * between(Card.bodyTopShare, Card.topBodyTopShare))
+            .frame(width: columnWidth, alignment: .leading)
+            .offset(x: metrics.margin, y: columnY)
 
             YearRecapCardFooter(metrics: metrics)
                 .frame(width: width)
-                .offset(y: height - metrics.bandHeight)
+                .offset(y: footerY)
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipped()
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "\(YearRecapCopy.title(year: recap.year)). \(YearRecapCopy.size(recap.headlineBytes)) "
-                + (progress < 0.5 ? YearRecapCopy.shareCaption(year: recap.year) : YearRecapCopy.topCaption(year: recap.year))
-        )
+        .accessibilityLabel(spokenSummary)
+    }
+
+    /// The card read aloud: its title, the total, and whichever caption shows.
+    private var spokenSummary: String {
+        let caption: String = progress < 0.5
+            ? YearRecapCopy.shareCaption(year: recap.year)
+            : YearRecapCopy.topCaption(year: recap.year)
+        return "\(YearRecapCopy.title(year: recap.year)). \(YearRecapCopy.size(recap.headlineBytes)) " + caption
     }
 }
 

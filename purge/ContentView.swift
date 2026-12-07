@@ -54,6 +54,79 @@ struct ContentView: View {
 #endif
 
     var body: some View {
+        windowWithSheets
+            .disabled(store.isManualCleaningInProgress)
+            .overlay {
+                if isLifecycleActive, let session = store.interactiveSafeCleanupSession {
+                    SafeCleanupCelebrationOverlay(session: session) {
+                        completeInteractiveSafeCleanupCelebration()
+                    }
+                    .transition(reduceMotion ? .opacity : .safeCleanupCelebrationBlur)
+                    .zIndex(90)
+                }
+
+                if isLifecycleActive, let movedBytes = store.onboardingCelebrationMovedToTrashBytes {
+                    OnboardingCelebrationView(bytesMovedToTrash: movedBytes) {
+                        completeOnboardingCelebration()
+                    }
+                    .transition(.opacity)
+                    .zIndex(100)
+                }
+
+                if isLifecycleActive, let session = store.manualDeletionSession {
+                    SafeCleanupCelebrationOverlay(session: session) {
+                        completeDeletionSummary()
+                    }
+                    .transition(reduceMotion ? .opacity : .safeCleanupCelebrationBlur)
+                    .zIndex(90)
+                }
+
+#if DEBUG
+                if isLifecycleActive, let session = debugCompletionPreview {
+                    SafeCleanupCelebrationOverlay(session: session) {
+                        debugCompletionPreview = nil
+                    }
+                    .zIndex(95)
+                }
+#endif
+            }
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: 0.35),
+                value: store.interactiveSafeCleanupSession != nil
+            )
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: 0.35),
+                value: store.manualDeletionSession != nil
+            )
+            .alert(
+                "Clean items marked Not Sure?",
+                isPresented: $store.showHighRiskDeletionSecondConfirm
+            ) {
+                Button("Cancel", role: .cancel) { store.cancelHighRiskDeletionSecondStep() }
+                Button("Clean anyway", role: .destructive) { store.confirmHighRiskDeletionSecondStep() }
+            } message: {
+                Text(store.highRiskDeletionSecondConfirmMessage)
+            }
+            .alert("Something went wrong", isPresented: Binding(
+                get: { store.errorMessage != nil },
+                set: { if !$0 { store.errorMessage = nil } }
+            )) {
+                Button("OK") { store.errorMessage = nil }
+            } message: {
+                Text(store.errorMessage ?? "")
+            }
+            .frame(width: AppWindowLayout.width)
+            .frame(minHeight: AppWindowLayout.minHeight)
+            .fixedAppWindowWidth()
+            // The uninstaller's app collection sets this tint again in its own
+            // hosting view (`AppCollectionHost`); change both together.
+            .tint(AppColors.textPrimary)
+            .modifier(DiskSummaryRefreshModifier())
+    }
+
+    /// The columns, with the work that runs as the window comes and goes, and the
+    /// recap over them.
+    private var windowContent: some View {
         HStack(spacing: 0) {
             sidebar
             sidebarDivider
@@ -88,160 +161,98 @@ struct ContentView: View {
             }
         }
         .animation(.easeOut(duration: AppStyle.Recap.overlayFade), value: recapStore.presented != nil)
-        .sheet(isPresented: $store.showDeletionSheet) {
-            DeletionConfirmSheet(
-                candidates: store.deletionCandidatesForSheet,
-                permanentIDs: store.permanentlyDeletedCandidateIDs(in: store.deletionCandidatesForSheet),
-                onCancel: { store.dismissDeletionSheet() },
-                onConfirm: {
-                    store.userConfirmedDeletionFromPrimarySheet()
-                }
-            )
-        }
-        .sheet(isPresented: $store.showLargeFileDeletionSheet) {
-            LargeFileDeletionConfirmSheet(
-                files: store.largeFileDeletionSheetFiles,
-                fullyConsumedDuplicateGroups: store.duplicateGroupsFullyConsumedBySheet,
-                onCancel: { store.dismissLargeFileDeletionSheet() },
-                onConfirm: { Task { await store.confirmLargeFileDeletion() } }
-            )
-        }
-        .sheet(item: $store.pendingLargeFileMove) { request in
-            LargeFileMoveSheet(
-                request: request,
-                onChangeFolder: { Task { await store.changeLargeFileMoveDestination() } },
-                onCancel: { store.dismissLargeFileMove() },
-                onConfirm: { store.confirmLargeFileMove() },
-                onStop: { store.stopLargeFileMove() },
-                onDone: { store.dismissLargeFileMove() }
-            )
-        }
-        .sheet(item: $store.pendingRemoveDownload) { request in
-            RemoveDownloadConfirmSheet(
-                request: request,
-                onCancel: { store.dismissRemoveDownloads() },
-                onConfirm: { Task { await store.confirmRemoveDownloads() } }
-            )
-        }
-        .sheet(item: $store.removeDownloadResult) { result in
-            RemoveDownloadResultSheet(
-                result: result,
-                onDone: { store.dismissRemoveDownloadResult() }
-            )
-        }
-        .sheet(item: $store.pendingDuplicateCleanup) { request in
-            DuplicateCleanupSheet(
-                request: request,
-                onCancel: { store.dismissDuplicateCleanup() },
-                onConfirm: { keepers in Task { await store.confirmDuplicateCleanup(keeperByGroupID: keepers) } }
-            )
-        }
-        .sheet(item: $store.uninstallPlan) { plan in
-            UninstallReviewSheet(
-                plan: plan,
-                onCancel: { store.dismissUninstallPlan() },
-                onConfirm: { edited in Task { await store.confirmUninstallPlan(edited) } },
-                onOpenUninstaller: { store.openSuiteUninstaller(at: $0) }
-            )
-        }
-        .sheet(item: $store.orphanCleanupPlan) { plan in
-            OrphanReviewSheet(
-                plan: plan,
-                onCancel: { store.cancelOrphanCleanup() },
-                onConfirm: { edited in Task { await store.confirmOrphanCleanup(edited) } }
-            )
-        }
-        .sheet(item: $store.commandLineToolRemovalPlan) { plan in
-            CommandLineToolReviewSheet(
-                plan: plan,
-                onClose: { store.closeCommandLineToolRemoval() },
-                onConfirm: { Task { await store.confirmCommandLineToolRemoval() } }
-            )
-        }
-        .sheet(item: $store.removedAppLeftoverPlan) { plan in
-            RemovedAppLeftoverSheet(
-                plan: plan,
-                onCancel: { store.cancelRemovedAppLeftovers() },
-                onConfirm: { edited in Task { await store.confirmRemovedAppLeftovers(edited) } }
-            )
-        }
-        .sheet(item: $store.scheduledCleanPreview) { preview in
-            ScheduledCleanPreviewSheet(
-                preview: preview,
-                onNotNow: { store.closeScheduledCleanPreview() },
-                onClean: { store.confirmScheduledCleanPreview(reduceMotion: reduceMotion) }
-            )
-        }
-        .sheet(item: $store.selfUninstall) { model in
-            SelfUninstallSheet(store: store, model: model, hadFullDiskAccess: store.hasFullDiskAccess)
-        }
-        .disabled(store.isManualCleaningInProgress)
-        .overlay {
-            if isLifecycleActive, let session = store.interactiveSafeCleanupSession {
-                SafeCleanupCelebrationOverlay(session: session) {
-                    completeInteractiveSafeCleanupCelebration()
-                }
-                .transition(reduceMotion ? .opacity : .safeCleanupCelebrationBlur)
-                .zIndex(90)
-            }
+    }
 
-            if isLifecycleActive, let movedBytes = store.onboardingCelebrationMovedToTrashBytes {
-                OnboardingCelebrationView(bytesMovedToTrash: movedBytes) {
-                    completeOnboardingCelebration()
-                }
-                .transition(.opacity)
-                .zIndex(100)
+    /// `windowContent` with the confirm and review sheets.
+    private var windowWithSheets: some View {
+        windowContent
+            .sheet(isPresented: $store.showDeletionSheet) {
+                DeletionConfirmSheet(
+                    candidates: store.deletionCandidatesForSheet,
+                    permanentIDs: store.permanentlyDeletedCandidateIDs(in: store.deletionCandidatesForSheet),
+                    onCancel: { store.dismissDeletionSheet() },
+                    onConfirm: {
+                        store.userConfirmedDeletionFromPrimarySheet()
+                    }
+                )
             }
-
-            if isLifecycleActive, let session = store.manualDeletionSession {
-                SafeCleanupCelebrationOverlay(session: session) {
-                    completeDeletionSummary()
-                }
-                .transition(reduceMotion ? .opacity : .safeCleanupCelebrationBlur)
-                .zIndex(90)
+            .sheet(isPresented: $store.showLargeFileDeletionSheet) {
+                LargeFileDeletionConfirmSheet(
+                    files: store.largeFileDeletionSheetFiles,
+                    fullyConsumedDuplicateGroups: store.duplicateGroupsFullyConsumedBySheet,
+                    onCancel: { store.dismissLargeFileDeletionSheet() },
+                    onConfirm: { Task { await store.confirmLargeFileDeletion() } }
+                )
             }
-
-#if DEBUG
-            if isLifecycleActive, let session = debugCompletionPreview {
-                SafeCleanupCelebrationOverlay(session: session) {
-                    debugCompletionPreview = nil
-                }
-                .zIndex(95)
+            .sheet(item: $store.pendingLargeFileMove) { request in
+                LargeFileMoveSheet(
+                    request: request,
+                    onChangeFolder: { Task { await store.changeLargeFileMoveDestination() } },
+                    onCancel: { store.dismissLargeFileMove() },
+                    onConfirm: { store.confirmLargeFileMove() },
+                    onStop: { store.stopLargeFileMove() },
+                    onDone: { store.dismissLargeFileMove() }
+                )
             }
-#endif
-        }
-        .animation(
-            reduceMotion ? nil : .easeInOut(duration: 0.35),
-            value: store.interactiveSafeCleanupSession != nil
-        )
-        .animation(
-            reduceMotion ? nil : .easeInOut(duration: 0.35),
-            value: store.manualDeletionSession != nil
-        )
-        .alert(
-            "Clean items marked Not Sure?",
-            isPresented: $store.showHighRiskDeletionSecondConfirm
-        ) {
-            Button("Cancel", role: .cancel) { store.cancelHighRiskDeletionSecondStep() }
-            Button("Clean anyway", role: .destructive) { store.confirmHighRiskDeletionSecondStep() }
-        } message: {
-            Text(store.highRiskDeletionSecondConfirmMessage)
-        }
-        .alert("Something went wrong", isPresented: Binding(
-            get: { store.errorMessage != nil },
-            set: { if !$0 { store.errorMessage = nil } }
-        )) {
-            Button("OK") { store.errorMessage = nil }
-        } message: {
-            Text(store.errorMessage ?? "")
-        }
-        .frame(width: AppWindowLayout.width)
-        .frame(minHeight: AppWindowLayout.minHeight)
-        .fixedAppWindowWidth()
-        // The uninstaller's app collection sets this tint again in its own
-        // hosting view (`AppCollectionHost`); change both together.
-        .tint(AppColors.textPrimary)
-        .modifier(DiskSummaryRefreshModifier())
+            .sheet(item: $store.pendingRemoveDownload) { request in
+                RemoveDownloadConfirmSheet(
+                    request: request,
+                    onCancel: { store.dismissRemoveDownloads() },
+                    onConfirm: { Task { await store.confirmRemoveDownloads() } }
+                )
+            }
+            .sheet(item: $store.removeDownloadResult) { result in
+                RemoveDownloadResultSheet(
+                    result: result,
+                    onDone: { store.dismissRemoveDownloadResult() }
+                )
+            }
+            .sheet(item: $store.pendingDuplicateCleanup) { request in
+                DuplicateCleanupSheet(
+                    request: request,
+                    onCancel: { store.dismissDuplicateCleanup() },
+                    onConfirm: { keepers in Task { await store.confirmDuplicateCleanup(keeperByGroupID: keepers) } }
+                )
+            }
+            .sheet(item: $store.uninstallPlan) { plan in
+                UninstallReviewSheet(
+                    plan: plan,
+                    onCancel: { store.dismissUninstallPlan() },
+                    onConfirm: { edited in Task { await store.confirmUninstallPlan(edited) } },
+                    onOpenUninstaller: { store.openSuiteUninstaller(at: $0) }
+                )
+            }
+            .sheet(item: $store.orphanCleanupPlan) { plan in
+                OrphanReviewSheet(
+                    plan: plan,
+                    onCancel: { store.cancelOrphanCleanup() },
+                    onConfirm: { edited in Task { await store.confirmOrphanCleanup(edited) } }
+                )
+            }
+            .sheet(item: $store.commandLineToolRemovalPlan) { plan in
+                CommandLineToolReviewSheet(
+                    plan: plan,
+                    onClose: { store.closeCommandLineToolRemoval() },
+                    onConfirm: { Task { await store.confirmCommandLineToolRemoval() } }
+                )
+            }
+            .sheet(item: $store.removedAppLeftoverPlan) { plan in
+                RemovedAppLeftoverSheet(
+                    plan: plan,
+                    onCancel: { store.cancelRemovedAppLeftovers() },
+                    onConfirm: { edited in Task { await store.confirmRemovedAppLeftovers(edited) } }
+                )
+            }
+            .sheet(item: $store.scheduledCleanPreview) { preview in
+                ScheduledCleanPreviewSheet(
+                    preview: preview,
+                    onNotNow: { store.closeScheduledCleanPreview() },
+                    onClean: { store.confirmScheduledCleanPreview(reduceMotion: reduceMotion) }
+                )
+            }
+            .sheet(item: $store.selfUninstall) { model in
+                SelfUninstallSheet(store: store, model: model, hadFullDiskAccess: store.hasFullDiskAccess)
+            }
     }
 
     /// Hairline between the flush sidebar and the detail column, matching the

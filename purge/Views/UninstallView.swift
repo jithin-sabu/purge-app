@@ -1614,6 +1614,40 @@ private struct AppListRow: View {
         return folder
     }
 
+    // The pieces of the modifiers below, typed here so the compiler doesn't
+    // have to work them out inside the body.
+    private var sizeLabel: String { isSizePending ? "…" : formatBytes(totalBytes) }
+
+    private var sizeColor: Color { size.isFromLastScan ? AppColors.textTertiary : AppColors.textSecondary }
+
+    private var rowFill: Color {
+        isSelected || isHovering || isContextMenuActive ? AppColors.surfaceCardHover : AppColors.surfaceCard
+    }
+
+    private var helpText: String { isFromLastScan ? LastScanRowMarker.help : app.name }
+
+    private var spokenSize: String {
+        isSizePending ? String(localized: "calculating size") : formatBytes(totalBytes)
+    }
+
+    private var spokenActivity: String {
+        guard let activityLabel else { return "" }
+        return ", \(activityLabel)"
+    }
+
+    private var spokenHomebrew: String {
+        app.homebrewCask == nil ? "" : ", " + String(localized: "Installed by Homebrew")
+    }
+
+    private var selectionValue: LocalizedStringKey {
+        if isFromLastScan { return LocalizedStringKey(LastScanRowMarker.help) }
+        return isSelected ? LocalizedStringKey("Selected") : LocalizedStringKey("Not selected")
+    }
+
+    private var rowTraits: AccessibilityTraits {
+        isSelected ? [.isButton, .isSelected] : .isButton
+    }
+
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
             // Same pattern as App Caches: a native checkbox for appearance, with
@@ -1657,9 +1691,9 @@ private struct AppListRow: View {
                     .lineLimit(1)
             }
 
-            Text(isSizePending ? "…" : formatBytes(totalBytes))
+            Text(sizeLabel)
                 .font(AppStyle.Typography.metadataEmphasis.numbers)
-                .foregroundStyle(size.isFromLastScan ? AppColors.textTertiary : AppColors.textSecondary)
+                .foregroundStyle(sizeColor)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .frame(minWidth: 72, alignment: .trailing)
@@ -1669,7 +1703,7 @@ private struct AppListRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
-                .fill(isSelected || isHovering || isContextMenuActive ? AppColors.surfaceCardHover : AppColors.surfaceCard)
+                .fill(rowFill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
@@ -1682,13 +1716,11 @@ private struct AppListRow: View {
             if !isFromLastScan { onToggle() }
         }
         .onHover { isHovering = $0 && !isFromLastScan }
-        .help(isFromLastScan ? LastScanRowMarker.help : app.name)
+        .help(helpText)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            "\(app.name), \(isSizePending ? String(localized: "calculating size") : formatBytes(totalBytes))\(activityLabel.map { ", \($0)" } ?? "")\(app.homebrewCask == nil ? "" : ", " + String(localized: "Installed by Homebrew"))"
-        )
-        .accessibilityValue(isFromLastScan ? LocalizedStringKey(LastScanRowMarker.help) : isSelected ? LocalizedStringKey("Selected") : LocalizedStringKey("Not selected"))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel("\(app.name), \(spokenSize)\(spokenActivity)\(spokenHomebrew)")
+        .accessibilityValue(selectionValue)
+        .accessibilityAddTraits(rowTraits)
         .accessibilityAction(.default) { if !isFromLastScan { onToggle() } }
         .finderRevealMenu(isMenuActive: $isContextMenuActive, rowID: app.id) {
             [ScanRowLocation(url: app.bundleURL, sizeBytes: app.bundleSizeBytes)]
@@ -1756,6 +1788,37 @@ private struct AppTile: View {
     private var totalBytes: Int64 { size.bytes }
     private var isSizePending: Bool { size.isPending }
     private var driveLabel: String? { app.volumeName.map { String(localized: "On \($0)") } }
+
+    // The pieces of the modifiers below, typed here so the compiler doesn't
+    // have to work them out inside the body.
+    private var helpText: String {
+        if isFromLastScan { return LastScanRowMarker.help }
+        let parts: [String?] = [app.name, driveLabel, activityLabel]
+        return parts.compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private var spokenSize: String {
+        isSizePending ? String(localized: "calculating size") : formatBytes(totalBytes)
+    }
+
+    private var spokenDrive: String {
+        guard let driveLabel else { return "" }
+        return ", \(driveLabel)"
+    }
+
+    private var spokenActivity: String {
+        guard let activityLabel else { return "" }
+        return ", \(activityLabel)"
+    }
+
+    private var selectionValue: LocalizedStringKey {
+        if isFromLastScan { return LocalizedStringKey(LastScanRowMarker.help) }
+        return isSelected ? LocalizedStringKey("Selected") : LocalizedStringKey("Not selected")
+    }
+
+    private var tileTraits: AccessibilityTraits {
+        isSelected ? [.isButton, .isSelected] : .isButton
+    }
 
     @State private var isHovering = false
     @State private var isContextMenuActive = false
@@ -1832,13 +1895,11 @@ private struct AppTile: View {
         }
         .onHover { isHovering = $0 && !isFromLastScan }
         // Full name on hover, since the tile truncates longer ones.
-        .help(isFromLastScan ? LastScanRowMarker.help : [app.name, driveLabel, activityLabel].compactMap { $0 }.joined(separator: ", "))
+        .help(helpText)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            "\(app.name), \(isSizePending ? String(localized: "calculating size") : formatBytes(totalBytes))\(driveLabel.map { ", \($0)" } ?? "")\(activityLabel.map { ", \($0)" } ?? "")"
-        )
-        .accessibilityValue(isFromLastScan ? LocalizedStringKey(LastScanRowMarker.help) : isSelected ? LocalizedStringKey("Selected") : LocalizedStringKey("Not selected"))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel("\(app.name), \(spokenSize)\(spokenDrive)\(spokenActivity)")
+        .accessibilityValue(selectionValue)
+        .accessibilityAddTraits(tileTraits)
         .accessibilityAction(.default) { if !isFromLastScan { onToggle() } }
         .finderRevealMenu(isMenuActive: $isContextMenuActive, rowID: app.id) {
             [ScanRowLocation(url: app.bundleURL, sizeBytes: app.bundleSizeBytes)]

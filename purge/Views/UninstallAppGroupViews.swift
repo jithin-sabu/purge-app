@@ -92,7 +92,84 @@ struct AppGroupTile: View {
         return size.isPending ? count : "\(count) · \(formatBytes(size.bytes))"
     }
 
+    // The pieces of the modifiers below, typed here so the compiler doesn't
+    // have to work them out inside the body.
+    private var isAllSelected: Bool { selection == .all }
+
+    private var borderColor: Color {
+        if isAllSelected { return AppColors.actionPrimary }
+        return isOpen ? AppColors.borderStrong : AppColors.borderSubtle
+    }
+
+    private var indicatorHelp: String {
+        isAllSelected
+            ? String(localized: "Clear every app in \(group.name)")
+            : String(localized: "Select every app in \(group.name)")
+    }
+
+    private var openHint: String {
+        isOpen ? String(localized: "Collapse group") : String(localized: "Expand group")
+    }
+
+    private var groupActionName: Text {
+        isAllSelected ? Text("Clear every app in the group") : Text("Select every app in the group")
+    }
+
+    private var sizeColor: Color {
+        size.isFromLastScan ? AppColors.textTertiary : AppColors.textSecondary
+    }
+
+    private var chevronAngle: Angle { .degrees(isOpen ? 180 : 0) }
+
     var body: some View {
+        tileContent
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 96)
+            .padding(.horizontal, AppStyle.Spacing.small)
+            .padding(.vertical, AppStyle.Spacing.medium)
+            .background { tileBackground }
+            .overlay {
+                RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
+                    .stroke(borderColor, lineWidth: isAllSelected ? 2 : 1)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onToggleOpen)
+            .onHover { isHovering = $0 }
+            .overlay(alignment: .topLeading) {
+                if canSelect {
+                    selectionIndicator
+                        .padding(AppStyle.Spacing.small)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: onToggleSelection)
+                        .onHover { isHoveringIndicator = $0 }
+                        .help(indicatorHelp)
+                        .accessibilityHidden(true)
+                }
+            }
+            .help(group.name)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(localized: "\(group.name), \(apps.count) apps"))
+            .accessibilityValue(AppGroupSelection.countLine(total: apps.count, picked: pickedCount))
+            .accessibilityHint(openHint)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, onToggleOpen)
+            .accessibilityAction(named: groupActionName) {
+                if canSelect { onToggleSelection() }
+            }
+    }
+
+    private var tileBackground: some View {
+        RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
+            .fill(AppColors.fillSecondary)
+            .overlay {
+                if isOpen || isHovering {
+                    RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
+                        .fill(AppColors.surfaceRaised)
+                }
+            }
+    }
+
+    private var tileContent: some View {
         VStack(spacing: AppStyle.Spacing.xSmall) {
             AppGroupFan(apps: apps, groupName: group.name, iconSide: 46, isSpread: isHovering)
                 .frame(height: 56)
@@ -107,13 +184,13 @@ struct AppGroupTile: View {
                     Image(systemName: "chevron.down")
                         .font(AppStyle.Typography.micro)
                         .foregroundStyle(AppColors.textTertiary)
-                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                        .rotationEffect(chevronAngle)
                         .accessibilityHidden(true)
                 }
 
                 Text(sizeText)
                     .font(AppStyle.Typography.metadata.numbers)
-                    .foregroundStyle(size.isFromLastScan ? AppColors.textTertiary : AppColors.textSecondary)
+                    .foregroundStyle(sizeColor)
                     .monospacedDigit()
                     .lineLimit(1)
                     .contentTransition(.numericText())
@@ -125,51 +202,6 @@ struct AppGroupTile: View {
                         .lineLimit(1)
                 }
             }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 96)
-        .padding(.horizontal, AppStyle.Spacing.small)
-        .padding(.vertical, AppStyle.Spacing.medium)
-        .background {
-            RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
-                .fill(AppColors.fillSecondary)
-                .overlay {
-                    if isOpen || isHovering {
-                        RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
-                            .fill(AppColors.surfaceRaised)
-                    }
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
-                .stroke(
-                    selection == .all ? AppColors.actionPrimary : (isOpen ? AppColors.borderStrong : AppColors.borderSubtle),
-                    lineWidth: selection == .all ? 2 : 1
-                )
-        }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onToggleOpen)
-        .onHover { isHovering = $0 }
-        .overlay(alignment: .topLeading) {
-            if canSelect {
-                selectionIndicator
-                    .padding(AppStyle.Spacing.small)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onToggleSelection)
-                    .onHover { isHoveringIndicator = $0 }
-                    .help(selection == .all ? String(localized: "Clear every app in \(group.name)") : String(localized: "Select every app in \(group.name)"))
-                    .accessibilityHidden(true)
-            }
-        }
-        .help(group.name)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "\(group.name), \(apps.count) apps"))
-        .accessibilityValue(AppGroupSelection.countLine(total: apps.count, picked: pickedCount))
-        .accessibilityHint(isOpen ? String(localized: "Collapse group") : String(localized: "Expand group"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, onToggleOpen)
-        .accessibilityAction(named: Text(selection == .all ? "Clear every app in the group" : "Select every app in the group")) {
-            if canSelect { onToggleSelection() }
         }
     }
 

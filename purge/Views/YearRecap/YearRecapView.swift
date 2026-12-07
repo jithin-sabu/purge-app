@@ -124,7 +124,52 @@ struct YearRecapView: View {
     var body: some View {
         let metrics = AppStyle.Recap.Metrics(width: AppStyle.Recap.sheetWidth)
         ZStack(alignment: .topLeading) {
-          ZStack(alignment: .topLeading) {
+            page(metrics)
+                .blur(radius: showsStampLarge ? metrics.stampBackdropBlur : 0)
+                .accessibilityHidden(showsStampLarge)
+
+            if showsStampLarge {
+                stampBackdrop(metrics)
+            }
+            // The stamp sits above the page, so it stays sharp while the page blurs.
+            stamp(metrics)
+            // Above the stamp, so the stamp never covers a band's name.
+            coverTip(metrics)
+            closeButton(metrics)
+        }
+        .frame(width: AppStyle.Recap.sheetWidth, height: metrics.height)
+        .clipped()
+        .environment(\.colorScheme, .light)
+        .contentShape(Rectangle())
+        .gesture(pressGesture)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            appIsAway = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            appIsAway = false
+        }
+        .onChange(of: isPaused) { paused in
+            if paused { pauseAutoplay() } else { resumeAutoplay() }
+        }
+        .background { keys }
+        .onAppear(perform: playIntro)
+        .onDisappear { autoplay?.cancel() }
+        .background {
+            YearRecapSwipe { step in
+                // A swipe turns the page like a click does. Not while the
+                // stamp is forward, which holds the page.
+                move(by: step)
+            }
+        }
+        .accessibilityAction(.escape, closeOrPutStampBack)
+        .accessibilityAction(named: Text("Next")) { move(by: 1) }
+        .accessibilityAction(named: Text("Back")) { move(by: -1) }
+    }
+
+    /// The page under the stamp: the artwork, the words, the cover, the share
+    /// screen and the controls.
+    private func page(_ metrics: AppStyle.Recap.Metrics) -> some View {
+        ZStack(alignment: .topLeading) {
             AppColors.Recap.paper
 
             YearRecapFactArtwork(
@@ -178,46 +223,7 @@ struct YearRecapView: View {
 
             progress(metrics)
             controls(metrics)
-          }
-          .blur(radius: showsStampLarge ? metrics.stampBackdropBlur : 0)
-          .accessibilityHidden(showsStampLarge)
-
-            if showsStampLarge {
-                stampBackdrop(metrics)
-            }
-            // The stamp sits above the page, so it stays sharp while the page blurs.
-            stamp(metrics)
-            // Above the stamp, so the stamp never covers a band's name.
-            coverTip(metrics)
-            closeButton(metrics)
         }
-        .frame(width: AppStyle.Recap.sheetWidth, height: metrics.height)
-        .clipped()
-        .environment(\.colorScheme, .light)
-        .contentShape(Rectangle())
-        .gesture(pressGesture)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            appIsAway = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            appIsAway = false
-        }
-        .onChange(of: isPaused) { paused in
-            if paused { pauseAutoplay() } else { resumeAutoplay() }
-        }
-        .background { keys }
-        .onAppear(perform: playIntro)
-        .onDisappear { autoplay?.cancel() }
-        .background {
-            YearRecapSwipe { step in
-                // A swipe turns the page like a click does. Not while the
-                // stamp is forward, which holds the page.
-                move(by: step)
-            }
-        }
-        .accessibilityAction(.escape, closeOrPutStampBack)
-        .accessibilityAction(named: Text("Next")) { move(by: 1) }
-        .accessibilityAction(named: Text("Back")) { move(by: -1) }
     }
 
     private func playIntro() {
@@ -1950,11 +1956,15 @@ private struct YearRecapFlow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let lines = lines(subviews, width: width)
-        let height = lines.reduce(0) { $0 + ($1.map(\.size.height).max() ?? 0) }
-            + lineGap * CGFloat(max(0, lines.count - 1))
-        let widest = lines.map { line in
-            line.reduce(0) { $0 + $1.size.width } + itemGap * CGFloat(max(0, line.count - 1))
-        }.max() ?? 0
+        var height: CGFloat = 0
+        var widest: CGFloat = 0
+        for line in lines {
+            let lineHeight: CGFloat = line.map(\.size.height).max() ?? 0
+            let itemsWidth: CGFloat = line.reduce(0) { $0 + $1.size.width }
+            height += lineHeight
+            widest = max(widest, itemsWidth + itemGap * CGFloat(max(0, line.count - 1)))
+        }
+        height += lineGap * CGFloat(max(0, lines.count - 1))
         // It takes the width it was offered, so the lines break the same way
         // when the pieces are placed as when they were measured.
         return CGSize(width: proposal.width ?? widest, height: height)

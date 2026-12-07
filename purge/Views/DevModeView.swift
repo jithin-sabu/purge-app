@@ -1215,433 +1215,15 @@ struct DevToolsView: View {
 
     private var developerListContent: some View {
         List {
-            ForEach(mergedStandardRowEntries()) { entry in
-                switch entry {
-                case .tool(let entryID, let index):
-                    if store.devTools.indices.contains(index), store.devTools[index].id == entryID {
-                    let tool = store.devTools[index]
-                    let toolID = tool.id
-                    ScanSelectionScope(
-                        selection: store.scanSelection,
-                        isSelected: { $0.devToolIDs.contains(toolID) }
-                    ) { selected in
-                        ScanResultRow(
-                            isSelected: selected,
-                            onToggle: {
-                                store.setDevToolSelected(
-                                    id: toolID,
-                                    isSelected: !store.scanSelection.devToolIDs.contains(toolID)
-                                )
-                            },
-                            primaryLabel: tool.safetyInfo.headline,
-                            formattedSize: tool.formattedSize,
-                            safetyInfo: tool.safetyInfo,
-                            brandIcon: .devTool(tool),
-                            detailCaption: nil,
-                            reinstallSafety: tool.reinstallSafety,
-                            showUncommittedRepoChanges: !isDevToolMetadataPending(tool) && toolShowsUncommitted(tool),
-                            onExcludeFromScans: { store.excludeFromScans(tool) },
-                            revealLocations: {
-                                // `standardizedPaths` is precomputed and parallel to `paths`,
-                                // and is the key `pathSizeBytesByPath` uses.
-                                zip(tool.paths, tool.standardizedPaths).map { path, key in
-                                    ScanRowLocation(
-                                        url: path,
-                                        sizeBytes: tool.pathSizeBytesByPath[key]
-                                            ?? (tool.paths.count == 1 ? tool.sizeBytes : nil)
-                                    )
-                                }
-                            },
-                            isMetadataPending: isDevToolMetadataPending(tool),
-                            onHighlight: highlightAction(.tool(toolID))
-                        )
-                    }
-                    .scanListRow(DevRowKey.tool(toolID), in: keyboard)
-                    .disabled(!tool.isDetected)
-                    .opacity(tool.isDetected ? 1 : 0.45)
-                    .id(DeveloperListRowID.tool(toolID))
-                    .listRowInsets(ScanListRowInsets.standard)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .transition(rowInsertionTransition)
-                    }
-                case .savedTool(let entryID, let index):
-                    let saved = store.lastScanRows.devTools
-                    if saved.indices.contains(index), saved[index].id == entryID {
-                        let tool = saved[index]
-                        ScanResultRow(
-                            isSelected: false,
-                            primaryLabel: tool.safetyInfo.headline,
-                            formattedSize: tool.formattedSize,
-                            safetyInfo: tool.safetyInfo,
-                            brandIcon: .devTool(tool),
-                            reinstallSafety: tool.reinstallSafety,
-                            revealLocations: {
-                                zip(tool.paths, tool.standardizedPaths).map { path, key in
-                                    ScanRowLocation(
-                                        url: path,
-                                        sizeBytes: tool.pathSizeBytesByPath[key]
-                                            ?? (tool.paths.count == 1 ? tool.sizeBytes : nil)
-                                    )
-                                }
-                            },
-                            isFromLastScan: true,
-                            onHighlight: highlightAction(.tool(tool.id))
-                        )
-                        .scanListRow(DevRowKey.tool(tool.id), in: keyboard)
-                        .id(DeveloperListRowID.tool(tool.id))
-                        .listRowInsets(ScanListRowInsets.standard)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .transition(rowInsertionTransition)
-                    }
-                case .buildFolders:
-                    // A list row each, so opening a part inserts rows and
-                    // nothing above them moves (#480).
-                    let tools = visibleBuildFolderTools()
-                    let rows = buildFolderListRows(tools: tools)
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        let slice = XcodeBuildFolderCardSlice.at(index, of: rows.count)
-                        buildFolderListRowView(row, tools: tools)
-                            .modifier(XcodeBuildFolderCardChrome(slice: slice))
-                            .id(row.isHeader ? AnyHashable(DeveloperListRowID.buildFolders) : AnyHashable(row.id))
-                            .listRowInsets(XcodeBuildFolderCardSlice.listInsets)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(row.isHeader || row.isFooter ? rowInsertionTransition : .identity)
-                    }
-                case .savedBuildFolders:
-                    lastScanBuildFolderCard
-                        .id(DeveloperListRowID.buildFolders)
-                        .listRowInsets(ScanListRowInsets.standard)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .transition(rowInsertionTransition)
-                case .finishedWorktrees:
-                    // Drawn like the build folders card (#483).
-                    let tools = visibleFinishedWorktreeTools()
-                    let rows = finishedWorktreeListRows(tools: tools)
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        let slice = XcodeBuildFolderCardSlice.at(index, of: rows.count)
-                        finishedWorktreeListRowView(row, tools: tools)
-                            .modifier(XcodeBuildFolderCardChrome(slice: slice))
-                            .id(row.isHeader ? AnyHashable(DeveloperListRowID.finishedWorktrees) : AnyHashable(row.id))
-                            .listRowInsets(XcodeBuildFolderCardSlice.listInsets)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(row.isHeader || row.isFooter ? rowInsertionTransition : .identity)
-                    }
-                case .savedFinishedWorktrees:
-                    lastScanFinishedWorktreeCard
-                        .id(DeveloperListRowID.finishedWorktrees)
-                        .listRowInsets(ScanListRowInsets.standard)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .transition(rowInsertionTransition)
-                case .heldCoworkDisk:
-                    // The offered row with its checkbox off: the disk is listed so
-                    // its space is accounted for, and offered only once Claude is
-                    // quit and nothing uses it (#545).
-                    if let hold = visibleCoworkHold {
-                        ScanResultRow(
-                            isSelected: false,
-                            primaryLabel: hold.safetyInfo.headline,
-                            formattedSize: hold.formattedSize,
-                            safetyInfo: hold.safetyInfo,
-                            brandIcon: .glyph(slug: "anthropic", fallbackSymbol: "externaldrive"),
-                            revealLocations: {
-                                [ScanRowLocation(url: hold.image, sizeBytes: hold.sizeBytes)]
-                            },
-                            allowsBulkSelection: false,
-                            hold: ScanRowHold(badge: hold.caption, detail: hold.detail),
-                            onHighlight: highlightAction(.heldCoworkDisk)
-                        )
-                        .scanListRow(DevRowKey.heldCoworkDisk, in: keyboard)
-                        .id(DeveloperListRowID.heldCoworkDisk)
-                        .listRowInsets(ScanListRowInsets.standard)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .transition(rowInsertionTransition)
-                    }
-                }
-            }
+            standardListRows
 
-            if simulatorSectionVisible {
-                Group {
-                    iosSimulatorsSectionHeader
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+            simulatorListSection
 
-                    ForEach(sortedSimulatorRowIDs(), id: \.self) { deviceID in
-                        if let device = store.simulatorDevices.first(where: { $0.id == deviceID }) {
-                            ScanSelectionScope(
-                                selection: store.scanSelection,
-                                isSelected: { $0.simulatorIDs.contains(device.id) }
-                            ) { selected in
-                                ScanResultRow(
-                                    isSelected: selected,
-                                    onToggle: {
-                                        store.setSimulatorDeviceSelected(
-                                            id: device.id,
-                                            isSelected: !store.scanSelection.simulatorIDs.contains(device.id)
-                                        )
-                                    },
-                                    primaryLabel: device.safetyInfo.headline,
-                                    formattedSize: device.formattedSize,
-                                    safetyInfo: device.safetyInfo,
-                                    brandIcon: .sfSymbol("ipad.and.iphone"),
-                                    detailCaption: nil,
-                                    reinstallSafety: .notApplicable,
-                                    showUncommittedRepoChanges: false,
-                                    onExcludeFromScans: { store.excludeFromScans(device) },
-                                    revealLocations: {
-                                        [ScanRowLocation(url: device.folderURL, sizeBytes: device.sizeOnDisk)]
-                                    },
-                                    allowsBulkSelection: true,
-                                    isMetadataPending: isSimulatorMetadataPending(device),
-                                    usesCompactExplanation: true,
-                                    onHighlight: highlightAction(.simulator(device.id))
-                                )
-                            }
-                            .scanListRow(DevRowKey.simulator(device.id), in: keyboard)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(rowInsertionTransition)
-                        } else if let device = lastScanSimulators.first(where: { $0.id == deviceID }) {
-                            ScanResultRow(
-                                isSelected: false,
-                                primaryLabel: device.safetyInfo.headline,
-                                formattedSize: device.formattedSize,
-                                safetyInfo: device.safetyInfo,
-                                brandIcon: .sfSymbol("ipad.and.iphone"),
-                                revealLocations: {
-                                    [ScanRowLocation(url: device.folderURL, sizeBytes: device.sizeOnDisk)]
-                                },
-                                usesCompactExplanation: true,
-                                isFromLastScan: true,
-                                onHighlight: highlightAction(.simulator(device.id))
-                            )
-                            .scanListRow(DevRowKey.simulator(device.id), in: keyboard)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(rowInsertionTransition)
-                        }
-                    }
+            runtimeListSection
 
-                    // No checkbox: a device that is not shut down is never offered for removal.
-                    ForEach(visibleRunningSimulators) { device in
-                        ScanResultRow(
-                            isSelected: false,
-                            primaryLabel: device.safetyInfo.headline,
-                            formattedSize: device.formattedSize,
-                            safetyInfo: device.safetyInfo,
-                            brandIcon: .sfSymbol("ipad.and.iphone"),
-                            revealLocations: {
-                                [ScanRowLocation(url: device.folderURL, sizeBytes: device.sizeOnDisk)]
-                            },
-                            allowsBulkSelection: false,
-                            usesCompactExplanation: true,
-                            onHighlight: highlightAction(.simulator(device.id))
-                        )
-                        .scanListRow(DevRowKey.simulator(device.id), in: keyboard)
-                        .listRowInsets(ScanListRowInsets.standard)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .transition(rowInsertionTransition)
-                    }
-                }
-            }
+            xcodeComponentListSection
 
-            if runtimeSectionVisible {
-                Group {
-                    simulatorRuntimesSectionHeader
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-
-                    ForEach(sortedRuntimeRowIDs(), id: \.self) { runtimeID in
-                        if let runtime = store.simulatorRuntimes.first(where: { $0.id == runtimeID }) {
-                            ScanSelectionScope(
-                                selection: store.scanSelection,
-                                isSelected: { $0.simulatorRuntimeIDs.contains(runtime.id) }
-                            ) { selected in
-                                ScanResultRow(
-                                    isSelected: selected,
-                                    onToggle: {
-                                        store.setSimulatorRuntimeSelected(
-                                            id: runtime.id,
-                                            isSelected: !store.scanSelection.simulatorRuntimeIDs.contains(runtime.id)
-                                        )
-                                    },
-                                    primaryLabel: runtime.safetyInfo.headline,
-                                    formattedSize: runtime.formattedSize,
-                                    safetyInfo: runtime.safetyInfo,
-                                    brandIcon: .sfSymbol("internaldrive"),
-                                    detailCaption: runtime.detailCaption,
-                                    reinstallSafety: .notApplicable,
-                                    showUncommittedRepoChanges: false,
-                                    onExcludeFromScans: { store.excludeFromScans(runtime) },
-                                    revealLocations: {
-                                        [ScanRowLocation(url: runtime.locationURL, sizeBytes: runtime.sizeBytes)]
-                                    },
-                                    allowsBulkSelection: true,
-                                    isMetadataPending: false,
-                                    onHighlight: highlightAction(.runtime(runtime.id))
-                                )
-                            }
-                            .scanListRow(DevRowKey.runtime(runtime.id), in: keyboard)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(rowInsertionTransition)
-                        } else if let runtime = lastScanRuntimes.first(where: { $0.id == runtimeID }) {
-                            ScanResultRow(
-                                isSelected: false,
-                                primaryLabel: runtime.safetyInfo.headline,
-                                formattedSize: runtime.formattedSize,
-                                safetyInfo: runtime.safetyInfo,
-                                brandIcon: .sfSymbol("internaldrive"),
-                                detailCaption: runtime.detailCaption,
-                                revealLocations: {
-                                    [ScanRowLocation(url: runtime.locationURL, sizeBytes: runtime.sizeBytes)]
-                                },
-                                isFromLastScan: true,
-                                onHighlight: highlightAction(.runtime(runtime.id))
-                            )
-                            .scanListRow(DevRowKey.runtime(runtime.id), in: keyboard)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(rowInsertionTransition)
-                        }
-                    }
-                }
-            }
-
-            if xcodeComponentSectionVisible {
-                Group {
-                    xcodeComponentsSectionHeader
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-
-                    ForEach(sortedXcodeComponentRowIDs(), id: \.self) { componentID in
-                        if let component = store.xcodeComponents.first(where: { $0.id == componentID }) {
-                            ScanSelectionScope(
-                                selection: store.scanSelection,
-                                isSelected: { $0.xcodeComponentIDs.contains(component.id) }
-                            ) { selected in
-                                ScanResultRow(
-                                    isSelected: selected,
-                                    onToggle: {
-                                        store.setXcodeComponentSelected(
-                                            id: component.id,
-                                            isSelected: !store.scanSelection.xcodeComponentIDs.contains(component.id)
-                                        )
-                                    },
-                                    primaryLabel: component.safetyInfo.headline,
-                                    formattedSize: component.formattedSize,
-                                    safetyInfo: component.safetyInfo,
-                                    brandIcon: .glyph(slug: "xcode", fallbackSymbol: "hammer"),
-                                    detailCaption: xcodeComponentCaption(component),
-                                    reinstallSafety: .notApplicable,
-                                    revealLocations: {
-                                        [ScanRowLocation(url: component.assetURL, sizeBytes: component.sizeBytes)]
-                                    },
-                                    allowsBulkSelection: true,
-                                    onHighlight: highlightAction(.component(component.id))
-                                )
-                            }
-                            .scanListRow(DevRowKey.component(component.id), in: keyboard)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(rowInsertionTransition)
-                        } else if let component = lastScanXcodeComponents.first(where: { $0.id == componentID }) {
-                            ScanResultRow(
-                                isSelected: false,
-                                primaryLabel: component.safetyInfo.headline,
-                                formattedSize: component.formattedSize,
-                                safetyInfo: component.safetyInfo,
-                                brandIcon: .glyph(slug: "xcode", fallbackSymbol: "hammer"),
-                                detailCaption: xcodeComponentCaption(component),
-                                revealLocations: {
-                                    [ScanRowLocation(url: component.assetURL, sizeBytes: component.sizeBytes)]
-                                },
-                                isFromLastScan: true,
-                                onHighlight: highlightAction(.component(component.id))
-                            )
-                            .scanListRow(DevRowKey.component(component.id), in: keyboard)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(rowInsertionTransition)
-                        }
-                    }
-                }
-            }
-
-            if !sortedProjectGroupRows().isEmpty {
-                Group {
-                    developerProjectsSectionHeader
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-
-                    ForEach(sortedProjectGroupRows()) { row in
-                        let gi = row.groupIndex
-                        if row.isFromLastScan {
-                            let saved = lastScanProjectGroups
-                            if saved.indices.contains(gi), row.id == "project-group-\(saved[gi].id)" {
-                                lastScanProjectGroupCard(saved[gi])
-                                    .listRowInsets(ScanListRowInsets.standard)
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                                    .transition(rowInsertionTransition)
-                            }
-                        } else if store.projectGroups.indices.contains(gi), row.id == "project-group-\(store.projectGroups[gi].id)" {
-                            let group = store.projectGroups[gi]
-                            let isExpanded = expandedProjectRoots.contains(group.id)
-
-                            projectGroupCard(for: group, groupIndex: gi, isExpanded: isExpanded)
-                                .listRowInsets(ScanListRowInsets.standard)
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .transition(rowInsertionTransition)
-                        }
-                    }
-
-                    // One more card's shape under the projects found so far, while
-                    // the search goes on.
-                    if store.isScanningProjects {
-                        ProjectGroupSkeletonCard(titleWidth: 130)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(.opacity)
-                    }
-                }
-            } else if store.isScanningProjects {
-                Group {
-                    developerProjectsSectionHeader
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-
-                    // Cards in the shape of the ones the search lands, so nothing
-                    // moves when the first project arrives.
-                    ForEach(ProjectGroupSkeletonCard.titleWidths, id: \.self) { width in
-                        ProjectGroupSkeletonCard(titleWidth: width)
-                            .listRowInsets(ScanListRowInsets.standard)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .transition(.opacity)
-                    }
-                }
-            }
+            projectListSection
 
             ScanListBottomSpacer()
         }
@@ -1654,6 +1236,454 @@ struct DevToolsView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: store.interactiveSafeCleanupRemovedPaths)
         .animation(rowInsertionAnimation, value: developerTotalRowCount)
         .animation(expandCollapseAnimation, value: expandedProjectRoots)
+    }
+
+    /// The tool rows, build folders, finished worktrees and the held Cowork disk,
+    /// in one sorted run.
+    private var standardListRows: some View {
+        ForEach(mergedStandardRowEntries()) { entry in
+            switch entry {
+            case .tool(let entryID, let index):
+                if store.devTools.indices.contains(index), store.devTools[index].id == entryID {
+                let tool = store.devTools[index]
+                let toolID = tool.id
+                ScanSelectionScope(
+                    selection: store.scanSelection,
+                    isSelected: { $0.devToolIDs.contains(toolID) }
+                ) { selected in
+                    ScanResultRow(
+                        isSelected: selected,
+                        onToggle: {
+                            store.setDevToolSelected(
+                                id: toolID,
+                                isSelected: !store.scanSelection.devToolIDs.contains(toolID)
+                            )
+                        },
+                        primaryLabel: tool.safetyInfo.headline,
+                        formattedSize: tool.formattedSize,
+                        safetyInfo: tool.safetyInfo,
+                        brandIcon: .devTool(tool),
+                        detailCaption: nil,
+                        reinstallSafety: tool.reinstallSafety,
+                        showUncommittedRepoChanges: !isDevToolMetadataPending(tool) && toolShowsUncommitted(tool),
+                        onExcludeFromScans: { store.excludeFromScans(tool) },
+                        revealLocations: {
+                            // `standardizedPaths` is precomputed and parallel to `paths`,
+                            // and is the key `pathSizeBytesByPath` uses.
+                            zip(tool.paths, tool.standardizedPaths).map { path, key in
+                                ScanRowLocation(
+                                    url: path,
+                                    sizeBytes: tool.pathSizeBytesByPath[key]
+                                        ?? (tool.paths.count == 1 ? tool.sizeBytes : nil)
+                                )
+                            }
+                        },
+                        isMetadataPending: isDevToolMetadataPending(tool),
+                        onHighlight: highlightAction(.tool(toolID))
+                    )
+                }
+                .scanListRow(DevRowKey.tool(toolID), in: keyboard)
+                .disabled(!tool.isDetected)
+                .opacity(tool.isDetected ? 1 : 0.45)
+                .id(DeveloperListRowID.tool(toolID))
+                .listRowInsets(ScanListRowInsets.standard)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .transition(rowInsertionTransition)
+                }
+            case .savedTool(let entryID, let index):
+                let saved = store.lastScanRows.devTools
+                if saved.indices.contains(index), saved[index].id == entryID {
+                    let tool = saved[index]
+                    ScanResultRow(
+                        isSelected: false,
+                        primaryLabel: tool.safetyInfo.headline,
+                        formattedSize: tool.formattedSize,
+                        safetyInfo: tool.safetyInfo,
+                        brandIcon: .devTool(tool),
+                        reinstallSafety: tool.reinstallSafety,
+                        revealLocations: {
+                            zip(tool.paths, tool.standardizedPaths).map { path, key in
+                                ScanRowLocation(
+                                    url: path,
+                                    sizeBytes: tool.pathSizeBytesByPath[key]
+                                        ?? (tool.paths.count == 1 ? tool.sizeBytes : nil)
+                                )
+                            }
+                        },
+                        isFromLastScan: true,
+                        onHighlight: highlightAction(.tool(tool.id))
+                    )
+                    .scanListRow(DevRowKey.tool(tool.id), in: keyboard)
+                    .id(DeveloperListRowID.tool(tool.id))
+                    .listRowInsets(ScanListRowInsets.standard)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(rowInsertionTransition)
+                }
+            case .buildFolders:
+                // A list row each, so opening a part inserts rows and
+                // nothing above them moves (#480).
+                let tools = visibleBuildFolderTools()
+                let rows = buildFolderListRows(tools: tools)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    let slice = XcodeBuildFolderCardSlice.at(index, of: rows.count)
+                    buildFolderListRowView(row, tools: tools)
+                        .modifier(XcodeBuildFolderCardChrome(slice: slice))
+                        .id(row.isHeader ? AnyHashable(DeveloperListRowID.buildFolders) : AnyHashable(row.id))
+                        .listRowInsets(XcodeBuildFolderCardSlice.listInsets)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(row.isHeader || row.isFooter ? rowInsertionTransition : .identity)
+                }
+            case .savedBuildFolders:
+                lastScanBuildFolderCard
+                    .id(DeveloperListRowID.buildFolders)
+                    .listRowInsets(ScanListRowInsets.standard)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(rowInsertionTransition)
+            case .finishedWorktrees:
+                // Drawn like the build folders card (#483).
+                let tools = visibleFinishedWorktreeTools()
+                let rows = finishedWorktreeListRows(tools: tools)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    let slice = XcodeBuildFolderCardSlice.at(index, of: rows.count)
+                    finishedWorktreeListRowView(row, tools: tools)
+                        .modifier(XcodeBuildFolderCardChrome(slice: slice))
+                        .id(row.isHeader ? AnyHashable(DeveloperListRowID.finishedWorktrees) : AnyHashable(row.id))
+                        .listRowInsets(XcodeBuildFolderCardSlice.listInsets)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(row.isHeader || row.isFooter ? rowInsertionTransition : .identity)
+                }
+            case .savedFinishedWorktrees:
+                lastScanFinishedWorktreeCard
+                    .id(DeveloperListRowID.finishedWorktrees)
+                    .listRowInsets(ScanListRowInsets.standard)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(rowInsertionTransition)
+            case .heldCoworkDisk:
+                // The offered row with its checkbox off: the disk is listed so
+                // its space is accounted for, and offered only once Claude is
+                // quit and nothing uses it (#545).
+                if let hold = visibleCoworkHold {
+                    ScanResultRow(
+                        isSelected: false,
+                        primaryLabel: hold.safetyInfo.headline,
+                        formattedSize: hold.formattedSize,
+                        safetyInfo: hold.safetyInfo,
+                        brandIcon: .glyph(slug: "anthropic", fallbackSymbol: "externaldrive"),
+                        revealLocations: {
+                            [ScanRowLocation(url: hold.image, sizeBytes: hold.sizeBytes)]
+                        },
+                        allowsBulkSelection: false,
+                        hold: ScanRowHold(badge: hold.caption, detail: hold.detail),
+                        onHighlight: highlightAction(.heldCoworkDisk)
+                    )
+                    .scanListRow(DevRowKey.heldCoworkDisk, in: keyboard)
+                    .id(DeveloperListRowID.heldCoworkDisk)
+                    .listRowInsets(ScanListRowInsets.standard)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(rowInsertionTransition)
+                }
+            }
+        }
+    }
+
+    /// iOS Simulators: the devices found, then the ones saved from the last scan.
+    @ViewBuilder
+    private var simulatorListSection: some View {
+        if simulatorSectionVisible {
+            Group {
+                iosSimulatorsSectionHeader
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+
+                ForEach(sortedSimulatorRowIDs(), id: \.self) { deviceID in
+                    if let device = store.simulatorDevices.first(where: { $0.id == deviceID }) {
+                        ScanSelectionScope(
+                            selection: store.scanSelection,
+                            isSelected: { $0.simulatorIDs.contains(device.id) }
+                        ) { selected in
+                            ScanResultRow(
+                                isSelected: selected,
+                                onToggle: {
+                                    store.setSimulatorDeviceSelected(
+                                        id: device.id,
+                                        isSelected: !store.scanSelection.simulatorIDs.contains(device.id)
+                                    )
+                                },
+                                primaryLabel: device.safetyInfo.headline,
+                                formattedSize: device.formattedSize,
+                                safetyInfo: device.safetyInfo,
+                                brandIcon: .sfSymbol("ipad.and.iphone"),
+                                detailCaption: nil,
+                                reinstallSafety: .notApplicable,
+                                showUncommittedRepoChanges: false,
+                                onExcludeFromScans: { store.excludeFromScans(device) },
+                                revealLocations: {
+                                    [ScanRowLocation(url: device.folderURL, sizeBytes: device.sizeOnDisk)]
+                                },
+                                allowsBulkSelection: true,
+                                isMetadataPending: isSimulatorMetadataPending(device),
+                                usesCompactExplanation: true,
+                                onHighlight: highlightAction(.simulator(device.id))
+                            )
+                        }
+                        .scanListRow(DevRowKey.simulator(device.id), in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    } else if let device = lastScanSimulators.first(where: { $0.id == deviceID }) {
+                        ScanResultRow(
+                            isSelected: false,
+                            primaryLabel: device.safetyInfo.headline,
+                            formattedSize: device.formattedSize,
+                            safetyInfo: device.safetyInfo,
+                            brandIcon: .sfSymbol("ipad.and.iphone"),
+                            revealLocations: {
+                                [ScanRowLocation(url: device.folderURL, sizeBytes: device.sizeOnDisk)]
+                            },
+                            usesCompactExplanation: true,
+                            isFromLastScan: true,
+                            onHighlight: highlightAction(.simulator(device.id))
+                        )
+                        .scanListRow(DevRowKey.simulator(device.id), in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    }
+                }
+
+                // No checkbox: a device that is not shut down is never offered for removal.
+                ForEach(visibleRunningSimulators) { device in
+                    ScanResultRow(
+                        isSelected: false,
+                        primaryLabel: device.safetyInfo.headline,
+                        formattedSize: device.formattedSize,
+                        safetyInfo: device.safetyInfo,
+                        brandIcon: .sfSymbol("ipad.and.iphone"),
+                        revealLocations: {
+                            [ScanRowLocation(url: device.folderURL, sizeBytes: device.sizeOnDisk)]
+                        },
+                        allowsBulkSelection: false,
+                        usesCompactExplanation: true,
+                        onHighlight: highlightAction(.simulator(device.id))
+                    )
+                    .scanListRow(DevRowKey.simulator(device.id), in: keyboard)
+                    .listRowInsets(ScanListRowInsets.standard)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(rowInsertionTransition)
+                }
+            }
+        }
+    }
+
+    /// Simulator Runtimes.
+    @ViewBuilder
+    private var runtimeListSection: some View {
+        if runtimeSectionVisible {
+            Group {
+                simulatorRuntimesSectionHeader
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+
+                ForEach(sortedRuntimeRowIDs(), id: \.self) { runtimeID in
+                    if let runtime = store.simulatorRuntimes.first(where: { $0.id == runtimeID }) {
+                        ScanSelectionScope(
+                            selection: store.scanSelection,
+                            isSelected: { $0.simulatorRuntimeIDs.contains(runtime.id) }
+                        ) { selected in
+                            ScanResultRow(
+                                isSelected: selected,
+                                onToggle: {
+                                    store.setSimulatorRuntimeSelected(
+                                        id: runtime.id,
+                                        isSelected: !store.scanSelection.simulatorRuntimeIDs.contains(runtime.id)
+                                    )
+                                },
+                                primaryLabel: runtime.safetyInfo.headline,
+                                formattedSize: runtime.formattedSize,
+                                safetyInfo: runtime.safetyInfo,
+                                brandIcon: .sfSymbol("internaldrive"),
+                                detailCaption: runtime.detailCaption,
+                                reinstallSafety: .notApplicable,
+                                showUncommittedRepoChanges: false,
+                                onExcludeFromScans: { store.excludeFromScans(runtime) },
+                                revealLocations: {
+                                    [ScanRowLocation(url: runtime.locationURL, sizeBytes: runtime.sizeBytes)]
+                                },
+                                allowsBulkSelection: true,
+                                isMetadataPending: false,
+                                onHighlight: highlightAction(.runtime(runtime.id))
+                            )
+                        }
+                        .scanListRow(DevRowKey.runtime(runtime.id), in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    } else if let runtime = lastScanRuntimes.first(where: { $0.id == runtimeID }) {
+                        ScanResultRow(
+                            isSelected: false,
+                            primaryLabel: runtime.safetyInfo.headline,
+                            formattedSize: runtime.formattedSize,
+                            safetyInfo: runtime.safetyInfo,
+                            brandIcon: .sfSymbol("internaldrive"),
+                            detailCaption: runtime.detailCaption,
+                            revealLocations: {
+                                [ScanRowLocation(url: runtime.locationURL, sizeBytes: runtime.sizeBytes)]
+                            },
+                            isFromLastScan: true,
+                            onHighlight: highlightAction(.runtime(runtime.id))
+                        )
+                        .scanListRow(DevRowKey.runtime(runtime.id), in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Xcode Components.
+    @ViewBuilder
+    private var xcodeComponentListSection: some View {
+        if xcodeComponentSectionVisible {
+            Group {
+                xcodeComponentsSectionHeader
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+
+                ForEach(sortedXcodeComponentRowIDs(), id: \.self) { componentID in
+                    if let component = store.xcodeComponents.first(where: { $0.id == componentID }) {
+                        ScanSelectionScope(
+                            selection: store.scanSelection,
+                            isSelected: { $0.xcodeComponentIDs.contains(component.id) }
+                        ) { selected in
+                            ScanResultRow(
+                                isSelected: selected,
+                                onToggle: {
+                                    store.setXcodeComponentSelected(
+                                        id: component.id,
+                                        isSelected: !store.scanSelection.xcodeComponentIDs.contains(component.id)
+                                    )
+                                },
+                                primaryLabel: component.safetyInfo.headline,
+                                formattedSize: component.formattedSize,
+                                safetyInfo: component.safetyInfo,
+                                brandIcon: .glyph(slug: "xcode", fallbackSymbol: "hammer"),
+                                detailCaption: xcodeComponentCaption(component),
+                                reinstallSafety: .notApplicable,
+                                revealLocations: {
+                                    [ScanRowLocation(url: component.assetURL, sizeBytes: component.sizeBytes)]
+                                },
+                                allowsBulkSelection: true,
+                                onHighlight: highlightAction(.component(component.id))
+                            )
+                        }
+                        .scanListRow(DevRowKey.component(component.id), in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    } else if let component = lastScanXcodeComponents.first(where: { $0.id == componentID }) {
+                        ScanResultRow(
+                            isSelected: false,
+                            primaryLabel: component.safetyInfo.headline,
+                            formattedSize: component.formattedSize,
+                            safetyInfo: component.safetyInfo,
+                            brandIcon: .glyph(slug: "xcode", fallbackSymbol: "hammer"),
+                            detailCaption: xcodeComponentCaption(component),
+                            revealLocations: {
+                                [ScanRowLocation(url: component.assetURL, sizeBytes: component.sizeBytes)]
+                            },
+                            isFromLastScan: true,
+                            onHighlight: highlightAction(.component(component.id))
+                        )
+                        .scanListRow(DevRowKey.component(component.id), in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Projects: a card for each, or skeleton cards while the first ones are found.
+    @ViewBuilder
+    private var projectListSection: some View {
+        if !sortedProjectGroupRows().isEmpty {
+            Group {
+                developerProjectsSectionHeader
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+
+                ForEach(sortedProjectGroupRows()) { row in
+                    let gi = row.groupIndex
+                    if row.isFromLastScan {
+                        let saved = lastScanProjectGroups
+                        if saved.indices.contains(gi), row.id == "project-group-\(saved[gi].id)" {
+                            lastScanProjectGroupCard(saved[gi])
+                                .listRowInsets(ScanListRowInsets.standard)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .transition(rowInsertionTransition)
+                        }
+                    } else if store.projectGroups.indices.contains(gi), row.id == "project-group-\(store.projectGroups[gi].id)" {
+                        let group = store.projectGroups[gi]
+                        let isExpanded = expandedProjectRoots.contains(group.id)
+
+                        projectGroupCard(for: group, groupIndex: gi, isExpanded: isExpanded)
+                            .listRowInsets(ScanListRowInsets.standard)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .transition(rowInsertionTransition)
+                    }
+                }
+
+                // One more card's shape under the projects found so far, while
+                // the search goes on.
+                if store.isScanningProjects {
+                    ProjectGroupSkeletonCard(titleWidth: 130)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(.opacity)
+                }
+            }
+        } else if store.isScanningProjects {
+            Group {
+                developerProjectsSectionHeader
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+
+                // Cards in the shape of the ones the search lands, so nothing
+                // moves when the first project arrives.
+                ForEach(ProjectGroupSkeletonCard.titleWidths, id: \.self) { width in
+                    ProjectGroupSkeletonCard(titleWidth: width)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(.opacity)
+                }
+            }
+        }
     }
 
     private var rowInsertionAnimation: Animation? {
@@ -1754,6 +1784,8 @@ struct DevToolsView: View {
             let visibleIndices = sortedVisibleArtifactIndices(forGroup: currentGroupIndex)
             let artifacts = visibleIndices.map { store.projectGroups[currentGroupIndex].artifacts[$0] }
             let canExpand = artifacts.count > 1
+            // The one folder when only one is on show, else the project.
+            let revealURL: URL = artifacts.count == 1 ? artifacts[0].path : group.rootPath
             VStack(alignment: .leading, spacing: 0) {
                 ScanSelectionScope(selection: store.scanSelection, isSelected: { _ in false }) { _ in
                     DeveloperProjectHeader(
@@ -1776,13 +1808,14 @@ struct DevToolsView: View {
                 // Header only: an overlay across the whole card would swallow the
                 // right-click meant for an individual artifact row.
                 .overlay {
-                    ScanRowContextMenu(isMenuActive: .constant(false)) {
-                        [
+                    ScanRowContextMenu(isMenuActive: .constant(false)) { () -> [ScanRowMenuEntry] in
+                        let exclude: [ScanRowMenuEntry] = [
                             .action(title: String(localized: "Exclude project from scans")) {
                                 store.excludeProjectGroupFromScans(groupID: group.id)
                             },
                             .separator,
-                        ] + FinderReveal.menuEntries(for: [ScanRowLocation(url: artifacts.count == 1 ? artifacts[0].path : group.rootPath)])
+                        ]
+                        return exclude + FinderReveal.menuEntries(for: [ScanRowLocation(url: revealURL)])
                     }
                 }
                 // The overlay only answers a secondary click, which VoiceOver and the
@@ -1791,10 +1824,10 @@ struct DevToolsView: View {
                     store.excludeProjectGroupFromScans(groupID: group.id)
                 }
                 .accessibilityAction(named: Text("Show in Finder")) {
-                    FinderReveal.show(artifacts.count == 1 ? artifacts[0].path : group.rootPath)
+                    FinderReveal.show(revealURL)
                 }
                 .accessibilityAction(named: Text("Copy Path")) {
-                    FinderReveal.copyPaths([artifacts.count == 1 ? artifacts[0].path : group.rootPath])
+                    FinderReveal.copyPaths([revealURL])
                 }
 
                 if canExpand && isExpanded {

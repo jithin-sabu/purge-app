@@ -1173,9 +1173,9 @@ private struct EverythingElseNestedMap: View {
         hovered = nil
         opened = nil
         shown = new
-        let targets = Self.targets(new)
+        let targets: [String: CGRect] = Self.targets(new)
         let full = CGRect(origin: .zero, size: new.size)
-        let oldRects = Self.targets(old).merging(drawn) { _, current in current }
+        let oldRects: [String: CGRect] = Self.targets(old).merging(drawn) { (_: CGRect, current: CGRect) -> CGRect in current }
         // Every tile of the old level leaves. No tile is on both: a level's
         // loose files and smaller folders share an id with the level above,
         // and a kept one would jump to its new place instead of moving.
@@ -1190,7 +1190,7 @@ private struct EverythingElseNestedMap: View {
                 // place exactly, and its colour under them would fill the gaps
                 // that show them as folders.
                 going.removeAll { $0.id == id }
-                start = targets.mapValues { Self.map($0, from: full, to: anchor) }
+                start = targets.mapValues { (rect: CGRect) -> CGRect in Self.map(rect, from: full, to: anchor) }
                 // The camera's move: what was around the opened tile goes out
                 // past the edges as that tile grows to fill the map.
                 for tile in going {
@@ -1201,7 +1201,7 @@ private struct EverythingElseNestedMap: View {
             let id = old.openPaths[new.openPaths.count]
             if let anchor = targets[id] {
                 revealing = id
-                start = targets.mapValues { Self.map($0, from: anchor, to: full) }
+                start = targets.mapValues { (rect: CGRect) -> CGRect in Self.map(rect, from: anchor, to: full) }
                 // Back into the tile they were inside.
                 for tile in going {
                     leavingTargets[tile.id] = Self.map(oldRects[tile.id] ?? tile.rect, from: full, to: anchor)
@@ -1241,7 +1241,8 @@ private struct EverythingElseNestedMap: View {
             withAnimation(EverythingElseMotion.revealUp) { revealOpacity = 1 }
             withAnimation(EverythingElseMotion.leavingLabelFade) { leavingLabelOpacity = 0 }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + EverythingElseMotion.zoomDuration + 0.05) {
+        let afterZoom: TimeInterval = EverythingElseMotion.zoomDuration + 0.05
+        DispatchQueue.main.asyncAfter(deadline: .now() + afterZoom) {
             guard leavingGeneration == generation else { return }
             var still = Transaction()
             still.disablesAnimations = true

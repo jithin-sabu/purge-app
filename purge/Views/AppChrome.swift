@@ -567,90 +567,8 @@ struct SafeCleanupCelebrationOverlay: View {
 
                 Spacer(minLength: 0)
 
-                VStack(spacing: AppStyle.Spacing.small) {
-                    // The header kept its figure and nothing else is listed: the
-                    // panel sits here, beneath the number, as it always has. Not
-                    // before the outcome is settled: laid out hidden during the
-                    // dwell, it would push the cleaning header up.
-                    if session.phase == .complete, completionHeaderShown, !headerAnchoredToTop,
-                       headerKind == .figure, !administratorFailures.isEmpty {
-                        administratorPanel
-                    }
-
-                    if session.phase == .complete, let supportMilestoneBytes {
-                        SupportNudgeCard(
-                            milestoneBytes: supportMilestoneBytes,
-                            linkOpened: supportLinkOpened,
-                            onOpenLink: openSupportLink
-                        )
-                        .padding(.bottom, AppStyle.Spacing.xSmall)
-                        .transition(.opacity)
-                    }
-
-                    // After startup items moved or were paused (#462), the same
-                    // line asks for a restart too: empty the Trash, then
-                    // restart, one line rather than two stacked.
-                    if reservesTrashDisclaimerSpace {
-                        HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
-                            Image(systemName: "trash")
-                            Text(trashDisclaimer)
-                        }
-                        .font(AppStyle.Typography.body.weight(.medium))
-                        .foregroundStyle(AppColors.textTertiary)
-                        .multilineTextAlignment(.center)
-                    }
-
-                    // The helper moved a protected app but could not hand every file
-                    // back, so say so plainly rather than implying a spotless Trash.
-                    if session.phase == .complete, session.trashOwnershipWarning {
-                        HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
-                            Image(systemName: "key")
-                            Text("Emptying the Trash may ask for your password.")
-                        }
-                        .font(AppStyle.Typography.body.weight(.medium))
-                        .foregroundStyle(AppColors.textTertiary)
-                        .multilineTextAlignment(.center)
-                    }
-
-                    // With no Trash line, the restart gets a line of its own.
-                    if session.phase == .complete, !reservesTrashDisclaimerSpace, let restart = session.startupRestart {
-                        HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
-                            Image(systemName: "power")
-                            Text(restart.line)
-                        }
-                        .font(AppStyle.Typography.body.weight(.medium))
-                        .foregroundStyle(AppColors.textTertiary)
-                        .multilineTextAlignment(.center)
-                    }
-
-                    // Homebrew refused a cask app and Purge trashed it instead
-                    // (#254), in Homebrew's own last words, or macOS kept a
-                    // runtime's download (#165).
-                    if session.phase == .complete {
-                        ForEach(session.notes, id: \.self) { note in
-                            Text(note)
-                                .font(AppStyle.Typography.metadata)
-                                .foregroundStyle(AppColors.textTertiary)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(6)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: 420)
-                        }
-                    }
-
-                    footerButtons
-
-                    if session.phase == .complete, let supportFooterLine {
-                        SupportFooterLink(
-                            line: supportFooterLine,
-                            linkOpened: supportLinkOpened,
-                            onOpenLink: openSupportLink
-                        )
-                            .padding(.top, AppStyle.Spacing.xxSmall)
-                            .transition(.opacity)
-                    }
-                }
-                .opacity(footerVisible ? 1 : 0)
+                footerStack
+                    .opacity(footerVisible ? 1 : 0)
             }
             .padding(.horizontal, 52) // design-lint: allow, sheet margins
             .padding(.vertical, 44) // design-lint: allow, sheet margins
@@ -693,6 +611,94 @@ struct SafeCleanupCelebrationOverlay: View {
             // The card is gone, so its retry must never run. Only its own
             // request ends: another screen's wait goes on.
             if let fullDiskAccessRequest { FullDiskAccessGuide.shared.cancel(fullDiskAccessRequest) }
+        }
+    }
+
+    /// Under the results: the notes, the Trash and restart lines, the buttons and
+    /// the support link.
+    private var footerStack: some View {
+        VStack(spacing: AppStyle.Spacing.small) {
+            // The header kept its figure and nothing else is listed: the
+            // panel sits here, beneath the number, as it always has. Not
+            // before the outcome is settled: laid out hidden during the
+            // dwell, it would push the cleaning header up.
+            if session.phase == .complete, completionHeaderShown, !headerAnchoredToTop,
+               headerKind == .figure, !administratorFailures.isEmpty {
+                administratorPanel
+            }
+
+            if session.phase == .complete, let supportMilestoneBytes {
+                SupportNudgeCard(
+                    milestoneBytes: supportMilestoneBytes,
+                    linkOpened: supportLinkOpened,
+                    onOpenLink: openSupportLink
+                )
+                .padding(.bottom, AppStyle.Spacing.xSmall)
+                .transition(.opacity)
+            }
+
+            // After startup items moved or were paused (#462), the same
+            // line asks for a restart too: empty the Trash, then
+            // restart, one line rather than two stacked.
+            if reservesTrashDisclaimerSpace {
+                HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
+                    Image(systemName: "trash")
+                    Text(trashDisclaimer)
+                }
+                .font(AppStyle.Typography.body.weight(.medium))
+                .foregroundStyle(AppColors.textTertiary)
+                .multilineTextAlignment(.center)
+            }
+
+            // The helper moved a protected app but could not hand every file
+            // back, so say so plainly rather than implying a spotless Trash.
+            if session.phase == .complete, session.trashOwnershipWarning {
+                HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
+                    Image(systemName: "key")
+                    Text("Emptying the Trash may ask for your password.")
+                }
+                .font(AppStyle.Typography.body.weight(.medium))
+                .foregroundStyle(AppColors.textTertiary)
+                .multilineTextAlignment(.center)
+            }
+
+            // With no Trash line, the restart gets a line of its own.
+            if session.phase == .complete, !reservesTrashDisclaimerSpace, let restart = session.startupRestart {
+                HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
+                    Image(systemName: "power")
+                    Text(restart.line)
+                }
+                .font(AppStyle.Typography.body.weight(.medium))
+                .foregroundStyle(AppColors.textTertiary)
+                .multilineTextAlignment(.center)
+            }
+
+            // Homebrew refused a cask app and Purge trashed it instead
+            // (#254), in Homebrew's own last words, or macOS kept a
+            // runtime's download (#165).
+            if session.phase == .complete {
+                ForEach(session.notes, id: \.self) { note in
+                    Text(note)
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(6)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 420)
+                }
+            }
+
+            footerButtons
+
+            if session.phase == .complete, let supportFooterLine {
+                SupportFooterLink(
+                    line: supportFooterLine,
+                    linkOpened: supportLinkOpened,
+                    onOpenLink: openSupportLink
+                )
+                    .padding(.top, AppStyle.Spacing.xxSmall)
+                    .transition(.opacity)
+            }
         }
     }
 
