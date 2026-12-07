@@ -1,0 +1,31 @@
+name: Repo weight
+
+# Keeps screenshots and oversized files out of the repo (#403). It runs on
+# every change, unlike build.yml, which skips docs-only changes: those are
+# the ones most likely to add a screenshot or a large README image.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push to a pull request cancels the run before it. Each run on main
+# gets its own group, so none is cancelled or left waiting behind another.
+concurrency:
+  group: repo-weight-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  repo-weight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check repo weight
+        run: python3 scripts/check-repo-weight.py
