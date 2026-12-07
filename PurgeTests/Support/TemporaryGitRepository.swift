@@ -62,6 +62,9 @@ struct TemporaryGitRepository {
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
+        // Without this the pipe stays open until an autorelease pool drains, and
+        // ProcessRunnerTests counts it as a leak when the two run at once.
+        defer { try? output.fileHandleForReading.close() }
         try process.run()
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
