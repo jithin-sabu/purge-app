@@ -38,11 +38,13 @@ permissions:
 #
 # The compiler sees absolute paths, so every path stays fixed. GitHub always
 # checks the repo out at /Users/runner/work/purge-app/purge-app, and DerivedData
-# and the Swift package checkouts go to the folders below. Each job runs on its
-# own machine, so both jobs use the same paths.
+# goes to the folder below. Each job runs on its own machine, so both jobs use
+# the same path.
+#
+# Sparkle isn't cached. Restoring its checkout saved no time in #544: fetching
+# it takes about 2 s, and resolving the package graph took 9 to 21 s either way.
 env:
   DERIVED_DATA: /Users/runner/purge-ci/DerivedData
-  SOURCE_PACKAGES: /Users/runner/purge-ci/SourcePackages
 
 jobs:
   build:
@@ -65,13 +67,6 @@ jobs:
           path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
           key: compile-cache-build-${{ steps.xcode.outputs.build }}-${{ github.sha }}
           restore-keys: compile-cache-build-${{ steps.xcode.outputs.build }}-
-
-      - name: Restore Swift packages
-        id: packages
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SOURCE_PACKAGES }}
-          key: swift-packages-${{ hashFiles('purge.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Lint design tokens
         run: node scripts/lint-design-tokens.mjs
@@ -96,8 +91,6 @@ jobs:
             -configuration Release \
             -destination 'platform=macOS' \
             -derivedDataPath "$DERIVED_DATA" \
-            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
-            -skipPackageUpdates \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
@@ -115,15 +108,6 @@ jobs:
         with:
           path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
           key: ${{ steps.compile-cache.outputs.cache-primary-key }}
-
-      # Only this job saves the packages, so the two jobs never race to save
-      # the same key.
-      - name: Save Swift packages
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SOURCE_PACKAGES }}
-          key: ${{ steps.packages.outputs.cache-primary-key }}
 
   # The tests build the app again in Debug, so they can't reuse the Release
   # build above. Running them as their own job lets both builds run at once.
@@ -148,12 +132,6 @@ jobs:
           key: compile-cache-test-${{ steps.xcode.outputs.build }}-${{ github.sha }}
           restore-keys: compile-cache-test-${{ steps.xcode.outputs.build }}-
 
-      - name: Restore Swift packages
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SOURCE_PACKAGES }}
-          key: swift-packages-${{ hashFiles('purge.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-
       - name: Run unit tests
         timeout-minutes: 20
         shell: bash
@@ -169,8 +147,6 @@ jobs:
             -skip-testing:PurgeTests/FolderSizingConcurrencyTests \
             -resultBundlePath TestResults/UnitTests.xcresult \
             -derivedDataPath "$DERIVED_DATA" \
-            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
-            -skipPackageUpdates \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
@@ -189,8 +165,6 @@ jobs:
             -only-testing:PurgeTests/ProcessRunnerTests \
             -resultBundlePath TestResults/ProcessStressTests.xcresult \
             -derivedDataPath "$DERIVED_DATA" \
-            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
-            -skipPackageUpdates \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
@@ -209,8 +183,6 @@ jobs:
             -only-testing:PurgeTests/FolderSizingConcurrencyTests \
             -resultBundlePath TestResults/FolderSizingStressTests.xcresult \
             -derivedDataPath "$DERIVED_DATA" \
-            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
-            -skipPackageUpdates \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
