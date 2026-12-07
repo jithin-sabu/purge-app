@@ -30,6 +30,20 @@ concurrency:
 permissions:
   contents: read
 
+# Xcode 26's compilation cache stores each compile job's output under a key
+# made from the job's inputs. Pull requests restore the cache that main saved
+# and replay those outputs instead of compiling again. Only pushes to main
+# save, so a pull request can't put anything in the cache that main's builds
+# then use.
+#
+# The compiler sees absolute paths, so every path stays fixed. GitHub always
+# checks the repo out at /Users/runner/work/purge-app/purge-app, and DerivedData
+# and the Swift package checkouts go to the folders below. Each job runs on its
+# own machine, so both jobs use the same paths.
+env:
+  DERIVED_DATA: /Users/runner/purge-ci/DerivedData
+  SOURCE_PACKAGES: /Users/runner/purge-ci/SourcePackages
+
 jobs:
   build:
     runs-on: macos-26
@@ -39,7 +53,25 @@ jobs:
           persist-credentials: false
 
       - name: Show Xcode version
-        run: xcodebuild -version
+        id: xcode
+        run: |
+          xcodebuild -version
+          echo "build=$(xcodebuild -version | awk '/Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the compilation cache
+        id: compile-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
+          key: compile-cache-build-${{ steps.xcode.outputs.build }}-${{ github.sha }}
+          restore-keys: compile-cache-build-${{ steps.xcode.outputs.build }}-
+
+      - name: Restore Swift packages
+        id: packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SOURCE_PACKAGES }}
+          key: swift-packages-${{ hashFiles('purge.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Lint design tokens
         run: node scripts/lint-design-tokens.mjs
@@ -53,16 +85,45 @@ jobs:
       - name: Check repo weight
         run: python3 scripts/check-repo-weight.py
 
+      # No clean: DerivedData starts empty on every run, and the cache lives
+      # inside it.
       - name: Build (unsigned)
+        shell: bash
         run: |
-          xcodebuild clean build \
+          xcodebuild build \
             -project purge.xcodeproj \
             -scheme purge \
             -configuration Release \
             -destination 'platform=macOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
+            -skipPackageUpdates \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Count compilation cache hits
+        if: ${{ !cancelled() }}
+        run: scripts/count-compile-cache-hits.sh "$RUNNER_TEMP/build.log" "Release build"
+
+      - name: Save the compilation cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
+          key: ${{ steps.compile-cache.outputs.cache-primary-key }}
+
+      # Only this job saves the packages, so the two jobs never race to save
+      # the same key.
+      - name: Save Swift packages
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SOURCE_PACKAGES }}
+          key: ${{ steps.packages.outputs.cache-primary-key }}
 
   # The tests build the app again in Debug, so they can't reuse the Release
   # build above. Running them as their own job lets both builds run at once.
@@ -74,10 +135,28 @@ jobs:
           persist-credentials: false
 
       - name: Show Xcode version
-        run: xcodebuild -version
+        id: xcode
+        run: |
+          xcodebuild -version
+          echo "build=$(xcodebuild -version | awk '/Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the compilation cache
+        id: compile-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
+          key: compile-cache-test-${{ steps.xcode.outputs.build }}-${{ github.sha }}
+          restore-keys: compile-cache-test-${{ steps.xcode.outputs.build }}-
+
+      - name: Restore Swift packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SOURCE_PACKAGES }}
+          key: swift-packages-${{ hashFiles('purge.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Run unit tests
         timeout-minutes: 20
+        shell: bash
         run: |
           # These two suites deliberately exhaust Swift's worker pool. Run them
           # separately so unrelated async tests can finish before their deadlines.
@@ -89,12 +168,19 @@ jobs:
             -skip-testing:PurgeTests/ProcessRunnerTests \
             -skip-testing:PurgeTests/FolderSizingConcurrencyTests \
             -resultBundlePath TestResults/UnitTests.xcresult \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
+            -skipPackageUpdates \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/test.log"
 
       - name: Run process stress tests
         timeout-minutes: 10
+        shell: bash
         run: |
           xcodebuild test \
             -project purge.xcodeproj \
@@ -102,12 +188,19 @@ jobs:
             -destination 'platform=macOS' \
             -only-testing:PurgeTests/ProcessRunnerTests \
             -resultBundlePath TestResults/ProcessStressTests.xcresult \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
+            -skipPackageUpdates \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee -a "$RUNNER_TEMP/test.log"
 
       - name: Run folder sizing stress tests
         timeout-minutes: 10
+        shell: bash
         run: |
           xcodebuild test \
             -project purge.xcodeproj \
@@ -115,9 +208,26 @@ jobs:
             -destination 'platform=macOS' \
             -only-testing:PurgeTests/FolderSizingConcurrencyTests \
             -resultBundlePath TestResults/FolderSizingStressTests.xcresult \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SOURCE_PACKAGES" \
+            -skipPackageUpdates \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee -a "$RUNNER_TEMP/test.log"
+
+      - name: Count compilation cache hits
+        if: ${{ !cancelled() }}
+        run: scripts/count-compile-cache-hits.sh "$RUNNER_TEMP/test.log" "Debug test build"
+
+      - name: Save the compilation cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
+          key: ${{ steps.compile-cache.outputs.cache-primary-key }}
 
       - name: Upload test results on failure
         if: failure()
