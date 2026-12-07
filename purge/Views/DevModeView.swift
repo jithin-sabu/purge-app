@@ -982,7 +982,9 @@ struct DevToolsView: View {
                 case .buildFolderPart(let part): return !buildFolderTools(in: part).isEmpty
                 case .finishedWorktrees:
                     return !visibleFinishedWorktreeTools().isEmpty || !visibleSavedFinishedWorktreeTools().isEmpty
-                case .heldCoworkDisk: return visibleCoworkHold != nil
+                // In the results whatever the filter, so hiding it clears the
+                // highlight instead of handing it to another row.
+                case .heldCoworkDisk: return store.coworkVMImageHold != nil
                 }
             },
             parent: { key in
