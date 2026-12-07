@@ -1,10 +1,31 @@
 name: Build
 
+# A change that only touches markdown, docs/, README and DMG art in Assets/,
+# or LICENSE builds nothing, so it skips this workflow. Nothing the build or
+# the tests read lives there: the app's own images are in purge/ and
+# purge.icon/. The repo weight check still runs on those changes, in
+# repo-weight.yml.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "Assets/**"
+      - "LICENSE"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "Assets/**"
+      - "LICENSE"
+
+# A new push to a pull request cancels the run before it. Each run on main
+# gets its own group, so none is cancelled or left waiting behind another.
+concurrency:
+  group: build-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
