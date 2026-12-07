@@ -323,7 +323,7 @@ final class PurgeStore: ObservableObject {
         didSet { confirmLastScanRows(.simulators) }
     }
     /// Claude's Cowork VM disk while it can't be removed, such as while Claude is
-    /// open (#545). Shown without a checkbox, never selected, never counted as
+    /// open (#545). Shown with its checkbox off, never selected, never counted as
     /// recoverable, never deleted: it holds no path a clean could take.
     @Published var coworkVMImageHold: CoworkVMImageScanPolicy.Hold? {
         didSet { confirmLastScanRows(.devTools) }

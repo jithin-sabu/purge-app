@@ -629,7 +629,7 @@
 "Xcode Build Files Elsewhere" = "Arquivos de Build do Xcode em Outros Locais";
 "Xcode makes these files again the next time you build the project." = "O Xcode recria esses arquivos no próximo build do projeto.";
 "Claude Cowork VM Disk" = "Disco da VM do Claude Cowork";
-"The disk of Claude's Cowork VM. When Cowork next starts, Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork." = "Disco da VM do Cowork. Quando o Cowork abrir, o Claude o recria de uma cópia local em cerca de um minuto, sem download. Vale se você usa pouco o Cowork.";
+"Claude's Cowork VM disk. Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork." = "Disco da VM do Cowork. O Claude o recria de uma cópia local em um minuto, sem download. Vale se você usa pouco o Cowork.";
 "Unity Package Cache" = "Cache de Pacotes do Unity";
 "Packages Unity's Package Manager downloaded. Clean while Unity is closed. Unity downloads them again when a project needs them, which needs a connection." = "Pacotes que o Package Manager do Unity baixou. Limpe com o Unity fechado. O Unity os baixa de novo quando um projeto precisar, o que exige conexão.";
 "Unity Asset Store Downloads" = "Downloads da Asset Store do Unity";

@@ -944,7 +944,7 @@
 
 /* claude-cowork-vm-image */
 "Claude Cowork VM Disk" = "Claude Cowork VM Diski";
-"The disk of Claude's Cowork VM. When Cowork next starts, Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork." = "Claude'un Cowork VM diski. Cowork açılınca yerel kopyadan bir dakikada, indirmeden yeniden kurulur. Cowork'ü az kullanıyorsanız işe yarar.";
+"Claude's Cowork VM disk. Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork." = "Claude'un Cowork VM diski. Yerel kopyadan bir dakikada, indirmeden yeniden kurulur. Cowork'ü az kullanıyorsanız işe yarar.";
 
 /* unity-package-cache */
 "Unity Package Cache" = "Unity Paket Önbelleği";

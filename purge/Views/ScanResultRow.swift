@@ -50,6 +50,10 @@ struct ScanResultRow: View {
     /// A row from the last scan's saved file (#283): dimmed, a clock where the
     /// checkbox goes, and no way to select it until the scan finds it again.
     var isFromLastScan: Bool = false
+    /// A row listed but not offered now, such as Claude's Cowork VM disk while
+    /// Claude is open (#545): its checkbox shows but is off, the badge says why
+    /// in place of the safety badge, and the tooltip gives the whole reason.
+    var hold: ScanRowHold?
     /// Makes this row the keyboard's current row (#96). Runs on every tap of the
     /// row, before any toggle, so rows that don't toggle still take the highlight.
     var onHighlight: (() -> Void)?
@@ -57,15 +61,15 @@ struct ScanResultRow: View {
     @State private var isContextMenuActive = false
 
     private var canSelectForBulk: Bool {
-        allowsBulkSelection && !isFromLastScan
+        allowsBulkSelection && !isFromLastScan && hold == nil
     }
 
     private var showsRowCheckbox: Bool {
-        showsBulkCheckbox && allowsBulkSelection && !isFromLastScan
+        showsBulkCheckbox && (allowsBulkSelection || hold != nil) && !isFromLastScan
     }
 
     private var canTapRowToToggleSelection: Bool {
-        showsBulkCheckbox && allowsBulkSelection && !isFromLastScan
+        showsBulkCheckbox && allowsBulkSelection && !isFromLastScan && hold == nil
     }
 
     private var hasExtraBadges: Bool {
@@ -106,6 +110,7 @@ struct ScanResultRow: View {
         showsLeadingIcon: Bool = true,
         usesCompactExplanation: Bool = false,
         isFromLastScan: Bool = false,
+        hold: ScanRowHold? = nil,
         onHighlight: (() -> Void)? = nil
     ) {
         self.isSelected = isSelected
@@ -126,6 +131,7 @@ struct ScanResultRow: View {
         self.showsLeadingIcon = showsLeadingIcon
         self.usesCompactExplanation = usesCompactExplanation
         self.isFromLastScan = isFromLastScan
+        self.hold = hold
         self.onHighlight = onHighlight
     }
 
@@ -192,9 +198,10 @@ struct ScanResultRow: View {
                 // Non-interactive: the row's own tap gesture publishes selection.
                 // An interactive Toggle here routes clicks through AppKit's control
                 // path, which scrolls the clicked row into view and shifts the list.
-                Toggle("", isOn: .constant(isSelected))
+                Toggle("", isOn: .constant(isSelected && hold == nil))
                     .labelsHidden()
                     .toggleStyle(.checkbox)
+                    .disabled(hold != nil)
                     .tint(AppColors.actionPrimary)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -231,6 +238,14 @@ struct ScanResultRow: View {
                     onHighlight?()
                 }
                 .help(LastScanRowMarker.help)
+        } else if let hold {
+            stack
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    onHighlight?()
+                }
+                .help(hold.detail)
+                .accessibilityHint(hold.detail)
         } else if let onHighlight {
             stack
                 .contentShape(Rectangle())
@@ -292,7 +307,11 @@ struct ScanResultRow: View {
                     .foregroundStyle(AppColors.textPrimary)
                     .monospacedDigit()
 
-                AppBadge(level: safetyInfo.level)
+                if let hold {
+                    AppBadge(text: hold.badge, tone: .neutral)
+                } else {
+                    AppBadge(level: safetyInfo.level)
+                }
             }
         }
     }
@@ -741,6 +760,12 @@ struct ScanRowContextMenu: NSViewRepresentable {
 
 /// Sits where a row's checkbox goes when the row is from the last scan (#283), so
 /// the column keeps its width and nothing shifts when the live row takes its place.
+/// Why a listed row can't be picked now: a short badge and the whole reason.
+struct ScanRowHold: Equatable {
+    let badge: String
+    let detail: String
+}
+
 struct LastScanRowMarker: View {
     static let help = String(localized: "From the last scan. Purge is checking it again.")
 

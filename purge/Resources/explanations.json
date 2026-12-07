@@ -3450,7 +3450,7 @@
     "key": "claude-cowork-vm-image",
     "display_name": "Claude Cowork VM Disk",
     "tag": "medium",
-    "explanation": "The disk of Claude's Cowork VM. When Cowork next starts, Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork.",
+    "explanation": "Claude's Cowork VM disk. Claude rebuilds it from a local copy in about a minute, with no download. Worth it if you rarely use Cowork.",
     "bundle_ids": [],
     "aliases": [],
     "kind": "ai"

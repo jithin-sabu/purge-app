@@ -16,7 +16,7 @@ enum DeveloperScanEvent {
     /// An optional Xcode component such as the Metal Toolchain, already sized (#132).
     case xcodeComponentFound(XcodeComponent)
     /// Claude's Cowork VM disk while it can't be removed, such as while Claude is
-    /// open. Shown without a checkbox, never offered (#545).
+    /// open. Shown with its checkbox off, never offered (#545).
     case coworkVMImageHeld(CoworkVMImageScanPolicy.Hold)
 }
 
@@ -1138,7 +1138,7 @@ nonisolated final class DevScanner {
         let coworkHold = CoworkVMImageScanPolicy.hold(
             for: coworkStatus,
             home: coworkHome,
-            headline: Self.automaticSafetyInfo(forDevToolLabel: CoworkVMImageScanPolicy.label, primaryPath: nil).headline
+            offered: Self.automaticSafetyInfo(forDevToolLabel: CoworkVMImageScanPolicy.label, primaryPath: nil)
         )
         return (tools, jobs, coworkHold)
     }

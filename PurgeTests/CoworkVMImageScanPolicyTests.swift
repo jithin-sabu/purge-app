@@ -12,6 +12,15 @@ struct CoworkVMImageScanPolicyTests {
 
     static let version = "37817e321a4a5cfd1b8a667aa82bff9a55fb8f3b"
 
+    /// The offered row's text, which the held row reuses.
+    static let offeredInfo = SafetyInfo(
+        level: .medium,
+        headline: "Claude Cowork VM Disk",
+        explanation: "The disk of Claude's Cowork VM.",
+        recoverySteps: "Claude rebuilds it.",
+        reinstallCommand: nil
+    )
+
     /// A home with a bundle laid out the way Claude 1.6 writes it.
     static func makeHome() throws -> URL {
         let fm = FileManager.default
@@ -272,6 +281,10 @@ struct CoworkVMImageScanPolicyTests {
             #expect(!Self.offered(Self.image(home), home, Self.context(), check), "\(linked) \(check)")
             #expect(!Self.offered(Self.origin(home), home, Self.context(), check), "\(linked) \(check)")
         }
+        // The scan's own reading refuses it too: neither offered nor held (#545).
+        for context in [Self.context(), Self.context(running: true), Self.context(lsof: nil)] {
+            #expect(Self.status(home, context) == .notListed, "\(linked)")
+        }
     }
 
     // MARK: The origin file
@@ -458,7 +471,7 @@ struct CoworkVMImageScanPolicyTests {
         for context in [Self.context(), Self.context(running: true), Self.context(lsof: nil)] {
             let status = Self.status(home, context, excluded: excluded)
             #expect(status == .notListed, "\(change)")
-            #expect(Policy.hold(for: status, home: home.path, headline: Policy.label) == nil, "\(change)")
+            #expect(Policy.hold(for: status, home: home.path, offered: Self.offeredInfo) == nil, "\(change)")
         }
     }
 
@@ -483,23 +496,28 @@ struct CoworkVMImageScanPolicyTests {
         let hold = try #require(Policy.hold(
             for: .held(reason),
             home: home.path,
-            headline: "Claude Cowork VM Disk",
+            offered: Self.offeredInfo,
             size: { _ in 10_737_418_240 },
             modified: { _ in .distantPast }
         ))
         #expect(hold.image.path == Self.image(home))
         #expect(hold.sizeBytes == 10_737_418_240)
         #expect(hold.reason == reason)
+        // The row reads the same as the offered one; only the badge and tooltip differ.
         #expect(hold.safetyInfo.level == .medium)
-        #expect(hold.safetyInfo.headline == "Claude Cowork VM Disk")
-        #expect(hold.safetyInfo.explanation == Policy.explanation(for: reason))
+        #expect(hold.safetyInfo.headline == Self.offeredInfo.headline)
+        #expect(hold.safetyInfo.explanation == Self.offeredInfo.explanation)
+        #expect(hold.detail == Policy.detail(for: reason))
         #expect(!hold.caption.isEmpty)
+        // Only a running Claude is told to quit: `.inUse` comes after Claude read as quit.
+        #expect((hold.caption == "Quit Claude to clean") == (reason == .claudeRunning))
+        #expect(hold.detail.contains("Quit Claude") == (reason == .claudeRunning))
     }
 
     @Test
     func anOfferedOrMissingDiskHasNoHeldRow() {
-        #expect(Policy.hold(for: .offered, home: "/Users/someone", headline: Policy.label) == nil)
-        #expect(Policy.hold(for: .notListed, home: "/Users/someone", headline: Policy.label) == nil)
+        #expect(Policy.hold(for: .offered, home: "/Users/someone", offered: Self.offeredInfo) == nil)
+        #expect(Policy.hold(for: .notListed, home: "/Users/someone", offered: Self.offeredInfo) == nil)
     }
 
     /// Claude 18 adds a `warm` folder next to the bundle for its update deltas.
@@ -538,7 +556,7 @@ struct CoworkVMImageHoldStoreTests {
         safetyInfo: SafetyInfo(
             level: .medium,
             headline: "Claude Cowork VM Disk",
-            explanation: CoworkVMImageScanPolicy.explanation(for: .claudeRunning),
+            explanation: "The disk of Claude's Cowork VM.",
             recoverySteps: "",
             reinstallCommand: nil
         )

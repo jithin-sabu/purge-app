@@ -1872,5 +1872,5 @@
 "Quit Claude to clean" = "退出 Claude 后可清理";
 "Couldn't check" = "无法检查";
 "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude 正在运行，因此无法移除其虚拟机磁盘。请退出 Claude，然后重新扫描。下次启动 Cowork 时，Claude 会重建该磁盘。";
-"Something is using Claude's VM disk, so it can't be removed. Quit Claude, then scan again." = "有程序正在使用 Claude 的虚拟机磁盘，因此无法移除。请退出 Claude，然后重新扫描。";
+"Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "有程序正在使用 Claude 的虚拟机磁盘，因此无法移除。等它关闭后再重新扫描。";
 "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "Purge 无法确认 Claude 的虚拟机磁盘是否正在使用，因此没有动它。请稍后重新扫描。";

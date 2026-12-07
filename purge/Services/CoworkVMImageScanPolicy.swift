@@ -43,7 +43,7 @@ import Foundation
 /// Nothing else in the bundle, and not the bundle itself, is ever offered.
 ///
 /// When the files pass but Claude is open, or `lsof` shows the image in use or
-/// can't be read, the scan lists the disk as a held row with no checkbox and no
+/// can't be read, the scan lists the disk as a held row with its checkbox off and no
 /// path a clean could take, so its space is not a mystery (#545).
 nonisolated enum CoworkVMImageScanPolicy {
 
@@ -238,7 +238,7 @@ nonisolated enum CoworkVMImageScanPolicy {
         /// Every rule holds: the scan offers the row.
         case offered
         /// The files are as Claude wrote them and the rebuild is local, but the
-        /// disk can't go now. The scan lists it without a checkbox.
+        /// disk can't go now. The scan lists it with its checkbox off.
         case held(HoldReason)
         /// Missing, excluded, not rebuilt locally, or not what Claude wrote.
         /// The scan lists nothing.
@@ -307,9 +307,9 @@ nonisolated enum CoworkVMImageScanPolicy {
 
     // MARK: Held row
 
-    /// The disk while Claude is open, listed without a checkbox so its space is
-    /// not a mystery. It carries no path a clean could take: the row can't be
-    /// selected, and `image` is only for Show in Finder.
+    /// The disk while Claude is open, listed like the offered row but with its
+    /// checkbox off, so its space is not a mystery. It carries no path a clean
+    /// could take: the row can't be selected, and `image` is only for Show in Finder.
     nonisolated struct Hold: Equatable, Sendable {
         let image: URL
         let sizeBytes: Int64
@@ -319,21 +319,27 @@ nonisolated enum CoworkVMImageScanPolicy {
 
         var formattedSize: String { formatBytes(sizeBytes) }
 
-        /// The badge on the row.
+        /// Why the row can't be picked, for its tooltip and VoiceOver.
+        var detail: String { CoworkVMImageScanPolicy.detail(for: reason) }
+
+        /// The badge in place of the safety badge.
         var caption: String {
             switch reason {
-            case .claudeRunning, .inUse: return String(localized: "Quit Claude to clean")
+            case .claudeRunning: return String(localized: "Quit Claude to clean")
+            // Claude already reads as quit here: a VM process that outlived it, or
+            // another app, has the disk open, so quitting Claude would not help.
+            case .inUse: return String(localized: "In use")
             case .cannotCheck: return String(localized: "Couldn't check")
             }
         }
     }
 
     /// The held row for `status`, or nil when the scan offers the disk or lists
-    /// nothing. `headline` is the offered row's, so both read the same.
+    /// nothing. `offered` is the offered row's text, so both rows read the same.
     static func hold(
         for status: Status,
         home: String,
-        headline: String,
+        offered: SafetyInfo,
         size: (URL) -> Int64 = FolderSizing.singleFileSize,
         modified: (URL) -> Date = FolderSizing.contentModificationDate
     ) -> Hold? {
@@ -349,21 +355,21 @@ nonisolated enum CoworkVMImageScanPolicy {
                 reason: reason,
                 safetyInfo: SafetyInfo(
                     level: .medium,
-                    headline: headline,
-                    explanation: explanation(for: reason),
-                    recoverySteps: "",
+                    headline: offered.headline,
+                    explanation: offered.explanation,
+                    recoverySteps: offered.recoverySteps,
                     reinstallCommand: nil
                 )
             )
         }
     }
 
-    static func explanation(for reason: HoldReason) -> String {
+    static func detail(for reason: HoldReason) -> String {
         switch reason {
         case .claudeRunning:
             return String(localized: "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts.")
         case .inUse:
-            return String(localized: "Something is using Claude's VM disk, so it can't be removed. Quit Claude, then scan again.")
+            return String(localized: "Something is using Claude's VM disk, so it can't be removed. Scan again once it closes.")
         case .cannotCheck:
             return String(localized: "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment.")
         }

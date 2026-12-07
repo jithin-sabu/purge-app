@@ -101,7 +101,7 @@ struct DevToolsView: View {
         /// last scan's until the scan lands one.
         case finishedWorktrees
         case savedFinishedWorktrees
-        /// Claude's Cowork VM disk while it can't be removed, with no checkbox (#545).
+        /// Claude's Cowork VM disk while it can't be removed, with its checkbox off (#545).
         case heldCoworkDisk
 
         var id: String {
@@ -1172,6 +1172,7 @@ struct DevToolsView: View {
         case tool(String)
         case buildFolders
         case finishedWorktrees
+        case heldCoworkDisk
         case simulators
         case runtimes
         case xcodeComponents
@@ -1184,9 +1185,11 @@ struct DevToolsView: View {
         case .tool(let id, _): return .tool(id)
         case .buildFolders, .savedBuildFolders: return .buildFolders
         case .finishedWorktrees, .savedFinishedWorktrees: return .finishedWorktrees
-        // A saved row is never scrolled to, as before, nor the held Cowork disk,
-        // which has no row id of its own.
-        case .savedTool, .heldCoworkDisk, nil: break
+        // The held Cowork disk often sorts first (10 GB), so it has an id of its
+        // own: skipping it would scroll every standard row out of view (#545).
+        case .heldCoworkDisk: return .heldCoworkDisk
+        // A saved row is never scrolled to, as before.
+        case .savedTool, nil: break
         }
         if simulatorSectionVisible { return .simulators }
         if runtimeSectionVisible { return .runtimes }
@@ -1334,8 +1337,9 @@ struct DevToolsView: View {
                         .listRowSeparator(.hidden)
                         .transition(rowInsertionTransition)
                 case .heldCoworkDisk:
-                    // No checkbox: the disk is listed so its space is accounted for,
-                    // and offered only once Claude is quit and nothing uses it (#545).
+                    // The offered row with its checkbox off: the disk is listed so
+                    // its space is accounted for, and offered only once Claude is
+                    // quit and nothing uses it (#545).
                     if let hold = visibleCoworkHold {
                         ScanResultRow(
                             isSelected: false,
@@ -1343,14 +1347,15 @@ struct DevToolsView: View {
                             formattedSize: hold.formattedSize,
                             safetyInfo: hold.safetyInfo,
                             brandIcon: .glyph(slug: "anthropic", fallbackSymbol: "externaldrive"),
-                            detailCaption: hold.caption,
                             revealLocations: {
                                 [ScanRowLocation(url: hold.image, sizeBytes: hold.sizeBytes)]
                             },
                             allowsBulkSelection: false,
+                            hold: ScanRowHold(badge: hold.caption, detail: hold.detail),
                             onHighlight: highlightAction(.heldCoworkDisk)
                         )
                         .scanListRow(DevRowKey.heldCoworkDisk, in: keyboard)
+                        .id(DeveloperListRowID.heldCoworkDisk)
                         .listRowInsets(ScanListRowInsets.standard)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
