@@ -51,6 +51,9 @@ struct FolderWalkerTests {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
+        // Without this the pipe stays open until an autorelease pool drains, and
+        // ProcessRunnerTests counts it as a leak when the two run at once.
+        defer { try? pipe.fileHandleForReading.close() }
         guard (try? process.run()) != nil else { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()

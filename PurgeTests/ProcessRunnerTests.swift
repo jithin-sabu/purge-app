@@ -138,27 +138,53 @@ struct ProcessRunnerTests {
     /// so each run must give its pipes back as it returns. The first 1.19.0 build reached
     /// the open-file limit partway through such a clean and spun in `poll`.
     ///
-    /// `/dev/fd` counts every open file in the test process, and other tests run at the
-    /// same time. Over 3,000 runs a leak of even one descriptor per three runs reaches the
-    /// bound and fails, while other tests hold a few dozen at most, so their pipes can't
-    /// decide the result. Every run must launch and succeed, or the count would measure
-    /// nothing.
+    /// That build left both read ends of every run open, and each one was a pipe whose
+    /// child had exited. This counts only those pipes, so it needs dozens of runs, not
+    /// thousands: a child takes about 65 ms to launch and reap on CI. A leak of one
+    /// descriptor per three runs reaches the bound and fails. Every run must launch and
+    /// succeed, or the count would measure nothing.
+    ///
+    /// Tests running alongside this one can each hold such a pipe for a moment, between
+    /// their child's exit and their close. In a full run up to 15 showed up at once, and
+    /// none was still open a second later. A leaked pipe stays open, so only pipes open
+    /// in both snapshots count. The pause blocks rather than awaits: a suspension could end
+    /// this job and drain the thread's autorelease pool, which would close a leak and hide it.
     @Test("Many runs from one task give their pipes back")
     func runsGiveTheirPipesBack() async throws {
-        func openFileCount() throws -> Int {
-            try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
-        }
-        let runs = 3_000
-        let before = try openFileCount()
+        let runs = 60
+        let before = try Self.pipesFromFinishedChildren()
         var succeeded = 0
         for _ in 0..<runs {
             if ProcessRunner.run(executablePath: "/usr/bin/true", arguments: [], timeout: 10)?.succeeded == true {
                 succeeded += 1
             }
         }
-        let after = try openFileCount()
+        let afterRuns = try Self.pipesFromFinishedChildren()
+        usleep(500_000)
+        let leaked = afterRuns.intersection(try Self.pipesFromFinishedChildren()).subtracting(before)
         #expect(succeeded == runs)
-        #expect(after - before < 1_000, "open files grew from \(before) to \(after) over \(runs) runs")
+        #expect(leaked.count < runs / 3, "\(leaked.count) pipes from finished children stayed open over \(runs) runs")
+    }
+
+    private struct OpenPipe: Hashable {
+        let descriptor: Int32
+        let inode: UInt64
+    }
+
+    /// Open pipes in this process whose writing end is closed. `poll` reports these as
+    /// hung up, and a pipe that a running child still writes to is not. The check reads
+    /// nothing, so it can't take data from another test's pipe.
+    private static func pipesFromFinishedChildren() throws -> Set<OpenPipe> {
+        var pipes = Set<OpenPipe>()
+        for name in try FileManager.default.contentsOfDirectory(atPath: "/dev/fd") {
+            guard let descriptor = Int32(name) else { continue }
+            var info = stat()
+            guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFIFO else { continue }
+            var entry = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+            guard poll(&entry, 1, 0) == 1, entry.revents & Int16(POLLHUP) != 0 else { continue }
+            pipes.insert(OpenPipe(descriptor: descriptor, inode: info.st_ino))
+        }
+        return pipes
     }
 
     /// The second freeze, caused by the first fix: draining on two helper queues meant every
