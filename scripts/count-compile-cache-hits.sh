@@ -10,6 +10,12 @@ set -euo pipefail
 log=$1
 label=$2
 
+# The build step didn't run, for example because an earlier step failed.
+if [ ! -f "$log" ]; then
+  echo "$label: no build log, so no cache hits to count."
+  exit 0
+fi
+
 # Each cached job prints "note: replay cache hit" or "note: replay cache miss",
 # with "(in target ...)" after it for some jobs.
 hits=$(grep -ciE '^note: replay cache hit' "$log" || true)
