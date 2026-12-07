@@ -714,6 +714,11 @@ struct DevToolsView: View {
         for component in store.xcodeComponents {
             infos.append(component.safetyInfo)
         }
+        // The held Cowork disk is a row the filter shows, so its chip counts it,
+        // though the header's recoverable total doesn't (#545).
+        if let hold = store.coworkVMImageHold {
+            infos.append(hold.safetyInfo)
+        }
         // Rows from the last scan count in the chips, so a filter never looks
         // empty while they show (#283).
         infos += lastScanTools.map(\.safetyInfo)
