@@ -2358,6 +2358,9 @@ final class PurgeStore: ObservableObject {
 
             simulatorDevices.removeAll { isRemoved($0.folderURL) }
             runningSimulatorDevices.removeAll { isRemoved($0.folderURL) }
+            if let hold = coworkVMImageHold, hold.paths.contains(where: isRemoved) {
+                coworkVMImageHold = nil
+            }
             simulatorRuntimes.removeAll { isRemoved($0.locationURL) }
             xcodeComponents.removeAll { isRemoved($0.assetURL) }
 
@@ -4970,7 +4973,11 @@ final class PurgeStore: ObservableObject {
             case .runningSimulatorsFound(let devices):
                 runningSimulatorDevices = devices.sorted { ($0.sizeOnDisk ?? 0) > ($1.sizeOnDisk ?? 0) }
             case .coworkVMImageHeld(let hold):
-                coworkVMImageHold = hold
+                // The scan read the exclusions before it sent this; one added
+                // since then still keeps the row off screen.
+                if !hold.paths.contains(where: { ExcludedPathsStore.isExcluded($0) }) {
+                    coworkVMImageHold = hold
+                }
             case .xcodeComponentFound(let component):
                 // At most one per kind, so no coalescing pass.
                 xcodeComponents.removeAll { $0.kind == component.kind }

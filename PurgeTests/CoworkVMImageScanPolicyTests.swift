@@ -594,4 +594,64 @@ struct CoworkVMImageHoldStoreTests {
         await store.scanDeveloper()
         #expect(await eventually { store.coworkVMImageHold == nil })
     }
+
+    /// A hold under a throwaway folder, so an exclusion of it never touches a
+    /// real Claude folder in the shared exclusion list.
+    private static func hold(in folder: URL) -> CoworkVMImageScanPolicy.Hold {
+        CoworkVMImageScanPolicy.Hold(
+            image: folder.appendingPathComponent("claudevm.bundle/rootfs.img"),
+            sizeBytes: hold.sizeBytes,
+            lastModified: hold.lastModified,
+            reason: hold.reason,
+            safetyInfo: hold.safetyInfo
+        )
+    }
+
+    private static func throwawayFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cowork-hold-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    @Test
+    func excludingTheFolderDropsTheHeldDisk() async throws {
+        let folder = try Self.throwawayFolder()
+        defer {
+            _ = ExcludedPathsStore.remove(path: folder)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        let hold = Self.hold(in: folder)
+        fake.developerEvents = [.coworkVMImageHeld(hold)]
+        let store = fake.makeStore()
+        await store.scanDeveloper()
+        #expect(await eventually { store.coworkVMImageHold == hold })
+
+        store.excludeFoldersFromScans([folder])
+        #expect(store.coworkVMImageHold == nil)
+    }
+
+    @Test(arguments: ["claudevm.bundle", "claudevm.bundle/.rootfs.img.origin"])
+    func aHeldDiskAlreadyExcludedIsNotShown(excluded: String) async throws {
+        let folder = try Self.throwawayFolder()
+        let excludedURL = folder.appendingPathComponent(excluded)
+        // Written straight to the list, as if Settings added it after the scan
+        // read the exclusions and before its event arrived.
+        _ = ExcludedPathsStore.write(path: excludedURL, displayName: "Excluded")
+        defer {
+            _ = ExcludedPathsStore.remove(path: excludedURL)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.developerEvents = [.coworkVMImageHeld(Self.hold(in: folder))]
+        let store = fake.makeStore()
+        await store.scanDeveloper()
+        #expect(store.coworkVMImageHold == nil)
+        #expect(!store.hasLiveDevToolsRows)
+    }
 }

@@ -319,6 +319,11 @@ nonisolated enum CoworkVMImageScanPolicy {
 
         var formattedSize: String { formatBytes(sizeBytes) }
 
+        /// The image and its origin, the two paths an exclusion can cover.
+        var paths: [URL] {
+            [image, image.deletingLastPathComponent().appendingPathComponent(CoworkVMImageScanPolicy.imageOriginName)]
+        }
+
         /// Why the row can't be picked, for its tooltip and VoiceOver.
         var detail: String { CoworkVMImageScanPolicy.detail(for: reason) }
 
