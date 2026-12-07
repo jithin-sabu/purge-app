@@ -344,3 +344,4 @@ private nonisolated final class Counter: @unchecked Sendable {
         return value
     }
 }
+// TEMP: cache measurement, removed before merge
