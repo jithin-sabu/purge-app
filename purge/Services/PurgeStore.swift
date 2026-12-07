@@ -322,6 +322,12 @@ final class PurgeStore: ObservableObject {
     @Published var runningSimulatorDevices: [SimulatorDevice] = [] {
         didSet { confirmLastScanRows(.simulators) }
     }
+    /// Claude's Cowork VM disk while it can't be removed, such as while Claude is
+    /// open (#545). Shown without a checkbox, never selected, never counted as
+    /// recoverable, never deleted: it holds no path a clean could take.
+    @Published var coworkVMImageHold: CoworkVMImageScanPolicy.Hold? {
+        didSet { confirmLastScanRows(.devTools) }
+    }
     /// Runtime images the simulators boot from. Sized by `simctl` on arrival, so
     /// there is no staged set; removed through `simctl runtime delete`, never
     /// trashed, so never part of the one-click safe clean or a scheduled clean.
@@ -4963,6 +4969,8 @@ final class PurgeStore: ObservableObject {
                 scheduleDeveloperScanFlush(coalesce: coalesce, generation: generation)
             case .runningSimulatorsFound(let devices):
                 runningSimulatorDevices = devices.sorted { ($0.sizeOnDisk ?? 0) > ($1.sizeOnDisk ?? 0) }
+            case .coworkVMImageHeld(let hold):
+                coworkVMImageHold = hold
             case .xcodeComponentFound(let component):
                 // At most one per kind, so no coalescing pass.
                 xcodeComponents.removeAll { $0.kind == component.kind }
@@ -5051,7 +5059,7 @@ final class PurgeStore: ObservableObject {
                 case .projectScanIssue(let issue):
                     issues[issue.path] = issue
                 case .devToolFound, .devToolSizeResolved, .simulatorFound, .simulatorSizeResolved,
-                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound:
+                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound, .coworkVMImageHeld:
                     // The developer scan's stream carries these; project discovery never sends them.
                     break
                 }
@@ -5859,6 +5867,7 @@ final class PurgeStore: ObservableObject {
         simulatorRuntimes = []
         xcodeComponents = []
         runningSimulatorDevices = []
+        coworkVMImageHold = nil
         projectGroups = []
         scanSelection.devToolIDs.removeAll()
         scanSelection.simulatorIDs.removeAll()

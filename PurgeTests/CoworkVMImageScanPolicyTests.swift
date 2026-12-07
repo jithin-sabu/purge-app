@@ -398,6 +398,121 @@ struct CoworkVMImageScanPolicyTests {
         #expect(ExplanationDatabase.record(forKey: Policy.explanationKey)?.safetyLevel == .medium)
     }
 
+    // MARK: Held while Claude is open
+
+    static func status(_ home: URL, _ context: Policy.Context, excluded: String? = nil) -> Policy.Status {
+        Policy.status(home: home.path, context: context) { $0.lastPathComponent == excluded }
+    }
+
+    @Test
+    func theStatusNamesWhyTheDiskIsHeld() throws {
+        let home = try Self.makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(Self.status(home, Self.context()) == .offered)
+        #expect(Self.status(home, Self.context(running: true)) == .held(.claudeRunning))
+        #expect(Self.status(home, Self.context(lsof: Self.holding(home))) == .held(.inUse))
+        #expect(Self.status(home, Self.context(lsof: nil)) == .held(.cannotCheck))
+    }
+
+    /// While Claude runs the answer is already known, so the scan skips `lsof`.
+    @Test
+    func aRunningClaudeIsHeldWithoutReadingLsof() throws {
+        let home = try Self.makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let context = Policy.Context(isClaudeRunning: { true }, openFiles: {
+            Issue.record("lsof read while Claude runs")
+            return ""
+        })
+        #expect(Self.status(home, context) == .held(.claudeRunning))
+    }
+
+    /// The held row is only for a disk Claude rebuilds locally. Anything the
+    /// offered row would refuse for its files is not listed at all, Claude
+    /// running or not.
+    @Test(arguments: ["image missing", "cache missing", "cache origin differs", "image a link",
+                      "image hard link", "origin missing", "excluded image", "excluded origin", "bundle missing"])
+    func aDiskThatWouldNotBeOfferedIsNotHeldEither(change: String) throws {
+        let fm = FileManager.default
+        let home = try Self.makeHome()
+        defer { try? fm.removeItem(at: home) }
+        let bundle = Self.bundle(home)
+        let image = URL(fileURLWithPath: Self.image(home))
+        var excluded: String?
+        switch change {
+        case "image missing": try fm.removeItem(at: image)
+        case "cache missing": try fm.removeItem(at: bundle.appendingPathComponent("rootfs.img.zst"))
+        case "cache origin differs":
+            try Data("0000000000000000000000000000000000000000".utf8)
+                .write(to: bundle.appendingPathComponent(".rootfs.img.zst.origin"))
+        case "image a link":
+            let elsewhere = home.appendingPathComponent("disk.img")
+            try fm.moveItem(at: image, to: elsewhere)
+            try fm.createSymbolicLink(at: image, withDestinationURL: elsewhere)
+        case "image hard link": #expect(link(image.path, home.appendingPathComponent("second.img").path) == 0)
+        case "origin missing": try fm.removeItem(atPath: Self.origin(home))
+        case "excluded image": excluded = "rootfs.img"
+        case "excluded origin": excluded = ".rootfs.img.origin"
+        case "bundle missing": try fm.removeItem(at: bundle)
+        default: Issue.record("unknown change \(change)")
+        }
+        for context in [Self.context(), Self.context(running: true), Self.context(lsof: nil)] {
+            let status = Self.status(home, context, excluded: excluded)
+            #expect(status == .notListed, "\(change)")
+            #expect(Policy.hold(for: status, home: home.path, headline: Policy.label) == nil, "\(change)")
+        }
+    }
+
+    /// The scan's two readings agree with the checks the move makes: whenever the
+    /// status offers the row, the image passes `.scan` and its origin `.quick`.
+    @Test(arguments: [false, true])
+    func anOfferedStatusPassesTheOfferChecks(running: Bool) throws {
+        let home = try Self.makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let context = Self.context(running: running)
+        let offered = Self.status(home, context) == .offered
+        #expect(offered == !running)
+        #expect(offered == Self.offered(Self.image(home), home, context, .scan))
+        #expect(offered == Self.offered(Self.origin(home), home, context, .quick))
+    }
+
+    @Test(arguments: [Policy.HoldReason.claudeRunning, .inUse, .cannotCheck])
+    func aHeldDiskIsListedWithNoPathToClean(reason: Policy.HoldReason) throws {
+        let home = try Self.makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(Policy.definitions(for: .held(reason), home: home.path).isEmpty)
+        let hold = try #require(Policy.hold(
+            for: .held(reason),
+            home: home.path,
+            headline: "Claude Cowork VM Disk",
+            size: { _ in 10_737_418_240 },
+            modified: { _ in .distantPast }
+        ))
+        #expect(hold.image.path == Self.image(home))
+        #expect(hold.sizeBytes == 10_737_418_240)
+        #expect(hold.reason == reason)
+        #expect(hold.safetyInfo.level == .medium)
+        #expect(hold.safetyInfo.headline == "Claude Cowork VM Disk")
+        #expect(hold.safetyInfo.explanation == Policy.explanation(for: reason))
+        #expect(!hold.caption.isEmpty)
+    }
+
+    @Test
+    func anOfferedOrMissingDiskHasNoHeldRow() {
+        #expect(Policy.hold(for: .offered, home: "/Users/someone", headline: Policy.label) == nil)
+        #expect(Policy.hold(for: .notListed, home: "/Users/someone", headline: Policy.label) == nil)
+    }
+
+    /// Claude 18 adds a `warm` folder next to the bundle for its update deltas.
+    @Test(arguments: [
+        "Library/Application Support/Claude/vm_bundles/warm",
+        "Library/Application Support/Claude/vm_bundles/warm/rootfs.img",
+        "Library/Application Support/Claude/vm_bundles/warm/.rootfs.img.origin",
+        "Library/Application Support/Claude/vm_bundles/claudevm.bundle/warm/rootfs.img",
+    ])
+    func claudesWarmFolderIsNeverAnEntry(relative: String) {
+        #expect(Policy.entry(at: "/Users/someone/\(relative)", home: "/Users/someone") == nil, "\(relative)")
+    }
+
     /// No alias or bundle id, so the row never joins the Safe "Claude AI App" row.
     @Test
     func theEntryClaimsNoClaudeName() {
@@ -406,5 +521,59 @@ struct CoworkVMImageScanPolicyTests {
         #expect(ExplanationDatabase.record(forKey: Policy.explanationKey)?.bundleIds?.isEmpty ?? true)
         #expect(ExplanationDatabase.matchBundledDatabase(folderName: Policy.label)?.safetyLevel != .safe)
         #expect(ExplanationDatabase.matchBundledDatabase(folderName: "claudevm.bundle") == nil)
+    }
+}
+
+/// The held Cowork disk in the store (#545): listed while Claude is open, never
+/// selected, never counted as recoverable, and gone after a scan that doesn't
+/// hold it. Scans are fakes; nothing on disk is read.
+@MainActor
+@Suite("Claude Cowork VM disk held in Dev Tools (#545)")
+struct CoworkVMImageHoldStoreTests {
+    private static let hold = CoworkVMImageScanPolicy.Hold(
+        image: URL(fileURLWithPath: "/Users/someone/Library/Application Support/Claude/vm_bundles/claudevm.bundle/rootfs.img"),
+        sizeBytes: 10_737_418_240,
+        lastModified: .distantPast,
+        reason: .claudeRunning,
+        safetyInfo: SafetyInfo(
+            level: .medium,
+            headline: "Claude Cowork VM Disk",
+            explanation: CoworkVMImageScanPolicy.explanation(for: .claudeRunning),
+            recoverySteps: "",
+            reinstallCommand: nil
+        )
+    )
+
+    @Test
+    func aHeldDiskIsListedButNeverOffered() async {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.developerEvents = [.coworkVMImageHeld(Self.hold)]
+        let store = fake.makeStore()
+        await store.scanDeveloper()
+        #expect(await eventually { store.coworkVMImageHold == Self.hold })
+
+        #expect(store.hasLiveDevToolsRows, "a scan that found only the held disk is not empty")
+        #expect(store.devTools.isEmpty, "the held disk is not a dev tool a clean could take")
+        #expect(store.scanSelection.devToolIDs.isEmpty)
+        #expect(store.safeCleanupSummary.devToolBytes == 0)
+        #expect(store.manualSafeCleanupCandidates().isEmpty)
+    }
+
+    @Test
+    func theNextScanDropsTheHeldDisk() async {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.developerEvents = [.coworkVMImageHeld(Self.hold)]
+        let store = fake.makeStore()
+        await store.scanDeveloper()
+        #expect(await eventually { store.coworkVMImageHold != nil })
+
+        // Claude quit: the next scan offers the disk, or lists nothing, and holds nothing.
+        fake.developerEvents = []
+        await store.scanDeveloper()
+        #expect(await eventually { store.coworkVMImageHold == nil })
     }
 }

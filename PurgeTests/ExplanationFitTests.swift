@@ -205,4 +205,21 @@ struct ExplanationFitTests {
             + oneLine.filter { Self.lineCount($0, width: width, language: language) > 1 }
         #expect(tooLong.isEmpty, "\(language): \(tooLong.joined(separator: "\n"))")
     }
+
+    /// The Cowork VM disk's held row (#545) builds its explanation in code, so the
+    /// bundled sweep above never sees it. Two lines, in every language.
+    @Test(arguments: languages)
+    func heldCoworkDiskExplanationsFitInEveryLanguage(language: String) throws {
+        let bundle = try Self.bundle(for: language)
+        let width = Self.columnWidth(.medium, in: bundle, language: language)
+        let reasons: [CoworkVMImageScanPolicy.HoldReason] = [.claudeRunning, .inUse, .cannotCheck]
+        let tooLong = reasons.compactMap { reason -> String? in
+            // The host builds English; read each language's own table for the same key.
+            let english = CoworkVMImageScanPolicy.explanation(for: reason)
+            let text = bundle.localizedString(forKey: english, value: english, table: nil)
+            if language != "en" { #expect(text != english, "\(language) has no translation of: \(english)") }
+            return Self.lineCount(text, width: width, language: language) > 2 ? text : nil
+        }
+        #expect(tooLong.isEmpty, "\(language): \(tooLong.joined(separator: "\n"))")
+    }
 }

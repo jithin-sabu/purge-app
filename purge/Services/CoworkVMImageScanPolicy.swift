@@ -41,6 +41,10 @@ import Foundation
 /// refused or fails, the two stay together, as Claude wrote them.
 ///
 /// Nothing else in the bundle, and not the bundle itself, is ever offered.
+///
+/// When the files pass but Claude is open, or `lsof` shows the image in use or
+/// can't be read, the scan lists the disk as a held row with no checkbox and no
+/// path a clean could take, so its space is not a mystery (#545).
 nonisolated enum CoworkVMImageScanPolicy {
 
     static let label = "Claude Cowork VM Disk"
@@ -229,6 +233,52 @@ nonisolated enum CoworkVMImageScanPolicy {
 
     // MARK: Scan
 
+    /// What a scan does with the disk.
+    nonisolated enum Status: Equatable, Sendable {
+        /// Every rule holds: the scan offers the row.
+        case offered
+        /// The files are as Claude wrote them and the rebuild is local, but the
+        /// disk can't go now. The scan lists it without a checkbox.
+        case held(HoldReason)
+        /// Missing, excluded, not rebuilt locally, or not what Claude wrote.
+        /// The scan lists nothing.
+        case notListed
+    }
+
+    nonisolated enum HoldReason: Equatable, Sendable {
+        /// Claude's desktop app is running.
+        case claudeRunning
+        /// `lsof` shows a process using the disk, such as the VM itself.
+        case inUse
+        /// `lsof` couldn't be read, so nothing proves the disk is free.
+        case cannotCheck
+    }
+
+    /// One reading of every rule the scan applies, so the offered row and the
+    /// held row never both appear. Reads `lsof` once, and only when Claude is
+    /// quit. The move still checks every rule again on its own.
+    static func status(
+        home: String,
+        context: Context,
+        isExcluded: (URL) -> Bool = ExcludedPathsStore.isExcluded
+    ) -> Status {
+        let bundle = bundleFolder(home: home)
+        let image = URL(fileURLWithPath: "\(bundle)/\(imageName)")
+        let origin = URL(fileURLWithPath: "\(bundle)/\(imageOriginName)")
+        guard !isExcluded(image), !isExcluded(origin),
+              hasRealFolderChain(home: home),
+              !PathContainment.containsSymlinkComponent(image, home: home),
+              isSingleNameRegularFile(image.path),
+              isSingleNameRegularFile(origin.path),
+              isLocalRebuildReady(bundle: bundle) else { return .notListed }
+        if context.isClaudeRunning() { return .held(.claudeRunning) }
+        switch OpenFileCheck.check(folders: [image], lister: context.openFiles) {
+        case .free: return .offered
+        case .inUse: return .held(.inUse)
+        case .unavailable: return .held(.cannotCheck)
+        }
+    }
+
     /// The row a scan offers: the image, then its origin file, in that order so
     /// a clean moves the image first. Empty unless both are offered and neither
     /// is on the user's exclusion list, so the image is never listed without the
@@ -239,13 +289,83 @@ nonisolated enum CoworkVMImageScanPolicy {
         context: Context,
         isExcluded: (URL) -> Bool = ExcludedPathsStore.isExcluded
     ) -> [(label: String, paths: [URL])] {
-        let bundle = bundleFolder(home: home)
-        let image = URL(fileURLWithPath: "\(bundle)/\(imageName)")
-        let origin = URL(fileURLWithPath: "\(bundle)/\(imageOriginName)")
-        guard !isExcluded(image), !isExcluded(origin),
-              isOffered(image.path, home: home, context: context, check: .scan),
-              // `.quick` for the origin: the image's `lsof` read covers it.
-              isOffered(origin.path, home: home, context: context, check: .quick) else { return [] }
-        return [(label, [image, origin])]
+        definitions(for: status(home: home, context: context, isExcluded: isExcluded), home: home)
+    }
+
+    static func definitions(for status: Status, home: String) -> [(label: String, paths: [URL])] {
+        switch status {
+        case .offered:
+            let bundle = bundleFolder(home: home)
+            return [(label, [
+                URL(fileURLWithPath: "\(bundle)/\(imageName)"),
+                URL(fileURLWithPath: "\(bundle)/\(imageOriginName)"),
+            ])]
+        case .held, .notListed:
+            return []
+        }
+    }
+
+    // MARK: Held row
+
+    /// The disk while Claude is open, listed without a checkbox so its space is
+    /// not a mystery. It carries no path a clean could take: the row can't be
+    /// selected, and `image` is only for Show in Finder.
+    nonisolated struct Hold: Equatable, Sendable {
+        let image: URL
+        let sizeBytes: Int64
+        let lastModified: Date
+        let reason: HoldReason
+        let safetyInfo: SafetyInfo
+
+        var formattedSize: String { formatBytes(sizeBytes) }
+
+        /// The badge on the row.
+        var caption: String {
+            switch reason {
+            case .claudeRunning, .inUse: return String(localized: "Quit Claude to clean")
+            case .cannotCheck: return String(localized: "Couldn't check")
+            }
+        }
+    }
+
+    /// The held row for `status`, or nil when the scan offers the disk or lists
+    /// nothing. `headline` is the offered row's, so both read the same.
+    static func hold(
+        for status: Status,
+        home: String,
+        headline: String,
+        size: (URL) -> Int64 = FolderSizing.singleFileSize,
+        modified: (URL) -> Date = FolderSizing.contentModificationDate
+    ) -> Hold? {
+        switch status {
+        case .offered, .notListed:
+            return nil
+        case .held(let reason):
+            let image = URL(fileURLWithPath: "\(bundleFolder(home: home))/\(imageName)")
+            return Hold(
+                image: image,
+                sizeBytes: size(image),
+                lastModified: modified(image),
+                reason: reason,
+                safetyInfo: SafetyInfo(
+                    level: .medium,
+                    headline: headline,
+                    explanation: explanation(for: reason),
+                    recoverySteps: "",
+                    reinstallCommand: nil
+                )
+            )
+        }
+    }
+
+    static func explanation(for reason: HoldReason) -> String {
+        switch reason {
+        case .claudeRunning:
+            return String(localized: "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts.")
+        case .inUse:
+            return String(localized: "Something is using Claude's VM disk, so it can't be removed. Quit Claude, then scan again.")
+        case .cannotCheck:
+            return String(localized: "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment.")
+        }
     }
 }

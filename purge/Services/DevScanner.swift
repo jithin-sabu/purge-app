@@ -15,6 +15,9 @@ enum DeveloperScanEvent {
     case simulatorRuntimeFound(SimulatorRuntime)
     /// An optional Xcode component such as the Metal Toolchain, already sized (#132).
     case xcodeComponentFound(XcodeComponent)
+    /// Claude's Cowork VM disk while it can't be removed, such as while Claude is
+    /// open. Shown without a checkbox, never offered (#545).
+    case coworkVMImageHeld(CoworkVMImageScanPolicy.Hold)
 }
 
 /// `nonisolated` for the same reason as `CacheScanner` — a probe confirmed
@@ -296,7 +299,7 @@ nonisolated final class DevScanner {
         continuation: AsyncStream<DeveloperScanEvent>.Continuation
     ) async {
         let globalDiscoveryStart = Date()
-        let (tools, toolSizeJobs) = scanGlobalCachePlaceholders(access: access)
+        let (tools, toolSizeJobs, coworkHold) = scanGlobalCachePlaceholders(access: access)
         ScanPhaseTiming.finish(
             "global dev tool discovery",
             since: globalDiscoveryStart,
@@ -308,6 +311,9 @@ nonisolated final class DevScanner {
                 return
             }
             continuation.yield(.devToolFound(tool))
+        }
+        if let coworkHold {
+            continuation.yield(.coworkVMImageHeld(coworkHold))
         }
 
         // The device rows and the runtime rows' counts read the same device list,
@@ -1106,8 +1112,13 @@ nonisolated final class DevScanner {
         }
     }
 
-    private func scanGlobalCachePlaceholders(access: ScanAccess) -> ([DevTool], [DevToolSizeJob]) {
+    private func scanGlobalCachePlaceholders(
+        access: ScanAccess
+    ) -> ([DevTool], [DevToolSizeJob], CoworkVMImageScanPolicy.Hold?) {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        // Read once: the disk is either an offered row or a held one, never both.
+        let coworkHome = home.standardizedFileURL.path
+        let coworkStatus = CoworkVMImageScanPolicy.status(home: coworkHome, context: .current())
         // Read before the row list, which takes the Go module cache from it.
         GoModuleCacheScanPolicy.refreshSnapshot(insideHomeOnly: access == .limited)
         var staticDefinitions = Self.globalCacheDefinitions()
@@ -1115,7 +1126,7 @@ nonisolated final class DevScanner {
             + Self.oldCLIVersionDefinitions(home: home)
             + OldToolVersionScanPolicy.definitions(home: home)
             + PlaywrightBuildScanPolicy.definitions(home: home, access: access)
-            + CoworkVMImageScanPolicy.definitions(home: home.standardizedFileURL.path, context: .current())
+            + CoworkVMImageScanPolicy.definitions(for: coworkStatus, home: coworkHome)
         // Agent worktrees are judged by reading the git dir their `.git` file points
         // at, which is usually a repo in Documents or Desktop, and Claude Code's live
         // inside those projects. A limited scan cannot look there without a prompt,
@@ -1123,7 +1134,13 @@ nonisolated final class DevScanner {
         if access == .full {
             staticDefinitions += discoverAgentLeftoverDefinitions(home: home)
         }
-        return devTools(from: staticDefinitions, home: home, access: access)
+        let (tools, jobs) = devTools(from: staticDefinitions, home: home, access: access)
+        let coworkHold = CoworkVMImageScanPolicy.hold(
+            for: coworkStatus,
+            home: coworkHome,
+            headline: Self.automaticSafetyInfo(forDevToolLabel: CoworkVMImageScanPolicy.label, primaryPath: nil).headline
+        )
+        return (tools, jobs, coworkHold)
     }
 
     /// The Xcode build folders outside DerivedData (#480) and the finished

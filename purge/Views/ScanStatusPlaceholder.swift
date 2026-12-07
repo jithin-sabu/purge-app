@@ -35,6 +35,7 @@ extension PurgeStore {
     var hasLiveDevToolsRows: Bool {
         !projectGroups.isEmpty || !devTools.isEmpty || !simulatorDevices.isEmpty
             || !runningSimulatorDevices.isEmpty || !simulatorRuntimes.isEmpty || !xcodeComponents.isEmpty
+            || coworkVMImageHold != nil
     }
 }
 

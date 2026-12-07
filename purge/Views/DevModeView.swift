@@ -49,6 +49,8 @@ struct DevToolsView: View {
         case buildFolderPart(XcodeBuildFolderGroup.Part)
         /// The finished worktrees card's header (#483). The worktrees are `.tool` rows.
         case finishedWorktrees
+        /// Claude's Cowork VM disk while it can't be removed (#545).
+        case heldCoworkDisk
     }
 
     /// The project card's expand chevron, and the empty slot that stands in for it
@@ -99,12 +101,15 @@ struct DevToolsView: View {
         /// last scan's until the scan lands one.
         case finishedWorktrees
         case savedFinishedWorktrees
+        /// Claude's Cowork VM disk while it can't be removed, with no checkbox (#545).
+        case heldCoworkDisk
 
         var id: String {
             switch self {
             case .tool(let id, _), .savedTool(let id, _): return "merged-tool-\(id)"
             case .buildFolders, .savedBuildFolders: return "merged-build-folders"
             case .finishedWorktrees, .savedFinishedWorktrees: return "merged-finished-worktrees"
+            case .heldCoworkDisk: return "merged-held-cowork-disk"
             }
         }
     }
@@ -292,6 +297,12 @@ struct DevToolsView: View {
         return sorted.map(\.id)
     }
 
+    /// Claude's Cowork VM disk while it can't be removed, if the filter shows it.
+    private var visibleCoworkHold: CoworkVMImageScanPolicy.Hold? {
+        guard let hold = store.coworkVMImageHold, currentSafetyFilter.matches(hold.safetyInfo) else { return nil }
+        return hold
+    }
+
     /// Simulators that are not shut down, shown under the ones that can be removed.
     private var visibleRunningSimulators: [SimulatorDevice] {
         let filter = currentSafetyFilter
@@ -382,6 +393,10 @@ struct DevToolsView: View {
         } else if !savedWorktrees.isEmpty {
             rows.append(.savedFinishedWorktrees)
         }
+        let hold = visibleCoworkHold
+        if hold != nil {
+            rows.append(.heldCoworkDisk)
+        }
 
         func members(_ e: MergedDevStandardRow) -> [DevTool] {
             switch e {
@@ -391,15 +406,24 @@ struct DevToolsView: View {
             case .savedBuildFolders: return savedBuildFolders
             case .finishedWorktrees: return liveWorktrees
             case .savedFinishedWorktrees: return savedWorktrees
+            case .heldCoworkDisk: return []
             }
         }
 
         func entrySize(_ e: MergedDevStandardRow) -> Int64 {
-            members(e).reduce(0) { $0 + $1.sizeBytes }
+            switch e {
+            case .heldCoworkDisk: return hold?.sizeBytes ?? 0
+            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees:
+                return members(e).reduce(0) { $0 + $1.sizeBytes }
+            }
         }
 
         func entryDate(_ e: MergedDevStandardRow) -> Date {
-            members(e).map(devToolModified).max() ?? .distantPast
+            switch e {
+            case .heldCoworkDisk: return hold?.lastModified ?? .distantPast
+            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees:
+                return members(e).map(devToolModified).max() ?? .distantPast
+            }
         }
 
         func entryName(_ e: MergedDevStandardRow) -> String {
@@ -407,6 +431,7 @@ struct DevToolsView: View {
             case .buildFolders, .savedBuildFolders: return String(localized: "Xcode build folders")
             case .finishedWorktrees, .savedFinishedWorktrees: return String(localized: "Git worktrees")
             case .tool, .savedTool: return members(e).first?.safetyInfo.headline ?? ""
+            case .heldCoworkDisk: return hold?.safetyInfo.headline ?? ""
             }
         }
 
@@ -796,6 +821,8 @@ struct DevToolsView: View {
                 // Build folder lines have no checkbox, so the keys skip them.
                 // In the card's order: grouped by pull request state (#530).
                 keys += Self.groupedByState(visibleFinishedWorktreeTools()).flatMap(\.tools).map { .tool($0.id) }
+            case .heldCoworkDisk:
+                keys.append(.heldCoworkDisk)
             }
         }
         if simulatorSectionVisible {
@@ -877,6 +904,7 @@ struct DevToolsView: View {
             case .finishedWorktrees:
                 let live = visibleFinishedWorktreeTools()
                 return (live.isEmpty ? visibleSavedFinishedWorktreeTools() : live).flatMap(\.paths)
+            case .heldCoworkDisk: return store.coworkVMImageHold.map { [$0.image] } ?? []
             }
         }
 
@@ -911,6 +939,9 @@ struct DevToolsView: View {
                 case .finishedWorktrees:
                     guard let group = finishedWorktreeGroup() else { return false }
                     apply(group.toggled())
+                case .heldCoworkDisk:
+                    // Never selected: it can't be removed until Claude is quit (#545).
+                    return false
                 }
                 return true
             },
@@ -924,6 +955,8 @@ struct DevToolsView: View {
                     guard visible.count == 1 else { return false }
                     return store.presentKeyboardDeletionSheet(.artifact(id: store.projectGroups[gi].artifacts[visible[0]].id))
                 case .simulator, .runtime, .component: return false
+                // Never offered while it is held (#545).
+                case .heldCoworkDisk: return false
                 // Several folders at once go through Clean Selected and its sheet.
                 case .buildFolders, .buildFolderPart, .finishedWorktrees: return false
                 }
@@ -944,6 +977,7 @@ struct DevToolsView: View {
                 case .buildFolderPart(let part): return !buildFolderTools(in: part).isEmpty
                 case .finishedWorktrees:
                     return !visibleFinishedWorktreeTools().isEmpty || !visibleSavedFinishedWorktreeTools().isEmpty
+                case .heldCoworkDisk: return visibleCoworkHold != nil
                 }
             },
             parent: { key in
@@ -957,7 +991,8 @@ struct DevToolsView: View {
                     if Self.isFinishedWorktree(tool) { return .finishedWorktrees }
                     guard Self.isBuildFolder(tool) else { return nil }
                     return .buildFolderPart(buildFolderPart(of: tool))
-                case .simulator, .runtime, .component, .project, .buildFolders, .finishedWorktrees: return nil
+                case .simulator, .runtime, .component, .project, .buildFolders, .finishedWorktrees, .heldCoworkDisk:
+                    return nil
                 }
             },
             expand: { key in
@@ -979,7 +1014,7 @@ struct DevToolsView: View {
                 case .tool(let id):
                     guard !expandedFinishedWorktrees.contains(id), finishedWorktreeHasBuildFolders(id) else { return false }
                     toggleFinishedWorktreeExpanded(id)
-                case .simulator, .runtime, .component, .artifact: return false
+                case .simulator, .runtime, .component, .artifact, .heldCoworkDisk: return false
                 }
                 return true
             },
@@ -1000,7 +1035,7 @@ struct DevToolsView: View {
                 case .tool(let id):
                     guard expandedFinishedWorktrees.contains(id) else { return false }
                     toggleFinishedWorktreeExpanded(id)
-                case .simulator, .runtime, .component, .artifact: return false
+                case .simulator, .runtime, .component, .artifact, .heldCoworkDisk: return false
                 }
                 return true
             }
@@ -1144,8 +1179,9 @@ struct DevToolsView: View {
         case .tool(let id, _): return .tool(id)
         case .buildFolders, .savedBuildFolders: return .buildFolders
         case .finishedWorktrees, .savedFinishedWorktrees: return .finishedWorktrees
-        // A saved row is never scrolled to, as before.
-        case .savedTool, nil: break
+        // A saved row is never scrolled to, as before, nor the held Cowork disk,
+        // which has no row id of its own.
+        case .savedTool, .heldCoworkDisk, nil: break
         }
         if simulatorSectionVisible { return .simulators }
         if runtimeSectionVisible { return .runtimes }
@@ -1292,6 +1328,29 @@ struct DevToolsView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .transition(rowInsertionTransition)
+                case .heldCoworkDisk:
+                    // No checkbox: the disk is listed so its space is accounted for,
+                    // and offered only once Claude is quit and nothing uses it (#545).
+                    if let hold = visibleCoworkHold {
+                        ScanResultRow(
+                            isSelected: false,
+                            primaryLabel: hold.safetyInfo.headline,
+                            formattedSize: hold.formattedSize,
+                            safetyInfo: hold.safetyInfo,
+                            brandIcon: .glyph(slug: "anthropic", fallbackSymbol: "externaldrive"),
+                            detailCaption: hold.caption,
+                            revealLocations: {
+                                [ScanRowLocation(url: hold.image, sizeBytes: hold.sizeBytes)]
+                            },
+                            allowsBulkSelection: false,
+                            onHighlight: highlightAction(.heldCoworkDisk)
+                        )
+                        .scanListRow(DevRowKey.heldCoworkDisk, in: keyboard)
+                        .listRowInsets(ScanListRowInsets.standard)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(rowInsertionTransition)
+                    }
                 }
             }
 

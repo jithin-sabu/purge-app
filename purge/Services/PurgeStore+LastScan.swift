@@ -221,7 +221,9 @@ extension PurgeStore {
             if kept.count != lastScanRows.cacheItems.count { lastScanRows.cacheItems = kept }
         case .devTools:
             let liveIDs = Set(devTools.map(\.id))
-            let live = Set(devTools.flatMap(\.standardizedPaths))
+            // A held Cowork disk is live too: the saved row that offered it goes.
+            let held = coworkVMImageHold.map { [$0.image.standardizedFileURL.path] } ?? []
+            let live = Set(devTools.flatMap(\.standardizedPaths) + held)
             let kept = lastScanRows.devTools.filter {
                 !liveIDs.contains($0.id) && !$0.standardizedPaths.contains(where: live.contains)
             }
