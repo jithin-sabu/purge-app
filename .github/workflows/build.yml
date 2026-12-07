@@ -4,10 +4,12 @@ name: Build
 # or LICENSE builds nothing, so it skips this workflow. Nothing the build or
 # the tests read lives there: the app's own images are in purge/ and
 # purge.icon/. The repo weight check still runs on those changes, in
-# repo-weight.yml.
+# repo-weight.yml. GitHub never applies paths-ignore to a tag, so a release
+# tag always builds.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -21,11 +23,12 @@ on:
       - "Assets/**"
       - "LICENSE"
 
-# A new push to a pull request cancels the run before it. Each run on main
-# gets its own group, so none is cancelled or left waiting behind another.
+# A new push to a pull request cancels the run before it. Each push to main
+# or a tag gets its own group, so none is cancelled or left waiting behind
+# another.
 concurrency:
-  group: build-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: build-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -47,7 +50,41 @@ env:
   DERIVED_DATA: /Users/runner/purge-ci/DerivedData
 
 jobs:
+  # The checks that need no Xcode run on Linux, on every event, so a pull
+  # request still gets them without the Release build.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Lint design tokens
+        run: node scripts/lint-design-tokens.mjs
+
+      - name: Check translations
+        run: python3 scripts/check-localization.py
+
+      - name: Test the translation check
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+  # The Release build runs only on pushes to main and on v* tags. Pull
+  # requests skip it: the test job's Debug build compiles the same targets
+  # and stops on the same type errors, and on a pull request that changed
+  # Swift the optimized whole-module compile took 6 to 7.5 min of this job's
+  # 7 to 10. Making a dSYM took about 4 s.
+  #
+  # What pull requests no longer check is the optimizer, which a Debug build
+  # never runs. It crashed three times on pull requests in November 2026
+  # (#96, #450, #457), each time in EarlyPerfInliner on the deinit of a class
+  # that was generic or nested in a generic type (swiftlang/swift#90150); see
+  # the comments in ScanListKeyboard.swift, SettingsGuidePanel.swift and
+  # UninstallView.swift. A crash like that now fails main's build after the
+  # merge instead. Before merging such a class, run a local
+  # `xcodebuild -configuration Release build`.
   build:
+    if: github.event_name == 'push'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -67,18 +104,6 @@ jobs:
           path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
           key: compile-cache-build-${{ steps.xcode.outputs.build }}-${{ github.sha }}
           restore-keys: compile-cache-build-${{ steps.xcode.outputs.build }}-
-
-      - name: Lint design tokens
-        run: node scripts/lint-design-tokens.mjs
-
-      - name: Check translations
-        run: python3 scripts/check-localization.py
-
-      - name: Test the translation check
-        run: python3 -m unittest discover -s scripts -p 'test_*.py'
-
-      - name: Check repo weight
-        run: python3 scripts/check-repo-weight.py
 
       # No clean: DerivedData starts empty on every run, and the cache lives
       # inside it.
