@@ -17,8 +17,13 @@ extension YearRecap {
             let palette = AppColors.Recap.named
             // The pattern's named bands are the first of `named`, so a row
             // too small for a band still gets a colour of its own.
-            let rank = named.firstIndex { $0.id == band.id }
-                ?? bands.filter { $0.kind == .named }.firstIndex { $0.id == band.id } ?? 0
+            let rank: Int
+            if let index = named.firstIndex(where: { (other: Band) -> Bool in other.id == band.id }) {
+                rank = index
+            } else {
+                let namedBands: [Band] = bands.filter { (other: Band) -> Bool in other.kind == .named }
+                rank = namedBands.firstIndex(where: { (other: Band) -> Bool in other.id == band.id }) ?? 0
+            }
             return palette[rank % palette.count]
         }
     }
