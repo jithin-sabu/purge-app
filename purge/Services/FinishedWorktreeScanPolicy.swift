@@ -20,8 +20,8 @@ import os
 /// LaunchAgent starts a program from it. All of it is checked again right
 /// before the move.
 ///
-/// Every other linked worktree is listed greyed out with why it stays, and
-/// never becomes a row Purge can clean. Each row's icon says what happened
+/// Every other linked worktree is kept: it is not shown (#556) and never
+/// becomes a row Purge can clean. Each offered row's icon says what happened
 /// to its pull request on GitHub (`GitHubPullRequests`), for display only.
 ///
 /// Each worktree is a Check First row of its own, with the build folders
