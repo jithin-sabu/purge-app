@@ -1249,7 +1249,7 @@ struct EverythingElseFolderStoreTests {
         try await Task.sleep(nanoseconds: 300_000_000)
         #expect(fake.everythingElseFolderRequests.count == requests)
         #expect(try tile(store, "Work").measuredBytes == 52 * gb)
-        #expect(store.everythingElseMapResizeTask == nil)
+        #expect(store.everythingElseMapResizeTasks.isEmpty)
         fake.cleanUp()
     }
 
@@ -1292,7 +1292,7 @@ struct EverythingElseFolderStoreTests {
         #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
         #expect(fake.everythingElseFolderRequests.last?.path == "\(base)/Work")
         #expect(await eventually { (try? tile(store, "Work").measuredBytes) == 30 * gb })
-        #expect(await eventually { store.everythingElseStaleContents.isEmpty && store.everythingElseMapResizeTask == nil })
+        #expect(await eventually { store.everythingElseStaleContents.isEmpty && store.everythingElseMapResizeTasks.isEmpty })
 
         store.openEverythingElseFolder(try tile(store, "Work"))
         #expect(await eventually { store.everythingElseOpenLevel() != nil })
@@ -1312,7 +1312,7 @@ struct EverythingElseFolderStoreTests {
         fake.everythingElseFolders["\(base)/Work"] = nil
         fake.sendFolderChanges(EverythingElseFolderChanges(subtrees: ["\(base)/Work"]))
         #expect(await eventually { store.everythingElseOpenFolders.isEmpty })
-        #expect(await eventually { store.everythingElseMapResizeTask == nil })
+        #expect(await eventually { store.everythingElseMapResizeTasks.isEmpty })
         let breakdown = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 0))
         #expect(breakdown[.documents]?.folders.contains { $0.path.hasSuffix("/Work") } == false)
         #expect(try tile(store, "Photos").measuredBytes == 20 * gb)
@@ -1346,7 +1346,7 @@ struct EverythingElseFolderStoreTests {
         fake.holdsEverythingElse = false
         fake.finishHeldEverythingElse()
         #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 3 })
-        #expect(store.everythingElseContentsFromEarlierWalk == ["\(base)/Work"])
+        #expect(store.everythingElseTileBaselines["\(base)/Work"] == nil)
 
         store.closeEverythingElseFolders(keeping: 0)
         fake.holdsEverythingElseFolders = false
@@ -1354,8 +1354,163 @@ struct EverythingElseFolderStoreTests {
         try await Task.sleep(nanoseconds: 300_000_000)
         #expect(fake.everythingElseFolderRequests.count == requests + 3)
         #expect(try tile(store, "Work").measuredBytes == 60 * gb)
-        #expect(store.everythingElseMapResizeTask == nil)
+        #expect(store.everythingElseMapResizeTasks.isEmpty)
         fake.cleanUp()
+    }
+
+    /// Work's first sizing read 60 GB. Before it landed, a walk read Work
+    /// after 20 GB went and landed with 40 GB. Then a change made Work be
+    /// sized again at 40 GB. The first sizing started before the walk, so it
+    /// is not where the tile moves from: the tile keeps the walk's 40 GB,
+    /// not 20 GB.
+    @Test func aSizingThatStartedBeforeTheWalkLandedLeavesTheWalksFigure() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        fake.holdsEverythingElseFolderPaths = [work]
+        let requests = fake.everythingElseFolderRequests.count
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+
+        let root = EverythingElseMeasureRoot(group: .documents, url: URL(fileURLWithPath: base, isDirectory: true), kind: .children, isLockedWithoutAccess: false)
+        fake.everythingElseEvents = [
+            .planned([root]),
+            .measured(EverythingElseMeasuredRoot(root: root, folders: [
+                OverviewSizedItem(path: work, bytes: 40 * gb),
+                OverviewSizedItem(path: "\(base)/Photos", bytes: 20 * gb)
+            ], looseFileBytes: 0)),
+            .macOS(14 * gb)
+        ]
+        let walks = fake.everythingElseAccesses.count
+        store.measureEverythingElseAgain()
+        #expect(await eventually { fake.everythingElseAccesses.count == walks + 1 })
+        #expect(await eventually { (try? tile(store, "Work").measuredBytes) == 40 * gb && !store.isMeasuringEverythingElse })
+
+        fake.holdsEverythingElseFolderPaths = []
+        fake.finishHeldEverythingElseFolder(work)
+        #expect(await eventually { store.everythingElseOpenLevel()?.bytes == 60 * gb })
+        #expect(try tile(store, "Work").measuredBytes == 40 * gb)
+
+        fake.everythingElseFolders[work] = EverythingElseFolderContents(
+            path: work,
+            folders: [
+                OverviewSizedItem(path: "\(work)/Renders", bytes: 30 * gb),
+                OverviewSizedItem(path: "\(work)/Source", bytes: 8 * gb)
+            ],
+            openablePaths: ["\(work)/Renders"],
+            looseFileBytes: 2 * gb
+        )
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
+        #expect(await eventually { store.everythingElseOpenLevel()?.bytes == 40 * gb })
+        #expect(try tile(store, "Work").measuredBytes == 40 * gb)
+        fake.cleanUp()
+    }
+
+    /// Work changed below while open, so going back sizes it once more. That
+    /// sizing is still running when Photos opens and closes again. Leaving
+    /// Photos doesn't stop Work's sizing, and Work's tile still follows.
+    @Test func leavingAnotherFolderKeepsTheWholeMapSizingOfTheFirst() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        try await makeWorkStaleAt30GB(store, fake)
+
+        fake.holdsEverythingElseFolderPaths = [work]
+        let requests = fake.everythingElseFolderRequests.count
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        #expect(fake.everythingElseFolderRequests.last?.path == work)
+
+        fake.everythingElseFolders["\(base)/Photos"] = EverythingElseFolderContents(
+            path: "\(base)/Photos",
+            folders: [OverviewSizedItem(path: "\(base)/Photos/2024", bytes: 20 * gb)],
+            openablePaths: [],
+            looseFileBytes: 0
+        )
+        store.openEverythingElseFolder(try tile(store, "Photos"))
+        #expect(await eventually { store.everythingElseOpenFolders.first?.path == "\(base)/Photos" && store.everythingElseOpenLevel() != nil })
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(try tile(store, "Work").measuredBytes == 60 * gb)
+
+        fake.finishHeldEverythingElseFolder(work)
+        #expect(await eventually { (try? tile(store, "Work").measuredBytes) == 30 * gb })
+        #expect(await eventually { store.everythingElseMapResizeTasks.isEmpty })
+        fake.cleanUp()
+    }
+
+    /// Going back started a sizing of Work that read 30 GB. Before it landed,
+    /// Work opened again and was sized at 30 GB, then 10 GB more went and it
+    /// was sized at 20 GB. The first sizing lands last and moves nothing: the
+    /// tile shows 20 GB, the figure the open folder shows.
+    @Test func aSizingOvertakenByALaterOneMovesNoTile() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        let renders = "\(work)/Renders"
+        try await makeWorkStaleAt30GB(store, fake)
+
+        fake.holdsEverythingElseFolderPaths = [work]
+        let requests = fake.everythingElseFolderRequests.count
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        fake.holdsEverythingElseFolderPaths = []
+
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 1 && store.everythingElseOpenLevel()?.bytes == 30 * gb })
+        #expect(try tile(store, "Work").measuredBytes == 30 * gb)
+
+        let thirty = try #require(fake.everythingElseFolders[work])
+        fake.everythingElseFolders[work] = EverythingElseFolderContents(
+            path: work,
+            folders: [
+                OverviewSizedItem(path: renders, bytes: 10 * gb),
+                OverviewSizedItem(path: "\(work)/Source", bytes: 8 * gb)
+            ],
+            openablePaths: [renders],
+            looseFileBytes: 2 * gb
+        )
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
+        #expect(await eventually { store.everythingElseOpenLevel()?.bytes == 20 * gb })
+        #expect(try tile(store, "Work").measuredBytes == 20 * gb)
+
+        // The held sizing gives what it read before the open.
+        let twenty = fake.everythingElseFolders[work]
+        fake.everythingElseFolders[work] = thirty
+        fake.finishHeldEverythingElseFolder(work)
+        #expect(await eventually { store.everythingElseMapResizeTasks.isEmpty })
+        fake.everythingElseFolders[work] = twenty
+        #expect(try tile(store, "Work").measuredBytes == 20 * gb)
+        fake.cleanUp()
+    }
+
+    /// Opens Work, then Renders, then 30 GB goes under Renders. Work is then
+    /// stale and holds 30 GB on disk; its tile still shows the walk's 60 GB.
+    private func makeWorkStaleAt30GB(_ store: PurgeStore, _ fake: FakeScans) async throws {
+        let work = "\(base)/Work"
+        let renders = "\(work)/Renders"
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+        store.openEverythingElseFolder(try child(store.everythingElseOpenLevel(), "Renders"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 2 && store.everythingElseOpenLevel() != nil })
+        fake.everythingElseFolders[renders] = EverythingElseFolderContents(
+            path: renders,
+            folders: [OverviewSizedItem(path: "\(renders)/2023", bytes: 20 * gb)],
+            openablePaths: [],
+            looseFileBytes: 0
+        )
+        fake.everythingElseFolders[work] = EverythingElseFolderContents(
+            path: work,
+            folders: [
+                OverviewSizedItem(path: renders, bytes: 20 * gb),
+                OverviewSizedItem(path: "\(work)/Source", bytes: 8 * gb)
+            ],
+            openablePaths: [renders],
+            looseFileBytes: 2 * gb
+        )
+        fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(renders)/2023"]))
+        #expect(await eventually { store.everythingElseOpenLevel()?.bytes == 20 * gb })
+        #expect(store.everythingElseStaleContents == [work])
+        #expect(try tile(store, "Work").measuredBytes == 60 * gb)
     }
 
     private func isIdle(_ store: PurgeStore) -> Bool {

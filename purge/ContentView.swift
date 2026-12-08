@@ -1043,6 +1043,14 @@ private struct DiskSummaryRefreshModifier: ViewModifier {
             .onChange(of: store.isScanningLargeFiles) { scanning in
                 if !scanning { diskStore.refresh() }
             }
+            // Everything else took new figures: a walk landed, or a folder was
+            // sized again because something in it changed (#527). System Data is
+            // what the used space leaves after them, so the used space is read
+            // again too. Otherwise a folder deleted outright moves its tile down
+            // and System Data up by the same amount.
+            .onChange(of: store.everythingElseRefreshLandedCount) { _ in
+                diskStore.refresh()
+            }
             // After a clean the chart barely moves, which is the point: the bytes are
             // in the trash, still on the volume. The trash total is what changed.
             .onChange(of: store.lastDeletionReport?.id) { _ in

@@ -709,14 +709,22 @@ final class PurgeStore: ObservableObject {
     /// takes it off. However a sizing was stopped (a folder closed, a new walk
     /// started, Stop), its folder is still here.
     var everythingElseStaleContents: Set<String> = []
-    /// Contents in `everythingElseFolderContents` sized against the walk
-    /// before the one on screen, by normalized path. A sizing that replaces
-    /// them says nothing about what changed on disk, so the whole map's
-    /// figures don't take the difference (#527).
-    var everythingElseContentsFromEarlierWalk: Set<String> = []
-    /// Back on the whole map, sizes the folder that was outermost open once
-    /// more when it changed on disk (#527). A new walk stops it.
-    var everythingElseMapResizeTask: Task<Void, Never>?
+    /// For each folder sized since the walk on screen landed, by normalized
+    /// path: the size its tile on the whole map last moved from, and which
+    /// sizing gave it (#527). The next sizing moves the tile by the
+    /// difference. Kept apart from `everythingElseFolderContents`, which
+    /// opening a stale folder clears. A new walk empties it.
+    var everythingElseTileBaselines: [String: EverythingElseTileBaseline] = [:]
+    /// Counts folder sizings as they start, so a sizing that read the folder
+    /// before another one did never moves a tile after it (#527).
+    var everythingElseSizingsStarted = 0
+    /// Counts walks as they land. A sizing that started before the walk on
+    /// screen landed says nothing about what changed since (#527).
+    var everythingElseWalksLanded = 0
+    /// Back on the whole map, sizes a folder that was outermost open once
+    /// more when it changed on disk (#527), one task per folder by normalized
+    /// path. A new walk stops them.
+    var everythingElseMapResizeTasks: [String: Task<Void, Never>] = [:]
     /// The watch on the outermost open folder, and which folder it is (#527).
     var everythingElseFolderWatch: (path: String, watch: FolderChangeWatch)?
     /// Sizes the folder on screen again after a change on disk, once any
