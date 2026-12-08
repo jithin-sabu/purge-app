@@ -1720,24 +1720,13 @@
 "Closed" = "Закрыты";
 "Still open" = "Ещё открыты";
 "No pull request" = "Без pull request";
-"Can't be selected" = "Нельзя выбрать";
-"Can't go yet" = "Пока нельзя удалить";
 "Select all %@ worktrees, %lld" = "Выбрать все рабочие деревья «%1$@»: %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "pull request #%lld открыт";
 "pull request #%lld merged on GitHub, not yet in %@ here" = "pull request #%1$lld влит на GitHub, но здесь его ещё нет в %2$@";
 "pull request #%lld closed without merging" = "pull request #%lld закрыт без вливания";
 "no pull request" = "без pull request";
-"Locked with git worktree lock" = "Заблокировано через git worktree lock";
-"A git operation is under way in it" = "В нём идёт операция git";
-"Checks out %@" = "На ветке %@";
-"Has a stash on its branch" = "Есть stash на его ветке";
-"Has commits not pushed to its upstream" = "Есть коммиты, не отправленные в upstream";
-"Has uncommitted or untracked changes" = "Есть незакоммиченные или неотслеживаемые изменения";
-"Has commits no branch keeps" = "Есть коммиты, которых нет ни в одной ветке";
-"Couldn't be checked in time" = "Не удалось проверить вовремя";
 "In use" = "Используется";
-"Holds another repository" = "Содержит другой репозиторий";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Его ветка остаётся. Его запись в папке .git репозитория тоже уходит. Верните обе, чтобы восстановить его.";
 
 /* Show pull requests from GitHub, off by default (#530) */

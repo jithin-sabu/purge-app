@@ -56,14 +56,6 @@ extension DevToolsView {
         }
     }
 
-    /// The worktrees the last scan kept (#530), shown greyed below the rest
-    /// while Check First rows are shown. Not rows Purge can clean. The scan
-    /// already left out excluded folders.
-    private func visibleKeptWorktrees() -> [FinishedWorktreeScanPolicy.Kept] {
-        guard currentSafetyFilter != .safe else { return [] }
-        return FinishedWorktreeScanPolicy.keptWorktrees()
-    }
-
     func apply(_ change: FinishedWorktreeGroup.Change) {
         for id in change.select { store.setDevToolSelected(id: id, isSelected: true) }
         for id in change.deselect { store.setDevToolSelected(id: id, isSelected: false) }
@@ -101,10 +93,6 @@ extension DevToolsView {
             /// worktrees (#530).
             case state(FinishedWorktreeScanPolicy.PullRequestState)
             case worktree(DevTool)
-            /// The header over the worktrees that stay (#530).
-            case keptHeader(count: Int)
-            /// A worktree that stays, greyed (#530).
-            case kept(FinishedWorktreeScanPolicy.Kept)
             /// A build folder under its worktree: the path and its size.
             case buildFolder(path: String, sizeBytes: Int64?)
             /// The space at the bottom of the card, open or closed. It is
@@ -144,8 +132,7 @@ extension DevToolsView {
 
     /// The card's rows in order: the header; open, each pull request state
     /// with its worktrees and, when one is open too, the build folders built
-    /// from it; then the worktrees that stay, under their own header; then
-    /// the footer.
+    /// from it; then the footer.
     func finishedWorktreeListRows(tools: [DevTool]) -> [FinishedWorktreeListRow] {
         var rows = [FinishedWorktreeListRow(kind: .header, id: "fw-header", showsStub: finishedWorktreesExpanded && !tools.isEmpty)]
         let footer = FinishedWorktreeListRow(kind: .footer, id: "fw-footer")
@@ -176,15 +163,6 @@ extension DevToolsView {
                         isFirstChild: folderIndex == 0
                     ))
                 }
-            }
-        }
-        let kept = visibleKeptWorktrees()
-        if !kept.isEmpty {
-            rows.append(FinishedWorktreeListRow(kind: .keptHeader(count: kept.count), id: "fw-kept-header", showsStub: true))
-            for (index, item) in kept.enumerated() {
-                rows.append(FinishedWorktreeListRow(
-                    kind: .kept(item), id: "fw-kept-\(item.worktree.path)", isFirstChild: index == 0
-                ))
             }
         }
         return rows + [footer]
@@ -250,15 +228,6 @@ extension DevToolsView {
             }
         case .worktree(let tool):
             finishedWorktreeRow(tool, isFirst: row.isFirstChild, folderCount: row.folderCount, isExpanded: row.isExpanded)
-        case .keptHeader(let count):
-            KeptWorktreesHeader(count: count)
-        case .kept(let kept):
-            KeptWorktreeRow(
-                name: kept.facts.name,
-                detail: FinishedWorktreeTree.keptDetail(of: kept),
-                state: FinishedWorktreeScanPolicy.state(of: kept.facts),
-                showsElbow: row.isFirstChild
-            )
         case .buildFolder(let path, let sizeBytes):
             let facts = XcodeBuildFolderScanPolicy.facts(ofFolder: path)
             FinishedWorktreeBuildFolderLine(

@@ -199,10 +199,10 @@ when you click them.
 One setting reaches GitHub, and it is off unless you turn it on: Show pull
 requests from GitHub, which only appears when the GitHub CLI (`gh`) is
 installed. While it is on, each Dev Tools scan runs `gh pr list` once for every
-repository with a github.com `origin` that has linked worktrees. That sends
-GitHub the repository's name through your own `gh` sign-in. Purge stores no
-GitHub token, and the answer only sets the icons in the git worktrees card. It
-never decides what Purge may remove.
+repository with a github.com `origin` that has a worktree Purge can remove.
+That sends GitHub the repository's name through your own `gh` sign-in. Purge
+stores no GitHub token, and the answer only sets the icons in the git worktrees
+card. It never decides what Purge may remove.
 
 ## Verifying your download
 

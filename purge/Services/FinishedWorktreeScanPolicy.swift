@@ -93,8 +93,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let facts: Facts
     }
 
-    /// A worktree listed greyed out, with why it stays (#530). Never a row
-    /// Purge can clean: it is not a scan result and reaches no deletion gate.
+    /// A worktree the scan doesn't offer, with why it stays (#530). Not shown
+    /// anywhere (#556): it is not a scan result and reaches no deletion gate.
     struct Kept: Equatable, Sendable {
         let worktree: URL
         let facts: Facts
@@ -151,7 +151,6 @@ nonisolated enum FinishedWorktreeScanPolicy {
         for item in found {
             record(item.facts, ofWorktree: item.worktree.path)
         }
-        recordKept(isCancelled() ? [] : listed.kept)
         let (attached, rest) = attach(buildFolders, to: found.map(\.worktree))
         // A build folder on a worktree's row shows its name and when it was
         // built, which reading it as a row of its own records.
@@ -236,7 +235,9 @@ nonisolated enum FinishedWorktreeScanPolicy {
         var repositoryByWorktree: [String: String] = [:]
         for (repository, entry) in pairs { repositoryByWorktree[entry.path] = repository.path }
         func withPullRequests(_ result: (offered: [Found], kept: [Kept])) -> (offered: [Found], kept: [Kept]) {
-            let worktrees = result.offered.map(\.worktree.path) + result.kept.map(\.worktree.path)
+            // Only repositories with a worktree that can go: nothing shows the
+            // kept ones (#556), so GitHub hears no more names than it must.
+            let worktrees = result.offered.map(\.worktree.path)
             let repositoryPaths = Set(worktrees.compactMap { repositoryByWorktree[$0] }).sorted()
             guard !repositoryPaths.isEmpty, !isCancelled() else { return result }
             let lookupDeadline = Date().addingTimeInterval(pullRequestBudget)
@@ -259,7 +260,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
             }
             return (
                 result.offered.map { Found(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree)) },
-                result.kept.map { Kept(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree), reason: $0.reason) }
+                result.kept
             )
         }
 
@@ -625,19 +626,6 @@ nonisolated enum FinishedWorktreeScanPolicy {
         self.facts.withLock { $0[path] = facts }
     }
 
-    private static let kept = OSAllocatedUnfairLock<[Kept]>(initialState: [])
-
-    /// The last scan's kept worktrees, read by the view, so it never touches
-    /// the disk. Display only: none of them is a scan row.
-    static func keptWorktrees() -> [Kept] {
-        kept.withLock { $0 }
-    }
-
-    /// Replaces the list each scan, so a worktree that went stops showing.
-    static func recordKept(_ items: [Kept]) {
-        kept.withLock { $0 = items }
-    }
-
     /// "Branch feature-x · merged into main in abc1234", "Branch feature-x ·
     /// pull request #12 open", or for a detached worktree "Detached · already
     /// in main".
@@ -682,22 +670,6 @@ nonisolated enum FinishedWorktreeScanPolicy {
             return String(localized: "not in \(facts.defaultBranch), its branch stays")
         case .noPullRequest:
             return String(localized: "no pull request")
-        }
-    }
-
-    /// Why a kept worktree stays, for its greyed row.
-    static func reasonText(_ reason: GitWorktreeInspector.KeptReason, defaultBranch: String) -> String {
-        switch reason {
-        case .locked: String(localized: "Locked with git worktree lock")
-        case .operationInProgress: String(localized: "A git operation is under way in it")
-        case .defaultBranch: String(localized: "Checks out \(defaultBranch)")
-        case .stash: String(localized: "Has a stash on its branch")
-        case .unpushed: String(localized: "Has commits not pushed to its upstream")
-        case .uncommitted: String(localized: "Has uncommitted or untracked changes")
-        case .detachedNotMerged: String(localized: "Has commits no branch keeps")
-        case .unknown: String(localized: "Couldn't be checked in time")
-        case .inUse: String(localized: "In use")
-        case .holdsAnotherRepository: String(localized: "Holds another repository")
         }
     }
 

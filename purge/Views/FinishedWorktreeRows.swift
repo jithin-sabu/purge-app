@@ -4,8 +4,8 @@ import SwiftUI
 /// build folders card: a header with the card's checkbox, then, open, a row
 /// per pull request state with its own checkbox, and under each the
 /// worktrees in that state. A worktree with build folders opens on its own,
-/// and its folders sit on short lines below it. The worktrees that stay come
-/// last, under a header of their own. The elbows follow the same rule as the
+/// and its folders sit on short lines below it. Worktrees that can't go are
+/// not listed (#556). The elbows follow the same rule as the
 /// build folders card: a child's checkbox sits as far to the right of its
 /// parent's as it sits below it, centre to centre.
 enum FinishedWorktreeTree {
@@ -29,12 +29,6 @@ enum FinishedWorktreeTree {
     static func shortDetail(of facts: FinishedWorktreeScanPolicy.Facts) -> String {
         let branch = facts.branch ?? String(localized: "Detached")
         return branch + " · " + FinishedWorktreeScanPolicy.outcome(of: facts, short: true)
-    }
-
-    /// A kept worktree's second line: its branch and why it stays.
-    static func keptDetail(of kept: FinishedWorktreeScanPolicy.Kept) -> String {
-        let branch = kept.facts.branch ?? String(localized: "Detached")
-        return branch + " · " + FinishedWorktreeScanPolicy.reasonText(kept.reason, defaultBranch: kept.facts.defaultBranch)
     }
 
     /// A state's name on its select control and for VoiceOver.
@@ -298,90 +292,6 @@ private struct CardTrunk: Shape {
         path.move(to: CGPoint(x: x, y: rect.minY))
         path.addLine(to: CGPoint(x: x, y: rect.maxY))
         return path
-    }
-}
-
-/// Over the worktrees that stay (#530), at the states' level: a lock where
-/// the checkbox goes, since none of them can be ticked.
-struct KeptWorktreesHeader: View {
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 0) {
-            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
-            HStack(spacing: AppStyle.Spacing.small) {
-                Image(systemName: "lock")
-                    .font(AppStyle.Typography.metadata.weight(.semibold))
-                    .foregroundStyle(AppColors.textTertiary)
-                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
-                    .accessibilityHidden(true)
-                Text("Can't go yet")
-                    .font(AppStyle.Typography.headline)
-                    .foregroundStyle(AppColors.textSecondary)
-                Text(verbatim: "\(count)")
-                    .font(AppStyle.Typography.metadata.numbers)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .monospacedDigit()
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.horizontal, XcodeBuildFolderTree.leading)
-        .frame(height: FinishedWorktreeTree.stateHeight)
-        .overlay {
-            XcodeBuildFolderStub(checkboxX: XcodeBuildFolderTree.leading + FinishedWorktreeTree.stateIndent)
-                .stroke(AppColors.textTertiary, style: StrokeStyle(lineWidth: 1, lineCap: .round))
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: String(localized: "Can't go yet") + ", \(count)"))
-    }
-}
-
-/// A worktree that stays (#530), under the header of its own at the end: a
-/// checkbox that can't be ticked, its state, its name, and its branch with
-/// why it stays. A click does nothing: it is not a scan row.
-struct KeptWorktreeRow: View {
-    let name: String
-    let detail: String
-    let state: FinishedWorktreeScanPolicy.PullRequestState
-    let showsElbow: Bool
-
-    var body: some View {
-        HStack(spacing: 0) {
-            XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: false)
-            XcodeBuildFolderIndent(width: FinishedWorktreeTree.worktreeIndent, showsElbow: showsElbow)
-            HStack(spacing: AppStyle.Spacing.small) {
-                Toggle("", isOn: .constant(false))
-                    .labelsHidden()
-                    .toggleStyle(.checkbox)
-                    .disabled(true)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .frame(width: XcodeBuildFolderTree.checkboxSlot)
-
-                PullRequestStateIcon(state: state)
-
-                VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                    Text(name)
-                        .font(AppStyle.Typography.rowTitle)
-                        .foregroundStyle(AppColors.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(detail)
-                        .font(AppStyle.Typography.metadata)
-                        .foregroundStyle(AppColors.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(.horizontal, XcodeBuildFolderTree.leading)
-        .frame(height: FinishedWorktreeTree.worktreeHeight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [
-            name, FinishedWorktreeTree.name(of: state), detail, String(localized: "Can't be selected"),
-        ].joined(separator: ", ")))
     }
 }
 

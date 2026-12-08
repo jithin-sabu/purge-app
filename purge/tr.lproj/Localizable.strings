@@ -1761,24 +1761,13 @@
 "Closed" = "Kapatıldı";
 "Still open" = "Hâlâ açık";
 "No pull request" = "Pull request yok";
-"Can't be selected" = "Seçilemez";
-"Can't go yet" = "Henüz gidemez";
 "Select all %@ worktrees, %lld" = "Tüm “%1$@” çalışma ağaçlarını seç, %2$lld";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "pull request #%lld açık";
 "pull request #%lld merged on GitHub, not yet in %@ here" = "pull request #%1$lld GitHub'da birleştirildi, burada henüz %2$@ içinde değil";
 "pull request #%lld closed without merging" = "pull request #%lld birleştirilmeden kapatıldı";
 "no pull request" = "pull request yok";
-"Locked with git worktree lock" = "git worktree lock ile kilitli";
-"A git operation is under way in it" = "İçinde bir git işlemi sürüyor";
-"Checks out %@" = "%@ dalında";
-"Has a stash on its branch" = "Dalında bir stash var";
-"Has commits not pushed to its upstream" = "Upstream'e gönderilmemiş commit'leri var";
-"Has uncommitted or untracked changes" = "Commit edilmemiş ya da izlenmeyen değişiklikleri var";
-"Has commits no branch keeps" = "Hiçbir dalın tutmadığı commit'leri var";
-"Couldn't be checked in time" = "Zamanında denetlenemedi";
 "In use" = "Kullanımda";
-"Holds another repository" = "Başka bir depo içeriyor";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "Dalı kalır. Deponun .git klasöründeki kaydı da gider. Geri yüklemek için ikisini de geri koyun.";
 
 /* Show pull requests from GitHub, off by default (#530) */
