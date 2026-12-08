@@ -154,6 +154,8 @@ extension PurgeStore {
         let generation = everythingElseMeasureGeneration
         everythingElseResizeTask?.cancel()
         everythingElseResizeTask = nil
+        everythingElseMapResizeTask?.cancel()
+        everythingElseMapResizeTask = nil
         let access: ScanAccess = hasFullDiskAccess ? .full : .limited
         // A walk made without Full Disk Access is not shown behind one with it:
         // the groups it could not read would land as new tiles all at once.
@@ -166,6 +168,7 @@ extension PurgeStore {
             closeEverythingElseFolders(keeping: 0)
             everythingElseFolderContents = [:]
             everythingElseStaleContents = []
+            everythingElseContentsFromEarlierWalk = []
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
         }
@@ -218,8 +221,10 @@ extension PurgeStore {
         }
         guard everythingElseMeasureGeneration == generation else { return }
         if Task.isCancelled {
-            if everythingElseMeasurement != previous {
-                everythingElseMeasurement = previous
+            // A walk behind the map never wrote to it, so what shows is still
+            // the walk before, with any folder sized again since carried in.
+            if previous == nil, everythingElseMeasurement != nil {
+                everythingElseMeasurement = nil
                 everythingElseMeasurementRevision &+= 1
             }
             // A stopped walk may have stopped the sizing of open folders that
@@ -252,6 +257,7 @@ extension PurgeStore {
             let changedSince = everythingElseStaleContents
             everythingElseStaleContents = Set(everythingElseFolderContents.keys)
                 .subtracting(sizedBeforeWalk.subtracting(changedSince))
+            everythingElseContentsFromEarlierWalk = everythingElseStaleContents
             everythingElseOpenableCache = [:]
             everythingElseFolderContentsRevision &+= 1
             everythingElseRefreshLandedCount &+= 1
@@ -377,6 +383,7 @@ extension PurgeStore {
     /// filling the map, with nothing to zoom back out to. An open still
     /// waiting to show is dropped, and a sizing for a folder that closes stops.
     func closeEverythingElseFolders(keeping count: Int) {
+        let outermost = everythingElseOpenFolders.first
         everythingElseOpenGeneration += 1
         everythingElsePendingFolders = []
         let passedThrough = everythingElsePassedThroughFolders()
@@ -408,6 +415,11 @@ extension PurgeStore {
         if let shown = everythingElseOpenFolders.last,
            everythingElseStaleContents.contains(OverviewSizedItem.normalized(shown.path)) {
             scheduleEverythingElseWatchResize()
+        }
+        // Back on the whole map, where nothing is watched: the tile of the
+        // folder that was outermost follows what changed under it.
+        if everythingElseOpenFolders.isEmpty, let outermost {
+            resizeEverythingElseMapFolder(outermost)
         }
     }
 
@@ -645,15 +657,21 @@ extension PurgeStore {
                 !unreadable.contains { key == $0 || key.hasPrefix($0 + "/") }
             }
             everythingElseStaleContents.subtract(unreadable)
+            everythingElseContentsFromEarlierWalk.subtract(unreadable)
             everythingElseFolderContentsRevision &+= 1
+            for path in unreadable { carryEverythingElseResize(at: path, from: nil, to: nil) }
         }
         guard !sized.isEmpty else { return [] }
         let stillOpen = Set((everythingElseOpenFolders + everythingElsePendingFolders)
             .map { OverviewSizedItem.normalized($0.path) })
         let landed = sized.filter { stillOpen.contains($0.key) }
         guard !landed.isEmpty else { return [] }
+        for (path, contents) in landed {
+            carryEverythingElseResize(at: path, from: everythingElseFolderContents[path], to: contents)
+        }
         everythingElseFolderContents.merge(landed) { _, new in new }
         everythingElseStaleContents.subtract(landed.keys)
+        everythingElseContentsFromEarlierWalk.subtract(landed.keys)
         keepEverythingElseChanges(since: since, in: landed.keys)
         everythingElseFolderContentsRevision &+= 1
         everythingElseRefreshLandedCount &+= 1
@@ -701,6 +719,7 @@ extension PurgeStore {
             }
             self.everythingElseFolderContents[path] = contents
             self.everythingElseStaleContents.remove(path)
+            self.everythingElseContentsFromEarlierWalk.remove(path)
             self.everythingElseFolderContentsRevision &+= 1
             self.everythingElseFolderLanded(folder)
             self.keepEverythingElseChanges(since: since, in: [path])
@@ -712,6 +731,90 @@ extension PurgeStore {
         everythingElseFolderTask?.cancel()
         everythingElseFolderTask = nil
         everythingElseFolderSizing = nil
+    }
+
+    /// Carries a folder sized again into the whole map's figures (#527). A
+    /// tile on the whole map is the walk's figure, which no sizing below it
+    /// changes. It takes the difference between this sizing and the one
+    /// before, so it moves by what changed on disk and keeps anything the
+    /// walk counted that a sizing does not. Only contents sized against the
+    /// walk on screen count as the one before. A folder that can't be read
+    /// and is gone leaves the map. A folder the walk didn't list by itself,
+    /// one inside a tile, changes nothing here: its tiles are its parent's
+    /// contents, and the parent is sized again when the map goes back to it.
+    /// Nothing is read here but whether the folder is still there.
+    private func carryEverythingElseResize(
+        at path: String,
+        from old: EverythingElseFolderContents?,
+        to new: EverythingElseFolderContents?
+    ) {
+        guard let measurement = everythingElseMeasurement, measurement.isComplete else { return }
+        let updated: EverythingElseMeasurement
+        if let new {
+            guard let old, !everythingElseContentsFromEarlierWalk.contains(path) else { return }
+            let delta = new.totalBytes - old.totalBytes
+            guard delta != 0, let adjusted = measurement.adjustingFolder(path, by: delta) else { return }
+            updated = adjusted
+        } else {
+            guard let folderExists = scanSources.folderExists,
+                  !folderExists(URL(fileURLWithPath: path, isDirectory: true))
+            else { return }
+            let dropped = measurement.droppingFolders { OverviewSizedItem.normalized($0) == path }
+            guard dropped != measurement else { return }
+            updated = dropped
+        }
+        everythingElseMeasurement = updated
+        everythingElseMeasurementRevision &+= 1
+        // The map takes new figures at once only from a sizing or a walk
+        // that landed. Otherwise it holds them until it is next shown.
+        everythingElseRefreshLandedCount &+= 1
+        if let saved = SavedEverythingElse(updated) {
+            lastScanStore?.saveEverythingElse(saved)
+        }
+    }
+
+    /// Back on the whole map (#527), where nothing is watched: when the folder
+    /// that was outermost changed on disk while it was open, it is sized once
+    /// more and its tile takes the difference. Its new contents are kept for
+    /// the next open. The sizing starts once the code that closed the folders
+    /// is done, so a folder that closed because it can't be read is already
+    /// off the map and is not read again.
+    private func resizeEverythingElseMapFolder(_ folder: EverythingElseFolder) {
+        let path = OverviewSizedItem.normalized(folder.path)
+        let generation = everythingElseMeasureGeneration
+        let access: ScanAccess = hasFullDiskAccess ? .full : .limited
+        let sources = scanSources
+        everythingElseMapResizeTask?.cancel()
+        everythingElseMapResizeTask = Task { [weak self] in
+            // Cancelled means a newer sizing or walk took its place.
+            guard let self, !Task.isCancelled else { return }
+            guard self.everythingElseMeasureGeneration == generation,
+                  self.everythingElseStaleContents.contains(path),
+                  !self.everythingElseContentsFromEarlierWalk.contains(path),
+                  let old = self.everythingElseFolderContents[path],
+                  !ScanExclusions(keys: Set(self.excludedPaths.map(OverviewSizedItem.normalized))).covers(path: path)
+            else {
+                self.everythingElseMapResizeTask = nil
+                return
+            }
+            let contents = await sources.everythingElseFolder(folder.url, folder.group, access, { _ in })
+            guard !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
+            self.everythingElseMapResizeTask = nil
+            self.carryEverythingElseResize(at: path, from: old, to: contents)
+            // An open meanwhile sized it already.
+            guard self.everythingElseFolderContents[path] == old else { return }
+            if let contents {
+                self.everythingElseFolderContents[path] = contents
+            } else {
+                // As when an open folder can't be read: the folders under it
+                // go too, and reopening sizes them again.
+                self.everythingElseFolderContents = self.everythingElseFolderContents.filter { key, _ in
+                    !PathContainment.isSameOrInside(key, path)
+                }
+            }
+            self.everythingElseStaleContents.remove(path)
+            self.everythingElseFolderContentsRevision &+= 1
+        }
     }
 
     // MARK: Following changes on disk (#527)
@@ -908,5 +1011,26 @@ extension EverythingElseMeasurement {
             )
         }
         return copy
+    }
+
+    /// The measurement with the folder at `path`, one a root lists directly,
+    /// `delta` bytes bigger, or smaller but never below zero. Nil when no
+    /// root lists it.
+    func adjustingFolder(_ path: String, by delta: Int64) -> EverythingElseMeasurement? {
+        let target = OverviewSizedItem.normalized(path)
+        for (index, measured) in measuredRoots.enumerated() {
+            guard let at = measured.folders.firstIndex(where: { OverviewSizedItem.normalized($0.path) == target }) else { continue }
+            var folders = measured.folders
+            folders[at] = OverviewSizedItem(path: folders[at].path, bytes: folders[at].bytes + delta)
+            var copy = self
+            copy.measuredRoots[index] = EverythingElseMeasuredRoot(
+                root: measured.root,
+                folders: folders,
+                looseFileBytes: measured.looseFileBytes,
+                unlistedBytes: measured.unlistedBytes
+            )
+            return copy
+        }
+        return nil
     }
 }
