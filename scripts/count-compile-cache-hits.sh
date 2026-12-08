@@ -1,8 +1,8 @@
 #!/bin/bash
-# Counts Xcode compilation cache hits and misses in an xcodebuild log, and adds
-# the counts to the job summary. The build must set
-# COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES, which prints one note per
-# cached compile job.
+# Reads Xcode's compilation cache count from an xcodebuild log, and adds it to
+# the job summary. xcodebuild prints the count once per build, after
+# "CompilationCacheMetrics", as "note: <hits> hits / <total> cacheable tasks".
+# A log with more than one build gets the counts added up.
 #
 # Usage: scripts/count-compile-cache-hits.sh <xcodebuild log> <label>
 set -euo pipefail
@@ -16,11 +16,11 @@ if [ ! -f "$log" ]; then
   exit 0
 fi
 
-# Each cached job prints "note: replay cache hit" or "note: replay cache miss",
-# with "(in target ...)" after it for some jobs.
-hits=$(grep -ciE '^note: replay cache hit' "$log" || true)
-misses=$(grep -ciE '^note: replay cache miss' "$log" || true)
-total=$((hits + misses))
+read -r hits total < <(
+  grep -E '^note: [0-9]+ hits / [0-9]+ cacheable tasks' "$log" |
+    awk '{ hits += $2; total += $5 } END { print hits + 0, total + 0 }'
+)
+misses=$((total - hits))
 if [ "$total" -gt 0 ]; then
   rate=$((hits * 100 / total))
 else

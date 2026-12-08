@@ -108,20 +108,7 @@ jobs:
       # No clean: DerivedData starts empty on every run, and the cache lives
       # inside it.
       - name: Build (unsigned)
-        shell: bash
-        run: |
-          xcodebuild build \
-            -project purge.xcodeproj \
-            -scheme purge \
-            -configuration Release \
-            -destination 'platform=macOS' \
-            -derivedDataPath "$DERIVED_DATA" \
-            COMPILATION_CACHE_ENABLE_CACHING=YES \
-            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee "$RUNNER_TEMP/build.log"
+        run: scripts/ci-xcodebuild.sh "$RUNNER_TEMP/build.log" build -configuration Release
 
       - name: Count compilation cache hits
         if: ${{ !cancelled() }}
@@ -133,6 +120,14 @@ jobs:
         with:
           path: ${{ env.DERIVED_DATA }}/CompilationCache.noindex
           key: ${{ steps.compile-cache.outputs.cache-primary-key }}
+
+      - name: Upload the build log on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
 
   # The tests build the app again in Debug, so they can't reuse the Release
   # build above. Running them as their own job lets both builds run at once.
@@ -157,67 +152,40 @@ jobs:
           key: compile-cache-test-${{ steps.xcode.outputs.build }}-${{ github.sha }}
           restore-keys: compile-cache-test-${{ steps.xcode.outputs.build }}-
 
+      # Built once. The three runs below reuse the build, so none of them
+      # checks the build again.
+      - name: Build for testing
+        timeout-minutes: 20
+        run: scripts/ci-xcodebuild.sh "$RUNNER_TEMP/build-for-testing.log" build-for-testing
+
+      # These two suites deliberately exhaust Swift's worker pool. Run them
+      # separately so unrelated async tests can finish before their deadlines.
       - name: Run unit tests
         timeout-minutes: 20
-        shell: bash
         run: |
-          # These two suites deliberately exhaust Swift's worker pool. Run them
-          # separately so unrelated async tests can finish before their deadlines.
           mkdir -p TestResults
-          xcodebuild test \
-            -project purge.xcodeproj \
-            -scheme purge \
-            -destination 'platform=macOS' \
+          scripts/ci-xcodebuild.sh "$RUNNER_TEMP/unit-tests.log" test-without-building \
             -skip-testing:PurgeTests/ProcessRunnerTests \
             -skip-testing:PurgeTests/FolderSizingConcurrencyTests \
-            -resultBundlePath TestResults/UnitTests.xcresult \
-            -derivedDataPath "$DERIVED_DATA" \
-            COMPILATION_CACHE_ENABLE_CACHING=YES \
-            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee "$RUNNER_TEMP/test.log"
+            -resultBundlePath TestResults/UnitTests.xcresult
 
       - name: Run process stress tests
         timeout-minutes: 10
-        shell: bash
         run: |
-          xcodebuild test \
-            -project purge.xcodeproj \
-            -scheme purge \
-            -destination 'platform=macOS' \
+          scripts/ci-xcodebuild.sh "$RUNNER_TEMP/process-stress-tests.log" test-without-building \
             -only-testing:PurgeTests/ProcessRunnerTests \
-            -resultBundlePath TestResults/ProcessStressTests.xcresult \
-            -derivedDataPath "$DERIVED_DATA" \
-            COMPILATION_CACHE_ENABLE_CACHING=YES \
-            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee -a "$RUNNER_TEMP/test.log"
+            -resultBundlePath TestResults/ProcessStressTests.xcresult
 
       - name: Run folder sizing stress tests
         timeout-minutes: 10
-        shell: bash
         run: |
-          xcodebuild test \
-            -project purge.xcodeproj \
-            -scheme purge \
-            -destination 'platform=macOS' \
+          scripts/ci-xcodebuild.sh "$RUNNER_TEMP/folder-sizing-stress-tests.log" test-without-building \
             -only-testing:PurgeTests/FolderSizingConcurrencyTests \
-            -resultBundlePath TestResults/FolderSizingStressTests.xcresult \
-            -derivedDataPath "$DERIVED_DATA" \
-            COMPILATION_CACHE_ENABLE_CACHING=YES \
-            COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee -a "$RUNNER_TEMP/test.log"
+            -resultBundlePath TestResults/FolderSizingStressTests.xcresult
 
       - name: Count compilation cache hits
         if: ${{ !cancelled() }}
-        run: scripts/count-compile-cache-hits.sh "$RUNNER_TEMP/test.log" "Debug test build"
+        run: scripts/count-compile-cache-hits.sh "$RUNNER_TEMP/build-for-testing.log" "Debug test build"
 
       - name: Save the compilation cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -231,5 +199,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results
-          path: TestResults/
+          path: |
+            TestResults/
+            ${{ runner.temp }}/*.log
           if-no-files-found: ignore
