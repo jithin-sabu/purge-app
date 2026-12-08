@@ -17,6 +17,7 @@ struct EverythingElseNoDeleteTests {
     /// The Overview's row lives in `EverythingElseView.swift` so it is read here.
     static let featureFiles = [
         "purge/Views/EverythingElseView.swift",
+        "purge/Views/EverythingElseMap.swift",
         "purge/Services/PurgeStore+EverythingElse.swift",
         "purge/Services/EverythingElseMeasurer.swift",
         "purge/Models/EverythingElseGroup.swift",

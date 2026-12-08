@@ -30,7 +30,7 @@ extension DevToolsView {
         toggleProjectEligibleSelection(groupIndex: gi)
     }
 
-    func eligibleArtifactIndices(forGroupIndex gi: Int) -> [Int] {
+    private func eligibleArtifactIndices(forGroupIndex gi: Int) -> [Int] {
         // Defence in depth: the id-addressed entry points above are the supported route,
         // but a stale index must degrade to an empty result rather than trap.
         guard store.projectGroups.indices.contains(gi) else { return [] }
@@ -51,7 +51,7 @@ extension DevToolsView {
         return .mixed
     }
 
-    func toggleProjectEligibleSelection(groupIndex gi: Int) {
+    private func toggleProjectEligibleSelection(groupIndex gi: Int) {
         let eligible = eligibleArtifactIndices(forGroupIndex: gi)
         guard !eligible.isEmpty, store.projectGroups.indices.contains(gi) else { return }
         let group = store.projectGroups[gi]
