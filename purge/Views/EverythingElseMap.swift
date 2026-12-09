@@ -352,6 +352,17 @@ struct EverythingElseNestedMap: View {
                         adoptedRefreshCount = store.everythingElseRefreshLandedCount
                     }
                 }
+                // The volume read that landed figures asked for moved System
+                // Data (#527): the map takes what it held since, after the
+                // layout change in the same update has been held.
+                .onChange(of: store.everythingElseVolumeReadCount) { _ in
+                    DispatchQueue.main.async {
+                        if let pending = pendingLayout {
+                            pendingLayout = nil
+                            adopt(pending, animated: true)
+                        }
+                    }
+                }
                 .onChange(of: phase) { phaseDidChange(to: $0) }
                 .onChange(of: folderSizing) { if let sizing = $0 { lastFolderSizing = sizing } }
                 // One tracker for the whole map, hit-testing the tiles itself, so

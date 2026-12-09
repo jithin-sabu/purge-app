@@ -97,6 +97,19 @@ struct DiskSummaryStoreTests {
         #expect(store.freeDiskBytes == 100 * Self.gigabyte)
     }
 
+    /// Everything else waits for the read its new figures asked for (#527):
+    /// when the wait ends, the figure is the one read after the call, even
+    /// with a slower read already running.
+    @Test func refreshAndWaitReturnsWithTheNewFigure() async {
+        let volume = FakeVolume(free: 100 * Self.gigabyte, delay: 0.1)
+        let store = DiskSummaryStore(read: { volume.read() })
+        store.refresh()
+        await waitUntil { volume.startedReadCount == 2 }
+        volume.setFree(70 * Self.gigabyte)
+        await store.refreshAndWait()
+        #expect(store.freeDiskBytes == 70 * Self.gigabyte)
+    }
+
     /// A clean fires several triggers within a few milliseconds. They share one more
     /// read after the one in flight, and the figure that lands is the newest.
     @Test func triggersDuringAReadShareOneMoreRead() async {

@@ -62,6 +62,14 @@ final class DiskSummaryStore: ObservableObject {
         }
     }
 
+    /// Re-reads the volume as `refresh` does, and returns once the figures
+    /// from a read that started after this call are published, or the read
+    /// failed and left them as they were.
+    func refreshAndWait() async {
+        refresh()
+        if let readTask { await readTask.value }
+    }
+
     /// Reads the volume as the app goes away. The read runs off the main thread; the
     /// return waits for it.
     func markBackgrounded() {
