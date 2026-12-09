@@ -31,6 +31,9 @@ final class FakeScans {
     var everythingElseFolders: [String: EverythingElseFolderContents] = [:]
     /// Holds each folder sizing open until `finishHeldEverythingElseFolders`.
     var holdsEverythingElseFolders = false
+    /// Holds each sizing of these folders, by normalized path, until
+    /// `finishHeldEverythingElseFolder(_:)` lets the oldest one go.
+    var holdsEverythingElseFolderPaths: Set<String> = []
     /// Every folder sizing asked for, in order, with the access it was given.
     private(set) var everythingElseFolderRequests: [(path: String, access: ScanAccess)] = [] { didSet { scanStarted() } }
     /// Every folder the Everything else map asked to watch (#527), in order.
@@ -92,6 +95,7 @@ final class FakeScans {
     private var heldSteps: [CheckedContinuation<Void, Never>] = []
     private var heldEverythingElse: [AsyncStream<EverythingElseMeasureEvent>.Continuation] = []
     private var heldEverythingElseFolders: [CheckedContinuation<Void, Never>] = []
+    private var heldEverythingElseFolderPaths: [String: [CheckedContinuation<Void, Never>]] = [:]
     private let suite = ThrowawayDefaults()
     private var scanWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -206,6 +210,15 @@ final class FakeScans {
         held.forEach { $0.resume() }
     }
 
+    /// Lets the oldest held sizing of `path` return, with `everythingElseFolders`
+    /// as it is now.
+    func finishHeldEverythingElseFolder(_ path: String) {
+        guard var held = heldEverythingElseFolderPaths[path], !held.isEmpty else { return }
+        let first = held.removeFirst()
+        heldEverythingElseFolderPaths[path] = held
+        first.resume()
+    }
+
     /// Lets every held git status check return, with `gitAnswers` as they are now.
     func finishHeldGitStatus() {
         let held = heldGitStatus
@@ -224,8 +237,12 @@ final class FakeScans {
         holdsFullAccessSteps = false
         holdsEverythingElse = false
         holdsEverythingElseFolders = false
+        holdsEverythingElseFolderPaths = []
         finishHeldEverythingElse()
         finishHeldEverythingElseFolders()
+        let heldPaths = heldEverythingElseFolderPaths
+        heldEverythingElseFolderPaths = [:]
+        heldPaths.values.joined().forEach { $0.resume() }
         finishHeldGeneral()
         heldDeveloper.forEach { $0.finish() }
         finishHeldProjects()
@@ -317,6 +334,8 @@ final class FakeScans {
                 if self.holdsEverythingElseFolders {
                     progress(0.5)
                     await withCheckedContinuation { self.heldEverythingElseFolders.append($0) }
+                } else if self.holdsEverythingElseFolderPaths.contains(path) {
+                    await withCheckedContinuation { self.heldEverythingElseFolderPaths[path, default: []].append($0) }
                 }
                 return self.everythingElseFolders[path]
             },

@@ -609,6 +609,9 @@ enum EverythingElseMotion {
     /// Trash's count lands a second or two after the walk, once `du` is no
     /// longer starved by it, and it is taken under the glass.
     static let driftDelay: TimeInterval = 1.5
+    /// The longest new figures wait for the volume read they started before
+    /// the map takes them anyway (#527). The read itself takes milliseconds.
+    static let volumeReadDelay: TimeInterval = 2
     static let fade = Animation.easeInOut(duration: 0.4)
     /// How long `curve` takes, so the glass over an opened folder waits for it.
     static let zoomDuration: TimeInterval = 0.7

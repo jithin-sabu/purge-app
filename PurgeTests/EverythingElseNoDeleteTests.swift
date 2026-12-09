@@ -138,6 +138,11 @@ struct EverythingElseNoDeleteTests {
             "scheduleEverythingElseWatchResize",
             "everythingElseVisibilityChanged",
             "keepEverythingElseChanges",
+            // Carry a folder sized again into the whole map's figures (#527).
+            "everythingElseSizingStamp",
+            "carryEverythingElseResize",
+            "resizeEverythingElseMapFolder",
+            "adjustingFolder",
             "cancelEverythingElseFolderSizing",
             "everythingElseLevel",
             "showPendingEverythingElseFolders",
