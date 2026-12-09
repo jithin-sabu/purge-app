@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Purge
 
@@ -103,11 +104,11 @@ struct GitWorktreeVerdictTests {
     }
 }
 
-@Suite("The scan lists every worktree, offered or kept, with its pull request")
+@Suite("The scan sorts every worktree into offered and kept, and asks GitHub only about offered ones")
 struct GitWorktreeListingTests {
     private typealias Policy = FinishedWorktreeScanPolicy
 
-    @Test func offeredAndKeptWorktreesCarryTheirPullRequests() throws {
+    @Test func offeredWorktreesCarryTheirPullRequests() throws {
         let home = FileManager.default.temporaryDirectory
             .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -140,7 +141,28 @@ struct GitWorktreeListingTests {
 
         #expect(listed.kept.map(\.worktree.lastPathComponent) == [dirty.lastPathComponent])
         #expect(listed.kept.first?.reason == .uncommitted)
-        #expect(listed.kept.first.map { Policy.state(of: $0.facts) } == .open)
+        // Nothing shows a kept worktree (#556), so its pull request isn't filled in.
+        #expect(listed.kept.first?.facts.pullRequest == nil)
+    }
+
+    /// #556: a repository whose worktrees all stay is never named to GitHub.
+    @Test func aRepositoryWithOnlyKeptWorktreesIsNotAsked() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let fixture = try TemporaryGitRepository(root: home.appendingPathComponent("Developer", isDirectory: true))
+        let dirty = try fixture.addWorktree("dirty", branch: "feature-dirty")
+        try fixture.write("draft.txt", "not added\n", in: dirty)
+        let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
+
+        let listed = Policy.worktrees(home: home, access: .full, lister: { "" }, pullRequests: { path, _ in
+            asked.withLock { $0.append(path) }
+            return nil
+        })
+
+        #expect(listed.offered.isEmpty)
+        #expect(listed.kept.map(\.reason) == [.uncommitted])
+        #expect(asked.withLock { $0 }.isEmpty)
     }
 
     @Test func aWorktreeInUseIsKeptAndNoneIsOfferedWhenFilesCantBeRead() throws {

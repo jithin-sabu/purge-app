@@ -1761,24 +1761,13 @@
 "Closed" = "已关闭";
 "Still open" = "仍在进行";
 "No pull request" = "无拉取请求";
-"Can't be selected" = "无法选择";
-"Can't go yet" = "暂时不能移除";
 "Select all %@ worktrees, %lld" = "选择所有“%1$@”工作树，%2$lld 个";
 "#%lld %@" = "#%1$lld %2$@";
 "pull request #%lld open" = "拉取请求 #%lld 仍在进行";
 "pull request #%lld merged on GitHub, not yet in %@ here" = "拉取请求 #%1$lld 已在 GitHub 上合并，但本机的 %2$@ 中还没有";
 "pull request #%lld closed without merging" = "拉取请求 #%lld 未合并即关闭";
 "no pull request" = "无拉取请求";
-"Locked with git worktree lock" = "已用 git worktree lock 锁定";
-"A git operation is under way in it" = "其中有正在进行的 git 操作";
-"Checks out %@" = "检出了 %@";
-"Has a stash on its branch" = "其分支上有储藏";
-"Has commits not pushed to its upstream" = "有未推送到上游的提交";
-"Has uncommitted or untracked changes" = "有未提交或未跟踪的更改";
-"Has commits no branch keeps" = "有任何分支都没有保留的提交";
-"Couldn't be checked in time" = "未能及时检查";
 "In use" = "正在使用";
-"Holds another repository" = "包含另一个仓库";
 "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it." = "它的分支会保留。它在仓库 .git 文件夹中的条目也会一并移走。把两者都放回即可恢复。";
 
 /* Show pull requests from GitHub, off by default (#530) */
