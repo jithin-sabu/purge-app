@@ -211,6 +211,12 @@ struct EverythingElseNestedMap: View {
     @State private var liftWork: DispatchWorkItem?
     /// The last new walk whose figures the map took (`everythingElseRefreshLandedCount`).
     @State private var adoptedRefreshCount = 0
+    /// New figures wait in `pendingLayout` for the volume read they started
+    /// (#527): System Data is the used space less the tiles, and drawn from
+    /// the old used space it would grow by what just left a folder. A read
+    /// that never comes back lets them through after `volumeReadDelay`.
+    @State private var awaitsVolumeRead = false
+    @State private var volumeReadWait: DispatchWorkItem?
     /// When the zoom into or out of a folder settles, so a folder's tiles that
     /// land mid-zoom wait for it rather than jump in under a moving tile.
     @State private var zoomEndsAt = Date.distantPast
@@ -341,6 +347,7 @@ struct EverythingElseNestedMap: View {
                     drawn = Self.targets(computed)
                     holdsGlass = phase == .waiting || phase == .measuring
                     adoptedRefreshCount = store.everythingElseRefreshLandedCount
+                    awaitsVolumeRead = false
                 }
                 .onChange(of: computed) { layoutDidChange(to: $0) }
                 // A walk whose figures left the map as it was changes no layout,
@@ -352,14 +359,13 @@ struct EverythingElseNestedMap: View {
                         adoptedRefreshCount = store.everythingElseRefreshLandedCount
                     }
                 }
-                // The volume read that landed figures asked for moved System
-                // Data (#527): the map takes what it held since, after the
-                // layout change in the same update has been held.
-                .onChange(of: store.everythingElseVolumeReadCount) { _ in
+                // The volume read the held figures asked for is back (#527):
+                // the map takes them, after any layout change in the same
+                // update has joined them.
+                .onChange(of: store.everythingElseVolumeReadFor) { _ in
                     DispatchQueue.main.async {
-                        if let pending = pendingLayout {
-                            pendingLayout = nil
-                            adopt(pending, animated: true)
+                        if store.everythingElseVolumeReadFor >= adoptedRefreshCount {
+                            takeFiguresHeldForVolumeRead()
                         }
                     }
                 }
@@ -465,11 +471,16 @@ struct EverythingElseNestedMap: View {
         // `breakdown` in this handler are the ones it was made with.
         let phase = store.everythingElsePhase
         let isComplete = store.everythingElseMeasurement?.isComplete == true
-        // A new walk replaced the finished one on screen: its figures are what
-        // the page was waiting for, so they move the map now.
+        // A new walk replaced the finished one on screen, or a folder was sized
+        // again: its figures are what the page was waiting for, so they move
+        // the map as soon as the used space read after them is back.
         if store.everythingElseRefreshLandedCount != adoptedRefreshCount {
             adoptedRefreshCount = store.everythingElseRefreshLandedCount
-            adopt(layout, animated: true)
+            holdForVolumeRead(layout)
+            return
+        }
+        if awaitsVolumeRead {
+            pendingLayout = layout
             return
         }
         let showsFinishedMap = phase == .ready || phase == .refreshing
@@ -485,6 +496,29 @@ struct EverythingElseNestedMap: View {
             return
         }
         pendingLayout = layout
+    }
+
+    private func holdForVolumeRead(_ layout: EverythingElseMapLayout) {
+        pendingLayout = layout
+        if store.everythingElseVolumeReadFor >= adoptedRefreshCount {
+            takeFiguresHeldForVolumeRead(force: true)
+            return
+        }
+        awaitsVolumeRead = true
+        volumeReadWait?.cancel()
+        let work = DispatchWorkItem { takeFiguresHeldForVolumeRead() }
+        volumeReadWait = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + EverythingElseMotion.volumeReadDelay, execute: work)
+    }
+
+    private func takeFiguresHeldForVolumeRead(force: Bool = false) {
+        guard awaitsVolumeRead || force else { return }
+        awaitsVolumeRead = false
+        volumeReadWait?.cancel()
+        volumeReadWait = nil
+        guard let layout = pendingLayout else { return }
+        pendingLayout = nil
+        adopt(layout, animated: true)
     }
 
     private func adopt(_ layout: EverythingElseMapLayout, animated: Bool) {

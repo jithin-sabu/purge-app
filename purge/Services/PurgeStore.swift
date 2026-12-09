@@ -697,10 +697,10 @@ final class PurgeStore: ObservableObject {
     /// Bumped when a new walk replaces the one on screen, so the map takes the
     /// new figures at once instead of holding them until it is next shown.
     @Published var everythingElseRefreshLandedCount = 0
-    /// Bumped when the volume read that new figures asked for has landed and
-    /// the used space moved (#527). System Data is the used space less the
-    /// tiles, so the map takes that change at once too.
-    @Published var everythingElseVolumeReadCount = 0
+    /// The newest `everythingElseRefreshLandedCount` whose volume read is back
+    /// (#527). System Data is the used space less the tiles, so the map holds
+    /// new figures until the used space read after them has landed.
+    @Published var everythingElseVolumeReadFor = 0
     /// Sizes the open folders again after a walk lands behind them. A new walk
     /// or closing every folder stops it.
     var everythingElseResizeTask: Task<Void, Never>?

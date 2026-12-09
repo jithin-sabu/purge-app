@@ -1048,15 +1048,13 @@ private struct DiskSummaryRefreshModifier: ViewModifier {
             // what the used space leaves after them, so the used space is read
             // again too. Otherwise a folder deleted outright moves its tile down
             // and System Data up by the same amount.
-            // The map holds figures that change while it shows, so it is told
-            // when this read moved the used space.
-            .onChange(of: store.everythingElseRefreshLandedCount) { _ in
-                let used = diskStore.usedDiskBytes
+            // The map holds the new figures until this read is back, so it is
+            // told which landing the read was for, even when the used space did
+            // not move or the read failed.
+            .onChange(of: store.everythingElseRefreshLandedCount) { landed in
                 Task {
                     await diskStore.refreshAndWait()
-                    if diskStore.usedDiskBytes != used {
-                        store.everythingElseVolumeReadCount &+= 1
-                    }
+                    store.everythingElseVolumeReadFor = max(store.everythingElseVolumeReadFor, landed)
                 }
             }
             // After a clean the chart barely moves, which is the point: the bytes are
