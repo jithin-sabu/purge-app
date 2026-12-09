@@ -831,8 +831,13 @@ extension PurgeStore {
             guard !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
             self.everythingElseMapResizeTasks[path] = nil
             self.carryEverythingElseResize(at: path, stamp: stamp, to: contents)
-            // An open meanwhile sized it already.
-            guard self.everythingElseFolderContents[path] == old else { return }
+            // A walk landed meanwhile, or a newer sizing of this folder did,
+            // such as an open: what they left stays, even when it matches
+            // what was here when this sizing started.
+            guard stamp.walk == self.everythingElseWalksLanded,
+                  (self.everythingElseTileBaselines[path]?.order ?? stamp.order) <= stamp.order,
+                  self.everythingElseFolderContents[path] == old
+            else { return }
             if let contents {
                 self.everythingElseFolderContents[path] = contents
             } else {
