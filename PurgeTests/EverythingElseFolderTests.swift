@@ -1522,6 +1522,38 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
+    /// As above, but Work is gone by the time the older sizing lands, so it
+    /// finds nothing. Work's tile leaves the map, and the open folder keeps
+    /// what the newer sizing found until its own watch closes it.
+    @Test func anOlderMapSizingThatFindsNothingLeavesTheNewerContents() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        let original = try #require(fake.everythingElseFolders[work])
+        try await makeWorkStaleAt30GB(store, fake)
+        fake.everythingElseFolders[work] = original
+
+        fake.holdsEverythingElseFolderPaths = [work]
+        let requests = fake.everythingElseFolderRequests.count
+        store.closeEverythingElseFolders(keeping: 0)
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
+        fake.holdsEverythingElseFolderPaths = []
+
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenFolders.count == 1 && store.everythingElseOpenLevel()?.bytes == 60 * gb })
+
+        fake.missingFolders = [work]
+        fake.everythingElseFolders[work] = nil
+        fake.finishHeldEverythingElseFolder(work)
+        #expect(await eventually { store.everythingElseMapResizeTasks.isEmpty })
+        let kept: EverythingElseFolderContents? = store.everythingElseFolderContents[work]
+        #expect(kept == Optional(original))
+        #expect(store.everythingElseOpenLevel() != nil)
+        let breakdown = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 0))
+        #expect(breakdown[.documents]?.folders.contains { $0.path == work } == false)
+        fake.cleanUp()
+    }
+
     /// Opens Work, then Renders, then 30 GB goes under Renders. Work is then
     /// stale and holds 30 GB on disk; its tile still shows the walk's 60 GB.
     private func makeWorkStaleAt30GB(_ store: PurgeStore, _ fake: FakeScans) async throws {

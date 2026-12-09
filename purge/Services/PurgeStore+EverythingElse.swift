@@ -830,14 +830,14 @@ extension PurgeStore {
             let contents = await sources.everythingElseFolder(folder.url, folder.group, access, { _ in })
             guard !Task.isCancelled, self.everythingElseMeasureGeneration == generation else { return }
             self.everythingElseMapResizeTasks[path] = nil
-            self.carryEverythingElseResize(at: path, stamp: stamp, to: contents)
             // A walk landed meanwhile, or a newer sizing of this folder did,
             // such as an open: what they left stays, even when it matches
-            // what was here when this sizing started.
-            guard stamp.walk == self.everythingElseWalksLanded,
-                  (self.everythingElseTileBaselines[path]?.order ?? stamp.order) <= stamp.order,
-                  self.everythingElseFolderContents[path] == old
-            else { return }
+            // what was here when this sizing started. Asked before the carry,
+            // which forgets the folder's starting point when it is gone.
+            let superseded = stamp.walk != self.everythingElseWalksLanded
+                || (self.everythingElseTileBaselines[path]?.order ?? stamp.order) > stamp.order
+            self.carryEverythingElseResize(at: path, stamp: stamp, to: contents)
+            guard !superseded, self.everythingElseFolderContents[path] == old else { return }
             if let contents {
                 self.everythingElseFolderContents[path] = contents
             } else {
