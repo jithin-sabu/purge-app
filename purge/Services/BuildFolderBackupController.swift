@@ -82,13 +82,13 @@ final class BuildFolderBackupController: ObservableObject {
 
     /// Marks the eligible folders in `artifacts` while the switch is on.
     func markIfOn(_ artifacts: [ProjectCacheArtifact]) {
-        let candidates = BuildFolderBackupExclusion.candidates(artifacts)
         enqueue { [ledger] in
             // Read when the pass starts, so a pass queued before the switch
             // went off marks nothing.
             guard self.isOn else { return }
             let result = await Task.detached(priority: .utility) {
-                BuildFolderBackupExclusion.mark(candidates, ledger: ledger)
+                // Off the main actor: the added folders may be read from disk.
+                BuildFolderBackupExclusion.mark(BuildFolderBackupExclusion.candidates(artifacts), ledger: ledger)
             }.value
             self.failedToClearCount = 0
             self.listUnreadable = result.listUnreadable

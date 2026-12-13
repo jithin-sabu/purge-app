@@ -397,8 +397,8 @@ struct BuildFolderBackupLedgerTests {
         try FileManager.default.createSymbolicLink(at: project, withDestinationURL: real)
 
         let through = project.appendingPathComponent("node_modules", isDirectory: true)
-        let candidates = BuildFolderBackupExclusion.candidates([artifact(at: through, root: project)])
-        #expect(candidates.map(\.linkBoundary) == [base.standardizedFileURL.path])
+        let candidates = BuildFolderBackupExclusion.candidates([artifact(at: through, root: project)], addedFolders: [])
+        #expect(candidates.map(\.linkBoundary) == [base.standardizedFileURL.deletingLastPathComponent().path])
         let result = BuildFolderBackupExclusion.mark(candidates, ledger: ledger())
         #expect(result.marked == 0)
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
@@ -525,8 +525,37 @@ struct BuildFolderBackupLedgerTests {
         let result = BuildFolderBackupExclusion.clearAll(ledger: ledger)
         #expect(result.cleared == 1)
         #expect(result.failedPaths.isEmpty)
+        #expect(!result.saveFailed)
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
         #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 0)
+        #expect(ledger.reload()?.isEmpty == true)
+    }
+
+    @Test("An added folder replaced by a link is not marked through")
+    func linkedAddedFolderIsRefused() throws {
+        let base = try base().standardizedFileURL
+        defer { try? FileManager.default.removeItem(at: base) }
+        let added = base.appendingPathComponent("drive", isDirectory: true)
+        let modules = added.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let artifact = artifact(at: modules, root: modules.deletingLastPathComponent())
+
+        let direct = BuildFolderBackupExclusion.candidates([artifact], addedFolders: [added.path])
+        #expect(direct.map(\.linkBoundary) == [base.path])
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        #expect(BuildFolderBackupExclusion.mark(direct, ledger: ledger).marked == 1)
+        #expect(BuildFolderBackupExclusion.clearAll(ledger: ledger).cleared == 1)
+
+        // The added folder itself becomes a link to a copy elsewhere.
+        let moved = base.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.moveItem(at: added, to: moved)
+        try FileManager.default.createSymbolicLink(at: added, withDestinationURL: moved)
+        let linked = BuildFolderBackupExclusion.candidates([artifact], addedFolders: [added.path])
+        #expect(BuildFolderBackupExclusion.mark(linked, ledger: ledger).marked == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(
+            moved.appendingPathComponent("app/node_modules").path
+        ) == false)
     }
 
     @Test("A list already read is not written over once its file goes bad")

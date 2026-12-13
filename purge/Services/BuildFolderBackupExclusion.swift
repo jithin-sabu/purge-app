@@ -65,25 +65,37 @@ nonisolated enum BuildFolderBackupExclusion {
     /// A folder to mark, with the folder its link check starts from.
     struct Candidate: Hashable, Sendable {
         let path: String
-        /// No folder from here down to `path` may be a link: home for a project
-        /// inside it, else the folder that holds the project, so a project
-        /// replaced by a link is refused too.
+        /// The trusted folder the walk starts from. No folder below it, down to
+        /// `path`, may be a link. Home for a project inside it. For one in a
+        /// folder added in Settings, the folder above the added one, so the
+        /// added folder itself is opened without following a link. Otherwise
+        /// the folder above the one that holds the project, so that folder is
+        /// checked too.
         let linkBoundary: String
     }
 
     /// The eligible folders in `artifacts`, once each.
     static func candidates(
         _ artifacts: [ProjectCacheArtifact],
-        home: String = DeletionSafetyPolicy.cachedHomePath
+        home: String = DeletionSafetyPolicy.cachedHomePath,
+        addedFolders: [String] = ScanFolders.savedSnapshot
     ) -> [Candidate] {
         var seen = Set<String>()
         var result: [Candidate] = []
         for artifact in artifacts where isEligible(artifact) {
             let path = artifact.path.standardizedFileURL.path
             guard seen.insert(path).inserted else { continue }
-            let boundary = PathContainment.isInside(path, home)
-                ? home
-                : artifact.projectRoot.standardizedFileURL.deletingLastPathComponent().path
+            let boundary: String
+            if PathContainment.isInside(path, home) {
+                boundary = home
+            } else if let added = addedFolders
+                .filter({ PathContainment.isInside(path, $0) })
+                .max(by: { $0.utf8.count < $1.utf8.count }) {
+                boundary = PathContainment.parentFolder(of: added)
+            } else {
+                boundary = artifact.projectRoot.standardizedFileURL
+                    .deletingLastPathComponent().deletingLastPathComponent().path
+            }
             result.append(Candidate(path: path, linkBoundary: boundary))
         }
         return result
@@ -186,8 +198,9 @@ nonisolated enum BuildFolderBackupExclusion {
     struct ClearResult: Equatable, Sendable {
         /// Marks taken away.
         var cleared = 0
-        /// Folders whose mark could not be taken away, or whose folder couldn't
-        /// be read. They stay listed so a later try can clear them.
+        /// Folders whose mark could not be taken away, whose folder couldn't
+        /// be read, or that joined the list on disk while the pass ran. They
+        /// stay listed so a later try can clear them.
         var failedPaths: [String] = []
         var saveFailed = false
         /// The list on disk could not be read, so nothing was cleared or written.
@@ -225,9 +238,11 @@ nonisolated enum BuildFolderBackupExclusion {
         let saved = ledger.update { entries in
             // Drops only what this pass looked at and dealt with. An entry
             // added or changed on disk since it read the list stays, so a
-            // later try can clear it.
+            // later try can clear it, and is reported with the failures so
+            // Settings says one is needed.
             var kept = entries.filter { path, mark in listed[path] != mark }
             kept.merge(failed) { onDisk, _ in onDisk }
+            result.failedPaths = kept.keys.sorted()
             guard entries != kept else { return false }
             entries = kept
             return true
@@ -334,7 +349,9 @@ nonisolated enum BuildFolderBackupExclusion {
             return errno == ENOENT || errno == ENOTDIR || errno == ELOOP ? .replaced : .failed
         }
         defer { close(descriptor) }
-        guard descriptorIdentity(descriptor) == identity else { return .replaced }
+        // A stat that fails proves nothing about the folder, so the entry stays.
+        guard let opened = descriptorIdentity(descriptor) else { return .failed }
+        guard opened == identity else { return .replaced }
         let status: Int32
         if excluded {
             guard !exclusionValue.isEmpty else { return .failed }
@@ -362,7 +379,8 @@ nonisolated enum BuildFolderBackupExclusion {
             return -1
         }
         let names = path.utf8[separator...].split(separator: UInt8(ascii: "/")).map { String(Substring($0)) }
-        var descriptor = open(String(path[..<separator]), O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        let anchor = String(path[..<separator])
+        var descriptor = open(anchor.isEmpty ? "/" : anchor, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard descriptor >= 0 else { return -1 }
         for name in names {
             guard name != "..", name != "." else {
