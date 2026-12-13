@@ -531,6 +531,21 @@ struct BuildFolderBackupLedgerTests {
         #expect(ledger.reload()?.isEmpty == true)
     }
 
+    @Test("Marking never takes over a mark that is already there")
+    func markIsCreateOnly() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let identity = try #require(BuildFolderBackupExclusion.folderIdentity(modules.path))
+
+        // Someone else marks it first.
+        #expect(BuildFolderBackupExclusion.setExcluded(true, path: modules.path, identity: identity) == .done)
+        #expect(BuildFolderBackupExclusion.setExcluded(true, path: modules.path, identity: identity) == .alreadyExcluded)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+        #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
+    }
+
     @Test("An added folder replaced by a link is not marked through")
     func linkedAddedFolderIsRefused() throws {
         let base = try base().standardizedFileURL

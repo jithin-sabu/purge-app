@@ -163,6 +163,7 @@ nonisolated enum BuildFolderBackupExclusion {
             }
         }
         var marked = Set<String>()
+        var theirs = Set<String>()
         for (path, mark) in intended.sorted(by: { $0.key < $1.key }) {
             switch setExcluded(
                 true,
@@ -171,14 +172,21 @@ nonisolated enum BuildFolderBackupExclusion {
                 linkBoundary: boundaries[path]
             ) {
             case .done: marked.insert(path)
+            case .alreadyExcluded: theirs.insert(path)
             case .replaced, .failed: break
             }
         }
         result.marked = marked.count
         // Drops entries for folders that are gone, replaced or unmarked,
-        // including any this pass listed but couldn't mark.
+        // including any this pass listed but couldn't mark, and the ones it
+        // listed for a folder someone else marked meanwhile: that mark looks
+        // like Purge's own, so its entry must not stay.
         let saved = ledger.update { entries in
             var changed = false
+            for path in theirs where entries[path] == intended[path] {
+                entries.removeValue(forKey: path)
+                changed = true
+            }
             for (path, mark) in entries where !marked.contains(path) {
                 switch ownership(path, mark) {
                 case .notOurs:
@@ -230,6 +238,8 @@ nonisolated enum BuildFolderBackupExclusion {
                 switch setExcluded(false, path: path, identity: identity) {
                 case .done: result.cleared += 1
                 case .replaced: continue
+                // Not returned when clearing; kept to be safe.
+                case .alreadyExcluded: failed[path] = mark
                 case .failed: failed[path] = mark
                 }
             }
@@ -322,6 +332,9 @@ nonisolated enum BuildFolderBackupExclusion {
         case done
         /// `path` is no longer the folder that was checked. Nothing was changed.
         case replaced
+        /// Only when marking: the mark was already there, set by the user or
+        /// another app since the check. Theirs, so nothing was changed.
+        case alreadyExcluded
         case failed
     }
 
@@ -337,7 +350,7 @@ nonisolated enum BuildFolderBackupExclusion {
     /// the mark outside it. Clearing passes nil and opens the folder itself:
     /// an earlier link can only lead to a different folder, which the identity
     /// check then leaves alone.
-    private static func setExcluded(
+    static func setExcluded(
         _ excluded: Bool,
         path: String,
         identity: Identity,
@@ -356,12 +369,14 @@ nonisolated enum BuildFolderBackupExclusion {
         if excluded {
             guard !exclusionValue.isEmpty else { return .failed }
             status = exclusionValue.withUnsafeBytes { bytes in
-                fsetxattr(descriptor, exclusionAttribute, bytes.baseAddress, bytes.count, 0, 0)
+                // Create only: never take over a mark someone else set.
+                fsetxattr(descriptor, exclusionAttribute, bytes.baseAddress, bytes.count, 0, XATTR_CREATE)
             }
         } else {
             status = fremovexattr(descriptor, exclusionAttribute, 0)
             if status != 0, errno == ENOATTR { return .done }
         }
+        if status != 0, excluded, errno == EEXIST { return .alreadyExcluded }
         guard status == 0 else { return .failed }
         return isExcluded(descriptor: descriptor) == excluded ? .done : .failed
     }
