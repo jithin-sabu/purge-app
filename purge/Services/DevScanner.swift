@@ -1952,6 +1952,18 @@ nonisolated final class DevScanner {
         static let recentBuildOutputMinimumBytes: Int64 = 100 * 1_000_000
     }
 
+    /// The Check First reason a project's rows carry. In a folder added outside
+    /// home it is `.addedFolder`, except for a recent project's narrowed list,
+    /// which keeps its own reason so the card says why the other folders are
+    /// missing. Both stay out of Clean Safe Items.
+    nonisolated static func listedReason(
+        _ reason: ProjectCheckFirstReason?,
+        inAddedFolder: Bool
+    ) -> ProjectCheckFirstReason? {
+        guard inAddedFolder, reason != .recentBuildOutput else { return reason }
+        return .addedFolder
+    }
+
     nonisolated static func sizeProjectGroup(
         rootURL: URL,
         types: [ProjectType],
@@ -2014,7 +2026,7 @@ nonisolated final class DevScanner {
         let real = rootURL.resolvingSymlinksInPath().standardizedFileURL.path
         let inAddedFolder = ScanFolders.addedRootOutsideHome(holding: spelled) != nil
             || ScanFolders.addedRootOutsideHome(holding: real) != nil
-        let reason = inAddedFolder ? .addedFolder : checkFirstReason
+        let reason = Self.listedReason(checkFirstReason, inAddedFolder: inAddedFolder)
 
         let artifactPaths = rows.map(\.path)
         let sizesByPath = FolderSizing.directorySizes(at: artifactPaths, split: .spread)

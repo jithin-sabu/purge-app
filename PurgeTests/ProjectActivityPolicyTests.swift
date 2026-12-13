@@ -472,6 +472,49 @@ struct RecentBuildOutputTests {
         #expect(!DeletionSafetyPolicy.isOfferedForCleanup(fixture.url("packages/web/.cache/turbo")))
     }
 
+    @Test("Turborepo's cache needs package.json at the project root, three levels up")
+    func turboV1CacheNeedsRootPackage() throws {
+        let noPackage = try project(["src/app.js", "node_modules/.cache/turbo/hash"], edited: nil)
+        defer { noPackage.cleanUp() }
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(noPackage.url("node_modules/.cache/turbo")))
+
+        // package.json inside node_modules is not the project's.
+        let insideNodeModules = try project(
+            ["src/app.js", "node_modules/package.json", "node_modules/.cache/turbo/hash"], edited: nil
+        )
+        defer { insideNodeModules.cleanUp() }
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(insideNodeModules.url("node_modules/.cache/turbo")))
+    }
+
+    @Test("a linked node_modules never offers the caches inside it")
+    func linkedNodeModulesOffersNothingInside() throws {
+        let main = try project(
+            ["package.json", "package-lock.json", "src/app.js", "node_modules/pkg/index.js",
+             "node_modules/.cache/turbo/hash", "node_modules/.vite/deps/x.js"],
+            edited: nil
+        )
+        defer { main.cleanUp() }
+        let worktree = try project(["package.json", "package-lock.json", "src/app.js"], edited: nil)
+        defer { worktree.cleanUp() }
+        try FileManager.default.createSymbolicLink(
+            at: worktree.url("node_modules"), withDestinationURL: main.url("node_modules")
+        )
+
+        // The main checkout's own folders still pass.
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(main.url("node_modules/.cache/turbo")))
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(main.url("node_modules/.vite")))
+        // Read through the worktree's link they are the main checkout's, so they are refused.
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(worktree.url("node_modules/.cache/turbo")))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(worktree.url("node_modules/.vite")))
+
+        // Neither the old project nor the recent one gets a row for them.
+        let stale = artifacts(worktree, types: [.node]) ?? []
+        #expect(!stale.contains { $0.kind == .turboCache || $0.kind == .viteCache })
+        try worktree.setDate(now, of: "src/app.js")
+        let recent = artifacts(worktree, types: [.node]) ?? []
+        #expect(!recent.contains { $0.kind == .turboCache || $0.kind == .viteCache })
+    }
+
     @Test("the project walk still enters folders named turbo")
     func walkEntersTurboFolders() {
         #expect(!ProjectArtifactCatalog.artifactFolderNames.contains("turbo"))

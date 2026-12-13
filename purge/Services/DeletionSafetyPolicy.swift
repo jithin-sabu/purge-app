@@ -1898,6 +1898,26 @@ enum DeletionSafetyPolicy {
         return false
     }
 
+    /// Whether a folder between a project root and its artifact, for a rule
+    /// whose folder spans more than one component, is a link. A linked
+    /// `node_modules` in a worktree points at another project's, so
+    /// `node_modules/.cache/turbo` or `node_modules/.vite` read through it
+    /// would be that project's folder (#564 review). A name with nothing at
+    /// it is not a link; a folder that can't be read counts as one.
+    nonisolated static func projectRuleFolderCrossesLink(root: URL, folder: String) -> Bool {
+        var current = root.standardizedFileURL.path
+        for name in folder.split(separator: "/").dropLast() {
+            current += "/" + name
+            var info = stat()
+            if lstat(current, &info) != 0 {
+                if errno == ENOENT || errno == ENOTDIR { return false }
+                return true
+            }
+            if (info.st_mode & S_IFMT) == S_IFLNK { return true }
+        }
+        return false
+    }
+
     /// A project artifact by the catalog's rule, in the home folder or in a folder
     /// the user added for Dev Projects (#318). An added folder counts only while it
     /// is in the list read at the last scan or clean (`ScanFolders.snapshot`; tests
@@ -1934,6 +1954,7 @@ enum DeletionSafetyPolicy {
             var root = standardized
             for _ in 0..<depth { root = root.deletingLastPathComponent() }
             guard PathContainment.isSameOrInside(root.path, base) else { continue }
+            if depth > 1, Self.projectRuleFolderCrossesLink(root: root, folder: rule.folder) { continue }
             // In a folder the user added, never a project inside a `Library`
             // folder, an app or other bundle, a copy of a Mac, a home folder or
             // a backup, or another sync service's folder (#318 review). Unity's
