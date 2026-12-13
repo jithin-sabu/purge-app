@@ -1869,6 +1869,8 @@
 "Skip build folders in Time Machine" = "在时间机器中跳过构建文件夹";
 "Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "Purge 会标记它在你的项目中找到的构建文件夹，例如 node_modules、.next 和 target，让时间机器跳过它们。它们可以根据项目文件重新生成。开启期间，每次扫描后都会标记新的文件夹。关闭后只会移除 Purge 添加的标记。本地快照仍包含整个磁盘，因此这不会让快照变小。";
 "Some folders kept their mark. Purge tries again the next time you turn this off." = "部分文件夹的标记未能移除。下次关闭此项时，Purge 会再试一次。";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "Purge 无法读取它标记过的文件夹列表，因此所有标记保持不变。";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "Purge 无法保存它标记过的文件夹列表。请检查磁盘是否还有可用空间。";
 "Spotlight in project folders" = "项目文件夹中的聚焦";
 "Spotlight indexes every change coding tools make." = "编程工具做出的每次更改，聚焦都会编入索引。";
 "Leaves node_modules, target and other build folders out of backups." = "让 node_modules、target 等构建文件夹不进入备份。";

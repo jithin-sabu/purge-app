@@ -38,8 +38,15 @@ nonisolated enum BuildFolderBackupExclusion {
 
     /// Whether `artifact` is a folder a Safe catalog rule names for its project:
     /// the project root plus the rule's folder, spelled the same. Check First
-    /// rules (`.terraform`, Unity's `Library` and the like) never qualify.
+    /// rules (`.terraform`, Unity's `Library` and the like) never qualify, nor
+    /// does a row shown as Check First, nor a folder whose project has no
+    /// lockfile: without one, a restore can't bring back the same versions.
     static func isEligible(_ artifact: ProjectCacheArtifact) -> Bool {
+        guard artifact.safetyInfo.level == .safe else { return false }
+        switch artifact.reinstallSafety {
+        case .reinstallable, .notApplicable: break
+        case .missingLockfile: return false
+        }
         let path: String = artifact.path.standardizedFileURL.path
         let rules: [ProjectArtifactRule] = ProjectArtifactCatalog.rules(forKind: artifact.kind)
         for rule in rules where rule.level == .safe {
@@ -69,15 +76,27 @@ nonisolated enum BuildFolderBackupExclusion {
         var listed = 0
         /// The list could not be saved.
         var saveFailed = false
+        /// The list on disk could not be read, so nothing was marked or written.
+        var listUnreadable = false
     }
 
     /// Marks each folder in `paths` that is a real folder, not a link, and not
     /// already excluded, and lists it. Drops entries whose folder is gone or
     /// was replaced. Blocking: call it off the main actor.
+    ///
+    /// The list is saved before any mark is set, so a mark is never on disk
+    /// without its entry. When that save fails nothing is marked. A list that
+    /// can't be read is never written over, since that would lose the marks on
+    /// it.
     static func mark(_ paths: [String], ledger: Ledger, now: Date = Date()) -> MarkResult {
         var result = MarkResult()
-        var additions: [String: Mark] = [:]
+        guard ledger.fileIsReadable else {
+            result.listUnreadable = true
+            result.listed = ledger.read { $0.count }
+            return result
+        }
         let listed = ledger.read { $0 }
+        var intended: [String: Mark] = [:]
         for path in paths {
             guard let identity = folderIdentity(path) else { continue }
             if let mark = listed[path], mark.device == identity.device, mark.inode == identity.inode,
@@ -86,23 +105,36 @@ nonisolated enum BuildFolderBackupExclusion {
             }
             // Excluded by the user or another app: theirs, so not listed.
             guard isExcluded(path) == false else { continue }
+            intended[path] = Mark(device: identity.device, inode: identity.inode, markedAt: now)
+        }
+        if !intended.isEmpty {
+            let saved = ledger.update { entries in
+                for (path, mark) in intended { entries[path] = mark }
+                return true
+            }
+            guard saved else {
+                result.saveFailed = true
+                result.listed = ledger.read { $0.count }
+                return result
+            }
+        }
+        var marked = Set<String>()
+        for (path, mark) in intended.sorted(by: { $0.key < $1.key }) {
             guard setExcluded(true, path: path) else { continue }
             // Swapped while it was being marked: take the mark off again.
-            guard folderIdentity(path) == identity else {
+            guard folderIdentity(path) == Identity(device: mark.device, inode: mark.inode) else {
                 _ = setExcluded(false, path: path)
                 continue
             }
-            additions[path] = Mark(device: identity.device, inode: identity.inode, markedAt: now)
-            result.marked += 1
+            marked.insert(path)
         }
+        result.marked = marked.count
+        // Drops entries for folders that are gone, replaced or unmarked,
+        // including any this pass listed but couldn't mark.
         let saved = ledger.update { entries in
             var changed = false
-            for (path, mark) in entries where additions[path] == nil && !stillOurs(path, mark) {
+            for (path, mark) in entries where !marked.contains(path) && !stillOurs(path, mark) {
                 entries.removeValue(forKey: path)
-                changed = true
-            }
-            for (path, mark) in additions {
-                entries[path] = mark
                 changed = true
             }
             return changed
@@ -119,13 +151,20 @@ nonisolated enum BuildFolderBackupExclusion {
         /// later try can clear them.
         var failedPaths: [String] = []
         var saveFailed = false
+        /// The list on disk could not be read, so nothing was cleared or written.
+        var listUnreadable = false
     }
 
     /// Takes away every mark on Purge's list from a folder that is still the
     /// one Purge marked, and empties the list except for the ones that failed.
-    /// Blocking: call it off the main actor.
+    /// A list that can't be read is left alone, so a later try can still use
+    /// it. Blocking: call it off the main actor.
     static func clearAll(ledger: Ledger) -> ClearResult {
         var result = ClearResult()
+        guard ledger.fileIsReadable else {
+            result.listUnreadable = true
+            return result
+        }
         let listed = ledger.read { $0 }
         var failed: [String: Mark] = [:]
         for (path, mark) in listed.sorted(by: { $0.key < $1.key }) {

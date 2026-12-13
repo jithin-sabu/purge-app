@@ -1828,6 +1828,8 @@
 "Skip build folders in Time Machine" = "Пропускать папки сборки в Time Machine";
 "Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "Purge помечает папки сборки, найденные в ваших проектах, например node_modules, .next и target, чтобы Time Machine их пропускал. Они пересобираются из файлов проекта. Пока параметр включён, новые папки помечаются после каждого сканирования. При выключении снимаются только метки, поставленные Purge. Локальные снимки по-прежнему содержат весь диск, поэтому меньше они не станут.";
 "Some folders kept their mark. Purge tries again the next time you turn this off." = "С некоторых папок метку снять не удалось. Purge попробует снова, когда вы в следующий раз выключите параметр.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "Purge не может прочитать список отмеченных папок, поэтому оставляет все метки как есть.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "Purge не удалось сохранить список отмеченных папок. Проверьте, есть ли на диске свободное место.";
 "Spotlight in project folders" = "Spotlight в папках проектов";
 "Spotlight indexes every change coding tools make." = "Spotlight индексирует каждое изменение, которое вносят инструменты для программирования.";
 "Leaves node_modules, target and other build folders out of backups." = "Исключает node_modules, target и другие папки сборки из резервных копий.";

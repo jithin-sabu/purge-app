@@ -1803,6 +1803,8 @@
 "Skip build folders in Time Machine" = "تخطي مجلدات البناء في Time Machine";
 "Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "يضع Purge علامة على مجلدات البناء التي يجدها في مشاريعك، مثل node_modules و.next وtarget، ليتخطاها Time Machine. يُعاد بناؤها من ملفات مشروعك. ما دام هذا الخيار مفعّلًا، تُعلَّم المجلدات الجديدة بعد كل فحص. إيقافه يزيل العلامات التي أضافها Purge فقط. اللقطات المحلية تبقى تحفظ القرص كله، لذا لا يقلّل هذا من حجمها.";
 "Some folders kept their mark. Purge tries again the next time you turn this off." = "بقيت العلامة على بعض المجلدات. سيحاول Purge مجددًا في المرة القادمة التي توقف فيها هذا الخيار.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "لا يستطيع Purge قراءة قائمة المجلدات التي وضع عليها علامة، لذا يترك كل العلامات كما هي.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "تعذّر على Purge حفظ قائمة المجلدات التي وضع عليها علامة. تحقّق من وجود مساحة فارغة على القرص.";
 "Spotlight in project folders" = "Spotlight في مجلدات المشاريع";
 "Spotlight indexes every change coding tools make." = "يفهرس Spotlight كل تغيير تجريه أدوات البرمجة.";
 "Leaves node_modules, target and other build folders out of backups." = "يُبقي node_modules وtarget ومجلدات البناء الأخرى خارج النسخ الاحتياطية.";

@@ -1795,6 +1795,8 @@
 "Skip build folders in Time Machine" = "Ignorar pastas de build no Time Machine";
 "Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "O Purge marca as pastas de build que encontra nos seus projetos, como node_modules, .next e target, para que o Time Machine as ignore. Elas são recriadas a partir dos arquivos do projeto. Enquanto isto estiver ativado, as novas são marcadas após cada análise. Desativar remove apenas as marcas que o Purge adicionou. Os snapshots locais continuam guardando o disco inteiro, então isto não os deixa menores.";
 "Some folders kept their mark. Purge tries again the next time you turn this off." = "Algumas pastas mantiveram a marca. O Purge tenta de novo na próxima vez que você desativar isto.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "O Purge não consegue ler a lista de pastas que marcou, então deixa todas as marcas como estão.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "O Purge não conseguiu salvar a lista de pastas que marcou. Verifique se há espaço livre no disco.";
 "Spotlight in project folders" = "Spotlight nas pastas de projetos";
 "Spotlight indexes every change coding tools make." = "O Spotlight indexa cada mudança que as ferramentas de programação fazem.";
 "Leaves node_modules, target and other build folders out of backups." = "Deixa node_modules, target e outras pastas de build fora dos backups.";

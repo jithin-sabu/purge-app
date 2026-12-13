@@ -41,6 +41,20 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
         }
     }
 
+    /// Whether the file on disk can be read now, skipping the cache. `read`
+    /// gives an empty list both for a missing file and for one it could not
+    /// read or decode; a caller that must not write over a list it lost asks
+    /// this first.
+    var fileIsReadable: Bool {
+        lock.withLock {
+            guard FileManager.default.fileExists(atPath: fileURL.path) else { return true }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            guard let data = try? Data(contentsOf: fileURL) else { return false }
+            return (try? decoder.decode([String: Entry].self, from: data)) != nil
+        }
+    }
+
     /// Modification date of the file, if it exists on disk.
     var lastUpdated: Date? {
         (try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.modificationDate] as? Date

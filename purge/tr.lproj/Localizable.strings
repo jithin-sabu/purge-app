@@ -1869,6 +1869,8 @@
 "Skip build folders in Time Machine" = "Time Machine'de derleme klasörlerini atla";
 "Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "Purge, projelerinizde bulduğu node_modules, .next ve target gibi derleme klasörlerini işaretler, böylece Time Machine onları atlar. Bu klasörler proje dosyalarınızdan yeniden oluşturulur. Bu ayar açıkken yenileri her taramadan sonra işaretlenir. Kapattığınızda yalnızca Purge'ün eklediği işaretler kaldırılır. Yerel anlık görüntüler yine tüm diski tutar, bu yüzden bu ayar onları küçültmez.";
 "Some folders kept their mark. Purge tries again the next time you turn this off." = "Bazı klasörlerin işareti kaldırılamadı. Bunu bir dahaki kapatışınızda Purge yeniden dener.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "Purge işaretlediği klasörlerin listesini okuyamıyor, bu yüzden tüm işaretleri olduğu gibi bırakıyor.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "Purge işaretlediği klasörlerin listesini kaydedemedi. Diskinizde boş alan olup olmadığını denetleyin.";
 "Spotlight in project folders" = "Proje klasörlerinde Spotlight";
 "Spotlight indexes every change coding tools make." = "Spotlight, kodlama araçlarının yaptığı her değişikliği dizinler.";
 "Leaves node_modules, target and other build folders out of backups." = "node_modules, target ve diğer derleme klasörlerini yedeklerin dışında bırakır.";

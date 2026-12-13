@@ -39,7 +39,13 @@ struct BuildFolderBackupExclusionTests {
         BuildFolderBackupExclusion.Ledger(fileName: "backup-exclusions-\(UUID().uuidString).json")
     }
 
-    private func artifact(_ kind: DeletableArtifactKind, at path: URL, root: URL? = nil) -> ProjectCacheArtifact {
+    private func artifact(
+        _ kind: DeletableArtifactKind,
+        at path: URL,
+        root: URL? = nil,
+        level: SafetyLevel = .safe,
+        reinstallSafety: ReinstallSafetyStatus = .notApplicable
+    ) -> ProjectCacheArtifact {
         ProjectCacheArtifact(
             kind: kind,
             path: path,
@@ -47,8 +53,8 @@ struct BuildFolderBackupExclusionTests {
             sizeBytes: 1024,
             lastModified: .distantPast,
             isSelected: false,
-            safetyInfo: SafetyInfo.forStaleProjectArtifact(kind: kind, level: .safe, checkFirstReason: nil),
-            reinstallSafety: .notApplicable,
+            safetyInfo: SafetyInfo.forStaleProjectArtifact(kind: kind, level: level, checkFirstReason: nil),
+            reinstallSafety: reinstallSafety,
             gitStatus: .clean,
             checkFirstReason: nil
         )
@@ -112,6 +118,82 @@ struct BuildFolderBackupExclusionTests {
             artifact(.terraformPlugins, at: terraform),
         ])
         #expect(paths == [modules.standardizedFileURL.path])
+    }
+
+    @Test("A folder whose project has no lockfile is never marked")
+    func missingLockfileIsNotEligible() throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app").appendingPathComponent("node_modules", isDirectory: true)
+        #expect(BuildFolderBackupExclusion.isEligible(artifact(.nodeModules, at: modules, reinstallSafety: .reinstallable)))
+        let unpinned = artifact(.nodeModules, at: modules, reinstallSafety: .missingLockfile)
+        #expect(!BuildFolderBackupExclusion.isEligible(unpinned))
+        #expect(BuildFolderBackupExclusion.candidatePaths([unpinned]).isEmpty)
+    }
+
+    @Test("A row shown as Check First is never marked, even under a Safe rule")
+    func checkFirstRowIsNotEligible() throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app").appendingPathComponent("node_modules", isDirectory: true)
+        #expect(!BuildFolderBackupExclusion.isEligible(artifact(.nodeModules, at: modules, level: .medium)))
+    }
+
+    // MARK: - When the list fails
+
+    @Test("A list that can't be read is never written over, and nothing is marked or cleared")
+    func unreadableListIsLeftAlone() throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let ledger = ledger()
+        let garbage = Data("not json".utf8)
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        try garbage.write(to: ledger.fileURL)
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+
+        let marked = BuildFolderBackupExclusion.mark([modules.path], ledger: ledger)
+        #expect(marked.listUnreadable)
+        #expect(marked.marked == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+
+        let cleared = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(cleared.listUnreadable)
+        #expect(try Data(contentsOf: ledger.fileURL) == garbage)
+    }
+
+    @Test("When the list can't be saved, nothing is marked")
+    func unsavedListMarksNothing() throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        // A file where the list's folder should be, so the write fails.
+        let blocker = "blocker-\(UUID().uuidString)"
+        let blockerURL = AppSupportFolder.url().appendingPathComponent(blocker)
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        try Data().write(to: blockerURL)
+        defer { try? FileManager.default.removeItem(at: blockerURL) }
+        let ledger = BuildFolderBackupExclusion.Ledger(fileName: "\(blocker)/list.json")
+
+        let marked = BuildFolderBackupExclusion.mark([modules.path], ledger: ledger)
+        #expect(marked.saveFailed)
+        #expect(marked.marked == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+    }
+
+    @Test("The switch row hears when the list can't be read")
+    func controllerReportsUnreadableList() async throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let ledger = ledger()
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: ledger.fileURL)
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+
+        controller.setOn(true, artifacts: [artifact(.nodeModules, at: modules)])
+        await controller.waitForPasses()
+        #expect(controller.listProblem == .unreadable)
+        controller.setOn(false, artifacts: [])
+        await controller.waitForPasses()
+        #expect(controller.listProblem == .unreadable)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
     }
 
     // MARK: - Marking and clearing

@@ -424,9 +424,7 @@ struct SettingsView: View {
                         removes only the marks Purge added. Local snapshots still hold the whole \
                         disk, so this doesn't make them smaller.
                         """),
-                    warning: backup.failedToClearCount > 0
-                        ? String(localized: "Some folders kept their mark. Purge tries again the next time you turn this off.")
-                        : nil,
+                    warning: buildFolderBackupWarning(backup),
                     captionAnimatesTextChanges: true,
                     isToggleDisabled: backup.isApplying,
                     isOn: Binding(
@@ -456,6 +454,24 @@ struct SettingsView: View {
         return String(localized: "\(count) build folders left out of backups.")
     }
 
+    private func buildFolderBackupWarning(_ backup: BuildFolderBackupController) -> String? {
+        if let problem = backup.listProblem {
+            switch problem {
+            case .unreadable:
+                return String(localized: "Purge can’t read its list of marked folders, so it leaves every mark as it is.")
+            case .notSaved:
+                return String(localized: "Purge couldn’t save its list of marked folders. Check that your disk has free space.")
+            }
+        }
+        guard backup.failedToClearCount > 0 else { return nil }
+        return String(localized: "Some folders kept their mark. Purge tries again the next time you turn this off.")
+    }
+
+    /// "1 file" or "N files", as Cleanup History and Large Files spell them.
+    private func fileCountText(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 file") : String(localized: "\(count) files")
+    }
+
     private var spotlightSummary: String {
         guard hasListedSpotlightFolders else { return String(localized: "Counting\u{2026}") }
         guard !spotlightFolders.isEmpty else { return String(localized: "No folders") }
@@ -463,7 +479,7 @@ struct SettingsView: View {
             return String(localized: "Counting\u{2026}")
         }
         let total = spotlightFolders.compactMap { spotlightCounts[$0.path] ?? nil }.reduce(0, +)
-        return String(localized: "\(total) files")
+        return fileCountText(total)
     }
 
     /// Lists the folders again, then counts each one at the same time. `mdfind`
@@ -544,7 +560,7 @@ struct SettingsView: View {
 
             switch count {
             case .some(.some(let files)):
-                excludedSizeText(files == 0 ? String(localized: "Not indexed") : String(localized: "\(files) files"))
+                excludedSizeText(files == 0 ? String(localized: "Not indexed") : fileCountText(files))
             case .some(.none):
                 excludedSizeText(String(localized: "Can\u{2019}t count"))
                     .help(String(localized: "Spotlight didn\u{2019}t answer for this folder."))

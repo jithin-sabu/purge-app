@@ -15,6 +15,15 @@ final class BuildFolderBackupController: ObservableObject {
     @Published private(set) var isApplying = false
     /// Marks the last off pass couldn't take away. They stay listed.
     @Published private(set) var failedToClearCount = 0
+    /// What went wrong with Purge's list of marked folders in the last pass.
+    @Published private(set) var listProblem: ListProblem?
+
+    enum ListProblem: Equatable {
+        /// The list on disk can't be read, so Purge marks and clears nothing.
+        case unreadable
+        /// The list couldn't be saved. A mark pass then marked nothing new.
+        case notSaved
+    }
 
     private let defaults: UserDefaults
     let ledger: BuildFolderBackupExclusion.Ledger
@@ -49,6 +58,12 @@ final class BuildFolderBackupController: ObservableObject {
                 let result = await Task.detached(priority: .userInitiated) {
                     BuildFolderBackupExclusion.clearAll(ledger: ledger)
                 }.value
+                if result.listUnreadable {
+                    self.listProblem = .unreadable
+                    self.failedToClearCount = 0
+                    return
+                }
+                self.listProblem = result.saveFailed ? .notSaved : nil
                 self.failedToClearCount = result.failedPaths.count
                 self.listedCount = result.failedPaths.count
             }
@@ -66,6 +81,7 @@ final class BuildFolderBackupController: ObservableObject {
                 BuildFolderBackupExclusion.mark(paths, ledger: ledger)
             }.value
             self.failedToClearCount = 0
+            self.listProblem = result.listUnreadable ? .unreadable : (result.saveFailed ? .notSaved : nil)
             self.listedCount = result.listed
         }
     }
