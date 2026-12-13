@@ -957,3 +957,6 @@
 /* finished-git-worktree */
 "Git Worktrees" = "Git Çalışma Ağaçları";
 "Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "Commit edilmemiş bir şey yok; commit'ler varsayılan dalda ya da kendi dalında kalır. .env gibi yok sayılan dosyalar da onunla Çöp Sepeti'ne gider.";
+/* cargo-target-dir */
+"Shared Cargo Target Folder" = "Paylaşılan Cargo Target Klasörü";
+"Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Cargo'nun Rust projeleriniz arasında paylaştığı derleme çıktısı. cargo build onu yeniden oluşturur, ancak her proje sıfırdan derlenir ve oradan çalışan programlar o zamana kadar olmaz.";

@@ -644,3 +644,6 @@
 /* finished-git-worktree */
 "Git Worktrees" = "Рабочие деревья Git";
 "Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "Всё закоммичено, а коммиты остаются в основной или в его ветке. Игнорируемые файлы, например .env, уйдут в Корзину с ним.";
+/* cargo-target-dir */
+"Shared Cargo Target Folder" = "Общая папка target Cargo";
+"Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Результаты сборки, общие для ваших проектов на Rust. cargo build создаст их снова, но каждый проект соберётся с нуля, а запускаемые оттуда программы пропадут до новой сборки.";

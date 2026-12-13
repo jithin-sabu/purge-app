@@ -1325,6 +1325,15 @@
     "kind": "packages"
   },
   {
+    "key": "cargo-target-dir",
+    "display_name": "Shared Cargo Target Folder",
+    "tag": "medium",
+    "explanation": "Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "build"
+  },
+  {
     "key": "terraform",
     "display_name": "Terraform Plugin Cache",
     "tag": "safe",

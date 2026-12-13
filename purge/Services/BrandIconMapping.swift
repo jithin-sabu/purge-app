@@ -92,6 +92,7 @@ enum BrandIconMapping {
         "cocoapods-spec-repos": "swift",
         "cocoapods": "swift",
         "cargo": "rust",
+        "cargo-target-dir": "rust",
         "go": "go",
         "go-build-cache": "go",
         "maven": "openjdk",

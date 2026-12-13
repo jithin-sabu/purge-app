@@ -56,6 +56,7 @@ nonisolated final class DevScanner {
         "Bundler Cache": "bundler",
         "Composer Cache": "composer",
         "Cargo Registry": "cargo",
+        CargoTargetDirScanPolicy.label: CargoTargetDirScanPolicy.explanationKey,
         "Terraform Cache": "terraform",
         "GitHub Actions Cache": "githubactions",
         "Vagrant Cache": "vagrant",
@@ -1066,6 +1067,9 @@ nonisolated final class DevScanner {
                 home.appendingPathComponent(".cargo/registry", isDirectory: true),
                 home.appendingPathComponent(".cargo/git", isDirectory: true)
             ]),
+            // The build folder Cargo shares across projects, when one is set.
+            // Check First: every project that uses it rebuilds from scratch.
+            (CargoTargetDirScanPolicy.label, CargoTargetDirScanPolicy.rowPaths()),
 
             ("Terraform Cache", [
                 home.appendingPathComponent(".terraform.d/plugin-cache", isDirectory: true)
@@ -1121,6 +1125,8 @@ nonisolated final class DevScanner {
         let coworkStatus = CoworkVMImageScanPolicy.status(home: coworkHome, context: .current())
         // Read before the row list, which takes the Go module cache from it.
         GoModuleCacheScanPolicy.refreshSnapshot(insideHomeOnly: access == .limited)
+        // Cargo's shared target folder too. Go's refresh just read launchd.
+        CargoTargetDirScanPolicy.refreshSnapshot(insideHomeOnly: access == .limited, readingLaunchd: false)
         var staticDefinitions = Self.globalCacheDefinitions()
             + discoverOrphanedEditorWorkspaceDefinitions(home: home, access: access)
             + Self.oldCLIVersionDefinitions(home: home)

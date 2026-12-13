@@ -360,7 +360,9 @@ enum DeletionSafetyPolicy {
             "\(home)/.cache/go-build",
             // Go's module cache is not listed: where it is comes from
             // `GOMODCACHE` or `GOPATH`, so `GoModuleCacheScanPolicy` allows it
-            // below, only where it found it (#397).
+            // below, only where it found it (#397). Cargo's shared target
+            // folder is not listed either, for the same reason:
+            // `CargoTargetDirScanPolicy` allows it below.
             // VS Code's and Cursor's `Cache`, `CachedData` and the Electron apps'
             // `Cache` and `Code Cache` are not listed here: a prefix would allow them
             // by name alone. `isWhitelistedApplicationSupportCachePath` allows them
@@ -531,6 +533,9 @@ enum DeletionSafetyPolicy {
         // The Go module cache is moved whole only while it still holds nothing
         // but modules. Same split as Playwright: a move reads the folder again.
         if GoModuleCacheScanPolicy.refusesDeletion(url, reuseRecentRead: Thread.isMainThread) { return false }
+        // Cargo's shared target folder moves only while it still holds nothing
+        // but Cargo's output and no build is running. Same split.
+        if CargoTargetDirScanPolicy.refusesDeletion(url, reuseRecentRead: Thread.isMainThread) { return false }
         // An Xcode build folder a scan offered must still have Xcode's mark
         // (#480): a file saved at its top since then keeps it. Same split.
         if XcodeBuildFolderScanPolicy.refusesDeletion(url, reuseRecentRead: Thread.isMainThread) { return false }
@@ -2042,6 +2047,12 @@ enum DeletionSafetyPolicy {
         // location was checked against both never-delete lists when it was
         // read, and the rule itself refuses the exact paths below (#397).
         if GoModuleCacheScanPolicy.isWhitelistedPath(path) {
+            return .allow
+        }
+        // Shape only, the same way. Whether the folder still holds only
+        // Cargo's output, with no build running, is checked by
+        // `CargoTargetDirScanPolicy.refusesDeletion` before every move.
+        if CargoTargetDirScanPolicy.isWhitelistedPath(path) {
             return .allow
         }
         // Above the never-delete guards on purpose: it is in `/var/folders`, which
