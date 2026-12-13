@@ -465,6 +465,70 @@ struct BuildFolderBackupLedgerTests {
         #expect(ledger.read { Set($0.keys) } == ["/a", "/b"])
     }
 
+    @Test("Opening the folder refuses a link at any step below the boundary")
+    func openFolderRefusesLinksOnTheWay() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let real = base.appendingPathComponent("elsewhere/app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: base.appendingPathComponent("code", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.createSymbolicLink(
+            at: base.appendingPathComponent("code/app"),
+            withDestinationURL: real.deletingLastPathComponent()
+        )
+        let boundary = base.standardizedFileURL.path
+
+        let linked = BuildFolderBackupExclusion.openFolder(
+            base.appendingPathComponent("code/app/node_modules").path,
+            below: boundary
+        )
+        let error = errno
+        #expect(linked == -1)
+        #expect(error == ELOOP || error == ENOTDIR)
+
+        let direct = BuildFolderBackupExclusion.openFolder(real.standardizedFileURL.path, below: boundary)
+        #expect(direct >= 0)
+        if direct >= 0 {
+            #expect(BuildFolderBackupExclusion.descriptorIdentity(direct)
+                == BuildFolderBackupExclusion.folderIdentity(real.path))
+            close(direct)
+        }
+        #expect(BuildFolderBackupExclusion.openFolder(boundary, below: boundary) == -1)
+        #expect(BuildFolderBackupExclusion.openFolder("\(boundary)/elsewhere/../code", below: boundary) == -1)
+    }
+
+    @Test("Turning off clears a list restored after Purge last read it")
+    func clearReadsTheListFromDisk() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let ledger = ledger()
+        let other = self.ledger()
+        defer {
+            try? FileManager.default.removeItem(at: ledger.fileURL)
+            try? FileManager.default.removeItem(at: other.fileURL)
+        }
+        // The list is read while its file is missing, so the cache is empty.
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 0)
+
+        // A list holding a marked folder is put back.
+        let candidates = BuildFolderBackupExclusion.candidates([
+            artifact(at: modules, root: modules.deletingLastPathComponent()),
+        ])
+        #expect(BuildFolderBackupExclusion.mark(candidates, ledger: other).marked == 1)
+        try FileManager.default.copyItem(at: other.fileURL, to: ledger.fileURL)
+
+        let result = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(result.cleared == 1)
+        #expect(result.failedPaths.isEmpty)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 0)
+    }
+
     @Test("A list already read is not written over once its file goes bad")
     func cachedListThatGoesBadIsKept() throws {
         let ledger = ledger()

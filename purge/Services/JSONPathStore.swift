@@ -66,6 +66,17 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
         lock.withLock { readFromDisk() != nil }
     }
 
+    /// The entries as the file holds them now, skipping the cache, which then
+    /// holds them too. Nil, with the cache left as it was, when the file can't
+    /// be read. For a caller that decides from the entries and writes back.
+    func reload() -> [String: Entry]? {
+        lock.withLock {
+            guard let disk = readFromDisk() else { return nil }
+            loadedEntries = disk
+            return disk
+        }
+    }
+
     /// Modification date of the file, if it exists on disk.
     var lastUpdated: Date? {
         (try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.modificationDate] as? Date
