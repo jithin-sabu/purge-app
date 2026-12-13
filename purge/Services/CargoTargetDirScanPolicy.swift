@@ -147,9 +147,14 @@ nonisolated enum CargoTargetDirScanPolicy {
         return URL(fileURLWithPath: GoModuleCacheScanPolicy.lexicalPath(value), isDirectory: true)
     }
 
-    /// Whether a path has a `..` step.
+    /// Whether a path has a `..` step, read by bytes as the kernel reads it.
+    /// A path where a mark combines with a slash counts too: Swift's text
+    /// tools take the two as one character, so they would tidy or split the
+    /// path somewhere other than the kernel does.
     static func hasParentStep(_ value: String) -> Bool {
-        value.split(separator: "/").contains("..")
+        let slash = UInt8(ascii: "/")
+        if value.utf8.split(separator: slash).contains(where: { $0.elementsEqual("..".utf8) }) { return true }
+        return value.unicodeScalars.lazy.filter { $0 == "/" }.count != value.lazy.filter { $0 == "/" }.count
     }
 
     // MARK: Reading the config file
@@ -314,14 +319,16 @@ nonisolated enum CargoTargetDirScanPolicy {
     ///
     /// The folder's own name can be one `evaluate` allows anywhere in home,
     /// such as `target`. No row offers a folder by that name alone: Dev
-    /// Projects needs the project beside it, which `isProjectTarget` has
-    /// already left to it. So for the folder itself only the folders above
-    /// count, and an allowlist entry at the folder is
+    /// Projects needs a project's marker beside it. So for the folder itself
+    /// what counts is whether any project rule offers it, such as Maven's
+    /// `target` beside a `pom.xml`: that row can be Safe, and the gate below
+    /// judges the path, not the row. An allowlist entry at the folder is
     /// `holdsAnotherOfferedFolder`'s to find.
-    static func isInsideAnotherOfferedFolder(_ root: URL) -> Bool {
+    static func isInsideAnotherOfferedFolder(_ root: URL, home: String = DeletionSafetyPolicy.cachedHomePath) -> Bool {
         $judgingOtherRules.withValue(true) {
             var folder = root.standardizedFileURL
             if DeletionSafetyPolicy.whitelistedFolderNames.contains(folder.lastPathComponent) {
+                if DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(folder, home: home) { return true }
                 folder.deleteLastPathComponent()
             }
             while folder.path != "/" {

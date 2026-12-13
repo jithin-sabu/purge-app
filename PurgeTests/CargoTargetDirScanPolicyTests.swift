@@ -167,6 +167,18 @@ struct CargoTargetDirScanPolicyTests {
             root: nil
         ),
         Lookup(
+            name: "a parent step before a combining mark finds nothing",
+            environment: ["CARGO_TARGET_DIR": "/Users/someone/a/../\u{0301}target"],
+            files: [:],
+            root: nil
+        ),
+        Lookup(
+            name: "a CARGO_HOME with a parent step before a combining mark finds nothing",
+            environment: ["CARGO_HOME": "/Users/someone/a/../\u{0301}.cargo"],
+            files: ["/Users/someone/a/../\u{0301}.cargo/config.toml": "[build]\ntarget-dir = \"/t\"\n"],
+            root: nil
+        ),
+        Lookup(
             name: "a parent step in a config value finds nothing",
             environment: [:],
             files: ["/Users/someone/.cargo/config.toml": "[build]\ntarget-dir = \"../shared\"\n"],
@@ -544,6 +556,34 @@ struct CargoTargetDirScanPolicyTests {
         #expect(DeletionSafetyPolicy.evaluate(shared) == .allow)
         #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(shared))
         #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("Library/Caches/target")))
+    }
+
+    /// A shared folder named `target` beside another project's marker, such
+    /// as Maven's `pom.xml`, is a Dev Projects row that can be Safe. It gets
+    /// no row here, and stays guarded, so neither row moves it.
+    @Test
+    func aSharedTargetAnotherProjectRuleOffersIsGuarded() throws {
+        let realHome = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
+        let base = realHome.appendingPathComponent(".purge-test-fixtures/cargo-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let root = base.appendingPathComponent("ws/target", isDirectory: true)
+        try Self.lay(root)
+        // Without a marker beside it, nothing else offers it.
+        #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(root))
+        try Data("<project/>".utf8).write(to: base.appendingPathComponent("ws/pom.xml"))
+        #expect(DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(root, home: realHome.path))
+        #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(root))
+
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: realHome)
+        CargoTargetDirScanPolicy.$testContext.withValue(context) {
+            #expect(CargoTargetDirScanPolicy.refreshSnapshot() == nil)
+            #expect(CargoTargetDirScanPolicy.rowPaths().isEmpty)
+            // The Maven row's path is refused, so no clean, Safe or not, moves it.
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+            DeletionSafetyPolicy.clearOfferedForCleanupCache()
+            #expect(!DeletionSafetyPolicy.isOfferedForCleanup(root))
+        }
+        DeletionSafetyPolicy.clearOfferedForCleanupCache()
     }
 
     /// A target folder that holds an allowlist entry, such as `~/.cache`
