@@ -1803,10 +1803,10 @@
 "%lld build folders left out of backups." = "%lld pastas de build fora dos backups.";
 "Counting…" = "Contando…";
 "No folders" = "Nenhuma pasta";
-"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "O Spotlight indexa cada arquivo nestas pastas, e as ferramentas de programação as reescrevem o dia todo. O Purge não pode mudar os ajustes do Spotlight por você. Clique em Abrir Privacidade da Busca, clique em Privacidade da Busca nos Ajustes do Sistema e arraste a pasta do Finder para a lista.";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "O Spotlight indexa cada arquivo nestas pastas, e as ferramentas de programação as reescrevem o dia todo. O Purge não pode mudar os ajustes do Spotlight por você. Clique em Abrir Privacidade na Busca, clique em Privacidade na Busca nos Ajustes do Sistema e arraste a pasta do Finder para a lista.";
 "No project folders found." = "Nenhuma pasta de projeto encontrada.";
 "Not indexed" = "Não indexada";
 "Can’t count" = "Não foi possível contar";
 "Spotlight didn’t answer for this folder." = "O Spotlight não respondeu para esta pasta.";
-"Open Search Privacy" = "Abrir Privacidade da Busca";
+"Open Search Privacy" = "Abrir Privacidade na Busca";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Mostra %@ no Finder e abre o Spotlight nos Ajustes do Sistema.";

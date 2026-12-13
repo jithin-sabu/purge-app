@@ -36,7 +36,7 @@ struct BuildFolderBackupExclusionTests {
     }
 
     private func ledger() -> BuildFolderBackupExclusion.Ledger {
-        BuildFolderBackupExclusion.Ledger(fileName: "backup-exclusions-\(UUID().uuidString).json")
+        BuildFolderBackupExclusion.ledger(fileName: "backup-exclusions-\(UUID().uuidString).json")
     }
 
     private func artifact(
@@ -112,12 +112,12 @@ struct BuildFolderBackupExclusionTests {
         let elsewhere = project.appendingPathComponent("src/node_modules", isDirectory: true)
         #expect(!BuildFolderBackupExclusion.isEligible(artifact(.nodeModules, at: elsewhere, root: project)))
 
-        let paths = BuildFolderBackupExclusion.candidatePaths([
+        let paths = BuildFolderBackupExclusion.candidates([
             artifact(.nodeModules, at: modules),
             artifact(.nodeModules, at: modules),
             artifact(.terraformPlugins, at: terraform),
         ])
-        #expect(paths == [modules.standardizedFileURL.path])
+        #expect(paths.map(\.path) == [modules.standardizedFileURL.path])
     }
 
     @Test("A folder whose project has no lockfile is never marked")
@@ -127,7 +127,7 @@ struct BuildFolderBackupExclusionTests {
         #expect(BuildFolderBackupExclusion.isEligible(artifact(.nodeModules, at: modules, reinstallSafety: .reinstallable)))
         let unpinned = artifact(.nodeModules, at: modules, reinstallSafety: .missingLockfile)
         #expect(!BuildFolderBackupExclusion.isEligible(unpinned))
-        #expect(BuildFolderBackupExclusion.candidatePaths([unpinned]).isEmpty)
+        #expect(BuildFolderBackupExclusion.candidates([unpinned]).isEmpty)
     }
 
     @Test("A row shown as Check First is never marked, even under a Safe rule")
@@ -169,7 +169,7 @@ struct BuildFolderBackupExclusionTests {
         try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
         try Data().write(to: blockerURL)
         defer { try? FileManager.default.removeItem(at: blockerURL) }
-        let ledger = BuildFolderBackupExclusion.Ledger(fileName: "\(blocker)/list.json")
+        let ledger = BuildFolderBackupExclusion.ledger(fileName: "\(blocker)/list.json")
 
         let marked = BuildFolderBackupExclusion.mark([modules.path], ledger: ledger)
         #expect(marked.saveFailed)
@@ -350,5 +350,150 @@ struct BuildFolderBackupExclusionTests {
         ])
         #expect(folders.map(\.name) == ["Developer", "Projects", "work"])
         #expect(folders.map(\.isAdded) == [false, false, true])
+    }
+}
+
+// MARK: - The review fixes (#560)
+
+@Suite("Search and backups: lists and links (#560)", .serialized)
+@MainActor
+struct BuildFolderBackupLedgerTests {
+    private let defaults = ThrowawayDefaults()
+
+    private func base() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-backup-ledger-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func ledger() -> BuildFolderBackupExclusion.Ledger {
+        BuildFolderBackupExclusion.ledger(fileName: "backup-exclusions-\(UUID().uuidString).json")
+    }
+
+    private func artifact(at path: URL, root: URL) -> ProjectCacheArtifact {
+        ProjectCacheArtifact(
+            kind: .nodeModules,
+            path: path,
+            projectRoot: root,
+            sizeBytes: 1024,
+            lastModified: .distantPast,
+            isSelected: false,
+            safetyInfo: SafetyInfo.forStaleProjectArtifact(kind: .nodeModules, level: .safe, checkFirstReason: nil),
+            reinstallSafety: .notApplicable,
+            gitStatus: .clean,
+            checkFirstReason: nil
+        )
+    }
+
+    @Test("A project replaced by a link is not marked through it")
+    func linkAboveIsRefused() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let real = base.appendingPathComponent("elsewhere/app", isDirectory: true)
+        let modules = real.appendingPathComponent("node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let project = base.appendingPathComponent("app", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: project, withDestinationURL: real)
+
+        let through = project.appendingPathComponent("node_modules", isDirectory: true)
+        let candidates = BuildFolderBackupExclusion.candidates([artifact(at: through, root: project)])
+        #expect(candidates.map(\.linkBoundary) == [base.standardizedFileURL.path])
+        let result = BuildFolderBackupExclusion.mark(candidates, ledger: ledger())
+        #expect(result.marked == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+
+        // The same folder reached without the link is marked.
+        let direct = BuildFolderBackupExclusion.candidates([artifact(at: modules, root: real)])
+        let ledger = ledger()
+        #expect(BuildFolderBackupExclusion.mark(direct, ledger: ledger).marked == 1)
+        #expect(BuildFolderBackupExclusion.clearAll(ledger: ledger).cleared == 1)
+    }
+
+    @Test("A folder that can't be read keeps its entry, and is cleared once it can")
+    func unreadableFolderStaysListed() throws {
+        let base = try base()
+        let parent = base.appendingPathComponent("app", isDirectory: true)
+        let modules = parent.appendingPathComponent("node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        defer {
+            chmod(parent.path, 0o755)
+            try? FileManager.default.removeItem(at: base)
+        }
+        let ledger = ledger()
+        let candidates = BuildFolderBackupExclusion.candidates([artifact(at: modules, root: parent)])
+        #expect(BuildFolderBackupExclusion.mark(candidates, ledger: ledger).marked == 1)
+
+        // No search permission on the folder above: the mark can't be read.
+        try #require(chmod(parent.path, 0o000) == 0)
+        let pruned = BuildFolderBackupExclusion.mark([String](), ledger: ledger)
+        #expect(pruned.listed == 1)
+        let blocked = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(blocked.cleared == 0)
+        #expect(blocked.failedPaths == [modules.standardizedFileURL.path])
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 1)
+
+        try #require(chmod(parent.path, 0o755) == 0)
+        let cleared = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(cleared.cleared == 1)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+    }
+
+    @Test("A list that couldn't be read is read again later, not taken as empty")
+    func unreadableListIsNotCachedAsEmpty() throws {
+        let ledger = ledger()
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        try Data("not json".utf8).write(to: ledger.fileURL)
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 0)
+        let refused = ledger.update { entries in
+            entries["/b"] = .init(device: 1, inode: 2, markedAt: .distantPast)
+            return true
+        }
+        #expect(!refused)
+        #expect(try Data(contentsOf: ledger.fileURL) == Data("not json".utf8))
+
+        // The file reads again, holding a mark made earlier.
+        let earlier = #"{"/a":{"device":1,"inode":1,"markedAt":"2026-01-01T00:00:00Z"}}"#
+        try Data(earlier.utf8).write(to: ledger.fileURL)
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 1)
+        let saved = ledger.update { entries in
+            entries["/b"] = .init(device: 1, inode: 2, markedAt: .distantPast)
+            return true
+        }
+        #expect(saved)
+        #expect(ledger.read { Set($0.keys) } == ["/a", "/b"])
+    }
+
+    @Test("Opening Settings shows a list that can't be read, and clears it once it reads")
+    func refreshReportsUnreadableList() async throws {
+        let ledger = ledger()
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        try Data("not json".utf8).write(to: ledger.fileURL)
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+
+        controller.refresh()
+        await controller.waitForPasses()
+        #expect(controller.listProblem == .unreadable)
+
+        try FileManager.default.removeItem(at: ledger.fileURL)
+        controller.refresh()
+        await controller.waitForPasses()
+        #expect(controller.listProblem == nil)
+    }
+}
+
+extension BuildFolderBackupExclusion {
+    /// Marks `paths`, checking for links from two folders up: the fixture
+    /// folder that holds each project.
+    static func mark(_ paths: [String], ledger: Ledger) -> MarkResult {
+        mark(
+            paths.map { path in
+                let url = URL(fileURLWithPath: path)
+                return Candidate(path: path, linkBoundary: url.deletingLastPathComponent().deletingLastPathComponent().path)
+            },
+            ledger: ledger
+        )
     }
 }

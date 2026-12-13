@@ -478,8 +478,12 @@ struct SettingsView: View {
         guard spotlightFolders.allSatisfy({ spotlightCounts[$0.path] != nil }) else {
             return String(localized: "Counting\u{2026}")
         }
-        let total = spotlightFolders.compactMap { spotlightCounts[$0.path] ?? nil }.reduce(0, +)
-        return fileCountText(total)
+        // A total missing one folder would read as complete, so any folder
+        // Spotlight didn't answer for makes the whole figure unknown. The sheet
+        // shows which one.
+        let counts = spotlightFolders.compactMap { spotlightCounts[$0.path] ?? nil }
+        guard counts.count == spotlightFolders.count else { return String(localized: "Can’t count") }
+        return fileCountText(counts.reduce(0, +))
     }
 
     /// Lists the folders again, then counts each one at the same time. `mdfind`
@@ -489,6 +493,9 @@ struct SettingsView: View {
         let folders = await Task.detached(priority: .utility) {
             SpotlightIndexCount.projectFolders(added: added)
         }.value
+        // A newer load replaced this one while it listed: publish nothing, so
+        // an older list can't land after the newer one.
+        guard !Task.isCancelled else { return }
         spotlightFolders = folders
         hasListedSpotlightFolders = true
         spotlightCounts = spotlightCounts.filter { path, _ in folders.contains { $0.path == path } }
@@ -497,6 +504,7 @@ struct SettingsView: View {
                 group.addTask { (folder.path, await SpotlightIndexCount.count(in: folder.url)) }
             }
             for await (path, count) in group {
+                guard !Task.isCancelled else { break }
                 spotlightCounts[path] = .some(count)
             }
         }

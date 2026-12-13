@@ -35,13 +35,19 @@ final class BuildFolderBackupController: ObservableObject {
         isOn = defaults.bool(forKey: BuildFolderBackupExclusion.userDefaultsKey)
     }
 
-    /// Reads how many folders are listed, off the main actor.
+    /// Reads how many folders are listed, and whether the list can be read,
+    /// off the main actor. A save that failed in an earlier pass stays shown.
     func refresh() {
         enqueue { [ledger] in
-            let count = await Task.detached(priority: .utility) {
-                BuildFolderBackupExclusion.listedCount(ledger: ledger)
+            let (count, readable) = await Task.detached(priority: .utility) {
+                (BuildFolderBackupExclusion.listedCount(ledger: ledger), ledger.fileIsReadable)
             }.value
             self.listedCount = count
+            if !readable {
+                self.listProblem = .unreadable
+            } else if self.listProblem == .unreadable {
+                self.listProblem = nil
+            }
         }
     }
 
@@ -72,13 +78,13 @@ final class BuildFolderBackupController: ObservableObject {
 
     /// Marks the eligible folders in `artifacts` while the switch is on.
     func markIfOn(_ artifacts: [ProjectCacheArtifact]) {
-        let paths = BuildFolderBackupExclusion.candidatePaths(artifacts)
+        let candidates = BuildFolderBackupExclusion.candidates(artifacts)
         enqueue { [ledger] in
             // Read when the pass starts, so a pass queued before the switch
             // went off marks nothing.
             guard self.isOn else { return }
             let result = await Task.detached(priority: .utility) {
-                BuildFolderBackupExclusion.mark(paths, ledger: ledger)
+                BuildFolderBackupExclusion.mark(candidates, ledger: ledger)
             }.value
             self.failedToClearCount = 0
             self.listProblem = result.listUnreadable ? .unreadable : (result.saveFailed ? .notSaved : nil)

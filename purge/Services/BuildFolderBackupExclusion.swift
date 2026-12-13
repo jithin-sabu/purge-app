@@ -31,7 +31,13 @@ nonisolated enum BuildFolderBackupExclusion {
     /// The list in Purge's Application Support folder (a scratch folder under
     /// the test host).
     static func liveLedger() -> Ledger {
-        Ledger(fileName: "backup-exclusions.json")
+        ledger(fileName: "backup-exclusions.json")
+    }
+
+    /// A list that is never cached as empty or written over when its file
+    /// can't be read, since its entries can't be rebuilt.
+    static func ledger(fileName: String) -> Ledger {
+        Ledger(fileName: fileName, keepsUnreadableFile: true)
     }
 
     // MARK: - Which folders
@@ -56,15 +62,31 @@ nonisolated enum BuildFolderBackupExclusion {
         return false
     }
 
-    /// The paths of the eligible folders in `artifacts`, once each.
-    static func candidatePaths(_ artifacts: [ProjectCacheArtifact]) -> [String] {
+    /// A folder to mark, with the folder its link check starts from.
+    struct Candidate: Hashable, Sendable {
+        let path: String
+        /// No folder from here down to `path` may be a link: home for a project
+        /// inside it, else the folder that holds the project, so a project
+        /// replaced by a link is refused too.
+        let linkBoundary: String
+    }
+
+    /// The eligible folders in `artifacts`, once each.
+    static func candidates(
+        _ artifacts: [ProjectCacheArtifact],
+        home: String = DeletionSafetyPolicy.cachedHomePath
+    ) -> [Candidate] {
         var seen = Set<String>()
-        var paths: [String] = []
+        var result: [Candidate] = []
         for artifact in artifacts where isEligible(artifact) {
             let path = artifact.path.standardizedFileURL.path
-            if seen.insert(path).inserted { paths.append(path) }
+            guard seen.insert(path).inserted else { continue }
+            let boundary = PathContainment.isInside(path, home)
+                ? home
+                : artifact.projectRoot.standardizedFileURL.deletingLastPathComponent().path
+            result.append(Candidate(path: path, linkBoundary: boundary))
         }
-        return paths
+        return result
     }
 
     // MARK: - Marking
@@ -80,15 +102,17 @@ nonisolated enum BuildFolderBackupExclusion {
         var listUnreadable = false
     }
 
-    /// Marks each folder in `paths` that is a real folder, not a link, and not
-    /// already excluded, and lists it. Drops entries whose folder is gone or
-    /// was replaced. Blocking: call it off the main actor.
+    /// Marks each candidate that is a real folder with no link on its way from
+    /// the candidate's boundary, and not already excluded, and lists it. Drops
+    /// entries whose folder is gone, replaced or no longer marked; keeps an
+    /// entry whose folder can't be read right now. Blocking: call it off the
+    /// main actor.
     ///
     /// The list is saved before any mark is set, so a mark is never on disk
     /// without its entry. When that save fails nothing is marked. A list that
     /// can't be read is never written over, since that would lose the marks on
     /// it.
-    static func mark(_ paths: [String], ledger: Ledger, now: Date = Date()) -> MarkResult {
+    static func mark(_ candidates: [Candidate], ledger: Ledger, now: Date = Date()) -> MarkResult {
         var result = MarkResult()
         guard ledger.fileIsReadable else {
             result.listUnreadable = true
@@ -97,8 +121,11 @@ nonisolated enum BuildFolderBackupExclusion {
         }
         let listed = ledger.read { $0 }
         var intended: [String: Mark] = [:]
-        for path in paths {
-            guard let identity = folderIdentity(path) else { continue }
+        for candidate in candidates {
+            let path = candidate.path
+            guard !PathContainment.containsSymlinkComponent(URL(fileURLWithPath: path), home: candidate.linkBoundary),
+                  let identity = folderIdentity(path)
+            else { continue }
             if let mark = listed[path], mark.device == identity.device, mark.inode == identity.inode,
                isExcluded(path) == true {
                 continue
@@ -120,22 +147,24 @@ nonisolated enum BuildFolderBackupExclusion {
         }
         var marked = Set<String>()
         for (path, mark) in intended.sorted(by: { $0.key < $1.key }) {
-            guard setExcluded(true, path: path) else { continue }
-            // Swapped while it was being marked: take the mark off again.
-            guard folderIdentity(path) == Identity(device: mark.device, inode: mark.inode) else {
-                _ = setExcluded(false, path: path)
-                continue
+            switch setExcluded(true, path: path, identity: Identity(device: mark.device, inode: mark.inode)) {
+            case .done: marked.insert(path)
+            case .replaced, .failed: break
             }
-            marked.insert(path)
         }
         result.marked = marked.count
         // Drops entries for folders that are gone, replaced or unmarked,
         // including any this pass listed but couldn't mark.
         let saved = ledger.update { entries in
             var changed = false
-            for (path, mark) in entries where !marked.contains(path) && !stillOurs(path, mark) {
-                entries.removeValue(forKey: path)
-                changed = true
+            for (path, mark) in entries where !marked.contains(path) {
+                switch ownership(path, mark) {
+                case .notOurs:
+                    entries.removeValue(forKey: path)
+                    changed = true
+                case .ours, .unknown:
+                    break
+                }
             }
             return changed
         }
@@ -147,8 +176,8 @@ nonisolated enum BuildFolderBackupExclusion {
     struct ClearResult: Equatable, Sendable {
         /// Marks taken away.
         var cleared = 0
-        /// Folders whose mark could not be taken away. They stay listed so a
-        /// later try can clear them.
+        /// Folders whose mark could not be taken away, or whose folder couldn't
+        /// be read. They stay listed so a later try can clear them.
         var failedPaths: [String] = []
         var saveFailed = false
         /// The list on disk could not be read, so nothing was cleared or written.
@@ -156,9 +185,9 @@ nonisolated enum BuildFolderBackupExclusion {
     }
 
     /// Takes away every mark on Purge's list from a folder that is still the
-    /// one Purge marked, and empties the list except for the ones that failed.
-    /// A list that can't be read is left alone, so a later try can still use
-    /// it. Blocking: call it off the main actor.
+    /// one Purge marked, and empties the list except for the ones that failed
+    /// or couldn't be read. A list that can't be read is left alone, so a later
+    /// try can still use it. Blocking: call it off the main actor.
     static func clearAll(ledger: Ledger) -> ClearResult {
         var result = ClearResult()
         guard ledger.fileIsReadable else {
@@ -168,11 +197,17 @@ nonisolated enum BuildFolderBackupExclusion {
         let listed = ledger.read { $0 }
         var failed: [String: Mark] = [:]
         for (path, mark) in listed.sorted(by: { $0.key < $1.key }) {
-            guard stillOurs(path, mark) else { continue }
-            if setExcluded(false, path: path) {
-                result.cleared += 1
-            } else {
+            switch ownership(path, mark) {
+            case .notOurs:
+                continue
+            case .unknown:
                 failed[path] = mark
+            case .ours(let identity):
+                switch setExcluded(false, path: path, identity: identity) {
+                case .done: result.cleared += 1
+                case .replaced: continue
+                case .failed: failed[path] = mark
+                }
             }
         }
         result.failedPaths = failed.keys.sorted()
@@ -197,17 +232,39 @@ nonisolated enum BuildFolderBackupExclusion {
         let inode: UInt64
     }
 
-    /// The folder's device and inode, by `lstat`, so a link is never followed.
-    /// Nil unless `path` is a real folder.
+    /// The folder's device and inode, by `lstat`, so a link at `path` itself is
+    /// never followed. Nil unless `path` is a real folder. Links above it are
+    /// the caller's to refuse.
     static func folderIdentity(_ path: String) -> Identity? {
         var info = stat()
         guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return nil }
         return Identity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
     }
 
+    enum Ownership: Equatable {
+        /// The same folder Purge marked, and still marked.
+        case ours(Identity)
+        /// Gone, replaced, or no longer marked.
+        case notOurs
+        /// The folder or its mark can't be read right now.
+        case unknown
+    }
+
     /// Whether the folder at `path` is still the one in `mark`, and still marked.
-    static func stillOurs(_ path: String, _ mark: Mark) -> Bool {
-        folderIdentity(path) == Identity(device: mark.device, inode: mark.inode) && isExcluded(path) == true
+    static func ownership(_ path: String, _ mark: Mark) -> Ownership {
+        var info = stat()
+        guard lstat(path, &info) == 0 else {
+            return errno == ENOENT || errno == ENOTDIR ? .notOurs : .unknown
+        }
+        let identity = Identity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
+        guard (info.st_mode & S_IFMT) == S_IFDIR,
+              identity == Identity(device: mark.device, inode: mark.inode)
+        else { return .notOurs }
+        switch isExcluded(path) {
+        case true?: return .ours(identity)
+        case false?: return .notOurs
+        case nil: return .unknown
+        }
     }
 
     /// Where the sticky exclusion lives on the item itself: the attribute
@@ -230,20 +287,41 @@ nonisolated enum BuildFolderBackupExclusion {
         return errno == ENOATTR ? false : nil
     }
 
-    /// Sets or removes the attribute with one call each, never through a link,
-    /// then reads it back. Not `setResourceValues` or `CSBackupSetItemExcluded`:
-    /// in the test host both left a mark on disk after reporting it gone.
-    private static func setExcluded(_ excluded: Bool, path: String) -> Bool {
+    enum ChangeOutcome: Equatable {
+        case done
+        /// `path` is no longer the folder that was checked. Nothing was changed.
+        case replaced
+        case failed
+    }
+
+    /// Sets or removes the attribute on the folder at `path` only while it is
+    /// still `identity`: the folder is opened once, without following a link,
+    /// checked by its descriptor, and changed and read back through that same
+    /// descriptor, so a folder swapped in after the check is never touched. Not
+    /// `setResourceValues` or `CSBackupSetItemExcluded`: in the test host both
+    /// left a mark on disk after reporting it gone.
+    private static func setExcluded(_ excluded: Bool, path: String, identity: Identity) -> ChangeOutcome {
+        let descriptor = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            return errno == ENOENT || errno == ENOTDIR || errno == ELOOP ? .replaced : .failed
+        }
+        defer { close(descriptor) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0 else { return .failed }
+        guard Identity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino)) == identity else { return .replaced }
         let status: Int32
         if excluded {
-            guard !exclusionValue.isEmpty else { return false }
+            guard !exclusionValue.isEmpty else { return .failed }
             status = exclusionValue.withUnsafeBytes { bytes in
-                setxattr(path, exclusionAttribute, bytes.baseAddress, bytes.count, 0, XATTR_NOFOLLOW)
+                fsetxattr(descriptor, exclusionAttribute, bytes.baseAddress, bytes.count, 0, 0)
             }
         } else {
-            status = removexattr(path, exclusionAttribute, XATTR_NOFOLLOW)
-            if status != 0, errno == ENOATTR { return true }
+            status = fremovexattr(descriptor, exclusionAttribute, 0)
+            if status != 0, errno == ENOATTR { return .done }
         }
-        return status == 0 && isExcluded(path) == excluded
+        guard status == 0 else { return .failed }
+        let present = fgetxattr(descriptor, exclusionAttribute, nil, 0, 0, 0) >= 0
+        guard present || errno == ENOATTR else { return .failed }
+        return present == excluded ? .done : .failed
     }
 }

@@ -1836,10 +1836,10 @@
 "%lld build folders left out of backups." = "Папок сборки вне резервных копий: %lld.";
 "Counting…" = "Подсчёт…";
 "No folders" = "Нет папок";
-"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "Spotlight индексирует каждый файл в этих папках, а инструменты для программирования переписывают их весь день. Purge не может изменить настройки Spotlight за вас. Нажмите «Открыть конфиденциальность поиска», в Системных настройках нажмите «Конфиденциальность поиска», затем перетащите папку из Finder в список.";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "Spotlight индексирует каждый файл в этих папках, а инструменты для программирования переписывают их весь день. Purge не может изменить настройки Spotlight за вас. Нажмите «Открыть Конфиденциальность Поиска», в Системных настройках нажмите «Конфиденциальность Поиска», затем перетащите папку из Finder в список.";
 "No project folders found." = "Папки проектов не найдены.";
 "Not indexed" = "Не индексируется";
 "Can’t count" = "Не удалось подсчитать";
 "Spotlight didn’t answer for this folder." = "Spotlight не ответил для этой папки.";
-"Open Search Privacy" = "Открыть конфиденциальность поиска";
+"Open Search Privacy" = "Открыть Конфиденциальность Поиска";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Показывает %@ в Finder и открывает Spotlight в Системных настройках.";

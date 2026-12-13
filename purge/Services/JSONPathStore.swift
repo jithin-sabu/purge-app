@@ -7,14 +7,21 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
     /// Re-keys what was read from disk. Stores whose keys never change spelling
     /// pass entries through as they are.
     private let migrate: @Sendable ([String: Entry]) -> [String: Entry]
+    /// A file that exists but can't be read or decoded is never cached as
+    /// empty and never written over. Off for the exclusion lists, which start
+    /// again from empty; on for a list whose entries can't be rebuilt, such as
+    /// the folders Purge marked for Time Machine (#560).
+    private let keepsUnreadableFile: Bool
     private let lock = NSLock()
     private var loadedEntries: [String: Entry]?
 
     init(
         fileName: String,
+        keepsUnreadableFile: Bool = false,
         migrate: @escaping @Sendable ([String: Entry]) -> [String: Entry] = { $0 }
     ) {
         self.fileName = fileName
+        self.keepsUnreadableFile = keepsUnreadableFile
         self.migrate = migrate
     }
 
@@ -22,37 +29,32 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
         AppSupportFolder.url().appendingPathComponent(fileName, isDirectory: false)
     }
 
-    /// Reads the entries under the lock.
+    /// Reads the entries under the lock. A file kept because it can't be read
+    /// reads as empty, without being cached.
     func read<Result>(_ body: ([String: Entry]) -> Result) -> Result {
-        lock.withLock { body(loadLocked()) }
+        lock.withLock { body(loadLocked() ?? [:]) }
     }
 
     /// Changes the entries and writes the file. `body` returns false when it
     /// changed nothing, and nothing is written. Returns false when the file could
     /// not be written: the change still holds until Purge quits, but it was not
-    /// saved, and the caller says so.
+    /// saved, and the caller says so. Also false, with nothing changed or
+    /// written, when the file is kept because it can't be read. Loading and
+    /// writing happen under one lock.
     @discardableResult
     func update(_ body: (inout [String: Entry]) -> Bool) -> Bool {
         lock.withLock {
-            var entries = loadLocked()
+            guard var entries = loadLocked() else { return false }
             guard body(&entries) else { return true }
             loadedEntries = entries
             return write(entries)
         }
     }
 
-    /// Whether the file on disk can be read now, skipping the cache. `read`
-    /// gives an empty list both for a missing file and for one it could not
-    /// read or decode; a caller that must not write over a list it lost asks
-    /// this first.
+    /// Whether the file on disk can be read now, skipping the cache. A missing
+    /// file reads as an empty list, so it counts as readable.
     var fileIsReadable: Bool {
-        lock.withLock {
-            guard FileManager.default.fileExists(atPath: fileURL.path) else { return true }
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            guard let data = try? Data(contentsOf: fileURL) else { return false }
-            return (try? decoder.decode([String: Entry].self, from: data)) != nil
-        }
+        lock.withLock { readFromDisk() != nil }
     }
 
     /// Modification date of the file, if it exists on disk.
@@ -60,21 +62,32 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
         (try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.modificationDate] as? Date
     }
 
-    private func loadLocked() -> [String: Entry] {
+    /// The cached entries, or the file's. Nil only for a file kept because it
+    /// can't be read, which is not cached, so a later call reads it again.
+    private func loadLocked() -> [String: Entry]? {
         if let loadedEntries { return loadedEntries }
-        let disk = readFromDisk()
-        loadedEntries = disk
-        return disk
+        if let disk = readFromDisk() {
+            loadedEntries = disk
+            return disk
+        }
+        guard keepsUnreadableFile else {
+            loadedEntries = [:]
+            return [:]
+        }
+        return nil
     }
 
-    private func readFromDisk() -> [String: Entry] {
+    /// The file's entries, empty when there is no file, nil when it exists but
+    /// can't be read or decoded.
+    private func readFromDisk() -> [String: Entry]? {
         ensureDirectory()
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return [:] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? decoder.decode([String: Entry].self, from: data)
         else {
-            return [:]
+            return nil
         }
         return migrate(decoded)
     }
