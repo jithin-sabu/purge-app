@@ -461,7 +461,8 @@
 "Select cleanup item" = "选择清理项目";
 
 "Project, %@" = "项目，%@";
-"Projects you have not worked on within this period appear in Developer Projects for cleanup. Editing any file or using git in a project counts as working on it, and a project in use right now never appears. Choose Show all to see every detected project regardless of age." = "这段时间内未使用的项目会显示在“开发项目”中，供你清理。编辑项目中的任意文件或使用 Git 都算使用过项目；正在使用的项目始终不会显示。选择“显示全部”可查看所有检测到的项目，不限使用时间。";
+"Projects you have not worked on within this period appear in Developer Projects for cleanup. Editing any file or using git in a project counts as working on it, and a project in use right now never appears. A project you worked on within this period shows only its build folders over 100 MB, such as Rust's target, .turbo and .next, as Check First. Choose Show all to see every detected project regardless of age." = "这段时间内未使用的项目会显示在“开发项目”中，供你清理。编辑项目中的任意文件或使用 Git 都算使用过项目；正在使用的项目始终不会显示。这段时间内使用过的项目只会显示大于 100 MB 的构建文件夹（如 Rust 的 target、.turbo 和 .next），并标为“先检查”。选择“显示全部”可查看所有检测到的项目，不限使用时间。";
+"Worked on recently, so only its large build folders are listed, and Purge won't clean them without asking." = "最近使用过，因此只列出它的大型构建文件夹，Purge 不会未经询问就清理它们。";
 "Protected App Removal" = "受保护应用移除";
 "Protected location — not eligible for deletion." = "受保护的位置——不可删除。";
 "Purge" = "Purge";

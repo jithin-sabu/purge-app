@@ -125,7 +125,7 @@ struct OldSafetyLabelTests {
 
     @Test(
         "a project held at Check First and labelled Safe stays out of Clean Safe Items",
-        arguments: [ProjectCheckFirstReason.usedRecently, .tooBigToCheck]
+        arguments: [ProjectCheckFirstReason.usedRecently, .tooBigToCheck, .recentBuildOutput, .addedFolder]
     )
     func heldProjectStaysOutOfSafeClean(reason: ProjectCheckFirstReason) throws {
         let scans = FakeScans()

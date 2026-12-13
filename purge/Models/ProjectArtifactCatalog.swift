@@ -152,6 +152,12 @@ nonisolated enum ProjectArtifactCatalog {
         .init(kind: .turboCache, projectType: .node, folder: ".turbo",
               rootMarkers: ["package.json"], rebuildMarkers: ["package.json"],
               reinstall: .nodePackageManager),
+        // Turborepo before 2.0 kept its cache here. Inside `node_modules`, so it is
+        // listed on its own only where `node_modules` is not: in a project worked on
+        // recently (`offeredWhenRecentlyUsed`).
+        .init(kind: .turboCache, projectType: .node, folder: "node_modules/.cache/turbo",
+              rootMarkers: ["package.json"], rebuildMarkers: ["../../package.json"],
+              reinstall: .nodePackageManager),
         .init(kind: .parcelCache, projectType: .node, folder: ".parcel-cache",
               rootMarkers: ["package.json"], rebuildMarkers: ["package.json"],
               reinstall: .nodePackageManager),
@@ -350,9 +356,24 @@ nonisolated enum ProjectArtifactCatalog {
     nonisolated static let rulesByFolderName: [String: [ProjectArtifactRule]] =
         Dictionary(grouping: rules) { URL(fileURLWithPath: $0.folder).lastPathComponent }
 
+    /// Build output a project worked on recently still offers, as Check First and
+    /// only above `DevScanner.ProjectListingFilter.recentBuildOutputMinimumBytes`.
+    /// These grow by gigabytes while a project is in use, and the next build makes
+    /// them again. Dependencies and environments (`node_modules`, `.venv`) stay
+    /// hidden until the project goes stale.
+    nonisolated static let offeredWhenRecentlyUsed: Set<DeletableArtifactKind> = [
+        .target, .turboCache, .nextBuild
+    ]
+
     /// Folder names any rule can propose, used to skip descending into them while
-    /// walking for project roots.
+    /// walking for project roots. A rule inside `node_modules` adds its name only
+    /// when the name is hidden: no walk enters `node_modules`, and a plain name like
+    /// Turborepo's `turbo` would stop the walks at every folder called that.
     nonisolated static let artifactFolderNames: Set<String> = Set(
-        rules.map { URL(fileURLWithPath: $0.folder).lastPathComponent }
+        rules.compactMap { rule in
+            let name = URL(fileURLWithPath: rule.folder).lastPathComponent
+            if rule.folder.hasPrefix("node_modules/") && !name.hasPrefix(".") { return nil }
+            return name
+        }
     )
 }
