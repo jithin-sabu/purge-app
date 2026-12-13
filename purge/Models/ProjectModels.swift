@@ -193,6 +193,10 @@ nonisolated enum DeletableArtifactKind: String, Hashable, Sendable, CaseIterable
 nonisolated enum ProjectCheckFirstReason: Hashable {
     /// Worked on within the default stale window, listed only because of Show all.
     case usedRecently
+    /// A large build folder in a project worked on within the stale window. Only
+    /// the kinds in `ProjectArtifactCatalog.offeredWhenRecentlyUsed` are listed
+    /// this way, never `node_modules` or an environment.
+    case recentBuildOutput
     /// The activity walk hit its limit, so recent use could not be ruled out.
     case tooBigToCheck
     /// In a folder the user added in Settings (#318), most often on a drive.
@@ -204,6 +208,8 @@ nonisolated enum ProjectCheckFirstReason: Hashable {
         switch self {
         case .usedRecently:
             return String(localized: "Worked on in the last 6 months, so Purge won't clean it without asking.")
+        case .recentBuildOutput:
+            return String(localized: "Worked on recently, so only its large build folders are listed, and Purge won't clean them without asking.")
         case .tooBigToCheck:
             return String(localized: "Too big to check for recent changes, so Purge won't clean it without asking.")
         case .addedFolder:

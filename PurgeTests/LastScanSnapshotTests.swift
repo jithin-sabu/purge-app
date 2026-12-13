@@ -280,6 +280,36 @@ struct LastScanSnapshotTests {
 
     // MARK: Helpers
 
+    @Test(
+        "every Check First reason survives the saved last scan",
+        arguments: [ProjectCheckFirstReason.usedRecently, .tooBigToCheck, .addedFolder, .recentBuildOutput]
+    )
+    func checkFirstReasonRoundTrips(reason: ProjectCheckFirstReason) throws {
+        let root = home.appendingPathComponent("Developer/app")
+        let group = ProjectGroup(
+            displayName: "app",
+            rootPath: root,
+            inferredTypes: [.rust],
+            artifacts: [ProjectCacheArtifact(
+                kind: .target,
+                path: root.appendingPathComponent("target"),
+                projectRoot: root,
+                sizeBytes: 1,
+                lastModified: Date(timeIntervalSince1970: 1),
+                isSelected: false,
+                safetyInfo: safety(.medium),
+                reinstallSafety: .reinstallable,
+                gitStatus: .clean,
+                checkFirstReason: reason
+            )]
+        )
+        var snapshot = LastScanSnapshot(appBuild: "7")
+        snapshot.projects = .init(savedAt: Date(timeIntervalSince1970: 2), rows: [SavedProjectGroup(group)])
+        let decoded = try JSONDecoder().decode(LastScanSnapshot.self, from: JSONEncoder().encode(snapshot))
+        let rows = LastScanRows(decoded, sections: Set(LastScanSection.allCases))
+        #expect(rows.projectGroups.first?.artifacts.first?.checkFirstReason == reason)
+    }
+
     private func safety(_ level: SafetyLevel) -> SafetyInfo {
         SafetyInfo(level: level, headline: "h", explanation: "e", recoverySteps: "", reinstallCommand: nil)
     }

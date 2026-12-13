@@ -429,6 +429,7 @@ nonisolated struct SavedProjectGroup: Codable, Equatable, Sendable {
     private static func name(of reason: ProjectCheckFirstReason) -> String {
         switch reason {
         case .usedRecently: return "usedRecently"
+        case .recentBuildOutput: return "recentBuildOutput"
         case .tooBigToCheck: return "tooBigToCheck"
         case .addedFolder: return "addedFolder"
         }
@@ -437,6 +438,7 @@ nonisolated struct SavedProjectGroup: Codable, Equatable, Sendable {
     private static func reason(named name: String) -> ProjectCheckFirstReason? {
         switch name {
         case "usedRecently": return .usedRecently
+        case "recentBuildOutput": return .recentBuildOutput
         case "tooBigToCheck": return .tooBigToCheck
         case "addedFolder": return .addedFolder
         default: return nil

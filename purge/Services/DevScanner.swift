@@ -1945,6 +1945,23 @@ nonisolated final class DevScanner {
         let now: Date
         let live: ProjectActivityPolicy.LiveContext
         var activityEntryLimit = ProjectActivityPolicy.walkEntryLimit
+        /// Smallest build folder listed for a project worked on recently. Smaller
+        /// ones would fill the list with projects in daily use for little space.
+        var recentBuildOutputMinimumBytes: Int64 = Self.recentBuildOutputMinimumBytes
+
+        static let recentBuildOutputMinimumBytes: Int64 = 100 * 1_000_000
+    }
+
+    /// The Check First reason a project's rows carry. In a folder added outside
+    /// home it is `.addedFolder`, except for a recent project's narrowed list,
+    /// which keeps its own reason so the card says why the other folders are
+    /// missing. Both stay out of Clean Safe Items.
+    nonisolated static func listedReason(
+        _ reason: ProjectCheckFirstReason?,
+        inAddedFolder: Bool
+    ) -> ProjectCheckFirstReason? {
+        guard inAddedFolder, reason != .recentBuildOutput else { return reason }
+        return .addedFolder
     }
 
     nonisolated static func sizeProjectGroup(
@@ -1954,7 +1971,7 @@ nonisolated final class DevScanner {
         filter: ProjectListingFilter,
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> (ProjectGroup?, Int) {
-        let rows = DevScanner.collectArtifacts(projectRoot: rootURL, types: types, access: access)
+        var rows = DevScanner.collectArtifacts(projectRoot: rootURL, types: types, access: access)
         guard !rows.isEmpty else { return (nil, 0) }
 
         // Decided per project and before sizing: a project someone is using keeps
@@ -1970,6 +1987,7 @@ nonisolated final class DevScanner {
         let cutoff = Calendar.current.date(byAdding: .day, value: -windowDays, to: filter.now)
             ?? filter.now
         let checkFirstReason: ProjectCheckFirstReason?
+        var minimumBytes: Int64 = 0
         switch ProjectActivityPolicy.activity(
             since: cutoff,
             projectRoot: rootURL,
@@ -1978,8 +1996,23 @@ nonisolated final class DevScanner {
             entryLimit: filter.activityEntryLimit
         ) {
         case .recent:
-            guard showAll else { return (nil, 0) }
-            checkFirstReason = .usedRecently
+            if showAll {
+                checkFirstReason = .usedRecently
+            } else {
+                // Worked on lately: only its large build output, which grows by
+                // gigabytes while the project is in use. Collected again with just
+                // those kinds, so `node_modules/.cache/turbo` is not dropped for
+                // sitting in a `node_modules` that is not offered.
+                rows = DevScanner.collectArtifacts(
+                    projectRoot: rootURL,
+                    types: types,
+                    access: access,
+                    onlyKinds: ProjectArtifactCatalog.offeredWhenRecentlyUsed
+                )
+                guard !rows.isEmpty else { return (nil, 0) }
+                checkFirstReason = .recentBuildOutput
+                minimumBytes = filter.recentBuildOutputMinimumBytes
+            }
         case .tooBigToCheck:
             checkFirstReason = .tooBigToCheck
         case .none:
@@ -1993,7 +2026,7 @@ nonisolated final class DevScanner {
         let real = rootURL.resolvingSymlinksInPath().standardizedFileURL.path
         let inAddedFolder = ScanFolders.addedRootOutsideHome(holding: spelled) != nil
             || ScanFolders.addedRootOutsideHome(holding: real) != nil
-        let reason = inAddedFolder ? .addedFolder : checkFirstReason
+        let reason = Self.listedReason(checkFirstReason, inAddedFolder: inAddedFolder)
 
         let artifactPaths = rows.map(\.path)
         let sizesByPath = FolderSizing.directorySizes(at: artifactPaths, split: .spread)
@@ -2002,6 +2035,7 @@ nonisolated final class DevScanner {
         for row in rows {
             let pathKey = row.path.standardizedFileURL.path
             let bytes = sizesByPath[pathKey] ?? 0
+            guard bytes >= minimumBytes else { continue }
             let modified = FolderSizing.contentModificationDate(at: row.path)
             sized.append(
                 ProjectCacheArtifact(
@@ -2021,6 +2055,7 @@ nonisolated final class DevScanner {
             )
         }
         sized.sort { $0.sizeBytes > $1.sizeBytes }
+        guard !sized.isEmpty else { return (nil, 0) }
 
         return (
             ProjectGroup(
@@ -2056,7 +2091,8 @@ nonisolated final class DevScanner {
     nonisolated static func collectArtifacts(
         projectRoot root: URL,
         types: [ProjectType],
-        access: ScanAccess = .full
+        access: ScanAccess = .full,
+        onlyKinds: Set<DeletableArtifactKind>? = nil
     ) -> [SizedArtifactIntermediate] {
         let fm = FileManager.default
         var artifacts: [SizedArtifactIntermediate] = []
@@ -2092,7 +2128,8 @@ nonisolated final class DevScanner {
             )
         }
 
-        for rule in ProjectArtifactCatalog.rules where detected.contains(rule.projectType) {
+        for rule in ProjectArtifactCatalog.rules where detected.contains(rule.projectType)
+            && onlyKinds.map({ $0.contains(rule.kind) }) != false {
             // The rule's own anchor is re-checked even though `listTypes` already matched
             // the project type, because one type can cover several markers: a Python
             // project with `requirements.txt` but no `tox.ini` must not offer `.tox`.

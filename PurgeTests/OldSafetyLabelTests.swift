@@ -125,7 +125,7 @@ struct OldSafetyLabelTests {
 
     @Test(
         "a project held at Check First and labelled Safe stays out of Clean Safe Items",
-        arguments: [ProjectCheckFirstReason.usedRecently, .tooBigToCheck]
+        arguments: [ProjectCheckFirstReason.usedRecently, .tooBigToCheck, .recentBuildOutput, .addedFolder]
     )
     func heldProjectStaysOutOfSafeClean(reason: ProjectCheckFirstReason) throws {
         let scans = FakeScans()
@@ -142,6 +142,30 @@ struct OldSafetyLabelTests {
         ).heldAtCheckFirst().level == .medium)
         let store = store(with: artifact, scans)
         #expect(store.manualSafeCleanupCandidates().isEmpty)
+    }
+
+    /// The reason alone keeps a row out, even when its level says Safe. No
+    /// reason is the control that is taken.
+    @Test(
+        "a project row marked Safe stays out of Clean Safe Items while it has a Check First reason",
+        arguments: [ProjectCheckFirstReason?.none, .usedRecently, .tooBigToCheck, .recentBuildOutput, .addedFolder]
+    )
+    func reasonKeepsSafeRowOut(reason: ProjectCheckFirstReason?) {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        var artifact = projectArtifact(reason: reason)
+        artifact.safetyInfo = SafetyInfo(
+            level: .safe, headline: "node_modules", explanation: "", recoverySteps: "", reinstallCommand: nil
+        )
+        let store = store(with: artifact, scans)
+
+        if reason == nil {
+            #expect(store.manualSafeCleanupCandidates().count == 1)
+            #expect(store.safeCleanupSummary.projectArtifactBytes == artifact.sizeBytes)
+        } else {
+            #expect(store.manualSafeCleanupCandidates().isEmpty)
+            #expect(store.safeCleanupSummary.projectArtifactBytes == 0)
+        }
     }
 
     /// The same hold, through the project scan. The label is on disk before the

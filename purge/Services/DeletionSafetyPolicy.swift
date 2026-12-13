@@ -1863,13 +1863,23 @@ enum DeletionSafetyPolicy {
     /// Whether any rule matching this folder name refuses it because of what is inside.
     ///
     /// Intentionally not memoised: unlike a project marker, the contents this looks for
-    /// can appear between one scan and the next.
+    /// can appear between one scan and the next. So can a link on the way to a rule
+    /// folder that spans more than one name, so that is asked here too, before the
+    /// cached verdict in `isOfferedForCleanup` (#564 review).
     nonisolated static func projectArtifactRefusesDeletion(_ url: URL) -> Bool {
         let standardized = url.standardizedFileURL
         guard let candidates = ProjectArtifactCatalog.rulesByFolderName[standardized.lastPathComponent] else {
             return false
         }
-        return candidates.contains { $0.refusesArtifact(at: standardized) }
+        let path = standardized.path
+        return candidates.contains { rule in
+            if rule.refusesArtifact(at: standardized) { return true }
+            let names = rule.folder.split(separator: "/")
+            guard names.count > 1, path.hasSuffix("/" + rule.folder) else { return false }
+            var root = standardized
+            for _ in names { root = root.deletingLastPathComponent() }
+            return projectRuleFolderCrossesLink(root: root, folder: rule.folder)
+        }
     }
 
     /// A folder allowed by its name or a project marker can sit under a linked
@@ -1894,6 +1904,26 @@ enum DeletionSafetyPolicy {
             if (try? URL(fileURLWithPath: current).resourceValues(forKeys: [.isPackageKey]))?.isPackage == true {
                 return true
             }
+        }
+        return false
+    }
+
+    /// Whether a folder between a project root and its artifact, for a rule
+    /// whose folder spans more than one component, is a link. A linked
+    /// `node_modules` in a worktree points at another project's, so
+    /// `node_modules/.cache/turbo` or `node_modules/.vite` read through it
+    /// would be that project's folder (#564 review). A name with nothing at
+    /// it is not a link; a folder that can't be read counts as one.
+    nonisolated static func projectRuleFolderCrossesLink(root: URL, folder: String) -> Bool {
+        var current = root.standardizedFileURL.path
+        for name in folder.split(separator: "/").dropLast() {
+            current += "/" + name
+            var info = stat()
+            if lstat(current, &info) != 0 {
+                if errno == ENOENT || errno == ENOTDIR { return false }
+                return true
+            }
+            if (info.st_mode & S_IFMT) == S_IFLNK { return true }
         }
         return false
     }
@@ -1934,6 +1964,7 @@ enum DeletionSafetyPolicy {
             var root = standardized
             for _ in 0..<depth { root = root.deletingLastPathComponent() }
             guard PathContainment.isSameOrInside(root.path, base) else { continue }
+            if depth > 1, Self.projectRuleFolderCrossesLink(root: root, folder: rule.folder) { continue }
             // In a folder the user added, never a project inside a `Library`
             // folder, an app or other bundle, a copy of a Mac, a home folder or
             // a backup, or another sync service's folder (#318 review). Unity's

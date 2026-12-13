@@ -103,7 +103,7 @@ enum DevToolsStalenessOption: Int, Codable, CaseIterable, Identifiable {
         case .showAll:
             return String(localized: "All detected projects appear in Developer Projects regardless of when they were last used, except ones in use right now. Projects worked on in the last 6 months are marked Check First, so Clean Safe Items and scheduled cleans skip them.")
         case .oneMonth, .threeMonths, .sixMonths, .twelveMonths, .twoYears:
-            return String(localized: "Projects you have not worked on within this period appear in Developer Projects for cleanup. Editing any file or using git in a project counts as working on it, and a project in use right now never appears. Choose Show all to see every detected project regardless of age.")
+            return String(localized: "Projects you have not worked on within this period appear in Developer Projects for cleanup. Editing any file or using git in a project counts as working on it, and a project in use right now never appears. A project you worked on within this period shows only its build folders over 100 MB, such as Rust's target, .turbo and .next, as Check First. Choose Show all to see every detected project regardless of age.")
         }
     }
 

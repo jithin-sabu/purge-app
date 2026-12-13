@@ -112,6 +112,18 @@ struct ProjectAddedFolderTests {
         }
     }
 
+    /// A drive fixture sits under `/private/var`, which `evaluate` refuses, so
+    /// the scan's choice of reason is checked on its own.
+    @Test("A recent project in an added folder keeps the reason that says why folders are missing")
+    func recentProjectInAddedFolderKeepsItsReason() {
+        #expect(DevScanner.listedReason(.recentBuildOutput, inAddedFolder: true) == .recentBuildOutput)
+        #expect(DevScanner.listedReason(nil, inAddedFolder: true) == .addedFolder)
+        #expect(DevScanner.listedReason(.usedRecently, inAddedFolder: true) == .addedFolder)
+        #expect(DevScanner.listedReason(.tooBigToCheck, inAddedFolder: true) == .addedFolder)
+        #expect(DevScanner.listedReason(.recentBuildOutput, inAddedFolder: false) == .recentBuildOutput)
+        #expect(DevScanner.listedReason(nil, inAddedFolder: false) == nil)
+    }
+
     @Test("A project in a folder added inside home keeps the home rules")
     func homeAddedFolderKeepsHomeRules() throws {
         let fixture = try ActivityFixture(
