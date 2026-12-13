@@ -342,6 +342,213 @@ struct ProjectListingFilterTests {
     }
 }
 
+@Suite("A project worked on recently lists only its large build folders")
+struct RecentBuildOutputTests {
+    private func artifacts(
+        _ fixture: ActivityFixture,
+        types: [ProjectType],
+        staleDays: Int = DevToolsStalenessOption.sixMonths.rawValue,
+        minimumBytes: Int64 = 0,
+        cwds: [String] = []
+    ) -> [ProjectCacheArtifact]? {
+        var filter = DevScanner.ProjectListingFilter(
+            staleDays: staleDays,
+            now: now,
+            live: .init(workingDirectories: Set(cwds))
+        )
+        filter.recentBuildOutputMinimumBytes = minimumBytes
+        return DevScanner.sizeProjectGroup(
+            rootURL: fixture.root, types: types, access: .full, filter: filter
+        ).0?.artifacts
+    }
+
+    /// Everything dated long ago, then `edited` dated now.
+    private func project(_ files: [String], edited: String?) throws -> ActivityFixture {
+        let fixture = try ActivityFixture(files: files)
+        try fixture.ageEverything(to: longAgo)
+        if let edited { try fixture.setDate(now, of: edited) }
+        return fixture
+    }
+
+    private static let rust = ["Cargo.toml", "Cargo.lock", "src/main.rs", "target/debug/app"]
+    private static let node = [
+        "package.json", "package-lock.json", "src/app.js", "node_modules/pkg/index.js",
+        ".next/cache/page", ".turbo/cache/hash",
+    ]
+
+    @Test("a Rust project edited today offers its target as Check First")
+    func recentRustTarget() throws {
+        let fixture = try project(Self.rust, edited: "src/main.rs")
+        defer { fixture.cleanUp() }
+        let listed = try #require(artifacts(fixture, types: [.rust]))
+        #expect(listed.map(\.kind) == [.target])
+        #expect(listed.allSatisfy { $0.safetyInfo.level == .medium && $0.checkFirstReason == .recentBuildOutput })
+    }
+
+    @Test("a Node project edited today offers .next and .turbo but never node_modules")
+    func recentNodeBuildFolders() throws {
+        let fixture = try project(Self.node, edited: "src/app.js")
+        defer { fixture.cleanUp() }
+        let listed = try #require(artifacts(fixture, types: [.node]))
+        #expect(Set(listed.map(\.kind)) == [.nextBuild, .turboCache])
+        #expect(listed.allSatisfy { $0.checkFirstReason == .recentBuildOutput && $0.safetyInfo.level == .medium })
+    }
+
+    @Test("a recent project with only dependencies is still not listed")
+    func recentDependenciesHidden() throws {
+        let fixture = try project(
+            ["package.json", "package-lock.json", "src/app.js", "node_modules/pkg/index.js"],
+            edited: "src/app.js"
+        )
+        defer { fixture.cleanUp() }
+        #expect(artifacts(fixture, types: [.node]) == nil)
+    }
+
+    @Test("build folders under the size floor are not listed")
+    func floor() throws {
+        let fixture = try project(Self.rust, edited: "src/main.rs")
+        defer { fixture.cleanUp() }
+        try fixture.write(String(repeating: "x", count: 64 * 1024), to: "target/debug/app")
+        try fixture.setDate(longAgo, of: "target/debug/app")
+        #expect(artifacts(fixture, types: [.rust], minimumBytes: 1_000_000_000) == nil)
+        #expect(artifacts(fixture, types: [.rust], minimumBytes: 1)?.map(\.kind) == [.target])
+    }
+
+    @Test("the default floor is 100 MB")
+    func defaultFloor() {
+        let filter = DevScanner.ProjectListingFilter(staleDays: 180, now: now, live: .none)
+        #expect(filter.recentBuildOutputMinimumBytes == 100 * 1_000_000)
+    }
+
+    @Test("a recent project with a process working in it is still hidden")
+    func inUseHidden() throws {
+        let fixture = try project(Self.rust, edited: "src/main.rs")
+        defer { fixture.cleanUp() }
+        #expect(artifacts(fixture, types: [.rust], cwds: [fixture.root.path]) == nil)
+    }
+
+    @Test("Show all still lists every folder of a recent project as used recently")
+    func showAllUnchanged() throws {
+        let fixture = try project(Self.node, edited: "src/app.js")
+        defer { fixture.cleanUp() }
+        let listed = try #require(artifacts(
+            fixture, types: [.node], staleDays: DevToolsStalenessOption.showAll.rawValue
+        ))
+        #expect(Set(listed.map(\.kind)) == [.nodeModules, .nextBuild, .turboCache])
+        #expect(listed.allSatisfy { $0.checkFirstReason == .usedRecently })
+    }
+
+    @Test("an old project keeps every folder Safe")
+    func staleProjectUnchanged() throws {
+        let fixture = try project(Self.rust, edited: nil)
+        defer { fixture.cleanUp() }
+        let listed = try #require(artifacts(fixture, types: [.rust], minimumBytes: .max))
+        #expect(listed.map(\.kind) == [.target])
+        #expect(listed.allSatisfy { $0.safetyInfo.level == .safe && $0.checkFirstReason == nil })
+    }
+
+    @Test("Turborepo v1's cache in node_modules is offered when node_modules is not")
+    func turboV1Cache() throws {
+        let files = ["package.json", "package-lock.json", "src/app.js", "node_modules/pkg/index.js",
+                     "node_modules/.cache/turbo/hash"]
+        let fixture = try project(files, edited: "src/app.js")
+        defer { fixture.cleanUp() }
+        let listed = try #require(artifacts(fixture, types: [.node]))
+        #expect(listed.map(\.kind) == [.turboCache])
+        #expect(listed.map { $0.path.standardizedFileURL.path }
+            == [fixture.url("node_modules/.cache/turbo").standardizedFileURL.path])
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(fixture.url("node_modules/.cache/turbo")))
+
+        // In an old project node_modules goes whole, so the cache is not a row of its own.
+        try fixture.ageEverything(to: longAgo)
+        #expect(artifacts(fixture, types: [.node])?.map(\.kind) == [.nodeModules])
+    }
+
+    @Test("a folder named turbo outside node_modules is not a Turborepo cache")
+    func plainTurboFolderRefused() throws {
+        let fixture = try project(["package.json", "turbo/hash", "packages/web/.cache/turbo/x"], edited: nil)
+        defer { fixture.cleanUp() }
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(fixture.url("turbo")))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(fixture.url("packages/web/.cache/turbo")))
+    }
+
+    @Test("Turborepo's cache needs package.json at the project root, three levels up")
+    func turboV1CacheNeedsRootPackage() throws {
+        let noPackage = try project(["src/app.js", "node_modules/.cache/turbo/hash"], edited: nil)
+        defer { noPackage.cleanUp() }
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(noPackage.url("node_modules/.cache/turbo")))
+
+        // package.json inside node_modules is not the project's.
+        let insideNodeModules = try project(
+            ["src/app.js", "node_modules/package.json", "node_modules/.cache/turbo/hash"], edited: nil
+        )
+        defer { insideNodeModules.cleanUp() }
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(insideNodeModules.url("node_modules/.cache/turbo")))
+    }
+
+    @Test("a linked node_modules never offers the caches inside it")
+    func linkedNodeModulesOffersNothingInside() throws {
+        let main = try project(
+            ["package.json", "package-lock.json", "src/app.js", "node_modules/pkg/index.js",
+             "node_modules/.cache/turbo/hash", "node_modules/.vite/deps/x.js"],
+            edited: nil
+        )
+        defer { main.cleanUp() }
+        let worktree = try project(["package.json", "package-lock.json", "src/app.js"], edited: nil)
+        defer { worktree.cleanUp() }
+        try FileManager.default.createSymbolicLink(
+            at: worktree.url("node_modules"), withDestinationURL: main.url("node_modules")
+        )
+
+        // The main checkout's own folders still pass.
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(main.url("node_modules/.cache/turbo")))
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(main.url("node_modules/.vite")))
+        // Read through the worktree's link they are the main checkout's, so they are refused.
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(worktree.url("node_modules/.cache/turbo")))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(worktree.url("node_modules/.vite")))
+
+        // Neither the old project nor the recent one gets a row for them.
+        let stale = artifacts(worktree, types: [.node]) ?? []
+        #expect(!stale.contains { $0.kind == .turboCache || $0.kind == .viteCache })
+        try worktree.setDate(now, of: "src/app.js")
+        let recent = artifacts(worktree, types: [.node]) ?? []
+        #expect(!recent.contains { $0.kind == .turboCache || $0.kind == .viteCache })
+    }
+
+    /// The offer check caches its verdict per path, so the link must be read
+    /// again each time, whichever way it changed.
+    @Test("a node_modules that stops or starts being a link is judged again")
+    func linkChangeIsNotCached() throws {
+        let main = try project(["package.json", "node_modules/.cache/turbo/hash"], edited: nil)
+        defer { main.cleanUp() }
+        let worktree = try project(["package.json", "src/app.js"], edited: nil)
+        defer { worktree.cleanUp() }
+        let fm = FileManager.default
+        let cache = worktree.url("node_modules/.cache/turbo")
+
+        try fm.createSymbolicLink(at: worktree.url("node_modules"), withDestinationURL: main.url("node_modules"))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(cache))
+
+        // Replaced with a real folder: its own cache is offered.
+        try fm.removeItem(at: worktree.url("node_modules"))
+        try worktree.write("", to: "node_modules/.cache/turbo/hash")
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(cache))
+
+        // A link again: refused, although the path passed a moment ago.
+        try fm.removeItem(at: worktree.url("node_modules"))
+        try fm.createSymbolicLink(at: worktree.url("node_modules"), withDestinationURL: main.url("node_modules"))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(cache))
+    }
+
+    @Test("the project walk still enters folders named turbo")
+    func walkEntersTurboFolders() {
+        #expect(!ProjectArtifactCatalog.artifactFolderNames.contains("turbo"))
+        #expect(ProjectArtifactCatalog.artifactFolderNames.contains(".vite"))
+        #expect(ProjectArtifactCatalog.artifactFolderNames.contains(".turbo"))
+        #expect(ProjectArtifactCatalog.artifactFolderNames.contains("node_modules"))
+    }
+}
+
 @Suite("Consider stale after uses the 6 months Settings shows until the user changes it")
 struct StalenessThresholdDefaultTests {
     @Test("no saved setting means 6 months, not Show all")

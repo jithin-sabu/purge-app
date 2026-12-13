@@ -1044,11 +1044,13 @@ final class PurgeStore: ObservableObject {
         artifact.safetyInfo.level == .safe
             && artifact.reinstallSafety != .missingLockfile
             && artifact.gitStatus == .clean
-            // A folder in a folder the user added is theirs to pick, even when
-            // overridden to Safe (#318). By path too, as the clean decides, so
-            // the safe totals never count what Clean Safe Items leaves. The
-            // scan's own spelling: standardizing would read the disk per render.
-            && artifact.checkFirstReason != .addedFolder
+            // A folder with a Check First reason is the user's to pick: in a
+            // folder they added (#318), in a project worked on recently, or too
+            // big to check. Its level says so too; this holds whatever the level.
+            // By path too, as the clean decides, so the safe totals never count
+            // what Clean Safe Items leaves. The scan's own spelling:
+            // standardizing would read the disk per render.
+            && artifact.checkFirstReason == nil
             && !ScanFolders.isInsideSavedFolder(artifact.path.path)
     }
 
