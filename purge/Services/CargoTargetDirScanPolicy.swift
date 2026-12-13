@@ -33,6 +33,10 @@ nonisolated enum CargoTargetDirScanPolicy {
     /// whether or not the row may offer it, and the snapshot.
     struct State: Equatable, Sendable {
         var configuredRoot: String?
+        /// The configured folder is a project's own `target`, which Dev
+        /// Projects offers. `refusesDeletion` lets that folder itself through
+        /// and still guards everything in it and every folder that holds it.
+        var configuredIsProjectTarget = false
         var snapshot: Snapshot?
     }
 
@@ -42,13 +46,22 @@ nonisolated enum CargoTargetDirScanPolicy {
     final class TestContext: @unchecked Sendable {
         let home: URL
         let excludedPaths: Set<String>
+        /// Answers `launchctl getenv` for the Cargo names, read at each
+        /// refresh and again at the move. Nil reads nothing from launchd.
+        let launchdRunner: LaunchdEnvironment.Runner?
         fileprivate let stored = OSAllocatedUnfairLock<State>(initialState: State())
         private let environmentStore: OSAllocatedUnfairLock<[String: String]>
 
-        init(environment: [String: String] = [:], home: URL, excludedPaths: Set<String> = []) {
+        init(
+            environment: [String: String] = [:],
+            home: URL,
+            excludedPaths: Set<String> = [],
+            launchdRunner: LaunchdEnvironment.Runner? = nil
+        ) {
             self.environmentStore = OSAllocatedUnfairLock(initialState: environment)
             self.home = home
             self.excludedPaths = excludedPaths
+            self.launchdRunner = launchdRunner
         }
 
         var environment: [String: String] {
@@ -76,8 +89,11 @@ nonisolated enum CargoTargetDirScanPolicy {
     /// and then Cargo's own config file. Nil when Cargo uses each project's
     /// own `target`, or when Purge can't tell for sure. A relative variable is
     /// relative to the folder Cargo runs in, which Purge doesn't know, so it
-    /// finds nothing. Paths are tidied as text only, never by asking the disk.
-    /// `canRead` says whether a config file may be opened at all.
+    /// finds nothing. Paths are tidied as text only, never by asking the disk,
+    /// so a path with a `..` step finds nothing too: Cargo leaves it to the
+    /// kernel, which follows a link before it steps up, and the text alone
+    /// can't say where that lands. `canRead` says whether a config file may
+    /// be opened at all.
     static func configuredRoot(
         environment: [String: String],
         home: URL,
@@ -111,7 +127,7 @@ nonisolated enum CargoTargetDirScanPolicy {
     ) -> URL? {
         let cargoHome: String
         if let value = environment["CARGO_HOME"], !value.isEmpty {
-            guard value.hasPrefix("/") else { return nil }
+            guard value.hasPrefix("/"), !hasParentStep(value) else { return nil }
             cargoHome = GoModuleCacheScanPolicy.lexicalPath(value)
         } else {
             cargoHome = GoModuleCacheScanPolicy.lexicalPath(home.path + "/.cargo")
@@ -127,8 +143,13 @@ nonisolated enum CargoTargetDirScanPolicy {
     }
 
     private static func absoluteFolder(_ value: String) -> URL? {
-        guard value.hasPrefix("/") else { return nil }
+        guard value.hasPrefix("/"), !hasParentStep(value) else { return nil }
         return URL(fileURLWithPath: GoModuleCacheScanPolicy.lexicalPath(value), isDirectory: true)
+    }
+
+    /// Whether a path has a `..` step.
+    static func hasParentStep(_ value: String) -> Bool {
+        value.split(separator: "/").contains("..")
     }
 
     // MARK: Reading the config file
@@ -213,7 +234,7 @@ nonisolated enum CargoTargetDirScanPolicy {
     /// The string a `= value` part holds, when it is one basic or literal
     /// string followed by nothing but a comment. Nil for anything else,
     /// including an escape other than `\"`, `\\` or a Unicode one: a path with
-    /// a control character in it is not one to trust.
+    /// a control character in it is not one to trust, written out or escaped.
     private static func singleLineString(_ part: Substring) -> String? {
         let value = part.trimmingCharacters(in: .whitespaces)
         guard let quote = value.first, quote == "\"" || quote == "'" else { return nil }
@@ -241,8 +262,10 @@ nonisolated enum CargoTargetDirScanPolicy {
             case "u", "U":
                 let length = escape == "u" ? 4 : 8
                 guard let end = value.index(index, offsetBy: length, limitedBy: value.endIndex),
+                      value[index..<end].allSatisfy({ $0.isASCII && $0.isHexDigit }),
                       let number = UInt32(value[index..<end], radix: 16),
-                      let scalar = Unicode.Scalar(number) else { return nil }
+                      let scalar = Unicode.Scalar(number),
+                      scalar.properties.generalCategory != .control else { return nil }
                 result.unicodeScalars.append(scalar)
                 index = end
             default:
@@ -275,20 +298,32 @@ nonisolated enum CargoTargetDirScanPolicy {
         return true
     }
 
-    /// A project's own `target`: its parent holds `Cargo.toml`. Dev Projects
-    /// offers it by its own rules, so this row leaves it alone.
+    /// A project's own `target`: a folder named `target` whose parent holds
+    /// a regular `Cargo.toml`. Dev Projects offers it by its own rules, so
+    /// this row leaves it alone. Dev Projects offers no other name, so a
+    /// shared folder with another name beside a manifest stays this row's.
     static func isProjectTarget(_ root: URL) -> Bool {
-        var info = stat()
-        return lstat(root.deletingLastPathComponent().path + "/Cargo.toml", &info) == 0
+        root.lastPathComponent == "target"
+            && kind(of: root.deletingLastPathComponent().path + "/Cargo.toml") == .file
     }
 
     /// Whether a rule other than this one already offers `root` or a folder
     /// above it, such as `~/Library/Caches`. A Safe row there could move the
     /// folder without its Check First, so it gets no row of its own, and
     /// `refusesDeletion` keeps the other row from moving it.
+    ///
+    /// The folder's own name can be one `evaluate` allows anywhere in home,
+    /// such as `target`. No row offers a folder by that name alone: Dev
+    /// Projects needs the project beside it, which `isProjectTarget` has
+    /// already left to it. So for the folder itself only the folders above
+    /// count, and an allowlist entry at the folder is
+    /// `holdsAnotherOfferedFolder`'s to find.
     static func isInsideAnotherOfferedFolder(_ root: URL) -> Bool {
         $judgingOtherRules.withValue(true) {
             var folder = root.standardizedFileURL
+            if DeletionSafetyPolicy.whitelistedFolderNames.contains(folder.lastPathComponent) {
+                folder.deleteLastPathComponent()
+            }
             while folder.path != "/" {
                 if DeletionSafetyPolicy.evaluate(folder) == .allow { return true }
                 folder.deleteLastPathComponent()
@@ -297,13 +332,13 @@ nonisolated enum CargoTargetDirScanPolicy {
         }
     }
 
-    /// Whether `root` holds a folder another row offers: an allowlist entry,
-    /// or the Go module cache wherever Go keeps it. Moving `root` would take
-    /// that folder without its own row's rules. Compared without case.
+    /// Whether `root` is or holds a folder another row offers: an allowlist
+    /// entry, or the Go module cache wherever Go keeps it. Moving `root` would
+    /// take that folder without its own row's rules. Compared without case.
     static func holdsAnotherOfferedFolder(_ root: URL, home: String = DeletionSafetyPolicy.cachedHomePath) -> Bool {
         let path = root.standardizedFileURL.path.lowercased()
         let others = DeletionSafetyPolicy.whitelistedPrefixes(home: home) + [GoModuleCacheScanPolicy.configuredRootPath].compactMap { $0 }
-        return others.contains { PathContainment.isInside($0.lowercased(), path) }
+        return others.contains { PathContainment.isSameOrInside($0.lowercased(), path) }
     }
 
     /// Regular files Cargo leaves at the top of its target folder, and
@@ -316,6 +351,20 @@ nonisolated enum CargoTargetDirScanPolicy {
     /// folders: rustdoc's output, `cargo package`'s, test scratch space,
     /// `--timings` reports and generated build scripts.
     private static let cargoFolders: Set<String> = ["doc", "package", "tmp", "cargo-timings", ".metabuild"]
+
+    /// The kinds of file Cargo writes directly in its own folders: rustdoc's
+    /// pages and scripts, `cargo package`'s archives, `--timings` reports and
+    /// generated build scripts. `tmp` has none, as tests write what they like.
+    private static let cargoFolderFileExtensions: [String: Set<String>] = [
+        "doc": ["html", "js", "css", "json"],
+        "package": ["crate"],
+        "cargo-timings": ["html"],
+        ".metabuild": ["rs"],
+    ]
+
+    /// Files with no extension that sit in those folders: rustdoc's lock and
+    /// Finder's file.
+    private static let cargoFolderPlainFiles: Set<String> = [".lock", ".DS_Store"]
 
     /// Names that are never Cargo's at the top, compared without case: a
     /// project's manifest or a checkout means the folder holds the user's work.
@@ -361,9 +410,10 @@ nonisolated enum CargoTargetDirScanPolicy {
                     profiles += 1
                     lockFolders.append(path)
                 } else if cargoFolders.contains(name) {
-                    continue
+                    if holdsOtherWork(path, name: name) { return nil }
                 } else if isRustAnalyzerFolderName(name) {
-                    lockFolders += foldersTwoLevelsDown(path)
+                    guard let inner = rustAnalyzerLockFolders(path, nested: false) else { return nil }
+                    lockFolders += inner
                 } else if name.contains("-"), let inTriple = profileFolders(inTriple: path) {
                     profiles += inTriple.count
                     lockFolders += inTriple
@@ -377,12 +427,43 @@ nonisolated enum CargoTargetDirScanPolicy {
         return profiles > 0 ? lockFolders : nil
     }
 
-    /// `rust-analyzer`, or `flycheck` with digits after it.
+    /// `rust-analyzer`, or `flycheck` with at least one digit after it.
     private static func isRustAnalyzerFolderName(_ name: String) -> Bool {
         if name == "rust-analyzer" { return true }
         guard name.hasPrefix("flycheck") else { return false }
         let number = name.dropFirst("flycheck".count)
-        return number.allSatisfy(\.isNumber)
+        return !number.isEmpty && number.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    /// Whether one of Cargo's own folders holds something Cargo doesn't put
+    /// there, read two levels down: a `.git` or a link anywhere in that
+    /// reach, a `Cargo.toml` or `Cargo.lock` directly in it, a `src`
+    /// directly in any but `doc` (rustdoc keeps its source pages there), or
+    /// a file directly in it of a kind Cargo doesn't write. A folder that
+    /// can't be listed counts as holding something.
+    private static func holdsOtherWork(_ path: String, name: String) -> Bool {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return true }
+        let extensions = cargoFolderFileExtensions[name]
+        for child in names {
+            let lower = child.lowercased()
+            if lower == ".git" || lower == "cargo.toml" || lower == "cargo.lock" { return true }
+            if lower == "src", name != "doc" { return true }
+            let childPath = path + "/" + child
+            switch kind(of: childPath) {
+            case .file:
+                if let extensions, !cargoFolderPlainFiles.contains(child),
+                   !extensions.contains((child as NSString).pathExtension.lowercased()) { return true }
+            case .folder:
+                guard let inner = try? FileManager.default.contentsOfDirectory(atPath: childPath) else { return true }
+                for grandchild in inner {
+                    if grandchild.lowercased() == ".git" { return true }
+                    if kind(of: childPath + "/" + grandchild) == .other { return true }
+                }
+            case .other, nil:
+                return true
+            }
+        }
+        return false
     }
 
     /// A folder named like a Cargo profile, holding a regular `.cargo-lock`.
@@ -417,17 +498,35 @@ nonisolated enum CargoTargetDirScanPolicy {
         return profiles.isEmpty ? nil : profiles
     }
 
-    /// rust-analyzer's target folder holds profile folders, or triple folders
-    /// that hold them. Its contents are not judged, only probed for locks.
-    private static func foldersTwoLevelsDown(_ path: String) -> [String] {
+    /// rust-analyzer's own target folder is a Cargo target folder too. Its
+    /// lock folders, when it holds only what Cargo puts in one: Cargo's top
+    /// files, profile folders, target-triple folders, Cargo's own folders
+    /// with nothing else in them, and, one level down only, rust-analyzer's
+    /// `flycheck<n>` folders. Nil when it holds anything else.
+    private static func rustAnalyzerLockFolders(_ path: String, nested: Bool) -> [String]? {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return nil }
         var folders: [String] = []
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [] {
+        for name in names {
+            if refusedTopNames.contains(name.lowercased()) { return nil }
             let child = path + "/" + name
-            guard kind(of: child) == .folder else { continue }
-            folders.append(child)
-            for inner in (try? FileManager.default.contentsOfDirectory(atPath: child)) ?? [] {
-                let grandchild = child + "/" + inner
-                if kind(of: grandchild) == .folder { folders.append(grandchild) }
+            switch kind(of: child) {
+            case .file:
+                guard topFiles.contains(name) else { return nil }
+            case .folder:
+                if isProfileFolder(child) {
+                    folders.append(child)
+                } else if cargoFolders.contains(name) {
+                    if holdsOtherWork(child, name: name) { return nil }
+                } else if !nested, isRustAnalyzerFolderName(name) {
+                    guard let inner = rustAnalyzerLockFolders(child, nested: true) else { return nil }
+                    folders += inner
+                } else if name.contains("-"), let inTriple = profileFolders(inTriple: child) {
+                    folders += inTriple
+                } else {
+                    return nil
+                }
+            case .other, nil:
+                return nil
             }
         }
         return folders
@@ -518,8 +617,12 @@ nonisolated enum CargoTargetDirScanPolicy {
             guard PathContainment.isInside(root.path, homePath),
                   ProtectedLocations.isReadable(root, access: .limited, home: home) else { return state }
         }
-        // Not this row's, and not kept from Dev Projects either.
-        if isProjectTarget(root) { return State() }
+        // Not this row's. The folder itself stays Dev Projects' to offer, and
+        // `refusesDeletion` still guards what is in it and what holds it.
+        if isProjectTarget(root) {
+            state.configuredIsProjectTarget = true
+            return state
+        }
         guard acceptsLocation(root, home: home),
               !isInsideAnotherOfferedFolder(root),
               !holdsAnotherOfferedFolder(root),
@@ -558,12 +661,12 @@ nonisolated enum CargoTargetDirScanPolicy {
     static func refreshSnapshot(insideHomeOnly: Bool = false, readingLaunchd: Bool = true) -> Snapshot? {
         let read: State
         if let testContext {
-            read = currentState(insideHomeOnly: insideHomeOnly)
+            read = currentState(insideHomeOnly: insideHomeOnly) ?? State()
             testContext.stored.withLock { $0 = read }
         } else {
             guard !RemovedAppHandoff.runsInTestHost else { return snapshot }
             if readingLaunchd { LaunchdEnvironment.refresh() }
-            read = currentState(insideHomeOnly: insideHomeOnly)
+            read = currentState(insideHomeOnly: insideHomeOnly) ?? State()
             let changed = store.withLock { stored -> Bool in
                 defer { stored = read }
                 return stored != read
@@ -576,22 +679,58 @@ nonisolated enum CargoTargetDirScanPolicy {
         return read.snapshot
     }
 
-    /// `readState` with the test's values or the real ones.
-    private static func currentState(insideHomeOnly: Bool) -> State {
+    /// The launchd names this row reads.
+    static let launchdNames = ["CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_HOME"]
+
+    /// `readState` with the test's values or the real ones. With
+    /// `readingLaunchdNow`, for the check right before a move, the Cargo
+    /// names are read from launchd again rather than taken from the start
+    /// of the clean, and a read that fails gives nil, so the move is refused.
+    private static func currentState(insideHomeOnly: Bool, readingLaunchdNow: Bool = false) -> State? {
+        let environment: [String: String]
+        let launchd: [String: String]
         if let testContext {
-            return readState(
-                environment: testContext.environment,
-                home: testContext.home,
-                excludedPaths: testContext.excludedPaths,
-                insideHomeOnly: insideHomeOnly
-            )
+            environment = testContext.environment
+            if let runner = testContext.launchdRunner {
+                guard let read = launchdValuesNow(runner: runner) else {
+                    if readingLaunchdNow { return nil }
+                    return readState(
+                        environment: environment, home: testContext.home,
+                        excludedPaths: testContext.excludedPaths, insideHomeOnly: insideHomeOnly
+                    )
+                }
+                launchd = read
+            } else {
+                launchd = [:]
+            }
+        } else {
+            environment = ProcessInfo.processInfo.environment
+            if readingLaunchdNow {
+                guard let read = launchdValuesNow(runner: nil) else { return nil }
+                launchd = read
+            } else {
+                launchd = LaunchdEnvironment.values
+            }
         }
         return readState(
-            environment: LaunchdEnvironment.merged(into: ProcessInfo.processInfo.environment),
-            home: FileManager.default.homeDirectoryForCurrentUser,
-            excludedPaths: ExcludedPathsStore.allExcludedPaths(),
+            environment: LaunchdEnvironment.merged(into: environment, launchd: launchd),
+            home: testContext?.home ?? FileManager.default.homeDirectoryForCurrentUser,
+            excludedPaths: testContext?.excludedPaths ?? ExcludedPathsStore.allExcludedPaths(),
             insideHomeOnly: insideHomeOnly
         )
+    }
+
+    /// The Cargo names read from launchd now. Nil when a read fails.
+    private static func launchdValuesNow(runner: LaunchdEnvironment.Runner?) -> [String: String]? {
+        var values: [String: String] = [:]
+        for name in launchdNames {
+            switch LaunchdEnvironment.readNow(name, runner: runner) {
+            case .value(let value): values[name] = value
+            case .unset: continue
+            case .failed: return nil
+            }
+        }
+        return values
     }
 
     private static let store = OSAllocatedUnfairLock<State>(initialState: State())
@@ -626,9 +765,13 @@ nonisolated enum CargoTargetDirScanPolicy {
     /// - Nothing inside the folder moves on its own, by any row.
     /// - The folder itself moves only as this row's target, spelled exactly
     ///   as the scan found it, and only while the folder, read again from
-    ///   disk with the scan's access, still passes every check. So a file
-    ///   saved at its top since the scan, a build that started, or
-    ///   `CARGO_TARGET_DIR` moved elsewhere stops the move.
+    ///   disk with the scan's access and launchd's values read again, still
+    ///   passes every check. So a file saved at its top since the scan, a
+    ///   build that started, `CARGO_TARGET_DIR` moved elsewhere or a launchd
+    ///   read that fails stops the move.
+    /// - A project's own `target` named as the configured folder is Dev
+    ///   Projects' to move, by its own gates; this lets the folder itself
+    ///   through and nothing else.
     /// The Dev Tools filter asks on the main thread on every scan flush and
     /// takes the scan's answer for the last part.
     static func refusesDeletion(_ url: URL, reuseRecentRead: Bool = false) -> Bool {
@@ -641,9 +784,11 @@ nonisolated enum CargoTargetDirScanPolicy {
         if !insideRoot {
             return !DeletionSafetyPolicy.shouldDeleteContentsOnly(url)
         }
+        if current.configuredIsProjectTarget, path == configured { return false }
         guard let snapshot = current.snapshot, path == snapshot.root else { return true }
         if reuseRecentRead { return false }
-        return currentState(insideHomeOnly: snapshot.limited).snapshot != snapshot
+        guard let fresh = currentState(insideHomeOnly: snapshot.limited, readingLaunchdNow: true) else { return true }
+        return fresh.snapshot != snapshot
     }
 
     /// `path` is `root` or below it, ignoring case. Anchored, so most calls
