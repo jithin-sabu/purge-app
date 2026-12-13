@@ -106,7 +106,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 - Git 工作树：没有未提交内容、提交已在默认分支中或保留在自己分支上的关联工作树。每个都标为“先检查”，附带从它构建的 Xcode 构建文件夹，并按是否已合并分组。在设置中打开“显示 GitHub 上的拉取请求”（默认关闭），即可通过 GitHub CLI 看到哪些拉取请求已关闭或仍在进行。工作树和它在 Git 中的记录会一起移到废纸篓，分支会保留。其中被忽略的文件（如 .env）也会一起移走。有未提交内容、储藏、锁定或正被程序使用的工作树不会列出；Purge 无法安全检查的也不会列出：位于 iCloud 或其他同步文件夹中的，或所在仓库带有子模块、或自带 git 过滤器或合并驱动的。
 - iOS 模拟器、模拟器运行时，以及 Xcode 的可选组件 Metal 工具链。
 - 你已不再开发的项目中的构建文件夹：`node_modules`、Python 虚拟环境、Rust 的 `target`、Flutter 构建输出、`Pods` 等，按项目分组。项目要闲置多久才显示由你决定，从 1 个月到 2 年不等。闲置时间从项目中任意位置的最后一次改动算起，包括 git 活动。如果项目中正运行着终端或开发服务器，它就不会显示。仍在开发的项目只显示大于 100 MB 的构建文件夹，如 Rust 的 `target`、`.turbo` 和 `.next`，并标为“先检查”。
-- 用 `CARGO_TARGET_DIR` 或 `build.target-dir` 设置的、Cargo 在各个 Rust 项目之间共享的构建文件夹。它标为“先检查”，因为用到它的每个项目都要从头重新构建。Purge 从自身的环境变量、launchd 和 Cargo 的配置文件读取这个设置，不读取 shell 配置文件。
+- 用 `CARGO_TARGET_DIR` 或 `build.target-dir` 设置的、Cargo 在各个 Rust 项目之间共享的构建文件夹。它标为“先检查”，因为用到它的每个项目都要从头重新构建。Purge 从自身的环境变量、launchd 和 Cargo 自己位于 `$CARGO_HOME`（默认是 `~/.cargo`）的配置文件读取这个设置，不读取 shell 配置文件，也不读取项目里的 `.cargo/config.toml`。
 - AI 编程工具留下、所属仓库已不再列出的 git worktree。
 
 <p align="center">

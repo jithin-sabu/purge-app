@@ -190,7 +190,7 @@ struct CargoTargetDirScanPolicyTests {
             environment: lookup.environment,
             home: URL(fileURLWithPath: "/Users/someone"),
             readFile: { lookup.files[$0.path] },
-            fileExists: { lookup.files[$0.path] != nil }
+            entry: { lookup.files[$0.path] != nil ? .file : .missing }
         )
         #expect(root?.path == lookup.root)
     }
@@ -235,6 +235,13 @@ struct CargoTargetDirScanPolicyTests {
         Config(name: "include", text: "include = [\"more.toml\"]\n", value: .unclear),
         Config(name: "given twice", text: "[build]\ntarget-dir = \"/a\"\ntarget-dir = \"/b\"\n", value: .unclear),
         Config(name: "a control escape", text: "[build]\ntarget-dir = \"/a\\nb\"\n", value: .unclear),
+        Config(name: "LF lines", text: "[build]\ntarget-dir = \"/t\"\n", value: .value("/t")),
+        Config(name: "CRLF lines", text: "[build]\r\ntarget-dir = \"/t\"\r\n", value: .value("/t")),
+        Config(
+            name: "a line separator inside a comment",
+            text: "# note\u{2028}[build]\u{2028}target-dir = \"/tmp/other\"\n",
+            value: .absent
+        ),
         Config(name: "a Unicode NUL", text: "[build]\ntarget-dir = \"/a\\u0000b\"\n", value: .unclear),
         Config(name: "a Unicode newline", text: "[build]\ntarget-dir = \"/a\\u000Ab\"\n", value: .unclear),
         Config(name: "a signed Unicode escape", text: "[build]\ntarget-dir = \"/a\\u+041b\"\n", value: .unclear),
@@ -356,6 +363,9 @@ struct CargoTargetDirScanPolicyTests {
         "doc/notes.md", "doc/Cargo.toml", "tmp/myrepo/.git/HEAD", "tmp/link", "package/src/lib.rs",
         "cargo-timings/notes.txt", ".metabuild/notes.txt", "rust-analyzer/notes.txt",
         "rust-analyzer/doc/notes.md", "flycheck/debug/.cargo-lock",
+        "aarch64-apple-darwin/doc/notes.md", "debug/saved-project/src/main.rs", "debug/Cargo.toml",
+        "debug/deps/.git/HEAD", "aarch64-apple-darwin/release/saved/notes.txt",
+        "rust-analyzer/debug/checkout/Cargo.toml",
     ])
     func somethingElseInCargosFoldersRefusesTheFolder(entry: String) throws {
         let (home, root) = try Self.makeTarget()
@@ -390,7 +400,19 @@ struct CargoTargetDirScanPolicyTests {
             "rust-analyzer/CACHEDIR.TAG": Self.tag,
             "rust-analyzer/flycheck0/debug/.cargo-lock": "",
             "rust-analyzer/aarch64-apple-darwin/debug/.cargo-lock": "",
+            "aarch64-apple-darwin/doc/foo/index.html": "x",
+            "debug/build/foo-1234/out/generated.rs": "x",
+            "debug/build/foo-1234/output": "x",
+            "debug/examples/demo": "x",
+            "debug/.fingerprint/foo-1234/lib-foo": "x",
+            "debug/deps/foo-1234.dSYM/Contents/Info.plist": "x",
+            "debug/foo.d": "x",
         ])
+        // Cargo links a binary's debug symbols into the profile folder.
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("debug/foo.dSYM"),
+            withDestinationURL: root.appendingPathComponent("debug/deps/foo-1234.dSYM")
+        )
         #expect(Self.read(home, Self.env(root))?.root == root.path)
     }
 
@@ -533,6 +555,26 @@ struct CargoTargetDirScanPolicyTests {
         #expect(CargoTargetDirScanPolicy.read(
             environment: Self.env(root), home: home, excludedPaths: [excluded], insideHomeOnly: false
         ) == nil)
+        // The Mac's disk ignores case, so an exclusion saved with other
+        // capitals is the same folder.
+        for spelling in [excluded.uppercased(), root.path.uppercased() + "/release"] {
+            #expect(CargoTargetDirScanPolicy.read(
+                environment: Self.env(root), home: home, excludedPaths: [spelling], insideHomeOnly: false
+            ) == nil)
+        }
+    }
+
+    /// Cargo's config file must be a regular file. A FIFO could make the
+    /// read wait for ever, so it means no row.
+    @Test
+    func aConfigFileThatIsNotARegularFileFindsNothing() throws {
+        let home = try Self.makeHome()
+        defer { Self.cleanUp(home) }
+        let cargoHome = home.appendingPathComponent(".cargo", isDirectory: true)
+        try FileManager.default.createDirectory(at: cargoHome, withIntermediateDirectories: true)
+        try #require(mkfifo(cargoHome.appendingPathComponent("config.toml").path, 0o600) == 0)
+        #expect(CargoTargetDirScanPolicy.configFile(environment: [:], home: home) == nil)
+        #expect(CargoTargetDirScanPolicy.configuredRoot(environment: [:], home: home) == nil)
     }
 
     /// A target folder inside a folder another rule offers, such as
@@ -540,9 +582,12 @@ struct CargoTargetDirScanPolicyTests {
     /// alone, through `evaluate`.
     @Test
     func aFolderInsideAnotherOfferedFolderIsNoticed() {
+        // `evaluate` judges by the real home, so these name folders that
+        // can't be there: nothing of the user's is read.
         let home = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
-        #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("Library/Caches/rust-target")))
-        #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("rust-target")))
+        let name = "purge-test-cargo-\(UUID().uuidString)"
+        #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("Library/Caches/\(name)")))
+        #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("\(name)/rust-target")))
     }
 
     /// `evaluate` allows a folder named `target` anywhere in home, with no
@@ -811,6 +856,64 @@ struct CargoTargetDirScanPolicyTests {
             _ = await deleter.retryDeleteItem(at: root, displayName: nil, expectedSizeBytes: 0, route: .cache)
         }
         #expect(trash.trashedPaths.isEmpty)
+    }
+
+    /// A shared folder named `target`, which `evaluate` also allows by its
+    /// name anywhere in home, so only this row's gate stops the old row once
+    /// `CARGO_TARGET_DIR` moved. The fixture sits in the real home, as that
+    /// name rule reads no other.
+    @Test
+    func anOldTargetNamedFolderStaysAfterCargoTargetDirMoves() async throws {
+        let base = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
+            .appendingPathComponent(".purge-test-fixtures/cargo-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let root = base.appendingPathComponent("shared/target", isDirectory: true)
+        let other = base.appendingPathComponent("other-target", isDirectory: true)
+        try Self.lay(root)
+        try Self.lay(other)
+        DeletionSafetyPolicy.clearOfferedForCleanupCache()
+        defer { DeletionSafetyPolicy.clearOfferedForCleanupCache() }
+        // Allowed by its name alone, with no row behind it.
+        try #require(DeletionSafetyPolicy.evaluate(root) == .allow)
+
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: base)
+        let trash = FakeTrash()
+        let deleter = FileDeleter(home: base, trash: trash.trash, fullDiskAccessGranted: { true })
+        try await CargoTargetDirScanPolicy.$testContext.withValue(context) {
+            try #require(CargoTargetDirScanPolicy.refreshSnapshot()?.root == root.path)
+            // The row moves while it is Cargo's folder.
+            _ = try await deleter.deleteItems(at: [root])
+            try #require(trash.trashedPaths == [root.standardizedFileURL.path])
+
+            context.environment = Self.env(other)
+            _ = try await deleter.deleteItems(at: [root])
+            _ = await deleter.retryDeleteItem(at: root, displayName: nil, expectedSizeBytes: 0, route: .cache)
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+        }
+        #expect(trash.trashedPaths == [root.standardizedFileURL.path])
+    }
+
+    /// A `Cargo.toml` appeared beside the shared folder after the scan, so it
+    /// reads as a project's own `target`. Another project can still build
+    /// there through `CARGO_TARGET_DIR`, so it moves only while no build
+    /// holds a lock in it.
+    @Test
+    func aFolderThatBecameAProjectTargetStillWaitsForBuilds() throws {
+        let (home, root) = try Self.makeTarget(at: "shared/target")
+        defer { Self.cleanUp(home) }
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: home)
+        try CargoTargetDirScanPolicy.$testContext.withValue(context) {
+            try #require(CargoTargetDirScanPolicy.refreshSnapshot()?.root == root.path)
+            try Self.write(home, files: ["shared/Cargo.toml": "[package]\nname = \"shared\"\n"])
+            #expect(CargoTargetDirScanPolicy.refreshSnapshot() == nil)
+
+            let descriptor = try Self.holdLock(root.appendingPathComponent("debug/.cargo-build-lock"), LOCK_EX)
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+            close(descriptor)
+            #expect(!CargoTargetDirScanPolicy.refusesDeletion(root))
+            // Never anything inside it.
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root.appendingPathComponent("debug")))
+        }
     }
 }
 
