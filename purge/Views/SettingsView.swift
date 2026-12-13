@@ -559,6 +559,8 @@ struct SettingsView: View {
                 Text("Open Search Privacy")
             }
             .buttonStyle(.purge(.secondary, size: .small))
+            // The count beside it gives way first.
+            .fixedSize()
             .help(String(localized: "Shows \(folder.name) in Finder and opens Spotlight in System Settings."))
         }
         .padding(AppStyle.Spacing.medium)
