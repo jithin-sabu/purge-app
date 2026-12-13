@@ -640,4 +640,4 @@
 "Xcode Device Logs" = "Logs de Dispositivos do Xcode";
 /* cargo-target-dir */
 "Shared Cargo Target Folder" = "Pasta target Compartilhada do Cargo";
-"Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Saída de build que o Cargo compartilha entre seus projetos Rust. O cargo build a recria, mas cada projeto é compilado do zero, e os programas rodados dela somem até lá.";
+"Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Build que o Cargo compartilha entre projetos Rust. cargo build a refaz, mas cada projeto recompila do zero e os programas rodados dela somem até lá.";
