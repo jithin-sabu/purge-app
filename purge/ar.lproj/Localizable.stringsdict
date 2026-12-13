@@ -1773,5 +1773,29 @@
 			<string>%lld ملف</string>
 		</dict>
 	</dict>
+	<key>%lld build folders left out of backups.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>لا مجلدات بناء خارج النسخ الاحتياطية (%lld).</string>
+			<key>one</key>
+			<string>مجلد بناء واحد خارج النسخ الاحتياطية (%lld).</string>
+			<key>two</key>
+			<string>مجلدا بناء خارج النسخ الاحتياطية (%lld).</string>
+			<key>few</key>
+			<string>%lld مجلدات بناء خارج النسخ الاحتياطية.</string>
+			<key>many</key>
+			<string>%lld مجلد بناء خارج النسخ الاحتياطية.</string>
+			<key>other</key>
+			<string>%lld مجلد بناء خارج النسخ الاحتياطية.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

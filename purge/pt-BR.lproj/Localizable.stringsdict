@@ -1342,5 +1342,23 @@
 			<string>%lld arquivos movidos</string>
 		</dict>
 	</dict>
+	<key>%lld build folders left out of backups.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld pastas de build fora dos backups.</string>
+			<key>one</key>
+			<string>%lld pasta de build fora dos backups.</string>
+			<key>other</key>
+			<string>%lld pastas de build fora dos backups.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -43,6 +43,12 @@ struct SettingsView: View {
     @State private var scanFolderMessage: String?
     @State private var scanFolderAlertTitle = AppFolderAdding.refusalTitle
     @State private var showCleaningHistorySheet = false
+    /// Dev Projects' folders and how much of each Spotlight indexed (#560).
+    @State private var showSpotlightSheet = false
+    @State private var spotlightFolders: [SpotlightIndexCount.Folder] = []
+    /// Nil inside: `mdfind` didn't answer. No entry: still counting.
+    @State private var spotlightCounts: [String: Int?] = [:]
+    @State private var hasListedSpotlightFolders = false
     /// Uninstall… turns red under the pointer.
     @State private var isHoveringUninstall = false
     @State private var showCustomIntervalSheet = false
@@ -65,6 +71,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
                     generalGroup
                     cleaningGroup
+                    searchAndBackupsGroup
                     uninstallingGroup
                     updatesAndHistoryGroup
                     uninstallGroup
@@ -84,6 +91,7 @@ struct SettingsView: View {
             helper.refresh()
             // Changed in System Settings while another page was open (#465).
             language.refresh()
+            store.buildFolderBackup.refresh()
         }
         // The user can turn the login item off in System Settings without telling
         // us; re-read on the way back in so the switch isn't stale. The privileged
@@ -106,6 +114,11 @@ struct SettingsView: View {
             scanFoldersSheet
         }
         .task { await reloadScanFolders() }
+        // Again when the added folders change, which Dev Projects walks too.
+        .task(id: scanFolders.map(\.path)) { await reloadSpotlightCounts() }
+        .sheet(isPresented: $showSpotlightSheet) {
+            spotlightSheet
+        }
         .sheet(isPresented: $showCleaningHistorySheet) {
             cleaningHistorySheet
         }
@@ -392,6 +405,163 @@ struct SettingsView: View {
         default: parts.append(String(localized: "\(runtimes) runtimes"))
         }
         return parts.isEmpty ? String(localized: "None") : ListFormatter.localizedString(byJoining: parts)
+    }
+
+    // MARK: - Search and backups (#560)
+
+    /// Spotlight and Time Machine in project folders. Purge marks build folders
+    /// for Time Machine itself; for Spotlight it can only show the way.
+    private var searchAndBackupsGroup: some View {
+        settingsGroup("Search and Backups") {
+            ObservedBackupController(controller: store.buildFolderBackup) { backup in
+                settingsToggleRow(
+                    title: String(localized: "Skip build folders in Time Machine"),
+                    caption: buildFolderBackupCaption(backup),
+                    info: String(localized: """
+                        Purge marks the build folders it finds in your projects, like node_modules, \
+                        .next and target, so Time Machine skips them. They rebuild from your project \
+                        files. While this is on, new ones are marked after each scan. Turning it off \
+                        removes only the marks Purge added. Local snapshots still hold the whole \
+                        disk, so this doesn't make them smaller.
+                        """),
+                    warning: backup.failedToClearCount > 0
+                        ? String(localized: "Some folders kept their mark. Purge tries again the next time you turn this off.")
+                        : nil,
+                    captionAnimatesTextChanges: true,
+                    isToggleDisabled: backup.isApplying,
+                    isOn: Binding(
+                        get: { backup.isOn },
+                        set: { backup.setOn($0, artifacts: store.projectGroups.flatMap(\.artifacts)) }
+                    )
+                )
+            }
+
+            settingsSectionDivider
+
+            settingsLinkRow(
+                title: String(localized: "Spotlight in project folders"),
+                caption: String(localized: "Spotlight indexes every change coding tools make."),
+                value: spotlightSummary,
+                valueIsFigure: true
+            ) {
+                showSpotlightSheet = true
+            }
+        }
+    }
+
+    private func buildFolderBackupCaption(_ backup: BuildFolderBackupController) -> String {
+        guard backup.isOn, let count = backup.listedCount, count > 0 else {
+            return String(localized: "Leaves node_modules, target and other build folders out of backups.")
+        }
+        return String(localized: "\(count) build folders left out of backups.")
+    }
+
+    private var spotlightSummary: String {
+        guard hasListedSpotlightFolders else { return String(localized: "Counting\u{2026}") }
+        guard !spotlightFolders.isEmpty else { return String(localized: "No folders") }
+        guard spotlightFolders.allSatisfy({ spotlightCounts[$0.path] != nil }) else {
+            return String(localized: "Counting\u{2026}")
+        }
+        let total = spotlightFolders.compactMap { spotlightCounts[$0.path] ?? nil }.reduce(0, +)
+        return String(localized: "\(total) files")
+    }
+
+    /// Lists the folders again, then counts each one at the same time. `mdfind`
+    /// takes about a second for a folder of 80,000 files.
+    private func reloadSpotlightCounts() async {
+        let added = scanFolders
+        let folders = await Task.detached(priority: .utility) {
+            SpotlightIndexCount.projectFolders(added: added)
+        }.value
+        spotlightFolders = folders
+        hasListedSpotlightFolders = true
+        spotlightCounts = spotlightCounts.filter { path, _ in folders.contains { $0.path == path } }
+        await withTaskGroup(of: (String, Int?).self) { group in
+            for folder in folders {
+                group.addTask { (folder.path, await SpotlightIndexCount.count(in: folder.url)) }
+            }
+            for await (path, count) in group {
+                spotlightCounts[path] = .some(count)
+            }
+        }
+    }
+
+    /// Each project folder with its count, and a button that opens Spotlight's
+    /// settings with the folder shown in Finder.
+    var spotlightSheet: some View {
+        spotlightSheet(folders: spotlightFolders, counts: spotlightCounts)
+    }
+
+    /// The sheet for `folders`. A render of it in the test host passes its own.
+    func spotlightSheet(folders: [SpotlightIndexCount.Folder], counts: [String: Int?]) -> some View {
+        settingsSheet(
+            title: String(localized: "Spotlight in project folders"),
+            caption: String(localized: """
+                Spotlight indexes every file in these folders, and coding tools rewrite them all day. \
+                Purge can\u{2019}t change Spotlight\u{2019}s settings for you. Click Open Search Privacy, \
+                click Search Privacy in System Settings, then drag the folder from Finder into the list.
+                """),
+            onDone: { showSpotlightSheet = false }
+        ) {
+            EmptyView()
+        } content: {
+            InsetCard {
+                if folders.isEmpty {
+                    Text("No project folders found.")
+                        .font(scheduleStatusSecondaryFont)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(AppStyle.Spacing.medium)
+                } else {
+                    ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
+                        if index > 0 {
+                            settingsSectionDivider
+                        }
+                        spotlightFolderRow(folder, count: counts[folder.path])
+                    }
+                }
+            }
+        }
+    }
+
+    private func spotlightFolderRow(_ folder: SpotlightIndexCount.Folder, count: Int??) -> some View {
+        HStack(alignment: .center, spacing: AppStyle.Spacing.small) {
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
+                Text(folder.name)
+                    .font(scheduleStatusPrimaryFont)
+                    .foregroundStyle(AppColors.textPrimary)
+                    .lineLimit(1)
+
+                Text((folder.path as NSString).abbreviatingWithTildeInPath)
+                    .font(AppStyle.Typography.micro.weight(.regular).monospaced())
+                    .foregroundStyle(AppColors.textSecondary)
+                    .textSelection(.enabled)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer(minLength: AppStyle.Spacing.small)
+
+            switch count {
+            case .some(.some(let files)):
+                excludedSizeText(files == 0 ? String(localized: "Not indexed") : String(localized: "\(files) files"))
+            case .some(.none):
+                excludedSizeText(String(localized: "Can\u{2019}t count"))
+                    .help(String(localized: "Spotlight didn\u{2019}t answer for this folder."))
+            case .none:
+                SkeletonBar(width: 56, height: 12)
+                    .shimmering()
+            }
+
+            Button {
+                SpotlightIndexCount.openSearchPrivacy(showing: folder.url)
+            } label: {
+                Text("Open Search Privacy")
+            }
+            .buttonStyle(.purge(.secondary, size: .small))
+            .help(String(localized: "Shows \(folder.name) in Finder and opens Spotlight in System Settings."))
+        }
+        .padding(AppStyle.Spacing.medium)
     }
 
     // MARK: - Uninstalling
@@ -1868,5 +2038,16 @@ struct SettingsInfoPopover: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: 300, alignment: .leading)
             .padding(AppStyle.Spacing.medium)
+    }
+}
+
+/// Lets a Settings row read a controller the store owns, which SwiftUI would
+/// not watch through the store.
+private struct ObservedBackupController<Content: View>: View {
+    @ObservedObject var controller: BuildFolderBackupController
+    let content: (BuildFolderBackupController) -> Content
+
+    var body: some View {
+        content(controller)
     }
 }

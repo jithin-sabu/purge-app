@@ -1789,3 +1789,22 @@
 "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "O Claude está aberto, então o disco da VM não pode ser removido. Feche o Claude e analise de novo. O Claude recria o disco quando o Cowork abrir.";
 "Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "Algo está usando o disco da VM do Claude, então ele não pode ser removido. Analise de novo quando ele fechar.";
 "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "O Purge não conseguiu verificar se o disco da VM do Claude está em uso, então não mexeu nele. Analise de novo daqui a pouco.";
+
+/* Search and backups (#560) */
+"Search and Backups" = "Busca e Backups";
+"Skip build folders in Time Machine" = "Ignorar pastas de build no Time Machine";
+"Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "O Purge marca as pastas de build que encontra nos seus projetos, como node_modules, .next e target, para que o Time Machine as ignore. Elas são recriadas a partir dos arquivos do projeto. Enquanto isto estiver ativado, as novas são marcadas após cada análise. Desativar remove apenas as marcas que o Purge adicionou. Os snapshots locais continuam guardando o disco inteiro, então isto não os deixa menores.";
+"Some folders kept their mark. Purge tries again the next time you turn this off." = "Algumas pastas mantiveram a marca. O Purge tenta de novo na próxima vez que você desativar isto.";
+"Spotlight in project folders" = "Spotlight nas pastas de projetos";
+"Spotlight indexes every change coding tools make." = "O Spotlight indexa cada mudança que as ferramentas de programação fazem.";
+"Leaves node_modules, target and other build folders out of backups." = "Deixa node_modules, target e outras pastas de build fora dos backups.";
+"%lld build folders left out of backups." = "%lld pastas de build fora dos backups.";
+"Counting…" = "Contando…";
+"No folders" = "Nenhuma pasta";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "O Spotlight indexa cada arquivo nestas pastas, e as ferramentas de programação as reescrevem o dia todo. O Purge não pode mudar os ajustes do Spotlight por você. Clique em Abrir Privacidade da Busca, clique em Privacidade da Busca nos Ajustes do Sistema e arraste a pasta do Finder para a lista.";
+"No project folders found." = "Nenhuma pasta de projeto encontrada.";
+"Not indexed" = "Não indexada";
+"Can’t count" = "Não foi possível contar";
+"Spotlight didn’t answer for this folder." = "O Spotlight não respondeu para esta pasta.";
+"Open Search Privacy" = "Abrir Privacidade da Busca";
+"Shows %@ in Finder and opens Spotlight in System Settings." = "Mostra %@ no Finder e abre o Spotlight nos Ajustes do Sistema.";
