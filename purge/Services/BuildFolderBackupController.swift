@@ -16,7 +16,14 @@ final class BuildFolderBackupController: ObservableObject {
     /// Marks the last off pass couldn't take away. They stay listed.
     @Published private(set) var failedToClearCount = 0
     /// What went wrong with Purge's list of marked folders in the last pass.
-    @Published private(set) var listProblem: ListProblem?
+    var listProblem: ListProblem? {
+        if listUnreadable { return .unreadable }
+        return saveFailed ? .notSaved : nil
+    }
+    /// Kept apart, so a list that can't be read for a while doesn't wipe out
+    /// a save that failed before it: once the list reads again, that shows.
+    @Published private var listUnreadable = false
+    @Published private var saveFailed = false
 
     enum ListProblem: Equatable {
         /// The list on disk can't be read, so Purge marks and clears nothing.
@@ -43,11 +50,7 @@ final class BuildFolderBackupController: ObservableObject {
                 (BuildFolderBackupExclusion.listedCount(ledger: ledger), ledger.fileIsReadable)
             }.value
             self.listedCount = count
-            if !readable {
-                self.listProblem = .unreadable
-            } else if self.listProblem == .unreadable {
-                self.listProblem = nil
-            }
+            self.listUnreadable = !readable
         }
     }
 
@@ -65,11 +68,12 @@ final class BuildFolderBackupController: ObservableObject {
                     BuildFolderBackupExclusion.clearAll(ledger: ledger)
                 }.value
                 if result.listUnreadable {
-                    self.listProblem = .unreadable
+                    self.listUnreadable = true
                     self.failedToClearCount = 0
                     return
                 }
-                self.listProblem = result.saveFailed ? .notSaved : nil
+                self.listUnreadable = false
+                self.saveFailed = result.saveFailed
                 self.failedToClearCount = result.failedPaths.count
                 self.listedCount = result.failedPaths.count
             }
@@ -87,7 +91,10 @@ final class BuildFolderBackupController: ObservableObject {
                 BuildFolderBackupExclusion.mark(candidates, ledger: ledger)
             }.value
             self.failedToClearCount = 0
-            self.listProblem = result.listUnreadable ? .unreadable : (result.saveFailed ? .notSaved : nil)
+            self.listUnreadable = result.listUnreadable
+            // A pass that couldn't read the list saved nothing, so it says
+            // nothing new about saving.
+            if !result.listUnreadable { self.saveFailed = result.saveFailed }
             self.listedCount = result.listed
         }
     }

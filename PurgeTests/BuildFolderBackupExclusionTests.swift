@@ -465,6 +465,62 @@ struct BuildFolderBackupLedgerTests {
         #expect(ledger.read { Set($0.keys) } == ["/a", "/b"])
     }
 
+    @Test("A list already read is not written over once its file goes bad")
+    func cachedListThatGoesBadIsKept() throws {
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let first = ledger.update { entries in
+            entries["/a"] = .init(device: 1, inode: 1, markedAt: .distantPast)
+            return true
+        }
+        try #require(first)
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 1)
+
+        // Something else breaks the file after Purge cached it.
+        try Data("not json".utf8).write(to: ledger.fileURL)
+        let refused = ledger.update { entries in
+            entries["/b"] = .init(device: 1, inode: 2, markedAt: .distantPast)
+            return true
+        }
+        #expect(!refused)
+        #expect(try Data(contentsOf: ledger.fileURL) == Data("not json".utf8))
+    }
+
+    @Test("A failed save still shows after the list was unreadable for a while")
+    func saveFailureOutlastsAnUnreadableList() async throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        // A file where the list's folder should be, so the save fails.
+        let blocker = "blocker-\(UUID().uuidString)"
+        let blockerURL = AppSupportFolder.url().appendingPathComponent(blocker)
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        try Data().write(to: blockerURL)
+        defer { try? FileManager.default.removeItem(at: blockerURL) }
+        let ledger = BuildFolderBackupExclusion.ledger(fileName: "\(blocker)/list.json")
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+
+        controller.setOn(true, artifacts: [artifact(at: modules, root: modules.deletingLastPathComponent())])
+        await controller.waitForPasses()
+        #expect(controller.listProblem == .notSaved)
+
+        // The list turns up and can't be read.
+        try FileManager.default.removeItem(at: blockerURL)
+        try FileManager.default.createDirectory(at: blockerURL, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: ledger.fileURL)
+        controller.refresh()
+        await controller.waitForPasses()
+        #expect(controller.listProblem == .unreadable)
+
+        // It reads again: the earlier failed save shows again.
+        try FileManager.default.removeItem(at: ledger.fileURL)
+        controller.refresh()
+        await controller.waitForPasses()
+        #expect(controller.listProblem == .notSaved)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+    }
+
     @Test("Opening Settings shows a list that can't be read, and clears it once it reads")
     func refreshReportsUnreadableList() async throws {
         let ledger = ledger()

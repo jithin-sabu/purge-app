@@ -40,10 +40,19 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
     /// not be written: the change still holds until Purge quits, but it was not
     /// saved, and the caller says so. Also false, with nothing changed or
     /// written, when the file is kept because it can't be read. Loading and
-    /// writing happen under one lock.
+    /// writing happen under one lock. A store that keeps an unreadable file
+    /// reads the disk again on every update, cache or not, so a file that
+    /// went bad or was changed by something else since the last read is
+    /// never written over with stale entries. The lock covers this store
+    /// only: another process could still change the file between that read
+    /// and the write.
     @discardableResult
     func update(_ body: (inout [String: Entry]) -> Bool) -> Bool {
         lock.withLock {
+            if keepsUnreadableFile {
+                guard let disk = readFromDisk() else { return false }
+                loadedEntries = disk
+            }
             guard var entries = loadLocked() else { return false }
             guard body(&entries) else { return true }
             loadedEntries = entries
