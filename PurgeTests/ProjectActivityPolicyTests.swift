@@ -515,6 +515,31 @@ struct RecentBuildOutputTests {
         #expect(!recent.contains { $0.kind == .turboCache || $0.kind == .viteCache })
     }
 
+    /// The offer check caches its verdict per path, so the link must be read
+    /// again each time, whichever way it changed.
+    @Test("a node_modules that stops or starts being a link is judged again")
+    func linkChangeIsNotCached() throws {
+        let main = try project(["package.json", "node_modules/.cache/turbo/hash"], edited: nil)
+        defer { main.cleanUp() }
+        let worktree = try project(["package.json", "src/app.js"], edited: nil)
+        defer { worktree.cleanUp() }
+        let fm = FileManager.default
+        let cache = worktree.url("node_modules/.cache/turbo")
+
+        try fm.createSymbolicLink(at: worktree.url("node_modules"), withDestinationURL: main.url("node_modules"))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(cache))
+
+        // Replaced with a real folder: its own cache is offered.
+        try fm.removeItem(at: worktree.url("node_modules"))
+        try worktree.write("", to: "node_modules/.cache/turbo/hash")
+        #expect(DeletionSafetyPolicy.isOfferedForCleanup(cache))
+
+        // A link again: refused, although the path passed a moment ago.
+        try fm.removeItem(at: worktree.url("node_modules"))
+        try fm.createSymbolicLink(at: worktree.url("node_modules"), withDestinationURL: main.url("node_modules"))
+        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(cache))
+    }
+
     @Test("the project walk still enters folders named turbo")
     func walkEntersTurboFolders() {
         #expect(!ProjectArtifactCatalog.artifactFolderNames.contains("turbo"))
