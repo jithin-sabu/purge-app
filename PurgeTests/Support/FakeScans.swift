@@ -45,6 +45,8 @@ final class FakeScans {
     /// Whole-map folders the store is told are gone from disk (#527), by
     /// normalized path. Read off the main actor, so it has its own lock.
     let goneTiles = LockedPaths()
+    /// The names at the top of the Trash (#527), lowercased.
+    let trashNames = LockedPaths()
     /// The watch running now, if any. `sendFolderChanges` reaches it.
     private(set) var activeFolderWatch: FakeFolderWatch?
 
@@ -378,7 +380,8 @@ final class FakeScans {
             },
             folderIsGone: { [goneTiles] url in
                 goneTiles.contains(OverviewSizedItem.normalized(url.standardizedFileURL.path))
-            }
+            },
+            trashEntryNames: { [trashNames] in trashNames.all() }
         )
     }
 }
@@ -394,6 +397,10 @@ nonisolated final class LockedPaths: @unchecked Sendable {
 
     func contains(_ path: String) -> Bool {
         lock.withLock { paths.contains(path) }
+    }
+
+    func all() -> Set<String> {
+        lock.withLock { paths }
     }
 }
 

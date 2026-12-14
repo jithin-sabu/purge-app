@@ -248,6 +248,8 @@ extension PurgeStore {
         // Any other sizing from before the walk landed says nothing about
         // what changed since, so it moves no tile.
         everythingElseWalksLanded &+= 1
+        // The new walk counted what is on disk now, Trash included.
+        everythingElseTrashedTiles = []
         let sizedJustBefore = previous == nil ? [] : sizedBeforeWalk.subtracting(everythingElseStaleContents)
         everythingElseTileBaselines = everythingElseTileBaselines.filter { path, baseline in
             sizedJustBefore.contains(path) && baseline.order <= lastSizingBeforeWalk
@@ -301,8 +303,13 @@ extension PurgeStore {
         // Keys are symlink-resolved, which spells `/var` where the walk says
         // `/private/var`; both go through the same normalization first.
         let exclusions = ScanExclusions(keys: Set(excludedPaths.map(OverviewSizedItem.normalized)))
+        // A tile whose folder sits in the Trash now is counted in the Trash's
+        // tile alone (#527).
+        let trashed = everythingElseTrashedTiles
         let breakdown = EverythingElseBreakdown(
-            measurement: measurement.droppingFolders { exclusions.covers(path: $0) },
+            measurement: measurement.droppingFolders {
+                exclusions.covers(path: $0) || trashed.contains(OverviewSizedItem.normalized($0))
+            },
             claimedFirst: overviewLiveItemsInClaimOrder(),
             everythingElseBytes: overview.everythingElseBytes,
             trashBytes: trashBytes,
@@ -791,11 +798,6 @@ extension PurgeStore {
             guard dropped != measurement else { return }
             updated = dropped
         }
-        takeEverythingElseMapFigures(updated)
-    }
-
-    /// Puts new whole-map figures on screen and saves them with the walk.
-    private func takeEverythingElseMapFigures(_ updated: EverythingElseMeasurement) {
         everythingElseMeasurement = updated
         everythingElseMeasurementRevision &+= 1
         // The map takes new figures at once only from a sizing or a walk
@@ -857,18 +859,23 @@ extension PurgeStore {
         }
     }
 
-    /// Drops the tiles on the whole map whose folder is gone (#527). Nothing
-    /// watches the whole map, so a folder moved to the Trash with Show in
-    /// Finder kept its tile, and the Trash's own tile counted it a second
-    /// time: System Data, which is what the tiles leave, shrank by the same
-    /// amount. Called when the Trash figure moves and when Purge comes back
-    /// to the front. Each tile's folder is looked at once, off the main actor,
-    /// and nothing inside it is read. A folder that can't be looked at stays.
-    /// On a limited scan only folders a limited walk may read are looked at,
-    /// so no access prompt comes from here. Open folders, and the tiles that
-    /// hold one, are left to the open folders' own watch.
-    func dropGoneEverythingElseTiles() {
+    /// Finds the tiles on the whole map whose folder sits in the Trash now
+    /// (#527). Nothing watches the whole map, so a folder moved to the Trash
+    /// with Show in Finder kept its tile, and the Trash's own tile counted it
+    /// a second time. Such a tile is hidden while its folder is in the Trash,
+    /// and the walk keeps its figure, so a folder put back gets its tile
+    /// back. A folder counts as in the Trash when nothing is at its path any
+    /// more and an item of its name, or its name and a space, sits at the top
+    /// of a Trash. A folder renamed or moved elsewhere on the disk, or deleted
+    /// for good, keeps its tile until Measure again, as before. Called when
+    /// the Trash figure moves and when Purge comes back to the front. Each
+    /// tile's folder is looked at once, off the main actor, and nothing inside
+    /// it is read. A folder that can't be looked at stays. On a limited scan
+    /// only folders a limited walk may read are looked at, so no access
+    /// prompt comes from here.
+    func lookForTrashedEverythingElseTiles() {
         guard let folderIsGone = scanSources.folderIsGone,
+              let trashEntryNames = scanSources.trashEntryNames,
               let measurement = everythingElseMeasurement, measurement.isComplete
         else { return }
         let generation = everythingElseMeasureGeneration
@@ -876,46 +883,41 @@ extension PurgeStore {
         let full = hasFullDiskAccess
         let home = FileManager.default.homeDirectoryForCurrentUser
         let paths = measurement.measuredRoots.flatMap(\.folders).map(\.path)
-        everythingElseGoneTilesTask?.cancel()
-        everythingElseGoneTilesTask = Task { [weak self] in
-            let gone: [String] = await Task.detached(priority: .utility) {
-                paths.filter { path in
+        everythingElseTrashedTilesTask?.cancel()
+        everythingElseTrashedTilesTask = Task { [weak self] in
+            let trashed: [String] = await Task.detached(priority: .utility) {
+                let names = trashEntryNames()
+                guard !names.isEmpty else { return [] }
+                return paths.filter { path in
                     let url = URL(fileURLWithPath: path, isDirectory: true)
-                    guard full || EverythingElseRootPlan.isReadableByLimitedWalk(url, home: home) else { return false }
+                    guard full || EverythingElseRootPlan.isReadableByLimitedWalk(url, home: home),
+                          ScanSources.trashHolds(url.lastPathComponent, in: names)
+                    else { return false }
                     return folderIsGone(url)
                 }
             }.value
             guard let self, !Task.isCancelled else { return }
-            self.everythingElseGoneTilesTask = nil
-            self.dropEverythingElseTiles(Set(gone.map(OverviewSizedItem.normalized)), generation: generation, walk: walk)
+            self.everythingElseTrashedTilesTask = nil
+            self.showTrashedEverythingElseTiles(Set(trashed.map(OverviewSizedItem.normalized)), generation: generation, walk: walk)
         }
     }
 
-    /// Takes the tiles at `gone`, normalized paths, off the whole map. Nothing
-    /// moves when a walk started or landed since they were looked at, and a
-    /// tile that is open now, or holds an open folder, stays.
-    func dropEverythingElseTiles(_ gone: Set<String>, generation: Int, walk: Int) {
-        guard !gone.isEmpty,
-              everythingElseMeasureGeneration == generation,
+    /// Hides the tiles at `trashed`, normalized paths, and shows again any
+    /// tile hidden before that is not among them. Nothing changes when a walk
+    /// started or landed since the look began. A tile that is open now, or
+    /// holds an open folder, is left to the open folders' own watch.
+    func showTrashedEverythingElseTiles(_ trashed: Set<String>, generation: Int, walk: Int) {
+        guard everythingElseMeasureGeneration == generation,
               everythingElseWalksLanded == walk,
-              let measurement = everythingElseMeasurement, measurement.isComplete
+              everythingElseMeasurement?.isComplete == true
         else { return }
         let openPaths = (everythingElseOpenFolders + everythingElsePendingFolders).map { OverviewSizedItem.normalized($0.path) }
-        let dropping = gone.filter { path in !openPaths.contains { PathContainment.isSameOrInside($0, path) } }
-        let updated = measurement.droppingFolders { dropping.contains(OverviewSizedItem.normalized($0)) }
-        guard updated != measurement else { return }
-        // What the store kept about those folders goes with their tiles.
-        for path in dropping {
-            everythingElseTileBaselines[path] = nil
-            everythingElseMapResizeTasks.removeValue(forKey: path)?.cancel()
-        }
-        let isUnderDropped = { (key: String) in dropping.contains { PathContainment.isSameOrInside(key, $0) } }
-        if everythingElseFolderContents.keys.contains(where: isUnderDropped) {
-            everythingElseFolderContents = everythingElseFolderContents.filter { !isUnderDropped($0.key) }
-            everythingElseFolderContentsRevision &+= 1
-        }
-        everythingElseStaleContents = everythingElseStaleContents.filter { !isUnderDropped($0) }
-        takeEverythingElseMapFigures(updated)
+        let hidden = trashed.filter { path in !openPaths.contains { PathContainment.isSameOrInside($0, path) } }
+        guard hidden != everythingElseTrashedTiles else { return }
+        everythingElseTrashedTiles = hidden
+        everythingElseMeasurementRevision &+= 1
+        // The map takes new figures at once, and the used space is read again.
+        everythingElseRefreshLandedCount &+= 1
     }
 
     // MARK: Following changes on disk (#527)

@@ -53,6 +53,10 @@ struct ScanSources {
     /// folder that can't be looked at is not. Called off the main actor. Nil
     /// counts every folder as there.
     var folderIsGone: (@Sendable (URL) -> Bool)? = nil
+    /// The names at the top of every Trash `TrashStore` counts, lowercased
+    /// (#527). Empty when none can be read. Called off the main actor. Nil
+    /// finds nothing in the Trash.
+    var trashEntryNames: (@Sendable () -> Set<String>)? = nil
 
     static func live(
         cacheScanner: CacheScanner,
@@ -96,8 +100,31 @@ struct ScanSources {
                 var isFolder: ObjCBool = false
                 return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
             },
-            folderIsGone: { ScanSources.isFolderGone($0) }
+            folderIsGone: { ScanSources.isFolderGone($0) },
+            trashEntryNames: { ScanSources.trashEntryNames(in: TrashStore.trashDirectories()) }
         )
+    }
+
+    /// The names directly in each of `trashes`, lowercased. A Trash that
+    /// can't be listed adds nothing.
+    nonisolated static func trashEntryNames(in trashes: [URL]) -> Set<String> {
+        var names: Set<String> = []
+        for trash in trashes {
+            guard let entries = try? FileManager.default.contentsOfDirectory(atPath: trash.path) else { continue }
+            names.formUnion(entries.map { $0.lowercased() })
+        }
+        return names
+    }
+
+    /// Whether a Trash holds an item that came from a folder named `name`:
+    /// one of that name, or that name and a space, which is how Finder names
+    /// an item whose name the Trash already holds. APFS ignores case, so this
+    /// does too. `entries` are lowercased.
+    nonisolated static func trashHolds(_ name: String, in entries: Set<String>) -> Bool {
+        let name = name.lowercased()
+        if entries.contains(name) { return true }
+        let prefix = name + " "
+        return entries.contains { $0.hasPrefix(prefix) }
     }
 
     /// Whether nothing is at `url` any more, or a file took the folder's

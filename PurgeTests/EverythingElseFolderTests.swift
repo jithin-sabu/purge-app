@@ -1522,72 +1522,146 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
-    // MARK: Tiles whose folder is gone (#527)
+    // MARK: Tiles whose folder is in the Trash (#527)
+
+    private func breakdown(_ store: PurgeStore, trash: Int64 = 0) throws -> EverythingElseBreakdown {
+        try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: trash))
+    }
+
+    private func shows(_ breakdown: EverythingElseBreakdown, _ name: String) -> Bool {
+        breakdown[.documents]?.folders.contains { $0.path == "\(base)/\(name)" } == true
+    }
+
+    /// Runs one look and waits for it to finish.
+    private func look(_ store: PurgeStore) async {
+        store.lookForTrashedEverythingElseTiles()
+        #expect(await eventually { store.everythingElseTrashedTilesTask == nil })
+    }
 
     /// Work goes to the Trash from Finder without being opened. Its tile
     /// leaves the map, so its 60 GB shows once, in the Trash's tile, and
-    /// System Data stays where it was.
+    /// System Data stays where it was. The walk keeps Work's figure.
     @Test func aTileTrashedFromFinderLeavesTheWholeMap() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
-        let work = "\(base)/Work"
-        let before = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 0))
-        #expect(before[.documents]?.folders.contains { $0.path == work } == true)
+        let before = try breakdown(store)
+        #expect(shows(before, "Work"))
 
-        fake.goneTiles.set([work])
+        fake.goneTiles.set(["\(base)/Work"])
+        fake.trashNames.set(["work"])
         let landed = store.everythingElseRefreshLandedCount
-        store.dropGoneEverythingElseTiles()
-        #expect(await eventually { store.everythingElseRefreshLandedCount == landed + 1 })
-        let after = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 60 * gb))
-        #expect(after[.documents]?.folders.contains { $0.path == work } == false)
-        #expect(after[.documents]?.folders.contains { $0.path == "\(base)/Photos" } == true)
+        await look(store)
+        #expect(store.everythingElseRefreshLandedCount == landed + 1)
+        let after = try breakdown(store, trash: 60 * gb)
+        #expect(!shows(after, "Work"))
+        #expect(shows(after, "Photos"))
         #expect(after.systemDataBytes == before.systemDataBytes)
+        #expect(store.everythingElseMeasurement?.measuredRoots.first?.folders.contains { $0.path == "\(base)/Work" } == true)
         fake.cleanUp()
     }
 
-    /// With nothing gone, the map keeps its figures and nothing is saved.
-    @Test func aLookThatFindsEveryFolderMovesNothing() async throws {
+    /// Finder renames an item whose name the Trash already holds, so a name
+    /// and a space counts too.
+    @Test func aTileWhoseNameTheTrashAlreadyHeldStillLeaves() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
+        fake.goneTiles.set(["\(base)/Work"])
+        fake.trashNames.set(["work", "work 10.21.34"])
+        await look(store)
+        #expect(!shows(try breakdown(store), "Work"))
+        fake.cleanUp()
+    }
+
+    /// Put back from the Trash, Work shows again with the walk's figure.
+    @Test func aFolderPutBackGetsItsTileBack() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        fake.goneTiles.set(["\(base)/Work"])
+        fake.trashNames.set(["work"])
+        await look(store)
+        #expect(!shows(try breakdown(store), "Work"))
+
+        fake.goneTiles.set([])
+        fake.trashNames.set([])
+        await look(store)
+        #expect(try tile(store, "Work").measuredBytes == 60 * gb)
+        fake.cleanUp()
+    }
+
+    /// Work renamed, or moved elsewhere on the disk: its path is gone, but
+    /// nothing of its name is in the Trash, so its bytes are still on disk
+    /// and its tile stays until Measure again.
+    @Test func aRenamedFolderKeepsItsTile() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        fake.goneTiles.set(["\(base)/Work"])
+        fake.trashNames.set(["workshop", "old work"])
         let revision = store.everythingElseMeasurementRevision
-        store.dropGoneEverythingElseTiles()
-        #expect(await eventually { store.everythingElseGoneTilesTask == nil })
+        await look(store)
         #expect(store.everythingElseMeasurementRevision == revision)
+        #expect(try tile(store, "Work").measuredBytes == 60 * gb)
+        fake.cleanUp()
+    }
+
+    /// An item of Work's name in the Trash means nothing while Work is
+    /// still there.
+    @Test func aFolderStillThereKeepsItsTile() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        fake.trashNames.set(["work"])
+        let revision = store.everythingElseMeasurementRevision
+        await look(store)
+        #expect(store.everythingElseMeasurementRevision == revision)
+        #expect(shows(try breakdown(store), "Work"))
         fake.cleanUp()
     }
 
     /// An open folder, and the tile that holds it, are left to the open
-    /// folders' own watch. Another tile that is gone still leaves.
+    /// folders' own watch. Another tile in the Trash still leaves.
     @Test func anOpenTileStaysForItsOwnWatch() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
-        let work = "\(base)/Work"
-        let photos = "\(base)/Photos"
         store.openEverythingElseFolder(try tile(store, "Work"))
         #expect(await eventually { store.everythingElseOpenLevel() != nil })
 
-        fake.goneTiles.set([work, photos])
-        store.dropGoneEverythingElseTiles()
-        #expect(await eventually { store.everythingElseGoneTilesTask == nil })
-        let breakdown = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 0))
-        #expect(breakdown[.documents]?.folders.contains { $0.path == work } == true)
-        #expect(breakdown[.documents]?.folders.contains { $0.path == photos } == false)
+        fake.goneTiles.set(["\(base)/Work", "\(base)/Photos"])
+        fake.trashNames.set(["work", "photos"])
+        await look(store)
+        let shown = try breakdown(store)
+        #expect(shows(shown, "Work"))
+        #expect(!shows(shown, "Photos"))
         #expect(store.everythingElseOpenFolders.count == 1)
         fake.cleanUp()
     }
 
-    /// A look that started before a walk landed says nothing about the new
-    /// walk's tiles.
+    /// A new walk counts what is on disk, so nothing stays hidden after it.
+    @Test func aNewWalkShowsWhatItCounted() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        fake.goneTiles.set(["\(base)/Work"])
+        fake.trashNames.set(["work"])
+        await look(store)
+        #expect(store.everythingElseTrashedTiles == ["\(base)/Work"])
+
+        store.measureEverythingElseAgain()
+        await store.waitUntilEverythingElseSettled()
+        #expect(store.everythingElseTrashedTiles.isEmpty)
+        #expect(try tile(store, "Work").measuredBytes == 60 * gb)
+        fake.cleanUp()
+    }
+
+    /// A look that started before a walk started or landed says nothing
+    /// about the walk on screen.
     @Test func aLookFromBeforeTheWalkMovesNoTile() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
         let work = "\(base)/Work"
-        store.dropEverythingElseTiles(
+        store.showTrashedEverythingElseTiles(
             [work],
             generation: store.everythingElseMeasureGeneration,
             walk: store.everythingElseWalksLanded - 1
         )
-        store.dropEverythingElseTiles(
+        store.showTrashedEverythingElseTiles(
             [work],
             generation: store.everythingElseMeasureGeneration - 1,
             walk: store.everythingElseWalksLanded
@@ -1689,6 +1763,30 @@ struct EverythingElseGoneFolderTests {
         // A folder that can't be looked at is not gone: its tile stays.
         #expect(chmod(locked.path, 0) == 0)
         #expect(!ScanSources.isFolderGone(inside))
+    }
+
+    @Test func theTrashHoldsAFolderByItsNameOrItsNameAndASpace() {
+        let entries: Set<String> = ["old renders", "photos 10.21.34", "workshop"]
+        #expect(ScanSources.trashHolds("Old Renders", in: entries))
+        #expect(ScanSources.trashHolds("Photos", in: entries))
+        #expect(!ScanSources.trashHolds("Work", in: entries))
+        #expect(!ScanSources.trashHolds("Old", in: entries.subtracting(["old renders"])))
+        #expect(!ScanSources.trashHolds("Renders", in: entries))
+    }
+
+    /// Every Trash's top-level names, lowercased; one that is missing adds
+    /// nothing.
+    @Test func trashNamesComeFromTheTopOfEveryTrash() throws {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-ee-trash-\(UUID().uuidString)", isDirectory: true)
+        let home = base.appendingPathComponent("Home Trash", isDirectory: true)
+        let cloud = base.appendingPathComponent("Cloud Trash", isDirectory: true)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("Old Renders/Inside"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: cloud.appendingPathComponent("Photos"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let names = ScanSources.trashEntryNames(in: [home, cloud, base.appendingPathComponent("Missing")])
+        #expect(names == ["old renders", "photos"])
     }
 }
 
