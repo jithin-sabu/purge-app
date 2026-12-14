@@ -50,7 +50,7 @@ nonisolated enum CargoTargetDirScanPolicy {
         /// refresh and again at the move. Nil reads nothing from launchd.
         let launchdRunner: LaunchdEnvironment.Runner?
         fileprivate let stored = OSAllocatedUnfairLock<State>(initialState: State())
-        fileprivate let offered = OSAllocatedUnfairLock<Set<String>>(initialState: [])
+        fileprivate let offered = OSAllocatedUnfairLock<[String: RememberedRoot]>(initialState: [:])
         private let environmentStore: OSAllocatedUnfairLock<[String: String]>
 
         init(
@@ -441,11 +441,13 @@ nonisolated enum CargoTargetDirScanPolicy {
             case .file:
                 guard topFiles.contains(name) else { return nil }
             case .folder:
-                if isProfileFolder(path) {
+                // Cargo's own folders first: a lock file in `doc` doesn't make
+                // it a profile that skips `doc`'s check.
+                if cargoFolders.contains(name) {
+                    if holdsOtherWork(path, name: name) { return nil }
+                } else if isProfileFolder(path) {
                     profiles += 1
                     lockFolders.append(path)
-                } else if cargoFolders.contains(name) {
-                    if holdsOtherWork(path, name: name) { return nil }
                 } else if isRustAnalyzerFolderName(name) {
                     guard let inner = rustAnalyzerLockFolders(path, nested: false) else { return nil }
                     lockFolders += inner
@@ -555,9 +557,11 @@ nonisolated enum CargoTargetDirScanPolicy {
             case .file:
                 guard name == "CACHEDIR.TAG" || name == ".DS_Store" else { return nil }
             case .folder:
-                if isProfileFolder(child) {
+                if name == "doc" {
+                    if holdsOtherWork(child, name: "doc") { return nil }
+                } else if isProfileFolder(child) {
                     profiles.append(child)
-                } else if name != "doc" || holdsOtherWork(child, name: "doc") {
+                } else {
                     return nil
                 }
             case .other, nil:
@@ -582,10 +586,10 @@ nonisolated enum CargoTargetDirScanPolicy {
             case .file:
                 guard topFiles.contains(name) else { return nil }
             case .folder:
-                if isProfileFolder(child) {
-                    folders.append(child)
-                } else if cargoFolders.contains(name) {
+                if cargoFolders.contains(name) {
                     if holdsOtherWork(child, name: name) { return nil }
+                } else if isProfileFolder(child) {
+                    folders.append(child)
                 } else if !nested, isRustAnalyzerFolderName(name) {
                     guard let inner = rustAnalyzerLockFolders(child, nested: true) else { return nil }
                     folders += inner
@@ -693,8 +697,8 @@ nonisolated enum CargoTargetDirScanPolicy {
             return state
         }
         guard acceptsLocation(root, home: home),
-              !isInsideAnotherOfferedFolder(root),
-              !holdsAnotherOfferedFolder(root),
+              !isInsideAnotherOfferedFolder(root, home: homePath),
+              !holdsAnotherOfferedFolder(root, home: homePath),
               let lockFolders = cargoLockFolders(root, excludedPaths: excludedPaths),
               !isBuildRunning(in: lockFolders) else { return state }
         state.snapshot = Snapshot(root: root.path, limited: insideHomeOnly)
@@ -731,13 +735,13 @@ nonisolated enum CargoTargetDirScanPolicy {
         let read: State
         if let testContext {
             read = currentState(insideHomeOnly: insideHomeOnly) ?? State()
-            remember(read.snapshot)
+            remember(read)
             testContext.stored.withLock { $0 = read }
         } else {
             guard !RemovedAppHandoff.runsInTestHost else { return snapshot }
             if readingLaunchd { LaunchdEnvironment.refresh() }
             read = currentState(insideHomeOnly: insideHomeOnly) ?? State()
-            remember(read.snapshot)
+            remember(read)
             let changed = store.withLock { stored -> Bool in
                 defer { stored = read }
                 return stored != read
@@ -806,22 +810,45 @@ nonisolated enum CargoTargetDirScanPolicy {
 
     private static let store = OSAllocatedUnfairLock<State>(initialState: State())
 
-    /// Every folder this row has offered since launch, lowercased. A row
-    /// from an earlier scan can still be picked, and Retried, after Cargo
-    /// moved on, so `refusesDeletion` keeps these under this row's gate.
-    private static let offeredStore = OSAllocatedUnfairLock<Set<String>>(initialState: [])
+    /// A folder this row has offered, and whether, at the last read off the
+    /// main thread, it may move as a project's own `target`.
+    struct RememberedRoot: Equatable, Sendable {
+        let path: String
+        var mayMoveAsProjectTarget: Bool
+    }
 
-    private static var offeredRoots: Set<String> {
+    /// Every folder this row has offered since launch, keyed lowercased. A
+    /// row from an earlier scan can still be picked, and Retried, after
+    /// Cargo moved on, so `refusesDeletion` keeps these under this row's
+    /// gate.
+    private static let offeredStore = OSAllocatedUnfairLock<[String: RememberedRoot]>(initialState: [:])
+
+    private static var offeredRoots: [String: RememberedRoot] {
         if let testContext { return testContext.offered.withLock { $0 } }
         return offeredStore.withLock { $0 }
     }
 
-    private static func remember(_ snapshot: Snapshot?) {
-        guard let root = snapshot?.root.lowercased() else { return }
+    private static func updateOffered(_ change: (inout [String: RememberedRoot]) -> Void) {
         if let testContext {
-            testContext.offered.withLock { _ = $0.insert(root) }
+            testContext.offered.withLock { change(&$0) }
         } else {
-            offeredStore.withLock { _ = $0.insert(root) }
+            offeredStore.withLock { change(&$0) }
+        }
+    }
+
+    /// Adds the folder just offered and reads each older one again, off the
+    /// main thread, so the main thread can take that answer.
+    private static func remember(_ read: State) {
+        let current = read.snapshot?.root
+        var verdicts: [String: Bool] = [:]
+        for (key, entry) in offeredRoots where entry.path != current {
+            verdicts[key] = staleRootMayMove(entry.path)
+        }
+        updateOffered { roots in
+            for (key, mayMove) in verdicts { roots[key]?.mayMoveAsProjectTarget = mayMove }
+            if let current {
+                roots[current.lowercased()] = RememberedRoot(path: current, mayMoveAsProjectTarget: false)
+            }
         }
     }
 
@@ -870,8 +897,8 @@ nonisolated enum CargoTargetDirScanPolicy {
         let current = Self.state
         let path = url.standardizedFileURL.path
         let offered = offeredRoots
-        if !offered.isEmpty, path != current.snapshot?.root, offered.contains(path.lowercased()) {
-            return refusesStaleRoot(path, current: current, reuseRecentRead: reuseRecentRead)
+        if !offered.isEmpty, path != current.snapshot?.root, let entry = offered[path.lowercased()] {
+            return refusesStaleRoot(path, remembered: entry, reuseRecentRead: reuseRecentRead)
         }
         guard let configured = current.configuredRoot else { return false }
         let holdsRoot = isSameOrInsideIgnoringCase(configured, path)
@@ -894,16 +921,27 @@ nonisolated enum CargoTargetDirScanPolicy {
     /// this row's checks. It moves only as a project's own `target`, by Dev
     /// Projects' gates, and only while no Cargo build holds a lock in it,
     /// since another project can still build there through its own
-    /// `CARGO_TARGET_DIR`. The main thread takes the scan's answer.
-    private static func refusesStaleRoot(_ path: String, current: State, reuseRecentRead: Bool) -> Bool {
-        if reuseRecentRead {
-            return !(current.configuredIsProjectTarget && path == current.configuredRoot)
-        }
+    /// `CARGO_TARGET_DIR`. The main thread takes the answer of the last
+    /// read off it, kept for each folder, whatever Cargo is set to now; a
+    /// move reads the folder again.
+    private static func refusesStaleRoot(_ path: String, remembered: RememberedRoot, reuseRecentRead: Bool) -> Bool {
+        // Only the spelling the row offered; another one is refused.
+        guard path == remembered.path else { return true }
+        if reuseRecentRead { return !remembered.mayMoveAsProjectTarget }
+        let mayMove = staleRootMayMove(path)
+        updateOffered { $0[path.lowercased()]?.mayMoveAsProjectTarget = mayMove }
+        return !mayMove
+    }
+
+    /// Whether a folder this row offered may move now as a project's own
+    /// `target`: it is one, still holds only Cargo's output, and no Cargo
+    /// build holds a lock in it.
+    private static func staleRootMayMove(_ path: String) -> Bool {
         let url = URL(fileURLWithPath: path, isDirectory: true)
-        guard isProjectTarget(url) else { return true }
+        guard isProjectTarget(url) else { return false }
         let excluded = testContext?.excludedPaths ?? ExcludedPathsStore.allExcludedPaths()
-        guard let folders = cargoLockFolders(url, excludedPaths: excluded) else { return true }
-        return isBuildRunning(in: folders)
+        guard let folders = cargoLockFolders(url, excludedPaths: excluded) else { return false }
+        return !isBuildRunning(in: folders)
     }
 
     /// `path` is `root` or below it, ignoring case. Anchored, so most calls

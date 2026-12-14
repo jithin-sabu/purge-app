@@ -380,6 +380,16 @@ struct CargoTargetDirScanPolicyTests {
         #expect(Self.read(home, Self.env(root)) == nil)
     }
 
+    /// A `doc` folder with a lock file in it is still `doc`, so a file of a
+    /// kind rustdoc doesn't write there refuses the folder.
+    @Test(arguments: ["doc", "aarch64-apple-darwin/doc", "rust-analyzer/doc"])
+    func aDocFolderWithALockFileIsStillChecked(folder: String) throws {
+        let (home, root) = try Self.makeTarget()
+        defer { Self.cleanUp(home) }
+        try Self.write(root, files: [folder + "/.cargo-lock": "", folder + "/notes.md": "x"])
+        #expect(Self.read(home, Self.env(root)) == nil)
+    }
+
     /// What Cargo, rustdoc and rust-analyzer really write there still passes.
     @Test
     func whatCargoWritesInItsFoldersPasses() throws {
@@ -440,7 +450,9 @@ struct CargoTargetDirScanPolicyTests {
 
     /// Dev Projects offers only a folder named `target`, so a shared folder
     /// with another name beside a manifest is still this row's. A `Cargo.toml`
-    /// that is a link or a folder is not a manifest.
+    /// that is a link or a folder is not a project's manifest here, but the
+    /// Rust catalog rule still matches a `target` beside it. So that folder
+    /// gets no row of its own and stays guarded, so neither row moves it.
     @Test(arguments: ["a manifest beside another name", "a linked manifest", "a manifest folder"])
     func onlyAProjectsTargetIsLeftToDevProjects(layout: String) throws {
         let relative = layout == "a manifest beside another name" ? "ws/rust-shared" : "ws/target"
@@ -459,7 +471,16 @@ struct CargoTargetDirScanPolicyTests {
             try FileManager.default.createDirectory(at: manifest, withIntermediateDirectories: true)
         }
         #expect(!CargoTargetDirScanPolicy.isProjectTarget(root))
-        #expect(Self.read(home, Self.env(root))?.root == root.path)
+        guard layout != "a manifest beside another name" else {
+            #expect(Self.read(home, Self.env(root))?.root == root.path)
+            return
+        }
+        #expect(DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(root, home: home.path))
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: home)
+        CargoTargetDirScanPolicy.$testContext.withValue(context) {
+            #expect(CargoTargetDirScanPolicy.refreshSnapshot() == nil)
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+        }
     }
 
     /// Cargo hands a `..` step to the kernel, which follows a link before it
@@ -608,27 +629,23 @@ struct CargoTargetDirScanPolicyTests {
     /// no row here, and stays guarded, so neither row moves it.
     @Test
     func aSharedTargetAnotherProjectRuleOffersIsGuarded() throws {
-        let realHome = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
-        let base = realHome.appendingPathComponent(".purge-test-fixtures/cargo-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: base) }
-        let root = base.appendingPathComponent("ws/target", isDirectory: true)
-        try Self.lay(root)
+        let (home, root) = try Self.makeTarget(at: "ws/target")
+        defer { Self.cleanUp(home) }
         // Without a marker beside it, nothing else offers it.
-        #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(root))
-        try Data("<project/>".utf8).write(to: base.appendingPathComponent("ws/pom.xml"))
-        #expect(DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(root, home: realHome.path))
-        #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(root))
+        #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(root, home: home.path))
+        try Data("<project/>".utf8).write(to: home.appendingPathComponent("ws/pom.xml"))
+        #expect(DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(root, home: home.path))
+        #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(root, home: home.path))
 
-        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: realHome)
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: home)
         CargoTargetDirScanPolicy.$testContext.withValue(context) {
             #expect(CargoTargetDirScanPolicy.refreshSnapshot() == nil)
             #expect(CargoTargetDirScanPolicy.rowPaths().isEmpty)
-            // The Maven row's path is refused, so no clean, Safe or not, moves it.
+            // The Maven row's path is refused, so no clean, Safe or not,
+            // moves it: `isOfferedForCleanup` asks this first.
             #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
-            DeletionSafetyPolicy.clearOfferedForCleanupCache()
-            #expect(!DeletionSafetyPolicy.isOfferedForCleanup(root))
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root, reuseRecentRead: true))
         }
-        DeletionSafetyPolicy.clearOfferedForCleanupCache()
     }
 
     /// A target folder that holds an allowlist entry, such as `~/.cache`
@@ -860,25 +877,18 @@ struct CargoTargetDirScanPolicyTests {
 
     /// A shared folder named `target`, which `evaluate` also allows by its
     /// name anywhere in home, so only this row's gate stops the old row once
-    /// `CARGO_TARGET_DIR` moved. The fixture sits in the real home, as that
-    /// name rule reads no other.
+    /// `CARGO_TARGET_DIR` moved. `isOfferedForCleanup`, which Clean and
+    /// Retry ask, refuses whatever this gate refuses before any rule
+    /// allows it, so the gate's answer is the one to check.
     @Test
     func anOldTargetNamedFolderStaysAfterCargoTargetDirMoves() async throws {
-        let base = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
-            .appendingPathComponent(".purge-test-fixtures/cargo-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: base) }
-        let root = base.appendingPathComponent("shared/target", isDirectory: true)
-        let other = base.appendingPathComponent("other-target", isDirectory: true)
-        try Self.lay(root)
+        let (home, root) = try Self.makeTarget(at: "shared/target")
+        defer { Self.cleanUp(home) }
+        let other = home.appendingPathComponent("other-target", isDirectory: true)
         try Self.lay(other)
-        DeletionSafetyPolicy.clearOfferedForCleanupCache()
-        defer { DeletionSafetyPolicy.clearOfferedForCleanupCache() }
-        // Allowed by its name alone, with no row behind it.
-        try #require(DeletionSafetyPolicy.evaluate(root) == .allow)
-
-        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: base)
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: home)
         let trash = FakeTrash()
-        let deleter = FileDeleter(home: base, trash: trash.trash, fullDiskAccessGranted: { true })
+        let deleter = FileDeleter(home: home, trash: trash.trash, fullDiskAccessGranted: { true })
         try await CargoTargetDirScanPolicy.$testContext.withValue(context) {
             try #require(CargoTargetDirScanPolicy.refreshSnapshot()?.root == root.path)
             // The row moves while it is Cargo's folder.
@@ -886,11 +896,40 @@ struct CargoTargetDirScanPolicyTests {
             try #require(trash.trashedPaths == [root.standardizedFileURL.path])
 
             context.environment = Self.env(other)
+            #expect(CargoTargetDirScanPolicy.refreshSnapshot()?.root == other.path)
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root, reuseRecentRead: true))
             _ = try await deleter.deleteItems(at: [root])
             _ = await deleter.retryDeleteItem(at: root, displayName: nil, expectedSizeBytes: 0, route: .cache)
-            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
         }
         #expect(trash.trashedPaths == [root.standardizedFileURL.path])
+    }
+
+    /// A folder this row offered that became a project's own `target`, after
+    /// Cargo moved to another folder too. Dev Projects still lists it: the
+    /// main thread takes the verdict read for this folder, not for the
+    /// folder Cargo uses now. A build holding a lock in it still stops it.
+    @Test
+    func aRememberedProjectTargetStaysListedAfterCargoMoves() throws {
+        let (home, root) = try Self.makeTarget(at: "ws/target")
+        defer { Self.cleanUp(home) }
+        let other = home.appendingPathComponent("other-target", isDirectory: true)
+        try Self.lay(other)
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: home)
+        try CargoTargetDirScanPolicy.$testContext.withValue(context) {
+            try #require(CargoTargetDirScanPolicy.refreshSnapshot()?.root == root.path)
+            try Self.write(home, files: ["ws/Cargo.toml": "[package]\nname = \"ws\"\n"])
+            context.environment = Self.env(other)
+            try #require(CargoTargetDirScanPolicy.refreshSnapshot()?.root == other.path)
+            #expect(!CargoTargetDirScanPolicy.refusesDeletion(root, reuseRecentRead: true))
+            #expect(!CargoTargetDirScanPolicy.refusesDeletion(root))
+
+            let descriptor = try Self.holdLock(root.appendingPathComponent("debug/.cargo-build-lock"), LOCK_EX)
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+            CargoTargetDirScanPolicy.refreshSnapshot()
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root, reuseRecentRead: true))
+            close(descriptor)
+        }
     }
 
     /// A `Cargo.toml` appeared beside the shared folder after the scan, so it
