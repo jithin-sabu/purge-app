@@ -678,6 +678,9 @@ final class PurgeStore: ObservableObject {
     /// nothing. The pair above only turns true after Dev Tools finishes too.
     @Published private(set) var hasSessionGeneralScan = false
     private let scanRecordStore: ScanRecordStore
+    /// Skip build folders in Time Machine (#560): the Settings switch, and the
+    /// pass that marks new build folders after each project scan.
+    let buildFolderBackup: BuildFolderBackupController
     private var scanRecordRefreshTask: Task<Void, Never>?
     /// Bumped whenever anything a category total reads changes; keys the Overview cache.
     private(set) var categoryInputsRevision = 0
@@ -927,6 +930,10 @@ final class PurgeStore: ObservableObject {
                 everythingElseMeasurer: EverythingElseMeasurer()
             )
         self.defaults = defaults
+        self.buildFolderBackup = BuildFolderBackupController(
+            defaults: defaults,
+            ledger: BuildFolderBackupExclusion.liveLedger()
+        )
         self.scanRecordStore = scanRecordStore ?? ScanRecordStore(defaults: defaults)
         self.lastScanStore = lastScanStore
         var moved = Int64(defaults.integer(forKey: StorageKeys.totalMovedToTrashBytes))
@@ -5100,6 +5107,8 @@ final class PurgeStore: ObservableObject {
             guard scanGeneration == generation, !Task.isCancelled else { return }
             projectScanIssues = issues.values.sorted { $0.path < $1.path }
             flushProjectGroupBuffers(coalesce: coalesce, animate: false)
+            // New build folders get the backup mark while the switch is on (#560).
+            buildFolderBackup.markIfOn(projectGroups.flatMap(\.artifacts))
             // Ended before the full scan it started with: the list is saved when
             // that scan finishes, as it was when discovery only ran after it.
             if isScanningAll {

@@ -1864,3 +1864,24 @@
 "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude 正在运行，因此无法移除其虚拟机磁盘。请退出 Claude，然后重新扫描。下次启动 Cowork 时，Claude 会重建该磁盘。";
 "Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "有程序正在使用 Claude 的虚拟机磁盘，因此无法移除。等它关闭后再重新扫描。";
 "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "Purge 无法确认 Claude 的虚拟机磁盘是否正在使用，因此没有动它。请稍后重新扫描。";
+
+/* Search and backups (#560) */
+"Search and Backups" = "搜索与备份";
+"Skip build folders in Time Machine" = "在时间机器中跳过构建文件夹";
+"Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "Purge 会标记它在你的项目中找到的构建文件夹，例如 node_modules、.next 和 target，让时间机器跳过它们。它们可以根据项目文件重新生成。开启期间，每次扫描后都会标记新的文件夹。关闭后只会移除 Purge 添加的标记。本地快照仍包含整个磁盘，因此这不会让快照变小。";
+"Some folders kept their mark. Purge tries again the next time you turn this off." = "部分文件夹的标记未能移除。下次关闭此项时，Purge 会再试一次。";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "Purge 无法读取它标记过的文件夹列表，因此所有标记保持不变。";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "Purge 无法保存它标记过的文件夹列表。请检查磁盘是否还有可用空间。";
+"Spotlight in project folders" = "项目文件夹中的聚焦";
+"Spotlight indexes every change coding tools make." = "编程工具做出的每次更改，聚焦都会编入索引。";
+"Leaves node_modules, target and other build folders out of backups." = "让 node_modules、target 等构建文件夹不进入备份。";
+"%lld build folders left out of backups." = "已有 %lld 个构建文件夹不进入备份。";
+"Counting…" = "正在统计…";
+"No folders" = "没有文件夹";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "聚焦会为这些文件夹中的每个文件编入索引，而编程工具整天都在改写它们。Purge 无法替你更改聚焦设置。点按“打开搜索隐私”，在系统设置中点按“搜索隐私”，然后把文件夹从访达拖到列表中。";
+"No project folders found." = "没有找到项目文件夹。";
+"Not indexed" = "未编入索引";
+"Can’t count" = "无法统计";
+"Spotlight didn’t answer for this folder." = "聚焦没有返回这个文件夹的结果。";
+"Open Search Privacy" = "打开搜索隐私";
+"Shows %@ in Finder and opens Spotlight in System Settings." = "在访达中显示 %@ 并打开系统设置中的聚焦。";

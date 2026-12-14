@@ -1798,3 +1798,24 @@
 "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude مفتوح، لذا لا يمكن إزالة قرص آلته الافتراضية. أغلق Claude ثم افحص مجددًا. يعيد Claude بناء القرص عند تشغيل Cowork التالي.";
 "Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "شيء ما يستخدم قرص آلة Claude الافتراضية، لذا لا يمكن إزالته. افحص مجددًا بعد إغلاقه.";
 "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "تعذّر على Purge التحقق مما إذا كان قرص آلة Claude الافتراضية قيد الاستخدام، فتركه كما هو. افحص مجددًا بعد قليل.";
+
+/* Search and backups (#560) */
+"Search and Backups" = "البحث والنسخ الاحتياطية";
+"Skip build folders in Time Machine" = "تخطي مجلدات البناء في Time Machine";
+"Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "يضع Purge علامة على مجلدات البناء التي يجدها في مشاريعك، مثل node_modules و.next وtarget، ليتخطاها Time Machine. يُعاد بناؤها من ملفات مشروعك. ما دام هذا الخيار مفعّلًا، تُعلَّم المجلدات الجديدة بعد كل فحص. إيقافه يزيل العلامات التي أضافها Purge فقط. اللقطات المحلية تبقى تحفظ القرص كله، لذا لا يقلّل هذا من حجمها.";
+"Some folders kept their mark. Purge tries again the next time you turn this off." = "بقيت العلامة على بعض المجلدات. سيحاول Purge مجددًا في المرة القادمة التي توقف فيها هذا الخيار.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "لا يستطيع Purge قراءة قائمة المجلدات التي وضع عليها علامة، لذا يترك كل العلامات كما هي.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "تعذّر على Purge حفظ قائمة المجلدات التي وضع عليها علامة. تحقّق من وجود مساحة فارغة على القرص.";
+"Spotlight in project folders" = "الباحث في مجلدات المشاريع";
+"Spotlight indexes every change coding tools make." = "يفهرس الباحث كل تغيير تجريه أدوات البرمجة.";
+"Leaves node_modules, target and other build folders out of backups." = "يُبقي node_modules وtarget ومجلدات البناء الأخرى خارج النسخ الاحتياطية.";
+"%lld build folders left out of backups." = "مجلدات البناء المستبعدة من النسخ الاحتياطية: %lld.";
+"Counting…" = "جارٍ العد…";
+"No folders" = "لا مجلدات";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "يفهرس الباحث كل ملف في هذه المجلدات، وأدوات البرمجة تعيد كتابتها طوال اليوم. لا يستطيع Purge تغيير إعدادات الباحث نيابةً عنك. انقر «فتح خصوصية البحث»، ثم انقر «خصوصية البحث» في إعدادات النظام، ثم اسحب المجلد من Finder إلى القائمة.";
+"No project folders found." = "لم يُعثر على مجلدات مشاريع.";
+"Not indexed" = "غير مفهرس";
+"Can’t count" = "تعذّر العد";
+"Spotlight didn’t answer for this folder." = "لم يستجب الباحث لهذا المجلد.";
+"Open Search Privacy" = "فتح خصوصية البحث";
+"Shows %@ in Finder and opens Spotlight in System Settings." = "يعرض %@ في Finder ويفتح الباحث في إعدادات النظام.";

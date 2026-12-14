@@ -1823,3 +1823,24 @@
 "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude открыт, поэтому диск его ВМ удалить нельзя. Закройте Claude и сканируйте снова. Claude соберёт диск при следующем запуске Cowork.";
 "Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "Диск ВМ Claude кем-то используется, поэтому удалить его нельзя. Сканируйте снова, когда он освободится.";
 "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "Purge не смог проверить, используется ли диск ВМ Claude, и не стал его трогать. Сканируйте снова чуть позже.";
+
+/* Search and backups (#560) */
+"Search and Backups" = "Поиск и резервные копии";
+"Skip build folders in Time Machine" = "Пропускать папки сборки в Time Machine";
+"Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "Purge помечает папки сборки, найденные в ваших проектах, например node_modules, .next и target, чтобы Time Machine их пропускал. Они пересобираются из файлов проекта. Пока параметр включён, новые папки помечаются после каждого сканирования. При выключении снимаются только метки, поставленные Purge. Локальные снимки по-прежнему содержат весь диск, поэтому меньше они не станут.";
+"Some folders kept their mark. Purge tries again the next time you turn this off." = "С некоторых папок метку снять не удалось. Purge попробует снова, когда вы в следующий раз выключите параметр.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "Purge не может прочитать список отмеченных папок, поэтому оставляет все метки как есть.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "Purge не удалось сохранить список отмеченных папок. Проверьте, есть ли на диске свободное место.";
+"Spotlight in project folders" = "Spotlight в папках проектов";
+"Spotlight indexes every change coding tools make." = "Spotlight индексирует каждое изменение, которое вносят инструменты для программирования.";
+"Leaves node_modules, target and other build folders out of backups." = "Исключает node_modules, target и другие папки сборки из резервных копий.";
+"%lld build folders left out of backups." = "Папок сборки вне резервных копий: %lld.";
+"Counting…" = "Подсчёт…";
+"No folders" = "Нет папок";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "Spotlight индексирует каждый файл в этих папках, а инструменты для программирования переписывают их весь день. Purge не может изменить настройки Spotlight за вас. Нажмите «Открыть Конфиденциальность Поиска», в Системных настройках нажмите «Конфиденциальность Поиска», затем перетащите папку из Finder в список.";
+"No project folders found." = "Папки проектов не найдены.";
+"Not indexed" = "Не индексируется";
+"Can’t count" = "Не удалось подсчитать";
+"Spotlight didn’t answer for this folder." = "Spotlight не ответил для этой папки.";
+"Open Search Privacy" = "Открыть Конфиденциальность Поиска";
+"Shows %@ in Finder and opens Spotlight in System Settings." = "Показывает %@ в Finder и открывает Spotlight в Системных настройках.";

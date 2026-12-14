@@ -1864,3 +1864,24 @@
 "Claude is open, so its VM disk can't be removed. Quit Claude, then scan again. Claude rebuilds the disk when Cowork next starts." = "Claude açık, bu yüzden VM diski kaldırılamaz. Claude'dan çıkın, sonra tekrar tarayın. Claude, Cowork bir sonraki açılışta diski yeniden kurar.";
 "Something is using Claude's VM disk, so it can't be removed. Scan again once it closes." = "Claude'un VM diskini bir şey kullanıyor, bu yüzden kaldırılamaz. Kapandığında tekrar tarayın.";
 "Purge couldn't check whether Claude's VM disk is in use, so it left it alone. Scan again in a moment." = "Purge, Claude'un VM diskinin kullanımda olup olmadığını denetleyemedi, bu yüzden ona dokunmadı. Biraz sonra tekrar tarayın.";
+
+/* Search and backups (#560) */
+"Search and Backups" = "Arama ve Yedekler";
+"Skip build folders in Time Machine" = "Time Machine'de derleme klasörlerini atla";
+"Purge marks the build folders it finds in your projects, like node_modules, .next and target, so Time Machine skips them. They rebuild from your project files. While this is on, new ones are marked after each scan. Turning it off removes only the marks Purge added. Local snapshots still hold the whole disk, so this doesn't make them smaller." = "Purge, projelerinizde bulduğu node_modules, .next ve target gibi derleme klasörlerini işaretler, böylece Time Machine onları atlar. Bu klasörler proje dosyalarınızdan yeniden oluşturulur. Bu ayar açıkken yenileri her taramadan sonra işaretlenir. Kapattığınızda yalnızca Purge'ün eklediği işaretler kaldırılır. Yerel anlık görüntüler yine tüm diski tutar, bu yüzden bu ayar onları küçültmez.";
+"Some folders kept their mark. Purge tries again the next time you turn this off." = "Bazı klasörlerin işareti kaldırılamadı. Bunu bir dahaki kapatışınızda Purge yeniden dener.";
+"Purge can’t read its list of marked folders, so it leaves every mark as it is." = "Purge işaretlediği klasörlerin listesini okuyamıyor, bu yüzden tüm işaretleri olduğu gibi bırakıyor.";
+"Purge couldn’t save its list of marked folders. Check that your disk has free space." = "Purge işaretlediği klasörlerin listesini kaydedemedi. Diskinizde boş alan olup olmadığını denetleyin.";
+"Spotlight in project folders" = "Proje klasörlerinde Spotlight";
+"Spotlight indexes every change coding tools make." = "Spotlight, kodlama araçlarının yaptığı her değişikliği dizinler.";
+"Leaves node_modules, target and other build folders out of backups." = "node_modules, target ve diğer derleme klasörlerini yedeklerin dışında bırakır.";
+"%lld build folders left out of backups." = "%lld derleme klasörü yedeklerin dışında.";
+"Counting…" = "Sayılıyor…";
+"No folders" = "Klasör yok";
+"Spotlight indexes every file in these folders, and coding tools rewrite them all day. Purge can’t change Spotlight’s settings for you. Click Open Search Privacy, click Search Privacy in System Settings, then drag the folder from Finder into the list." = "Spotlight bu klasörlerdeki her dosyayı dizinler ve kodlama araçları onları gün boyu yeniden yazar. Purge, Spotlight ayarlarını sizin yerinize değiştiremez. Arama Gizliliğini Aç'ı tıklayın, Sistem Ayarları'nda Arama Gizliliği'ni tıklayın, sonra klasörü Finder'dan listeye sürükleyin.";
+"No project folders found." = "Proje klasörü bulunamadı.";
+"Not indexed" = "Dizinlenmemiş";
+"Can’t count" = "Sayılamıyor";
+"Spotlight didn’t answer for this folder." = "Spotlight bu klasör için yanıt vermedi.";
+"Open Search Privacy" = "Arama Gizliliğini Aç";
+"Shows %@ in Finder and opens Spotlight in System Settings." = "%@ klasörünü Finder'da gösterir ve Sistem Ayarları'nda Spotlight'ı açar.";

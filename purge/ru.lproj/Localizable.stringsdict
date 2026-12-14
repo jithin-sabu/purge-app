@@ -1477,5 +1477,25 @@
 			<string>Перемещено %lld файла</string>
 		</dict>
 	</dict>
+	<key>%lld build folders left out of backups.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld папки сборки вне резервных копий.</string>
+			<key>many</key>
+			<string>%lld папок сборки вне резервных копий.</string>
+			<key>one</key>
+			<string>%lld папка сборки вне резервных копий.</string>
+			<key>other</key>
+			<string>%lld папки сборки вне резервных копий.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
