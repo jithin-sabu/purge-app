@@ -882,7 +882,10 @@ extension PurgeStore {
         let walk = everythingElseWalksLanded
         let full = hasFullDiskAccess
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let paths = measurement.measuredRoots.flatMap(\.folders).map(\.path)
+        // A whole root, such as a Photos library, is a tile of its own.
+        let paths = measurement.measuredRoots.flatMap { measured in
+            measured.root.kind == .whole ? [measured.root.path] : measured.folders.map(\.path)
+        }
         everythingElseTrashedTilesTask?.cancel()
         everythingElseTrashedTilesTask = Task { [weak self] in
             let trashed: [String] = await Task.detached(priority: .utility) {

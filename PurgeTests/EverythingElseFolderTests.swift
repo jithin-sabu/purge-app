@@ -1560,6 +1560,30 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
+    /// A whole root, such as a Photos library, is its own tile and leaves
+    /// the same way.
+    @Test func aWholeRootInTheTrashLeavesTheWholeMap() async throws {
+        let fake = FakeScans()
+        fake.hasAccess = true
+        let library = "/Users/tester/Pictures/Old.photoslibrary"
+        let root = EverythingElseMeasureRoot(group: .mediaLibraries, url: URL(fileURLWithPath: library, isDirectory: true), kind: .whole, isLockedWithoutAccess: false)
+        fake.everythingElseEvents = [
+            .planned([root]),
+            .measured(EverythingElseMeasuredRoot(root: root, totalBytes: 40 * gb)),
+            .macOS(14 * gb)
+        ]
+        let store = fake.makeStore()
+        store.showEverythingElsePage()
+        await store.waitUntilEverythingElseSettled()
+        #expect(try breakdown(store)[.mediaLibraries]?.folders.contains { $0.path == library } == true)
+
+        fake.goneTiles.set([library])
+        fake.trashNames.set(["old.photoslibrary"])
+        await look(store)
+        #expect(try breakdown(store)[.mediaLibraries]?.folders.contains { $0.path == library } != true)
+        fake.cleanUp()
+    }
+
     /// Finder renames an item whose name the Trash already holds, so a name
     /// and a space counts too.
     @Test func aTileWhoseNameTheTrashAlreadyHeldStillLeaves() async throws {

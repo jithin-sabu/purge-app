@@ -1026,10 +1026,11 @@ private struct DiskSummaryRefreshModifier: ViewModifier {
                 Task {
                     await trashStore.refresh(trigger: "foreground-return")
                     await diskStore.refreshAfterForegroundReturn()
+                    // A Trash figure can come back the same after one folder went in
+                    // and another came out. After the reads, so the map takes the
+                    // tiles and the new Trash figure together.
+                    store.lookForTrashedEverythingElseTiles()
                 }
-                // A Trash figure can come back the same after one folder went in
-                // and another came out.
-                store.lookForTrashedEverythingElseTiles()
             }
             // The trash total moving is the signal that Purge (or Finder) just changed
             // what is on the volume, so the chart is re-read from the same event rather
