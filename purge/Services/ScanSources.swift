@@ -47,6 +47,12 @@ struct ScanSources {
     /// when the folder that holds it changed (#527). Nil counts every folder
     /// as there.
     var folderExists: ((URL) -> Bool)? = nil
+    /// Whether a folder on the whole Everything else map is gone from disk,
+    /// asked when the Trash figure moves or Purge comes back to the front
+    /// (#527). Only a missing path, or a file in its place, counts as gone: a
+    /// folder that can't be looked at is not. Called off the main actor. Nil
+    /// counts every folder as there.
+    var folderIsGone: (@Sendable (URL) -> Bool)? = nil
 
     static func live(
         cacheScanner: CacheScanner,
@@ -89,7 +95,18 @@ struct ScanSources {
             folderExists: { url in
                 var isFolder: ObjCBool = false
                 return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
-            }
+            },
+            folderIsGone: { ScanSources.isFolderGone($0) }
         )
+    }
+
+    /// Whether nothing is at `url` any more, or a file took the folder's
+    /// place (#527). `fileExists` reads a refusal as gone, which would drop a
+    /// tile the walk measured whenever access is lost, so only ENOENT and
+    /// ENOTDIR count. Follows links, as the walk sized them.
+    nonisolated static func isFolderGone(_ url: URL) -> Bool {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return errno == ENOENT || errno == ENOTDIR }
+        return (info.st_mode & S_IFMT) != S_IFDIR
     }
 }

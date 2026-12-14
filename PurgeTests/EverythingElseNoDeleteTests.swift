@@ -143,6 +143,10 @@ struct EverythingElseNoDeleteTests {
             "carryEverythingElseResize",
             "resizeEverythingElseMapFolder",
             "adjustingFolder",
+            "takeEverythingElseMapFigures",
+            // Drop whole-map tiles whose folder is gone, read only (#527).
+            "dropGoneEverythingElseTiles",
+            "dropEverythingElseTiles",
             "cancelEverythingElseFolderSizing",
             "everythingElseLevel",
             "showPendingEverythingElseFolders",

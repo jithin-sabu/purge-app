@@ -1027,12 +1027,17 @@ private struct DiskSummaryRefreshModifier: ViewModifier {
                     await trashStore.refresh(trigger: "foreground-return")
                     await diskStore.refreshAfterForegroundReturn()
                 }
+                // A folder deleted for good in Finder doesn't move the trash total.
+                store.dropGoneEverythingElseTiles()
             }
             // The trash total moving is the signal that Purge (or Finder) just changed
             // what is on the volume, so the chart is re-read from the same event rather
-            // than from each clean path remembering to ask.
+            // than from each clean path remembering to ask. A folder on the Everything
+            // else map that went to the Trash leaves the map from the same event, so
+            // its bytes aren't counted in its tile and in the Trash's (#527).
             .onChange(of: trashStore.trashBytes) { _ in
                 diskStore.refresh()
+                store.dropGoneEverythingElseTiles()
             }
             .onChange(of: store.isScanningGeneral) { scanning in
                 if !scanning { diskStore.refresh() }

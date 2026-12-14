@@ -1522,6 +1522,80 @@ struct EverythingElseFolderStoreTests {
         fake.cleanUp()
     }
 
+    // MARK: Tiles whose folder is gone (#527)
+
+    /// Work goes to the Trash from Finder without being opened. Its tile
+    /// leaves the map, so its 60 GB shows once, in the Trash's tile, and
+    /// System Data stays where it was.
+    @Test func aTileTrashedFromFinderLeavesTheWholeMap() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        let before = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 0))
+        #expect(before[.documents]?.folders.contains { $0.path == work } == true)
+
+        fake.goneTiles.set([work])
+        let landed = store.everythingElseRefreshLandedCount
+        store.dropGoneEverythingElseTiles()
+        #expect(await eventually { store.everythingElseRefreshLandedCount == landed + 1 })
+        let after = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 60 * gb))
+        #expect(after[.documents]?.folders.contains { $0.path == work } == false)
+        #expect(after[.documents]?.folders.contains { $0.path == "\(base)/Photos" } == true)
+        #expect(after.systemDataBytes == before.systemDataBytes)
+        fake.cleanUp()
+    }
+
+    /// With nothing gone, the map keeps its figures and nothing is saved.
+    @Test func aLookThatFindsEveryFolderMovesNothing() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let revision = store.everythingElseMeasurementRevision
+        store.dropGoneEverythingElseTiles()
+        #expect(await eventually { store.everythingElseGoneTilesTask == nil })
+        #expect(store.everythingElseMeasurementRevision == revision)
+        fake.cleanUp()
+    }
+
+    /// An open folder, and the tile that holds it, are left to the open
+    /// folders' own watch. Another tile that is gone still leaves.
+    @Test func anOpenTileStaysForItsOwnWatch() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        let photos = "\(base)/Photos"
+        store.openEverythingElseFolder(try tile(store, "Work"))
+        #expect(await eventually { store.everythingElseOpenLevel() != nil })
+
+        fake.goneTiles.set([work, photos])
+        store.dropGoneEverythingElseTiles()
+        #expect(await eventually { store.everythingElseGoneTilesTask == nil })
+        let breakdown = try #require(store.everythingElseBreakdown(totalBytes: 1_000 * gb, freeBytes: 100 * gb, trashBytes: 0))
+        #expect(breakdown[.documents]?.folders.contains { $0.path == work } == true)
+        #expect(breakdown[.documents]?.folders.contains { $0.path == photos } == false)
+        #expect(store.everythingElseOpenFolders.count == 1)
+        fake.cleanUp()
+    }
+
+    /// A look that started before a walk landed says nothing about the new
+    /// walk's tiles.
+    @Test func aLookFromBeforeTheWalkMovesNoTile() async throws {
+        let fake = FakeScans()
+        let store = await measuredStore(fake)
+        let work = "\(base)/Work"
+        store.dropEverythingElseTiles(
+            [work],
+            generation: store.everythingElseMeasureGeneration,
+            walk: store.everythingElseWalksLanded - 1
+        )
+        store.dropEverythingElseTiles(
+            [work],
+            generation: store.everythingElseMeasureGeneration - 1,
+            walk: store.everythingElseWalksLanded
+        )
+        #expect(try tile(store, "Work").measuredBytes == 60 * gb)
+        fake.cleanUp()
+    }
+
     /// As above, but Work is gone by the time the older sizing lands, so it
     /// finds nothing. Work's tile leaves the map, and the open folder keeps
     /// what the newer sizing found until its own watch closes it.
@@ -1586,6 +1660,35 @@ struct EverythingElseFolderStoreTests {
 
     private func isIdle(_ store: PurgeStore) -> Bool {
         store.scanQueueTask == nil && !store.scanQueue.isRunning && !store.isScanningAll && !store.isMeasuringEverythingElse
+    }
+}
+
+/// What counts as gone when the whole map looks for tiles whose folder left
+/// (#527), on a real temporary folder.
+@Suite("Everything else gone folders")
+struct EverythingElseGoneFolderTests {
+    @Test func onlyAMissingFolderOrAFileInItsPlaceIsGone() throws {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-ee-gone-\(UUID().uuidString)", isDirectory: true)
+        let folder = base.appendingPathComponent("Folder", isDirectory: true)
+        let locked = base.appendingPathComponent("Locked", isDirectory: true)
+        let inside = locked.appendingPathComponent("Inside", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        defer {
+            chmod(locked.path, 0o755)
+            try? FileManager.default.removeItem(at: base)
+        }
+
+        #expect(!ScanSources.isFolderGone(folder))
+        try FileManager.default.removeItem(at: folder)
+        #expect(ScanSources.isFolderGone(folder))
+        try Data([1]).write(to: folder)
+        #expect(ScanSources.isFolderGone(folder))
+
+        // A folder that can't be looked at is not gone: its tile stays.
+        #expect(chmod(locked.path, 0) == 0)
+        #expect(!ScanSources.isFolderGone(inside))
     }
 }
 

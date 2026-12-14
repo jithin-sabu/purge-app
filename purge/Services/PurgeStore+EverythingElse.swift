@@ -791,6 +791,11 @@ extension PurgeStore {
             guard dropped != measurement else { return }
             updated = dropped
         }
+        takeEverythingElseMapFigures(updated)
+    }
+
+    /// Puts new whole-map figures on screen and saves them with the walk.
+    private func takeEverythingElseMapFigures(_ updated: EverythingElseMeasurement) {
         everythingElseMeasurement = updated
         everythingElseMeasurementRevision &+= 1
         // The map takes new figures at once only from a sizing or a walk
@@ -850,6 +855,67 @@ extension PurgeStore {
             self.everythingElseStaleContents.remove(path)
             self.everythingElseFolderContentsRevision &+= 1
         }
+    }
+
+    /// Drops the tiles on the whole map whose folder is gone (#527). Nothing
+    /// watches the whole map, so a folder moved to the Trash with Show in
+    /// Finder kept its tile, and the Trash's own tile counted it a second
+    /// time: System Data, which is what the tiles leave, shrank by the same
+    /// amount. Called when the Trash figure moves and when Purge comes back
+    /// to the front. Each tile's folder is looked at once, off the main actor,
+    /// and nothing inside it is read. A folder that can't be looked at stays.
+    /// On a limited scan only folders a limited walk may read are looked at,
+    /// so no access prompt comes from here. Open folders, and the tiles that
+    /// hold one, are left to the open folders' own watch.
+    func dropGoneEverythingElseTiles() {
+        guard let folderIsGone = scanSources.folderIsGone,
+              let measurement = everythingElseMeasurement, measurement.isComplete
+        else { return }
+        let generation = everythingElseMeasureGeneration
+        let walk = everythingElseWalksLanded
+        let full = hasFullDiskAccess
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let paths = measurement.measuredRoots.flatMap(\.folders).map(\.path)
+        everythingElseGoneTilesTask?.cancel()
+        everythingElseGoneTilesTask = Task { [weak self] in
+            let gone: [String] = await Task.detached(priority: .utility) {
+                paths.filter { path in
+                    let url = URL(fileURLWithPath: path, isDirectory: true)
+                    guard full || EverythingElseRootPlan.isReadableByLimitedWalk(url, home: home) else { return false }
+                    return folderIsGone(url)
+                }
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.everythingElseGoneTilesTask = nil
+            self.dropEverythingElseTiles(Set(gone.map(OverviewSizedItem.normalized)), generation: generation, walk: walk)
+        }
+    }
+
+    /// Takes the tiles at `gone`, normalized paths, off the whole map. Nothing
+    /// moves when a walk started or landed since they were looked at, and a
+    /// tile that is open now, or holds an open folder, stays.
+    func dropEverythingElseTiles(_ gone: Set<String>, generation: Int, walk: Int) {
+        guard !gone.isEmpty,
+              everythingElseMeasureGeneration == generation,
+              everythingElseWalksLanded == walk,
+              let measurement = everythingElseMeasurement, measurement.isComplete
+        else { return }
+        let openPaths = (everythingElseOpenFolders + everythingElsePendingFolders).map { OverviewSizedItem.normalized($0.path) }
+        let dropping = gone.filter { path in !openPaths.contains { PathContainment.isSameOrInside($0, path) } }
+        let updated = measurement.droppingFolders { dropping.contains(OverviewSizedItem.normalized($0)) }
+        guard updated != measurement else { return }
+        // What the store kept about those folders goes with their tiles.
+        for path in dropping {
+            everythingElseTileBaselines[path] = nil
+            everythingElseMapResizeTasks.removeValue(forKey: path)?.cancel()
+        }
+        let isUnderDropped = { (key: String) in dropping.contains { PathContainment.isSameOrInside(key, $0) } }
+        if everythingElseFolderContents.keys.contains(where: isUnderDropped) {
+            everythingElseFolderContents = everythingElseFolderContents.filter { !isUnderDropped($0.key) }
+            everythingElseFolderContentsRevision &+= 1
+        }
+        everythingElseStaleContents = everythingElseStaleContents.filter { !isUnderDropped($0) }
+        takeEverythingElseMapFigures(updated)
     }
 
     // MARK: Following changes on disk (#527)

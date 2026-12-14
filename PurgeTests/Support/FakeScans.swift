@@ -42,6 +42,9 @@ final class FakeScans {
     var failsFolderWatch = false
     /// Folders the store is told are gone from disk, by normalized path.
     var missingFolders: Set<String> = []
+    /// Whole-map folders the store is told are gone from disk (#527), by
+    /// normalized path. Read off the main actor, so it has its own lock.
+    let goneTiles = LockedPaths()
     /// The watch running now, if any. `sendFolderChanges` reaches it.
     private(set) var activeFolderWatch: FakeFolderWatch?
 
@@ -372,8 +375,25 @@ final class FakeScans {
             },
             folderExists: { url in
                 !self.missingFolders.contains(OverviewSizedItem.normalized(url.standardizedFileURL.path))
+            },
+            folderIsGone: { [goneTiles] url in
+                goneTiles.contains(OverviewSizedItem.normalized(url.standardizedFileURL.path))
             }
         )
+    }
+}
+
+/// A set of paths that a scan source reads off the main actor.
+nonisolated final class LockedPaths: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: Set<String> = []
+
+    func set(_ new: Set<String>) {
+        lock.withLock { paths = new }
+    }
+
+    func contains(_ path: String) -> Bool {
+        lock.withLock { paths.contains(path) }
     }
 }
 
