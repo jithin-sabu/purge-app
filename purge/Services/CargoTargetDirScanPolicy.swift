@@ -735,13 +735,13 @@ nonisolated enum CargoTargetDirScanPolicy {
         let read: State
         if let testContext {
             read = currentState(insideHomeOnly: insideHomeOnly) ?? State()
-            remember(read)
+            remember(read, limited: insideHomeOnly)
             testContext.stored.withLock { $0 = read }
         } else {
             guard !RemovedAppHandoff.runsInTestHost else { return snapshot }
             if readingLaunchd { LaunchdEnvironment.refresh() }
             read = currentState(insideHomeOnly: insideHomeOnly) ?? State()
-            remember(read)
+            remember(read, limited: insideHomeOnly)
             let changed = store.withLock { stored -> Bool in
                 defer { stored = read }
                 return stored != read
@@ -815,6 +815,9 @@ nonisolated enum CargoTargetDirScanPolicy {
     struct RememberedRoot: Equatable, Sendable {
         let path: String
         var mayMoveAsProjectTarget: Bool
+        /// The access of the last read: a limited one reads nothing outside
+        /// home and nothing in a protected folder.
+        var limited: Bool
     }
 
     /// Every folder this row has offered since launch, keyed lowercased. A
@@ -837,17 +840,22 @@ nonisolated enum CargoTargetDirScanPolicy {
     }
 
     /// Adds the folder just offered and reads each older one again, off the
-    /// main thread, so the main thread can take that answer.
-    private static func remember(_ read: State) {
+    /// main thread, so the main thread can take that answer. With the
+    /// refresh's access: a limited one leaves a folder it may not read
+    /// unread and refused.
+    private static func remember(_ read: State, limited: Bool) {
         let current = read.snapshot?.root
         var verdicts: [String: Bool] = [:]
         for (key, entry) in offeredRoots where entry.path != current {
-            verdicts[key] = staleRootMayMove(entry.path)
+            verdicts[key] = staleRootMayMove(entry.path, limited: limited)
         }
         updateOffered { roots in
-            for (key, mayMove) in verdicts { roots[key]?.mayMoveAsProjectTarget = mayMove }
+            for (key, mayMove) in verdicts {
+                roots[key]?.mayMoveAsProjectTarget = mayMove
+                roots[key]?.limited = limited
+            }
             if let current {
-                roots[current.lowercased()] = RememberedRoot(path: current, mayMoveAsProjectTarget: false)
+                roots[current.lowercased()] = RememberedRoot(path: current, mayMoveAsProjectTarget: false, limited: limited)
             }
         }
     }
@@ -928,16 +936,24 @@ nonisolated enum CargoTargetDirScanPolicy {
         // Only the spelling the row offered; another one is refused.
         guard path == remembered.path else { return true }
         if reuseRecentRead { return !remembered.mayMoveAsProjectTarget }
-        let mayMove = staleRootMayMove(path)
+        let mayMove = staleRootMayMove(path, limited: remembered.limited)
         updateOffered { $0[path.lowercased()]?.mayMoveAsProjectTarget = mayMove }
         return !mayMove
     }
 
     /// Whether a folder this row offered may move now as a project's own
     /// `target`: it is one, still holds only Cargo's output, and no Cargo
-    /// build holds a lock in it.
-    private static func staleRootMayMove(_ path: String) -> Bool {
+    /// build holds a lock in it. With `limited` access, a folder outside
+    /// home or behind a link into a protected folder is refused before
+    /// anything in or beside it is read, as `readState` does for the
+    /// configured folder.
+    private static func staleRootMayMove(_ path: String, limited: Bool) -> Bool {
         let url = URL(fileURLWithPath: path, isDirectory: true)
+        if limited {
+            let home = testContext?.home ?? FileManager.default.homeDirectoryForCurrentUser
+            guard PathContainment.isInside(path, home.standardizedFileURL.path),
+                  ProtectedLocations.isReadable(url, access: .limited, home: home) else { return false }
+        }
         guard isProjectTarget(url) else { return false }
         let excluded = testContext?.excludedPaths ?? ExcludedPathsStore.allExcludedPaths()
         guard let folders = cargoLockFolders(url, excludedPaths: excluded) else { return false }

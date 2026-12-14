@@ -905,6 +905,34 @@ struct CargoTargetDirScanPolicyTests {
         #expect(trash.trashedPaths == [root.standardizedFileURL.path])
     }
 
+    /// A limited scan reads nothing in a protected folder. A remembered
+    /// folder whose parent became a link into Documents is refused without
+    /// reading the `Cargo.toml` beside it, even though it would pass.
+    @Test
+    func aLimitedReadLeavesARememberedFolderBehindALinkUnread() throws {
+        let (home, root) = try Self.makeTarget(at: "ws/target")
+        defer { Self.cleanUp(home) }
+        let context = CargoTargetDirScanPolicy.TestContext(environment: Self.env(root), home: home)
+        try CargoTargetDirScanPolicy.$testContext.withValue(context) {
+            try #require(CargoTargetDirScanPolicy.refreshSnapshot(insideHomeOnly: true)?.root == root.path)
+            // Move the project into Documents and link it back, with a
+            // manifest that would make it a project's own `target`.
+            let documents = home.appendingPathComponent("Documents", isDirectory: true)
+            try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(
+                at: home.appendingPathComponent("ws"), to: documents.appendingPathComponent("ws")
+            )
+            try FileManager.default.createSymbolicLink(
+                at: home.appendingPathComponent("ws"), withDestinationURL: documents.appendingPathComponent("ws")
+            )
+            try Self.write(documents, files: ["ws/Cargo.toml": "[package]\nname = \"ws\"\n"])
+
+            #expect(CargoTargetDirScanPolicy.refreshSnapshot(insideHomeOnly: true) == nil)
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root, reuseRecentRead: true))
+            #expect(CargoTargetDirScanPolicy.refusesDeletion(root))
+        }
+    }
+
     /// A folder this row offered that became a project's own `target`, after
     /// Cargo moved to another folder too. Dev Projects still lists it: the
     /// main thread takes the verdict read for this folder, not for the
