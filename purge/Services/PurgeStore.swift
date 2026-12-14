@@ -732,6 +732,14 @@ final class PurgeStore: ObservableObject {
     /// more when it changed on disk (#527), one task per folder by normalized
     /// path. A new walk stops them.
     var everythingElseMapResizeTasks: [String: Task<Void, Never>] = [:]
+    /// Whole-map tiles hidden because their folder sits in the Trash (#527),
+    /// by normalized path. The walk keeps their figures, so a folder put back
+    /// shows again. A new walk empties it.
+    var everythingElseTrashedTiles: Set<String> = []
+    /// Looks for tiles on the whole map whose folder is in the Trash, after
+    /// the Trash figure moved or Purge came back to the front (#527). A newer
+    /// look takes its place.
+    var everythingElseTrashedTilesTask: Task<Void, Never>?
     /// The watch on the outermost open folder, and which folder it is (#527).
     var everythingElseFolderWatch: (path: String, watch: FolderChangeWatch)?
     /// Sizes the folder on screen again after a change on disk, once any
