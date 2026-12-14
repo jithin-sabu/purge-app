@@ -638,3 +638,6 @@
 "Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "Nada nela está sem commit, e os commits ficam no branch padrão ou no dela. Arquivos ignorados, como .env, vão para o Lixo junto.";
 "Crash reports Xcode copied from your devices. Xcode copies them again from a device that still has them, but devices keep reports only for a while." = "Relatórios de falha que o Xcode copiou dos seus aparelhos. Ele copia de novo de um aparelho que ainda os tenha, mas eles só ficam lá por um tempo.";
 "Xcode Device Logs" = "Logs de Dispositivos do Xcode";
+/* cargo-target-dir */
+"Shared Cargo Target Folder" = "Pasta target Compartilhada do Cargo";
+"Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Build que o Cargo compartilha entre projetos Rust. cargo build a refaz, mas cada projeto recompila do zero e os programas rodados dela somem até lá.";

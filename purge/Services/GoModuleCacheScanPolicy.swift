@@ -207,7 +207,8 @@ nonisolated enum GoModuleCacheScanPolicy {
     /// all: an allowed spelling (`isRefusedSpelling`), a real local folder
     /// reached through no link, and not in a
     /// folder iCloud or another sync service keeps, where a move to the Trash
-    /// is a delete on every device.
+    /// is a delete on every device. Cargo's shared target folder uses the
+    /// same rules (`CargoTargetDirScanPolicy`).
     static func acceptsLocation(_ root: URL, home: URL) -> Bool {
         let path = root.standardizedFileURL.path
         let homePath = home.standardizedFileURL.path

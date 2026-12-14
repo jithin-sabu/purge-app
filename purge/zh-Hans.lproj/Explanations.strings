@@ -1273,3 +1273,6 @@
 /* finished-git-worktree */
 "Git Worktrees" = "Git 工作树";
 "Nothing in it is uncommitted, and its commits stay in the default branch or on its branch. Ignored files, such as .env or local settings, go to the Trash with it." = "其中没有未提交的内容，它的提交会保留在默认分支或它的分支上。被忽略的文件（如 .env 或本地设置）会随它一起移到废纸篓。";
+/* cargo-target-dir */
+"Shared Cargo Target Folder" = "共享的 Cargo target 文件夹";
+"Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Cargo 在你的各个 Rust 项目之间共享的构建输出。cargo build 会重新生成它，但每个项目都要从头重新构建，在那之前，从这里运行的程序也会不见。";

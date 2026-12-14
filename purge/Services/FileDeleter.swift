@@ -413,6 +413,8 @@ nonisolated final class FileDeleter: Sendable {
         // Same for the Go module cache: `evaluate` takes the folder the last
         // read found, so a `GOMODCACHE` moved since the scan is refused (#397).
         GoModuleCacheScanPolicy.refreshSnapshot(insideHomeOnly: scanAccess == .limited)
+        // And Cargo's shared target folder. Go's refresh just read launchd.
+        CargoTargetDirScanPolicy.refreshSnapshot(insideHomeOnly: scanAccess == .limited, readingLaunchd: false)
         let projectHome = home.standardizedFileURL.path
 
         for url in urls {
