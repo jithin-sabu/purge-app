@@ -24,6 +24,10 @@ nonisolated enum BuildFolderBackupExclusion {
         let device: UInt64
         let inode: UInt64
         let markedAt: Date
+        /// Saved before the mark is set, and cleared once Purge's own write
+        /// succeeded. While it is set, a mark on the folder may be someone
+        /// else's, so clearing never removes it.
+        var provisional: Bool? = nil
     }
 
     typealias Ledger = JSONPathStore<Mark>
@@ -124,7 +128,14 @@ nonisolated enum BuildFolderBackupExclusion {
     /// without its entry. When that save fails nothing is marked. A list that
     /// can't be read is never written over, since that would lose the marks on
     /// it.
-    static func mark(_ candidates: [Candidate], ledger: Ledger, now: Date = Date()) -> MarkResult {
+    /// `beforeWrite` runs for each folder after the list is saved and before
+    /// its mark is written. Tests use it to stand in for another app.
+    static func mark(
+        _ candidates: [Candidate],
+        ledger: Ledger,
+        now: Date = Date(),
+        beforeWrite: (String) -> Void = { _ in }
+    ) -> MarkResult {
         var result = MarkResult()
         guard let listed = ledger.reload() else {
             result.listUnreadable = true
@@ -148,7 +159,10 @@ nonisolated enum BuildFolderBackupExclusion {
             }
             // Excluded by the user or another app: theirs, so not listed.
             guard excluded == false else { continue }
-            intended[path] = Mark(device: identity.device, inode: identity.inode, markedAt: now)
+            // Whole seconds, as the list stores them, so the entry compares
+            // equal once it is read back.
+            let stamp = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
+            intended[path] = Mark(device: identity.device, inode: identity.inode, markedAt: stamp, provisional: true)
             boundaries[path] = candidate.linkBoundary
         }
         if !intended.isEmpty {
@@ -165,6 +179,7 @@ nonisolated enum BuildFolderBackupExclusion {
         var marked = Set<String>()
         var theirs = Set<String>()
         for (path, mark) in intended.sorted(by: { $0.key < $1.key }) {
+            beforeWrite(path)
             switch setExcluded(
                 true,
                 path: path,
@@ -183,8 +198,19 @@ nonisolated enum BuildFolderBackupExclusion {
         // like Purge's own, so its entry must not stay.
         let saved = ledger.update { entries in
             var changed = false
-            for path in theirs where entries[path] == intended[path] {
-                entries.removeValue(forKey: path)
+            // Only entries still as this pass saved them. Purge's own write
+            // succeeded for `marked`, so those are confirmed.
+            for path in marked.union(theirs) {
+                guard var entry = entries[path], let mine = intended[path],
+                      entry.device == mine.device, entry.inode == mine.inode,
+                      entry.provisional == true
+                else { continue }
+                if marked.contains(path) {
+                    entry.provisional = nil
+                    entries[path] = entry
+                } else {
+                    entries.removeValue(forKey: path)
+                }
                 changed = true
             }
             for (path, mark) in entries where !marked.contains(path) {
@@ -301,8 +327,11 @@ nonisolated enum BuildFolderBackupExclusion {
         guard (info.st_mode & S_IFMT) == S_IFDIR,
               identity == Identity(device: mark.device, inode: mark.inode)
         else { return .notOurs }
+        // Marked, but maybe not by Purge: its write never confirmed. Leave the
+        // mark; a build folder that skips backups loses nothing.
+        let confirmed = mark.provisional != true
         switch isExcluded(path) {
-        case true?: return .ours(identity)
+        case true?: return confirmed ? .ours(identity) : .notOurs
         case false?: return .notOurs
         case nil: return .unknown
         }

@@ -546,6 +546,117 @@ struct BuildFolderBackupLedgerTests {
         #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
     }
 
+    @Test("A mark is confirmed on the list once Purge's own write succeeds")
+    func markIsConfirmed() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let candidates = BuildFolderBackupExclusion.candidates([
+            artifact(at: modules, root: modules.deletingLastPathComponent()),
+        ], addedFolders: [])
+        let now = Date(timeIntervalSince1970: 1_800_000_000.75)
+        #expect(BuildFolderBackupExclusion.mark(candidates, ledger: ledger, now: now).marked == 1)
+        let entry = try #require(ledger.reload()?[modules.standardizedFileURL.path])
+        #expect(entry.provisional == nil)
+        #expect(entry.markedAt == Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(BuildFolderBackupExclusion.clearAll(ledger: ledger).cleared == 1)
+    }
+
+    @Test("Another app's mark set mid-pass drops Purge's entry, at any time of the second")
+    func markSetMidPassDropsTheEntry() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let identity = try #require(BuildFolderBackupExclusion.folderIdentity(modules.path))
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let candidates = BuildFolderBackupExclusion.candidates([
+            artifact(at: modules, root: modules.deletingLastPathComponent()),
+        ], addedFolders: [])
+
+        let result = BuildFolderBackupExclusion.mark(
+            candidates,
+            ledger: ledger,
+            now: Date(timeIntervalSince1970: 1_800_000_000.75)
+        ) { path in
+            _ = BuildFolderBackupExclusion.setExcluded(true, path: path, identity: identity)
+        }
+        #expect(result.marked == 0)
+        #expect(!result.saveFailed)
+        #expect(ledger.reload()?.isEmpty == true)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+        #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
+    }
+
+    @Test("When dropping that entry can't be saved, turning off still leaves the other app's mark")
+    func unsavedDropStillLeavesTheirMark() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let identity = try #require(BuildFolderBackupExclusion.folderIdentity(modules.path))
+        let ledger = BuildFolderBackupExclusion.ledger(fileName: "backup-ledger-\(UUID().uuidString)/list.json")
+        let folder = ledger.fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            chmod(folder.path, 0o755)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let candidates = BuildFolderBackupExclusion.candidates([
+            artifact(at: modules, root: modules.deletingLastPathComponent()),
+        ], addedFolders: [])
+
+        // Another app marks the folder, and the list's folder stops taking writes.
+        let result = BuildFolderBackupExclusion.mark(candidates, ledger: ledger) { path in
+            _ = BuildFolderBackupExclusion.setExcluded(true, path: path, identity: identity)
+            chmod(folder.path, 0o555)
+        }
+        #expect(result.marked == 0)
+        #expect(result.saveFailed)
+        try #require(chmod(folder.path, 0o755) == 0)
+        // The first save went through, so the entry is on disk.
+        let left = try #require(ledger.reload()?[modules.standardizedFileURL.path])
+        #expect(left.provisional == true)
+
+        let cleared = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(cleared.cleared == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+        #expect(ledger.reload()?.isEmpty == true)
+        #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
+    }
+
+    @Test("A mark Purge never confirmed is left on the folder when the switch goes off")
+    func unconfirmedMarkIsNotCleared() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let identity = try #require(BuildFolderBackupExclusion.folderIdentity(modules.path))
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        // The entry was saved, then another app set the mark first and the
+        // save that would drop the entry failed.
+        let saved = ledger.update { entries in
+            entries[modules.standardizedFileURL.path] = .init(
+                device: identity.device, inode: identity.inode, markedAt: .distantPast, provisional: true
+            )
+            return true
+        }
+        try #require(saved)
+        #expect(BuildFolderBackupExclusion.setExcluded(true, path: modules.path, identity: identity) == .done)
+
+        let result = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(result.cleared == 0)
+        #expect(result.failedPaths.isEmpty)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+        #expect(ledger.reload()?.isEmpty == true)
+        #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
+    }
+
     @Test("An added folder replaced by a link is not marked through")
     func linkedAddedFolderIsRefused() throws {
         let base = try base().standardizedFileURL
