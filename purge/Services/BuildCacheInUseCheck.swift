@@ -212,6 +212,8 @@ nonisolated enum BuildCacheInUseCheck {
             ("DerivedData", appleTools),
             ("swift-build", appleTools),
             ("swift-frontend", appleTools),
+            ("swiftpm", appleTools),
+            ("Swift Package Cache", appleTools),
             ("node-gyp", node.union(["node-gyp"])),
             ("typescript", ["tsc", "tsserver", "typingsinstaller"]),
             ("checkpoint-nodejs", node.union(["prisma"])),
@@ -252,6 +254,8 @@ nonisolated enum BuildCacheInUseCheck {
             ("act", ["act"]),
             ("github-actions", ["act"]),
             ("rebar3", ["rebar3", "beam.smp"]),
+            ("Rebar3 Cache", ["rebar3", "beam.smp"]),
+            ("Hex Package Cache", ["mix", "rebar3", "beam.smp"]),
         ].map { ("Library/Caches/\($0.0)", $0.1) }
     }()
 

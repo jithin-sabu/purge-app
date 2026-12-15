@@ -134,7 +134,7 @@ struct BuildCacheInUseCheckTests {
     }
 
     /// Names the explanations know that no tool uses for a folder in
-    /// `~/Library/Caches`: project folders, and titles Purge gives a row.
+    /// `~/Library/Caches`, because they are folders in a project.
     private static let neverInLibraryCaches: Set<String> = [
         "node_modules", "pods", "venv", "target", "rust-target", "pycache", "storybook-static",
         "dist-newstyle", "elixir-build", "elixir-deps",
@@ -151,9 +151,10 @@ struct BuildCacheInUseCheckTests {
             .filter { $0.tag == "safe" && ["packages", "build"].contains($0.kind ?? "") }
             .flatMap { $0.aliases ?? [] }
             // Hidden and underscored names are folders in a project or a home folder.
-            .filter { !$0.hasPrefix(".") && !$0.hasPrefix("_") && !$0.contains(" ") }
+            .filter { !$0.hasPrefix(".") && !$0.hasPrefix("_") }
             .filter { !Self.neverInLibraryCaches.contains($0.lowercased()) }
         #expect(names.count > 30)
+        #expect(names.contains("Swift Package Cache"))
         // Filed under code editors, but the TypeScript compiler writes it.
         names.append("typescript")
         for name in names {
