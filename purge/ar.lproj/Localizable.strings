@@ -847,7 +847,7 @@
 "Purge couldn't check whether an app has this file open." = "تعذّر على Purge التحقق مما إذا كان أحد التطبيقات يفتح هذا الملف.";
 "Purge couldn't check whether an app or tool is using this, so it left it alone." = "تعذّر على Purge التحقق مما إذا كان أحد التطبيقات أو الأدوات يستخدم هذا العنصر، لذلك تركه كما هو.";
 "An app or tool is using this, so Purge left it alone." = "يستخدم أحد التطبيقات أو الأدوات هذا العنصر، لذلك تركه Purge كما هو.";
-"Nothing moved. Everything safe to clean was in use, or Purge couldn't check it." = "لم يُنقل أي شيء. كل ما يمكن تنظيفه بأمان كان قيد الاستخدام، أو تعذّر على Purge التحقق منه.";
+"Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "لم يُنقل أي شيء. كان أحد العناصر التي يمكن تنظيفها بأمان قيد الاستخدام، أو تعذّر على Purge التحقق منه.";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "تعذّر على Purge التحقق مما إذا كانت هذه الأدوات قيد الاستخدام، لذا تركها دون تغيير. أعد المحاولة بعد لحظات.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "تعذّر على Purge العثور على %@ على هذا الـ Mac. انسخ الأمر وشغّله في Terminal.";
 "Purge couldn't find Homebrew to remove %@." = "تعذّر على Purge العثور على Homebrew لإزالة %@.";

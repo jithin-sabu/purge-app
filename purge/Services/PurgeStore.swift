@@ -5401,9 +5401,9 @@ final class PurgeStore: ObservableObject {
         /// True when no row was left to move, so no clean started. For the
         /// approved first clean this keeps the approval unused (#331).
         var hadNothingToMove = false
-        /// True when nothing moved because every item was a build cache in use, or
-        /// one Purge couldn't check. It counts as done, like a clean that found nothing.
-        var everythingWasInUse = false
+        /// True when nothing moved and a build cache stayed because it was in use, or
+        /// Purge couldn't check it. It counts as done, like a clean that found nothing.
+        var movedNothingWithCacheInUse = false
 
         var failedCount: Int { failedItems.count }
     }
@@ -5788,12 +5788,12 @@ final class PurgeStore: ObservableObject {
             // Nothing moved and something failed: the clean did not do its job. A
             // clean that moved some items counts as done; the rest are listed as failed.
             let failed = report.movedNothingAndFailed
-            let everythingWasInUse = report.leftEverythingInUse
+            let movedNothingWithCacheInUse = report.movedNothingWithCacheInUse
             if scheduledNotifications {
                 if failed {
                     await ScheduledCleanupNotifier.notifyScheduledCleanFailed()
-                } else if everythingWasInUse {
-                    await ScheduledCleanupNotifier.notifyEverythingInUse()
+                } else if movedNothingWithCacheInUse {
+                    await ScheduledCleanupNotifier.notifyNothingMovedWithCacheInUse()
                 } else {
                     await ScheduledCleanupNotifier.notifyScheduledCleanFinished(
                         bytesMovedToTrash: movedBytes,
@@ -5808,7 +5808,7 @@ final class PurgeStore: ObservableObject {
                 movedToTrashCount: report.movedToTrashCount,
                 failedItems: report.userVisibleFailures,
                 failed: failed,
-                everythingWasInUse: everythingWasInUse
+                movedNothingWithCacheInUse: movedNothingWithCacheInUse
             )
         } catch {
             if scheduledNotifications {

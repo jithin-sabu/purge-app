@@ -1329,7 +1329,7 @@
 "Purge couldn't check whether an app has this file open." = "Purge bir uygulamanın bu dosyayı açık tutup tutmadığını denetleyemedi.";
 "Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge bunu bir uygulamanın veya aracın kullanıp kullanmadığını denetleyemedi, bu yüzden dokunmadı.";
 "An app or tool is using this, so Purge left it alone." = "Bir uygulama veya araç bunu kullanıyor, bu yüzden Purge dokunmadı.";
-"Nothing moved. Everything safe to clean was in use, or Purge couldn't check it." = "Hiçbir şey taşınmadı. Güvenle temizlenebilecek her şey kullanımdaydı ya da Purge denetleyemedi.";
+"Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "Hiçbir şey taşınmadı. Güvenle temizlenebilecek bir öğe kullanımdaydı ya da Purge denetleyemedi.";
 "Keep this file only in iCloud?" = "Bu dosya yalnızca iCloud'da tutulsun mu?";
 "Keep Only in iCloud" = "Yalnızca iCloud'da Tut";
 "Nothing changed" = "Hiçbir şey değişmedi";

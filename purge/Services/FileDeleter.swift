@@ -124,12 +124,13 @@ nonisolated struct DeletionReport: Identifiable {
         deletedItems.isEmpty && !failedItems.isEmpty
     }
 
-    /// True when nothing moved and every item stayed because a build cache was in
-    /// use or couldn't be checked, so a scheduled clean can say that.
-    var leftEverythingInUse: Bool {
+    /// True when nothing moved and a build cache stayed because it was in use or
+    /// couldn't be checked, so a scheduled clean can say that. Another item may
+    /// have stayed for another reason.
+    var movedNothingWithCacheInUse: Bool {
         let reasons = [BuildCacheInUseCheck.inUseReasonKey, BuildCacheInUseCheck.unavailableReasonKey]
-        return deletedItems.isEmpty && failedItems.isEmpty && !skippedItems.isEmpty
-            && skippedItems.allSatisfy { reasons.contains($0.reason) }
+        return deletedItems.isEmpty && failedItems.isEmpty
+            && skippedItems.contains { reasons.contains($0.reason) }
     }
 }
 

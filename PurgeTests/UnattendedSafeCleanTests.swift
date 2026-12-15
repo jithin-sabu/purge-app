@@ -203,7 +203,7 @@ struct UnattendedSafeCleanTests {
         #expect(trash.trashedPaths == [Self.path(free)])
         #expect(summary.deletedCount == 1)
         #expect(!summary.failed)
-        #expect(!summary.everythingWasInUse)
+        #expect(!summary.movedNothingWithCacheInUse)
         let entry = try #require(CleanupHistoryStore.shared.archive.entries.first { entry in
             entry.deletedItems.contains { $0.path == Self.path(free) }
         })
@@ -227,7 +227,7 @@ struct UnattendedSafeCleanTests {
         let summary = await store.performScheduledClean(preferences: preferences, inUseCheck: { _ in .inUse })
 
         #expect(trash.trashedPaths.isEmpty)
-        #expect(summary.everythingWasInUse)
+        #expect(summary.movedNothingWithCacheInUse)
         #expect(!summary.failed)
         #expect(SettingsView.scheduledCleanNowMessage(for: summary).contains("in use"))
     }

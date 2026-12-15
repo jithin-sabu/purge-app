@@ -41,9 +41,17 @@ nonisolated enum BuildCacheInUseCheck {
     static let inUseReasonKey = "An app or tool is using this, so Purge left it alone."
     static let unavailableReasonKey = "Purge couldn't check whether an app or tool is using this, so it left it alone."
 
-    /// Returns the command line of each of the user's processes, one a line,
-    /// or nil when they could not be read.
-    typealias CommandLister = @Sendable () -> String?
+    /// One process: its whole command line, and the program that starts it.
+    struct RunningCommand: Equatable, Sendable {
+        let line: String
+        /// `ps` joins the arguments with spaces and quotes none, so a program in
+        /// `/Applications/Android Studio.app` can't be cut out of the line. It is
+        /// read on its own.
+        let program: String
+    }
+
+    /// Returns each of the user's processes, or nil when they could not be read.
+    typealias CommandLister = @Sendable () -> [RunningCommand]?
 
     static func check(
         _ folder: URL,
@@ -55,14 +63,10 @@ nonisolated enum BuildCacheInUseCheck {
         guard !tools.isEmpty else { return .free }
 
         // An empty list is a failed read: this process is always in it.
-        guard let commandLines = commands(), !commandLines.isEmpty else { return .unavailable }
-        let lines = commandLines.split(whereSeparator: \.isNewline)
+        guard let running = commands(), !running.isEmpty else { return .unavailable }
         let spellings = OpenFileCheck.spellings(of: folder)
-        if lines.contains(where: { names($0, anyOf: spellings) }) { return .inUse }
-
-        if lines.contains(where: { !tools.isDisjoint(with: programNames(in: $0)) }) {
-            return .inUse
-        }
+        if running.contains(where: { names($0.line, anyOf: spellings) }) { return .inUse }
+        if running.contains(where: { !tools.isDisjoint(with: programNames(of: $0)) }) { return .inUse }
 
         switch OpenFileCheck.check(folders: [folder], lister: openFiles) {
         case .free: return .free
@@ -76,7 +80,7 @@ nonisolated enum BuildCacheInUseCheck {
     /// True when the command line holds one of the paths, as itself or with
     /// something below it. `/a/_npx2` does not name `/a/_npx`. Ignores case,
     /// like the default APFS volume.
-    static func names(_ commandLine: Substring, anyOf paths: [String]) -> Bool {
+    static func names(_ commandLine: String, anyOf paths: [String]) -> Bool {
         paths.contains { path in
             var rest = commandLine[...]
             while let match = rest.range(of: path, options: [.caseInsensitive, .literal]) {
@@ -94,17 +98,20 @@ nonisolated enum BuildCacheInUseCheck {
         character.isLetter || character.isNumber || "-_.".contains(character)
     }
 
-    /// The programs a command line runs, lowercased: its first word, and for an
-    /// interpreter the words after it too, where the script's name is. `npm`
+    /// The programs a command runs, lowercased: the program itself, and for an
+    /// interpreter the first words after it too, where the script's name is. `npm`
     /// runs as `node /opt/homebrew/bin/npm`, and Gradle as `java … GradleDaemon`.
-    static func programNames(in commandLine: Substring) -> Set<String> {
-        let words = commandLine.split(separator: " ", omittingEmptySubsequences: true)
-        guard let first = words.first else { return [] }
-        let program = lastName(of: first)
-        guard interpreters.contains(where: { program == $0 || program.hasPrefix($0 + "3") }) else { return [program] }
-        var names = Set(words.prefix(scriptSearchLimit).map(lastName))
+    static func programNames(of command: RunningCommand) -> Set<String> {
+        let program = lastName(of: command.program[...])
+        var names: Set<String> = [program]
+        // Node tools can rename their process, so npm shows as "npm install".
+        if let first = program.split(separator: " ").first { names.insert(String(first)) }
+        guard interpreters.contains(where: { program == $0 || program.hasPrefix($0 + "3") }) else { return names }
+
+        let rest = command.line.hasPrefix(command.program) ? command.line.dropFirst(command.program.count) : command.line[...]
+        names.formUnion(rest.split(separator: " ", omittingEmptySubsequences: true).prefix(scriptSearchLimit).map(lastName))
         if program == "java" {
-            let line = commandLine.lowercased()
+            let line = rest.lowercased()
             names.formUnion(["gradle", "maven"].filter(line.contains))
         }
         return names
@@ -134,8 +141,9 @@ nonisolated enum BuildCacheInUseCheck {
 
     /// The tools that read and write a shared cache while they run, by the
     /// folder under the home folder that holds it. Only these folders are
-    /// checked. `everySafeToolCacheHasARow` in `BuildCacheInUseCheckTests` fails
-    /// when a new Safe Dev Tools cache has no row.
+    /// checked. `BuildCacheInUseCheckTests` fails when a new Safe cache of a build
+    /// tool has no row, in Dev Tools (`everySafeToolCacheHasARow`) or in
+    /// `~/Library/Caches` (`everyKnownToolFolderInLibraryCachesHasARow`).
     static let toolsByCacheFolder: [(folder: String, tools: Set<String>)] = {
         let dart: Set<String> = ["dart", "flutter", "dartaotruntime"]
         let gradle: Set<String> = ["gradle", "gradlew"]
@@ -144,6 +152,7 @@ nonisolated enum BuildCacheInUseCheck {
         let go: Set<String> = ["go", "compile", "link"]
         let pip: Set<String> = ["pip", "pip3"]
         let ruby: Set<String> = ["gem", "bundle", "bundler"]
+        let node: Set<String> = ["npm", "npx", "pnpm", "pnpx", "yarn", "yarnpkg", "bun", "bunx"]
         return [
             ("Library/Developer/Xcode/DerivedData", appleTools),
             ("Library/Developer/Xcode/DocumentationCache", appleTools),
@@ -198,7 +207,52 @@ nonisolated enum BuildCacheInUseCheck {
             (".terraform.d", ["terraform", "tofu"]),
             (".cache/act", ["act"]),
             (".cache/bazel", ["bazel", "bazelisk"]),
-        ]
+        ] + [
+            // Folders App Caches lists in `~/Library/Caches` by name.
+            ("DerivedData", appleTools),
+            ("swift-build", appleTools),
+            ("swift-frontend", appleTools),
+            ("node-gyp", node.union(["node-gyp"])),
+            ("typescript", ["tsc", "tsserver", "typingsinstaller"]),
+            ("checkpoint-nodejs", node.union(["prisma"])),
+            ("prisma-nodejs", node.union(["prisma"])),
+            ("npm", ["npm", "npx"]),
+            ("npm-cache", ["npm", "npx"]),
+            ("npm-npx-cache", ["npm", "npx"]),
+            ("corepack", node.union(["corepack"])),
+            ("corepack-cache", node.union(["corepack"])),
+            ("pnpm-store", pnpm),
+            ("yarn-cache", yarn),
+            ("berry", yarn),
+            ("bun-install", ["bun", "bunx"]),
+            ("volta", node.union(["volta", "volta-shim"])),
+            ("mise", ["mise"]),
+            ("rtx", ["rtx", "mise"]),
+            ("turbo-cache", ["turbo"]),
+            ("nx-cache", ["nx"]),
+            ("moon-cache", ["moon"]),
+            ("vite-cache", ["vite"]),
+            ("parcel-cache", ["parcel"]),
+            ("jest-cache", ["jest"]),
+            ("jest_cache", ["jest"]),
+            ("vitest-cache", ["vitest"]),
+            ("ruff-cache", ["ruff"]),
+            ("mypy-cache", ["mypy", "dmypy"]),
+            ("pre-commit", ["pre-commit"]),
+            ("cargo", ["cargo", "rustc"]),
+            ("gradle-cache", gradle),
+            ("kotlin-build", gradle.union(["kotlinc"])),
+            ("pub-cache", dart),
+            ("flutter_cache", dart),
+            ("rubygems", ruby),
+            ("bundler", ruby),
+            ("pod-cache", ["pod"]),
+            ("homebrew-cache", ["brew"]),
+            ("terraform", ["terraform", "tofu"]),
+            ("act", ["act"]),
+            ("github-actions", ["act"]),
+            ("rebar3", ["rebar3", "beam.smp"]),
+        ].map { ("Library/Caches/\($0.0)", $0.1) }
     }()
 
     /// The tools whose cache is in `path`, or that keep one inside it. The clang
@@ -219,14 +273,31 @@ nonisolated enum BuildCacheInUseCheck {
     }
 
     static let liveCommands: CommandLister = {
+        guard let programs = processColumn("comm"), let lines = processColumn("args") else { return nil }
+        return lines.map { pid, line in
+            // A process that started between the two reads has no program yet.
+            let program = programs[pid] ?? line.split(separator: " ").first.map(String.init) ?? line
+            return RunningCommand(line: line, program: program)
+        }
+    }
+
+    /// One column of `ps` for the user's processes, by process id, or nil when it
+    /// could not be read.
+    private static func processColumn(_ column: String) -> [Int32: String]? {
         guard let output = ProcessRunner.run(
             executablePath: "/bin/ps",
             // `-ww` keeps long lines whole: a path near the end still counts.
-            arguments: ["-x", "-ww", "-o", "args=", "-U", String(getuid())],
+            arguments: ["-x", "-ww", "-o", "pid=,\(column)=", "-U", String(getuid())],
             timeout: 10
         ), output.succeeded else { return nil }
         // Decoded leniently: one argument that isn't UTF-8 would turn the whole
         // list into an empty one, and no build cache would ever move.
-        return String(decoding: output.stdout, as: UTF8.self)
+        var values: [Int32: String] = [:]
+        for row in String(decoding: output.stdout, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            let parts = row.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
+            values[pid] = parts[1].trimmingCharacters(in: .whitespaces)
+        }
+        return values
     }
 }
