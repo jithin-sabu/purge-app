@@ -201,6 +201,8 @@ nonisolated final class FileDeleter: Sendable {
     typealias XcodeComponentRemover = @Sendable (_ kind: XcodeComponent.Kind, _ expectedAsset: URL) async -> XcodeComponentRemoval
     typealias PrivilegedMover = @Sendable (_ urls: [URL]) async -> PrivilegedMoveResult
     typealias Trasher = @Sendable (_ url: URL) throws -> Void
+    /// Whether something is using an item an agent asked to clean (#327).
+    typealias InUseCheck = @Sendable (_ url: URL) -> AgentCleanInUseCheck.Result
     typealias ContentsLister = @Sendable (_ folder: URL) throws -> [URL]
 
     /// How one item moves to the Trash. Tests hand in a fake so nothing they make
@@ -382,6 +384,9 @@ nonisolated final class FileDeleter: Sendable {
     ///   `xcodebuild -deleteComponent` takes. Same rule: the path is Apple's asset
     ///   store, which only `xcodebuild` may change (#132).
     /// - Parameter requireOnDisk: On retry, drop files that have already disappeared.
+    /// - Parameter inUseCheck: Asked about each item right before it moves. Anything but
+    ///   `.free` leaves the item where it is and says why. Only an agent clean passes one
+    ///   (#327): an agent cleans while its own builds and servers run.
     /// - Parameter onProgress: Called on the engine's executor after each item starts / successfully
     ///   deletes. Must be cheap; UI publishing is buffered elsewhere.
     @concurrent func deleteItems(
@@ -391,6 +396,7 @@ nonisolated final class FileDeleter: Sendable {
         simulatorRuntimeIDsByPath: [String: String] = [:],
         xcodeComponentsByPath: [String: XcodeComponent.Kind] = [:],
         requireOnDisk: Bool = false,
+        inUseCheck: InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
         var bytesMovedToTrash: Int64 = 0
@@ -579,6 +585,18 @@ nonisolated final class FileDeleter: Sendable {
                         path: url.path,
                         displayName: friendlyTitle,
                         reason: "This file was skipped for safety",
+                        isUserVisible: true
+                    ))
+                    continue
+                }
+
+                // Asked after every other check, so it is the last read before the
+                // move. A safe clean hands in each size, so nothing slow follows.
+                if let reason = inUseCheck?(url).skipReason {
+                    skippedItems.append(SkippedDeletionItem(
+                        path: url.path,
+                        displayName: friendlyTitle,
+                        reason: reason,
                         isUserVisible: true
                     ))
                     continue

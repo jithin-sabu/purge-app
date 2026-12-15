@@ -30,7 +30,7 @@ nonisolated final class DevScanner {
     }
 
     /// Maps scanner labels to keys in `explanations.json`.
-    private static let toolExplanationKeys: [String: String] = [
+    static let toolExplanationKeys: [String: String] = [
         "Xcode Derived Data": "DerivedData",
         "Xcode Device Support": "xcode-device-support",
         "Xcode Device Logs": "xcode-device-logs",
@@ -880,7 +880,8 @@ nonisolated final class DevScanner {
         return paths
     }
 
-    private nonisolated static func globalCacheDefinitions(
+    /// Internal so `AgentCleanTests` can check each Safe row against the in-use table (#327).
+    nonisolated static func globalCacheDefinitions(
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> [(label: String, paths: [URL])] {
         return [

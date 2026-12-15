@@ -1282,7 +1282,7 @@ final class PurgeStore: ObservableObject {
         switch trigger {
         case .manual:
             return !isDeleting && !isUninstallingPurge
-        case .scheduled:
+        case .scheduled, .agent:
             return !isReviewingOrCleaning
         }
     }
@@ -5386,8 +5386,12 @@ final class PurgeStore: ObservableObject {
         var elapsedSeconds: Double = 0
         var movedToTrashCount: Int = 0
         var failedItems: [CleanFailureItem] = []
+        /// What a check refused right before its move, with the reason, so an agent
+        /// hears that an item was in use (#327). `failedItems` lists these too, but
+        /// only as skipped for safety.
+        var skippedItems: [SkippedDeletionItem] = []
         /// True when another clean was running, or a review was open for a
-        /// scheduled clean, so this one removed nothing. A scheduled clean then
+        /// scheduled or agent clean, so this one removed nothing. A scheduled clean then
         /// stays due instead of counting as done (#173).
         var skippedForAnotherClean = false
         /// True when the engine threw, or nothing was moved and at least one item
@@ -5533,6 +5537,41 @@ final class PurgeStore: ObservableObject {
             pinnedCandidates: candidates,
             approvedByUser: true,
             onProgress: onProgress
+        )
+    }
+
+    /// A clean an AI agent asked for (#327), of the paths its preview listed.
+    /// Moves only the ones that are still Safe in the current scan, and each
+    /// passes every check a scheduled clean applies.
+    ///
+    /// Nobody in front of Purge started it, so it stays out of their way:
+    /// - It waits its turn like a scheduled clean. While a review or a delete
+    ///   confirmation is open, or a clean runs, it moves nothing and says so with
+    ///   `skippedForAnotherClean`, and the agent can ask again later.
+    /// - It scans nothing and clears no ticks. A row it moved leaves the list,
+    ///   and its tick goes with it.
+    /// - It opens no alert and closes none. The summary carries what went wrong.
+    ///
+    /// The agent's own build or server may be using a Safe cache, so `inUseCheck`
+    /// is asked about each item right before it moves.
+    func performAgentClean(
+        paths: Set<String>,
+        inUseCheck: @escaping FileDeleter.InUseCheck = { AgentCleanInUseCheck.check($0) }
+    ) async -> ScheduledCleaningSummary {
+        // Asked here too, so a busy Purge answers without reading git first.
+        guard mayStartSafeClean(trigger: .agent) else {
+            return ScheduledCleaningSummary(deletedCount: 0, bytesMovedToTrash: 0, skippedForAnotherClean: true)
+        }
+        let candidates = ScheduledCleanPreview.approved(manualSafeCleanupCandidates(), paths: paths)
+        guard !candidates.isEmpty else {
+            return ScheduledCleaningSummary(deletedCount: 0, bytesMovedToTrash: 0, hadNothingToMove: true)
+        }
+        return await performSafeCleanup(
+            historyTrigger: .agent,
+            scheduledNotifications: false,
+            clearSelectionsAfterCleanup: false,
+            pinnedCandidates: candidates,
+            inUseCheck: inUseCheck
         )
     }
 
@@ -5720,13 +5759,15 @@ final class PurgeStore: ObservableObject {
         clearSelectionsAfterCleanup: Bool,
         pinnedCandidates: [DeletionCandidate]? = nil,
         approvedByUser: Bool = false,
+        inUseCheck: FileDeleter.InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async -> ScheduledCleaningSummary {
+        let isAgentClean = historyTrigger == .agent
         var combined: [URL] = []
         var pathToDisplayName: [String: String] = [:]
         var pathToExpectedSizeBytes: [String: Int64] = [:]
         var batch = await safeCleanupBatch(pinnedCandidates: pinnedCandidates)
-        if approvedByUser {
+        if approvedByUser || isAgentClean {
             // The list's rows were Safe when the clean began; a rescan during the
             // git check can change that. Only rows still Safe now go (#331).
             let stillSafe = Set(manualSafeCleanupCandidates().map { $0.path.standardizedFileURL.path })
@@ -5754,7 +5795,8 @@ final class PurgeStore: ObservableObject {
         }
 
         isDeleting = true
-        errorMessage = nil
+        // An alert on screen is the user's to close, not an agent's (#327).
+        if !isAgentClean { errorMessage = nil }
         defer { isDeleting = false }
 
         let engineStart = Date()
@@ -5763,13 +5805,17 @@ final class PurgeStore: ObservableObject {
                 at: combined,
                 pathToDisplayName: pathToDisplayName,
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
+                inUseCheck: inUseCheck,
                 onProgress: onProgress
             )
             let elapsedSeconds = Date().timeIntervalSince(engineStart)
             let movedBytes = report.bytesMovedToTrash
             incrementMovedToTrashTotal(by: movedBytes)
             reflectDeletionReportInScanState(report)
-            recordCleanup(report, trigger: historyTrigger, source: .clean)
+            // An agent can ask again and again while its build runs. A clean where
+            // everything was in use did nothing worth a line in History.
+            let onlySkipped = report.deletedItems.isEmpty && report.failedItems.isEmpty
+            recordCleanup(report, trigger: historyTrigger, source: .clean, addToHistory: !(isAgentClean && onlySkipped))
             if clearSelectionsAfterCleanup {
                 clearAllSelections()
             }
@@ -5792,12 +5838,13 @@ final class PurgeStore: ObservableObject {
                 elapsedSeconds: elapsedSeconds,
                 movedToTrashCount: report.movedToTrashCount,
                 failedItems: report.userVisibleFailures,
+                skippedItems: report.skippedItems,
                 failed: failed
             )
         } catch {
             if scheduledNotifications {
                 await ScheduledCleanupNotifier.notifyScheduledCleanFailed()
-            } else {
+            } else if !isAgentClean {
                 errorMessage = String(localized: "Unable to clean safe items. Please try again.")
             }
             return ScheduledCleaningSummary(deletedCount: 0, bytesMovedToTrash: 0, failed: true)

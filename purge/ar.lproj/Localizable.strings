@@ -611,6 +611,7 @@
 "Managed by macOS" = "يديرها macOS";
 "Managed in Apps" = "تُدار داخل التطبيقات";
 "Manual clean" = "تنظيف يدوي";
+"Agent clean" = "تنظيف بواسطة وكيل";
 "Map" = "خريطة";
 "Map of Everything else" = "خريطة كل ما عدا ذلك";
 "Matched by app group" = "مطابق حسب مجموعة التطبيقات";
@@ -845,6 +846,8 @@
 "Purge could not find %@ in its app list" = "تعذّر على Purge العثور على %@ في قائمة تطبيقاته";
 "Purge could not find %@ where it was. It may have been moved or already removed." = "تعذّر على Purge العثور على %@ في مكانه. ربما نُقل أو أُزيل بالفعل.";
 "Purge couldn't check whether an app has this file open." = "تعذّر على Purge التحقق مما إذا كان أحد التطبيقات يفتح هذا الملف.";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "تعذّر على Purge التحقق مما إذا كان أحد التطبيقات أو الأدوات يستخدم هذا العنصر، لذلك تركه كما هو.";
+"An app or tool is using this, so Purge left it alone." = "يستخدم أحد التطبيقات أو الأدوات هذا العنصر، لذلك تركه Purge كما هو.";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "تعذّر على Purge التحقق مما إذا كانت هذه الأدوات قيد الاستخدام، لذا تركها دون تغيير. أعد المحاولة بعد لحظات.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "تعذّر على Purge العثور على %@ على هذا الـ Mac. انسخ الأمر وشغّله في Terminal.";
 "Purge couldn't find Homebrew to remove %@." = "تعذّر على Purge العثور على Homebrew لإزالة %@.";

@@ -42,7 +42,11 @@ struct CleanupHistorySummaryRow: View {
         case .movedToAnotherDrive?:
             return LocalizedStringKey("Moved to another drive")
         case nil:
-            return entry.trigger == .scheduled ? LocalizedStringKey("Automatic clean") : LocalizedStringKey("Manual clean")
+            switch entry.trigger {
+            case .manual: return LocalizedStringKey("Manual clean")
+            case .scheduled: return LocalizedStringKey("Automatic clean")
+            case .agent: return LocalizedStringKey("Agent clean")
+            }
         }
     }
 

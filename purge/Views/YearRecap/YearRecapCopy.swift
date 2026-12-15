@@ -92,7 +92,7 @@ enum YearRecapCopy {
             )
         case .situationship(let offender):
             var sub = String(localized: "Cleared \(offender.times) times, and back every time.")
-            if recap.scheduledCleanCount == 0 {
+            if recap.scheduledCleanCount == 0, recap.agentCleanCount == 0 {
                 sub += " " + String(localized: "You also did all \(recap.cleanCount) cleans by hand. There is a setting for that.")
             }
             return YearRecapFactText(

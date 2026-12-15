@@ -716,8 +716,14 @@ struct CleanupLedgerTests {
                 ("/Applications/Slack.app", "Slack", 700),
                 ("~/Library/Caches/com.tinyspeck.slackmacgap", "Slack", 50),
             ]),
-            session(Self.date(2025, 12, 30), .clean, items: [("~/.npm", "npm", 9_999)]),
+            session(Self.date(2025, 12, 30), .clean, trigger: .agent, items: [("~/.npm", "npm", 9_999)]),
         ]
+
+        // A clean an agent asked for is neither the user's nor the schedule's (#327).
+        let before = CleanupYearTotals.compute(year: 2025, sessions: sessions, calendar: Self.islamicUTC)
+        #expect(before.agentCleanCount == 1)
+        #expect(before.manualCleanCount == 0)
+        #expect(before.scheduledCleanCount == 0)
 
         let totals = CleanupYearTotals.compute(year: 2026, sessions: sessions, calendar: Self.islamicUTC)
 

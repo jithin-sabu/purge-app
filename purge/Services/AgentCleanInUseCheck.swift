@@ -1,0 +1,230 @@
+import Foundation
+
+/// Whether something on this Mac is using a folder an agent asked Purge to
+/// clean (#327).
+///
+/// An agent cleans while it works, so its own build can be writing to
+/// DerivedData, or an MCP server it started with `npx` can be running from
+/// `~/.npm/_npx`. Both are Safe, and neither has an in-use check of its own:
+/// a person rarely presses Clean in the middle of a build. So an agent clean
+/// asks this about every item, right before the move, and leaves alone
+/// whatever is in use.
+///
+/// Three signs count, because none of them is enough alone:
+///
+/// 1. A process has a file open, its working folder or its program in there
+///    (`lsof`).
+/// 2. A process names the folder, or something in it, on its command line.
+///    Node reads a script and closes it, so a running `npx` server shows
+///    nothing in `lsof`, only its path in `ps`.
+/// 3. A build tool that keeps its cache there is running. Between two files,
+///    `go build` has nothing open in its cache.
+///
+/// When either list can't be read the answer is `.unavailable`, and the item
+/// stays: an empty answer is not proof that nothing is using it.
+nonisolated enum AgentCleanInUseCheck {
+    enum Result: Equatable, Sendable {
+        case free
+        case inUse
+        case unavailable
+
+        /// Why the item stayed, as a localization key, or nil when it may go.
+        var skipReason: String? {
+            switch self {
+            case .free: return nil
+            case .inUse: return AgentCleanInUseCheck.inUseReasonKey
+            case .unavailable: return AgentCleanInUseCheck.unavailableReasonKey
+            }
+        }
+    }
+
+    static let inUseReasonKey = "An app or tool is using this, so Purge left it alone."
+    static let unavailableReasonKey = "Purge couldn't check whether an app or tool is using this, so it left it alone."
+
+    /// Returns the command line of each of the user's processes, one a line,
+    /// or nil when they could not be read.
+    typealias CommandLister = @Sendable () -> String?
+
+    static func check(
+        _ folder: URL,
+        home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
+        openFiles: OpenFileCheck.Lister = OpenFileCheck.liveListing,
+        commands: CommandLister = liveCommands
+    ) -> Result {
+        // An empty list is a failed read: this process is always in it.
+        guard let commandLines = commands(), !commandLines.isEmpty else { return .unavailable }
+        let lines = commandLines.split(whereSeparator: \.isNewline)
+        let spellings = OpenFileCheck.spellings(of: folder)
+        if lines.contains(where: { names($0, anyOf: spellings) }) { return .inUse }
+
+        let tools = toolsKeepingACache(at: folder.standardizedFileURL.path, home: home)
+        if !tools.isEmpty, lines.contains(where: { !tools.isDisjoint(with: programNames(in: $0)) }) {
+            return .inUse
+        }
+
+        switch OpenFileCheck.check(folders: [folder], lister: openFiles) {
+        case .free: return .free
+        case .inUse: return .inUse
+        case .unavailable: return .unavailable
+        }
+    }
+
+    // MARK: Command lines
+
+    /// True when the command line holds one of the paths, as itself or with
+    /// something below it. `/a/_npx2` does not name `/a/_npx`. Ignores case,
+    /// like the default APFS volume.
+    static func names(_ commandLine: Substring, anyOf paths: [String]) -> Bool {
+        paths.contains { path in
+            var rest = commandLine[...]
+            while let match = rest.range(of: path, options: [.caseInsensitive, .literal]) {
+                guard match.upperBound < rest.endIndex else { return true }
+                if !isNameCharacter(rest[match.upperBound]) { return true }
+                rest = rest[match.upperBound...]
+            }
+            return false
+        }
+    }
+
+    /// Whether a character after a path continues its last name, so the path is
+    /// another folder whose name starts the same way.
+    private static func isNameCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || "-_.".contains(character)
+    }
+
+    /// The programs a command line runs, lowercased: its first word, and for an
+    /// interpreter the words after it too, where the script's name is. `npm`
+    /// runs as `node /opt/homebrew/bin/npm`, and Gradle as `java … GradleDaemon`.
+    static func programNames(in commandLine: Substring) -> Set<String> {
+        let words = commandLine.split(separator: " ", omittingEmptySubsequences: true)
+        guard let first = words.first else { return [] }
+        let program = lastName(of: first)
+        guard interpreters.contains(where: { program == $0 || program.hasPrefix($0 + "3") }) else { return [program] }
+        var names = Set(words.prefix(scriptSearchLimit).map(lastName))
+        if program == "java" {
+            let line = commandLine.lowercased()
+            names.formUnion(["gradle", "maven"].filter(line.contains))
+        }
+        return names
+    }
+
+    /// The last part of a path, without a script's extension.
+    private static func lastName(of word: Substring) -> String {
+        let name = (String(word) as NSString).lastPathComponent.lowercased()
+        for ending in ["-cli.js", ".js", ".cjs", ".mjs", ".rb", ".py"] where name.hasSuffix(ending) {
+            return String(name.dropLast(ending.count))
+        }
+        return name
+    }
+
+    private static let interpreters: Set<String> = ["node", "python", "ruby", "java", "php", "sh", "bash", "zsh", "env"]
+
+    /// How many words of an interpreter's command line are read for its script.
+    /// Options come first, and a script's own arguments are not programs.
+    private static let scriptSearchLimit = 8
+
+    // MARK: Build tools
+
+    private static let appleTools: Set<String> = [
+        "xcode", "xcodebuild", "swbbuildservice", "xcbbuildservice", "xctest", "simulator", "simctl",
+        "swift", "swiftc", "swift-build", "swift-test", "swift-run", "swift-package", "swift-frontend", "clang",
+    ]
+
+    /// The tools that read and write a shared cache while they run, by the
+    /// folder under the home folder that holds it. An app's own cache needs no
+    /// row: the app keeps it open. `everySafeToolCacheHasARow` in
+    /// `AgentCleanTests` fails when a new Safe Dev Tools cache has none.
+    static let toolsByCacheFolder: [(folder: String, tools: Set<String>)] = {
+        let dart: Set<String> = ["dart", "flutter", "dartaotruntime"]
+        let gradle: Set<String> = ["gradle", "gradlew"]
+        let pnpm: Set<String> = ["pnpm", "pnpx"]
+        let yarn: Set<String> = ["yarn", "yarnpkg", "corepack"]
+        let go: Set<String> = ["go", "compile", "link"]
+        let pip: Set<String> = ["pip", "pip3"]
+        let ruby: Set<String> = ["gem", "bundle", "bundler"]
+        return [
+            ("Library/Developer/Xcode/DerivedData", appleTools),
+            ("Library/Developer/Xcode/DocumentationCache", appleTools),
+            ("Library/Developer/XCTestDevices", appleTools),
+            ("Library/Developer/CoreSimulator/Caches", appleTools),
+            ("Library/Caches/com.apple.dt.Xcode", appleTools),
+            ("Library/Caches/org.swift.swiftpm", appleTools),
+            (".swiftpm", appleTools),
+            (".npm", ["npm", "npx"]),
+            (".cache/node/corepack", ["corepack", "pnpm", "pnpx", "yarn", "yarnpkg"]),
+            (".pnpm-store", pnpm),
+            ("Library/pnpm", pnpm),
+            ("Library/Caches/pnpm", pnpm),
+            ("Library/Caches/Yarn", yarn),
+            (".yarn", yarn),
+            (".bun", ["bun", "bunx"]),
+            ("Library/Caches/deno", ["deno"]),
+            (".cache/prisma", ["prisma", "npm", "npx", "pnpm", "yarn", "bun"]),
+            (".cache/giget", ["giget", "nuxi", "npm", "npx", "pnpm", "yarn", "bun"]),
+            (".expo", ["expo", "eas"]),
+            (".cache/firebase", ["firebase"]),
+            (".nvm/.cache", ["nvm"]),
+            (".cargo", ["cargo", "rustc"]),
+            ("Library/Caches/go-build", go),
+            (".cache/go-build", go),
+            (".gradle", gradle),
+            (".android", gradle),
+            (".m2", ["mvn", "mvnw", "maven"]),
+            (".ivy2", ["sbt"]),
+            ("Library/Caches/pip", pip),
+            (".cache/pip", pip),
+            (".cache/uv", ["uv", "uvx"]),
+            (".cache/pre-commit", ["pre-commit"]),
+            (".cache/prek", ["prek"]),
+            (".pyenv/cache", ["pyenv", "python-build"]),
+            (".rbenv/cache", ["rbenv", "ruby-build"]),
+            (".gem", ruby),
+            (".bundle", ruby),
+            ("Library/Caches/Homebrew", ["brew"]),
+            ("Library/Caches/CocoaPods", ["pod"]),
+            (".cocoapods", ["pod"]),
+            (".pub-cache", dart),
+            (".dartServer", dart),
+            (".composer", ["composer", "composer.phar"]),
+            ("Library/Caches/composer", ["composer", "composer.phar"]),
+            (".nuget", ["dotnet", "nuget", "msbuild"]),
+            (".hex", ["mix", "rebar3", "beam.smp"]),
+            (".cache/rebar3", ["rebar3", "beam.smp"]),
+            (".cabal", ["cabal", "ghc"]),
+            (".stack", ["stack", "ghc"]),
+            (".opam", ["opam"]),
+            (".terraform.d", ["terraform", "tofu"]),
+            (".cache/act", ["act"]),
+            (".cache/bazel", ["bazel", "bazelisk"]),
+        ]
+    }()
+
+    /// The tools whose cache is in `path`, or that keep one inside it. The clang
+    /// module cache sits outside the home folder and belongs to Apple's tools.
+    static func toolsKeepingACache(at path: String, home: String) -> Set<String> {
+        let path = path.lowercased()
+        var tools = Set<String>()
+        for entry in toolsByCacheFolder {
+            let folder = "\(home)/\(entry.folder)".lowercased()
+            if PathContainment.isSameOrInside(path, folder) || PathContainment.isInside(folder, path) {
+                tools.formUnion(entry.tools)
+            }
+        }
+        if DeletionSafetyPolicy.clangModuleCachePaths.contains(where: { PathContainment.isSameOrInside(path, $0.lowercased()) }) {
+            tools.formUnion(appleTools)
+        }
+        return tools
+    }
+
+    static let liveCommands: CommandLister = {
+        guard let output = ProcessRunner.run(
+            executablePath: "/bin/ps",
+            // `-ww` keeps long lines whole: a path near the end still counts.
+            arguments: ["-x", "-ww", "-o", "args=", "-U", String(getuid())],
+            timeout: 10
+        ), output.succeeded else { return nil }
+        // Decoded leniently: one argument that isn't UTF-8 would turn the whole
+        // list into an empty one, and no agent clean could move anything.
+        return String(decoding: output.stdout, as: UTF8.self)
+    }
+}

@@ -355,6 +355,7 @@
 "macOS restore image. Only needed to set up a Mac, device or virtual machine. Safe to remove once setup is done." = "macOS 恢复映像。只在设置 Mac、设备或虚拟机时需要，设置完成后可以安全移除。";
 "Made with" = "用";
 "Manual clean" = "手动清理";
+"Agent clean" = "智能体清理";
 "Matched by app group" = "按应用组匹配";
 "Matched by bundle identifier" = "按应用标识符匹配";
 "Matched by name, check this belongs to the app" = "按名称匹配，请检查是否属于此应用";
@@ -1348,6 +1349,8 @@
 "iCloud Drive" = "iCloud 云盘";
 "This file is open in an app. Quit the app, then try again." = "此文件正在某个应用中打开。请退出该应用，然后再试一次。";
 "Purge couldn't check whether an app has this file open." = "Purge 无法确认是否有应用打开了此文件。";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge 无法确认是否有应用或工具正在使用此项目，因此未作处理。";
+"An app or tool is using this, so Purge left it alone." = "有应用或工具正在使用此项目，因此 Purge 未作处理。";
 "Keep this file only in iCloud?" = "只在 iCloud 中保留此文件吗？";
 "Keep Only in iCloud" = "只在 iCloud 中保留";
 "Nothing changed" = "没有任何更改";

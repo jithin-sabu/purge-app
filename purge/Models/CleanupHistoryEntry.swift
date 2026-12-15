@@ -3,6 +3,8 @@ import Foundation
 nonisolated enum CleanupTrigger: String, Codable, Hashable {
     case manual
     case scheduled
+    /// An AI agent asked for it (#327).
+    case agent
 }
 
 struct CleanupHistoryDeletedItemDTO: Codable, Hashable, Identifiable {

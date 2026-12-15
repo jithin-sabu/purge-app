@@ -113,6 +113,8 @@ nonisolated struct YearRecap: Equatable {
     let headlineBytes: Int64
     let cleanCount: Int
     let scheduledCleanCount: Int
+    /// Cleans an AI agent asked for (#327).
+    var agentCleanCount = 0
     /// What the cover pattern is drawn from, largest first. Its total can be
     /// below `headlineBytes`: bytes moved before the itemised record have no names.
     let bands: [Band]
@@ -136,7 +138,7 @@ nonisolated struct YearRecap: Equatable {
     func leading(with bytes: Int64) -> YearRecap {
         YearRecap(
             year: year, headlineBytes: bytes, cleanCount: cleanCount,
-            scheduledCleanCount: scheduledCleanCount, bands: bands, named: named,
+            scheduledCleanCount: scheduledCleanCount, agentCleanCount: agentCleanCount, bands: bands, named: named,
             freeloader: freeloader, situationship: situationship, biggestItem: biggestItem,
             uninstalledApps: uninstalledApps, busiestDay: busiestDay
         )
@@ -262,6 +264,7 @@ nonisolated struct YearRecap: Equatable {
             headlineBytes: totals.headlineBytes,
             cleanCount: totals.cleanCount,
             scheduledCleanCount: totals.scheduledCleanCount,
+            agentCleanCount: totals.agentCleanCount,
             bands: bands,
             named: named,
             freeloader: offenders.first,

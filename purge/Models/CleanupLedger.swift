@@ -278,6 +278,7 @@ nonisolated struct CleanupYearTotals: Equatable {
     var cleanCount = 0
     var manualCleanCount = 0
     var scheduledCleanCount = 0
+    var agentCleanCount = 0
     /// Distinct calendar days with at least one clean.
     var activeDayCount = 0
     var itemCount = 0
@@ -340,6 +341,7 @@ nonisolated struct CleanupYearTotals: Equatable {
             switch session.trigger {
             case .manual: totals.manualCleanCount += 1
             case .scheduled: totals.scheduledCleanCount += 1
+            case .agent: totals.agentCleanCount += 1
             }
             days.insert(calendar.dateComponents([.year, .month, .day], from: session.date))
 

@@ -355,6 +355,7 @@
 "macOS restore image. Only needed to set up a Mac, device or virtual machine. Safe to remove once setup is done." = "macOS geri yükleme görüntüsü. Yalnızca bir Mac, aygıt veya sanal makine kurmak için gerekir. Kurulum bittikten sonra kaldırmak güvenlidir.";
 "Made with" = "Şununla yapıldı:";
 "Manual clean" = "Elle temizlik";
+"Agent clean" = "Ajan temizliği";
 "Matched by app group" = "Uygulama grubuyla eşleşti";
 "Matched by bundle identifier" = "Paket tanımlayıcısıyla eşleşti";
 "Matched by name, check this belongs to the app" = "Adla eşleşti, bunun uygulamaya ait olduğunu kontrol edin";
@@ -1327,6 +1328,8 @@
 "iCloud Drive" = "iCloud Drive";
 "This file is open in an app. Quit the app, then try again." = "Bu dosya bir uygulamada açık. Uygulamadan çıkın, sonra tekrar deneyin.";
 "Purge couldn't check whether an app has this file open." = "Purge bir uygulamanın bu dosyayı açık tutup tutmadığını denetleyemedi.";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge bunu bir uygulamanın veya aracın kullanıp kullanmadığını denetleyemedi, bu yüzden dokunmadı.";
+"An app or tool is using this, so Purge left it alone." = "Bir uygulama veya araç bunu kullanıyor, bu yüzden Purge dokunmadı.";
 "Keep this file only in iCloud?" = "Bu dosya yalnızca iCloud'da tutulsun mu?";
 "Keep Only in iCloud" = "Yalnızca iCloud'da Tut";
 "Nothing changed" = "Hiçbir şey değişmedi";
