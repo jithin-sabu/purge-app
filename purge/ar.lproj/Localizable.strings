@@ -845,6 +845,9 @@
 "Purge could not find %@ in its app list" = "تعذّر على Purge العثور على %@ في قائمة تطبيقاته";
 "Purge could not find %@ where it was. It may have been moved or already removed." = "تعذّر على Purge العثور على %@ في مكانه. ربما نُقل أو أُزيل بالفعل.";
 "Purge couldn't check whether an app has this file open." = "تعذّر على Purge التحقق مما إذا كان أحد التطبيقات يفتح هذا الملف.";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "تعذّر على Purge التحقق مما إذا كان أحد التطبيقات أو الأدوات يستخدم هذا العنصر، لذلك تركه كما هو.";
+"An app or tool is using this, so Purge left it alone." = "يستخدم أحد التطبيقات أو الأدوات هذا العنصر، لذلك تركه Purge كما هو.";
+"Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "لم يُنقل أي شيء. كان أحد العناصر التي يمكن تنظيفها بأمان قيد الاستخدام، أو تعذّر على Purge التحقق منه.";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "تعذّر على Purge التحقق مما إذا كانت هذه الأدوات قيد الاستخدام، لذا تركها دون تغيير. أعد المحاولة بعد لحظات.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "تعذّر على Purge العثور على %@ على هذا الـ Mac. انسخ الأمر وشغّله في Terminal.";
 "Purge couldn't find Homebrew to remove %@." = "تعذّر على Purge العثور على Homebrew لإزالة %@.";
@@ -1031,7 +1034,7 @@
 "Scanning app caches" = "جارٍ فحص ذاكرة التطبيقات المؤقتة";
 "Scanning..." = "جارٍ الفحص...";
 "Scanning…" = "جارٍ الفحص…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone." = "يفحص بحثًا عن الملفات غير الضرورية وينقل العناصر الآمنة في الذاكرة المؤقتة وأدوات المطوّرين إلى سلة المهملات، مثل تنظيف في شريط القائمة الخاص بـ Purge. تُترك عناصر افحص أولًا دون تغيير.";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "يفحص بحثًا عن الملفات غير الضرورية وينقل العناصر الآمنة في الذاكرة المؤقتة وأدوات المطوّرين إلى سلة المهملات، مثل تنظيف في شريط القائمة الخاص بـ Purge. تُترك عناصر افحص أولًا وذواكر البناء المؤقتة قيد الاستخدام دون تغيير.";
 "Scans run one at a time." = "تُجرى عمليات الفحص واحدة تلو الأخرى.";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "تتخطى عمليات الفحص هذه الملفات والمجلدات وكل ما بداخلها. أضف مجلدًا هنا، أو انقر بزر الماوس الأيمن على أي نتيجة فحص واختر استبعاد من الفحص.";
 "Scans skip these folders and everything inside them. You can also right-click a scan result and choose Exclude from scans." = "تتخطى عمليات الفحص هذه المجلدات وكل ما بداخلها. يمكنك أيضًا النقر بزر الماوس الأيمن على نتيجة فحص واختيار استبعاد من الفحص.";

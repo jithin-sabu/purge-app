@@ -13,6 +13,10 @@ enum ScheduledCleanupNotifier {
         await deliver(title: String(localized: "Scheduled clean finished"), body: String(localized: "Nothing matched your safe settings yet. We’ll try again later."))
     }
 
+    static func notifyNothingMovedWithCacheInUse() async {
+        await deliver(title: String(localized: "Scheduled clean finished"), body: String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it."))
+    }
+
     static func notifyScheduledCleanFinished(bytesMovedToTrash: Int64, deletedCount: Int) async {
         let space = formatBytes(bytesMovedToTrash)
         await deliver(

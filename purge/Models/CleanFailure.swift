@@ -47,6 +47,11 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
     case inUse
     case systemProtected
     case safetySkipped
+    /// A build cache left alone because something is using it (#567). Offers no
+    /// Retry: a retry doesn't look again, so it would move a cache still in use.
+    case cacheInUse
+    /// A build cache left alone because Purge couldn't tell if something uses it.
+    case cacheNotChecked
     case keptForOtherApp
     /// Xcode was updated and its license waits to be accepted, so `simctl` won't run.
     case xcodeLicenseNotAccepted
@@ -74,6 +79,10 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
             String(localized: "macOS protects this one and won't let it be removed.")
         case .safetySkipped:
             String(localized: "Purge left this one alone to stay on the safe side.")
+        case .cacheInUse:
+            String(localized: "An app or tool is using this, so Purge left it alone.")
+        case .cacheNotChecked:
+            String(localized: "Purge couldn't check whether an app or tool is using this, so it left it alone.")
         case .keptForOtherApp:
             String(localized: "Another app you still have installed uses this too, so Purge kept it.")
         case .xcodeLicenseNotAccepted:
@@ -101,7 +110,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
             "app.badge.fill"
         case .systemProtected:
             "lock.shield.fill"
-        case .safetySkipped:
+        case .safetySkipped, .cacheInUse, .cacheNotChecked:
             "hand.raised.fill"
         case .keptForOtherApp:
             "square.on.square"
@@ -129,9 +138,30 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
         case .inUse, .unknown, .needsAdministrator, .needsAdministratorAccount, .xcodeLicenseNotAccepted,
              .moveInFinder:
             true
-        case .needsFullDiskAccess, .systemProtected, .safetySkipped, .keptForOtherApp,
+        case .needsFullDiskAccess, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
              .simulatorServiceNeedsRestart, .simulatorToolsMissing:
             false
+        }
+    }
+
+    /// Whether Purge chose to leave the item, rather than tried and failed.
+    var isSafetySkip: Bool {
+        switch self {
+        case .safetySkipped, .cacheInUse, .cacheNotChecked:
+            true
+        case .needsFullDiskAccess, .needsAdministrator, .needsAdministratorAccount, .inUse, .systemProtected,
+             .keptForOtherApp, .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing,
+             .moveInFinder, .unknown:
+            false
+        }
+    }
+
+    /// The reason for an item the engine skipped, from the key it was skipped with.
+    static func skipped(_ reasonKey: String) -> CleanFailureReason {
+        switch reasonKey {
+        case BuildCacheInUseCheck.inUseReasonKey: .cacheInUse
+        case BuildCacheInUseCheck.unavailableReasonKey: .cacheNotChecked
+        default: .safetySkipped
         }
     }
 
@@ -144,7 +174,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
             String(localized: "Set Up Secure Removal")
         case .needsAdministratorAccount:
             String(localized: "Enter Password")
-        case .needsFullDiskAccess, .inUse, .systemProtected, .safetySkipped, .keptForOtherApp,
+        case .needsFullDiskAccess, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
              .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing,
              .moveInFinder, .unknown:
             String(localized: "Retry")
@@ -326,7 +356,7 @@ struct CleanFailureItem: Identifiable, Equatable {
         switch reason {
         case .needsAdministratorAccount, .inUse, .moveInFinder, .unknown:
             return true
-        case .needsFullDiskAccess, .needsAdministrator, .systemProtected, .safetySkipped, .keptForOtherApp,
+        case .needsFullDiskAccess, .needsAdministrator, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
              .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing:
             return false
         }
@@ -355,7 +385,7 @@ struct CleanFailureItem: Identifiable, Equatable {
             id: skipped.id,
             path: skipped.path,
             displayName: skipped.displayName,
-            reason: .safetySkipped,
+            reason: .skipped(skipped.reason),
             sizeBytes: 0,
             route: skipped.route
         )

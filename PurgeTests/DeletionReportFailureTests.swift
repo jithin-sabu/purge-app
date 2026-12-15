@@ -36,6 +36,19 @@ struct DeletionReportFailureTests {
         #expect(report(failed: [refusedByTrash], skipped: [keptForSafety]).movedNothingAndFailed)
     }
 
+    /// One build cache in use is enough to say so, whatever else stayed, and only
+    /// when nothing moved.
+    @Test("A cache in use is named beside another skip")
+    func aCacheInUseIsNamedBesideAnotherSkip() {
+        let inUse = SkippedDeletionItem(
+            path: "/tmp/purge-tests/d", displayName: "d", reason: BuildCacheInUseCheck.inUseReasonKey, isUserVisible: true
+        )
+        #expect(report(skipped: [inUse, keptForSafety]).movedNothingWithCacheInUse)
+        #expect(!report(skipped: [keptForSafety]).movedNothingWithCacheInUse)
+        #expect(!report(deleted: [trashed], skipped: [inUse]).movedNothingWithCacheInUse)
+        #expect(!report().movedNothingWithCacheInUse)
+    }
+
     /// A partial clean counts as done; the items that failed are listed instead.
     @Test("A partial clean is not a failed run")
     func partialCleanIsNotAFailedRun() {

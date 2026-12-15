@@ -121,6 +121,9 @@ final class IntentRouter {
         /// was cleaned.
         case stopped
         case cleaned(bytes: Int64, failedCount: Int)
+        /// Nothing moved, and a build cache stayed because it was in use or
+        /// couldn't be checked.
+        case nothingMovedWithCacheInUse
     }
 
     /// Clean Safe Junk: what the menu bar's Clean does, run from Spotlight or
@@ -134,7 +137,15 @@ final class IntentRouter {
     /// waited on, and otherwise only App Caches and Dev Tools are rescanned,
     /// the part a clean uses. The clean re-checks every item against the
     /// safety rules either way, as the menu bar's does with its saved results.
-    func cleanSafeJunk(reduceMotion: Bool, now: Date = Date()) async -> CleanOutcome {
+    ///
+    /// One thing differs from the menu bar's Clean: a Shortcuts automation can run
+    /// this with nobody at the Mac, so a build cache in use stays, as in a
+    /// scheduled clean (#567).
+    func cleanSafeJunk(
+        reduceMotion: Bool,
+        now: Date = Date(),
+        inUseCheck: @escaping FileDeleter.InUseCheck = { BuildCacheInUseCheck.check($0) }
+    ) async -> CleanOutcome {
         guard onboardingDone() else {
             reveal()
             return .needsSetup
@@ -156,10 +167,11 @@ final class IntentRouter {
         guard store.safeRecoverableBytes > 0 else { return .nothingToClean }
         // A clean may have started while this waited on the scan.
         guard !store.isDeleting, !store.isInteractiveSafeCleanupInProgress else { return .busyCleaning }
-        guard let clean = store.cleanSafeItemsFromOverview(reduceMotion: reduceMotion) else {
+        guard let clean = store.cleanSafeItemsFromOverview(reduceMotion: reduceMotion, inUseCheck: inUseCheck) else {
             return .nothingToClean
         }
         let summary = await clean.value
+        if summary.movedNothingWithCacheInUse { return .nothingMovedWithCacheInUse }
         return .cleaned(bytes: summary.bytesMovedToTrash, failedCount: summary.failedCount)
     }
 

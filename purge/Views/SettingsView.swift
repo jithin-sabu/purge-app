@@ -820,6 +820,9 @@ struct SettingsView: View {
         if summary.failed {
             return String(localized: "The clean couldn't finish, so nothing was moved. Try again in a moment.")
         }
+        if summary.movedNothingWithCacheInUse {
+            return String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
+        }
         if summary.deletedCount == 0 {
             return String(localized: """
             Nothing matched your safe settings right now — the schedule is working, there just \

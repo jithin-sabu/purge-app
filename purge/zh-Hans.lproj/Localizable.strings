@@ -574,7 +574,7 @@
 "Scanning app caches" = "正在扫描应用缓存";
 "Scanning..." = "正在扫描…";
 "Scanning…" = "正在扫描…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone." = "扫描垃圾文件，并将应用缓存和开发工具中的安全项目移到废纸篓，与 Purge 菜单栏的“清理”相同。不会处理“先检查”项目。";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "扫描垃圾文件，并将应用缓存和开发工具中的安全项目移到废纸篓，与 Purge 菜单栏的“清理”相同。不会处理“先检查”项目和正在使用的构建缓存。";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "扫描会跳过这些文件、文件夹及其所有内容。可在此添加文件夹，或右键点击扫描结果并选择“从扫描中排除”。";
 "Scheduled clean" = "定时清理";
 "Scheduled clean finished" = "定时清理完成";
@@ -1348,6 +1348,9 @@
 "iCloud Drive" = "iCloud 云盘";
 "This file is open in an app. Quit the app, then try again." = "此文件正在某个应用中打开。请退出该应用，然后再试一次。";
 "Purge couldn't check whether an app has this file open." = "Purge 无法确认是否有应用打开了此文件。";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge 无法确认是否有应用或工具正在使用此项目，因此未作处理。";
+"An app or tool is using this, so Purge left it alone." = "有应用或工具正在使用此项目，因此 Purge 未作处理。";
+"Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "未移动任何项目。有可安全清理的项目正在使用中，或 Purge 无法检查。";
 "Keep this file only in iCloud?" = "只在 iCloud 中保留此文件吗？";
 "Keep Only in iCloud" = "只在 iCloud 中保留";
 "Nothing changed" = "没有任何更改";

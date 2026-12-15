@@ -573,7 +573,7 @@
 "Scanning app caches" = "Uygulama önbellekleri taranıyor";
 "Scanning..." = "Taranıyor...";
 "Scanning…" = "Taranıyor…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone." = "Gereksiz dosyaları tarar ve Purge'ün menü çubuğundaki Temizle gibi Uygulama Önbellekleri ile Geliştirici Araçları'ndaki Güvenli öğeleri Çöp Sepeti'ne taşır. \"Önce Kontrol Et\" öğelerine dokunulmaz.";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "Gereksiz dosyaları tarar ve Purge'ün menü çubuğundaki Temizle gibi Uygulama Önbellekleri ile Geliştirici Araçları'ndaki Güvenli öğeleri Çöp Sepeti'ne taşır. \"Önce Kontrol Et\" öğelerine ve kullanımdaki derleme önbelleklerine dokunulmaz.";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "Taramalar bu dosya ve klasörleri ve içlerindeki her şeyi atlar. Buraya bir klasör ekleyin veya herhangi bir tarama sonucuna sağ tıklayıp Taramalardan hariç tut'u seçin.";
 "Scheduled clean" = "Zamanlanmış temizlik";
 "Scheduled clean finished" = "Zamanlanmış temizlik bitti";
@@ -1327,6 +1327,9 @@
 "iCloud Drive" = "iCloud Drive";
 "This file is open in an app. Quit the app, then try again." = "Bu dosya bir uygulamada açık. Uygulamadan çıkın, sonra tekrar deneyin.";
 "Purge couldn't check whether an app has this file open." = "Purge bir uygulamanın bu dosyayı açık tutup tutmadığını denetleyemedi.";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge bunu bir uygulamanın veya aracın kullanıp kullanmadığını denetleyemedi, bu yüzden dokunmadı.";
+"An app or tool is using this, so Purge left it alone." = "Bir uygulama veya araç bunu kullanıyor, bu yüzden Purge dokunmadı.";
+"Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "Hiçbir şey taşınmadı. Güvenle temizlenebilecek bir öğe kullanımdaydı ya da Purge denetleyemedi.";
 "Keep this file only in iCloud?" = "Bu dosya yalnızca iCloud'da tutulsun mu?";
 "Keep Only in iCloud" = "Yalnızca iCloud'da Tut";
 "Nothing changed" = "Hiçbir şey değişmedi";

@@ -30,9 +30,9 @@ struct CleanupHistoryDetailView: View {
                     if !permanent.isEmpty {
                         itemsSection(String(localized: "Deleted permanently"), items: permanent)
                     }
-                    // A clean where everything failed lists only what failed,
-                    // not an empty "Moved to Trash" card (#303).
-                    if !trashed.isEmpty || (permanent.isEmpty && entry.failedItems.isEmpty) {
+                    // A clean where everything failed or was skipped lists only
+                    // that, not an empty "Moved to Trash" card (#303).
+                    if !trashed.isEmpty || (permanent.isEmpty && entry.failedItems.isEmpty && entry.skippedItems.isEmpty) {
                         itemsSection(String(localized: "Moved to Trash"), items: trashed)
                     }
                 }
