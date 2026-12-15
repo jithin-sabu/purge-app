@@ -130,6 +130,22 @@ struct BuildCacheInUseCheckTests {
         #expect(npm.map(BuildCacheInUseCheck.programNames(of:)) == ["npm install", "npm"])
     }
 
+    /// Without its arguments, an interpreter could be running anything, so the cache
+    /// stays. Any other program is known by its own name.
+    @Test func anInterpreterWithUnreadableArgumentsIsNeverFree() {
+        func result(_ program: String) -> BuildCacheInUseCheck.Result {
+            BuildCacheInUseCheck.check(
+                URL(fileURLWithPath: "/Users/a/.npm/_npx", isDirectory: true),
+                home: Self.home,
+                openFiles: { "p1\ncNotes\nfcwd\nn/" },
+                commands: { [.init(line: program, program: program, argumentsAreMissing: true)] }
+            )
+        }
+        #expect(result("/usr/local/bin/node") == .unavailable)
+        #expect(result("/opt/homebrew/bin/python3.12") == .unavailable)
+        #expect(result("/Applications/Notes.app/Contents/MacOS/Notes") == .free)
+    }
+
     /// The real list, with a real program in a folder whose name has a space.
     @Test func aRealProgramPathWithASpaceIsReadWhole() async throws {
         let fm = FileManager.default

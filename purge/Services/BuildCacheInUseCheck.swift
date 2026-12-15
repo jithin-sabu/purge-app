@@ -50,6 +50,9 @@ nonisolated enum BuildCacheInUseCheck {
         /// Kept apart from the line, where a program in
         /// `/Applications/Android Studio.app` would end at its first space.
         let program: String
+        /// True when only the program could be read. For an interpreter that hides
+        /// the script it runs, so nothing can be ruled out.
+        var argumentsAreMissing = false
     }
 
     /// Returns each of the user's processes, or nil when they could not be read.
@@ -69,6 +72,9 @@ nonisolated enum BuildCacheInUseCheck {
         let spellings = OpenFileCheck.spellings(of: folder)
         if running.contains(where: { names($0.line, anyOf: spellings) }) { return .inUse }
         if running.contains(where: { !tools.isDisjoint(with: programNames(of: $0)) }) { return .inUse }
+        if running.contains(where: { $0.argumentsAreMissing && isInterpreter(lastName(of: $0.program[...])) }) {
+            return .unavailable
+        }
 
         switch OpenFileCheck.check(folders: [folder], lister: openFiles) {
         case .free: return .free
@@ -108,7 +114,7 @@ nonisolated enum BuildCacheInUseCheck {
         var names: Set<String> = [program]
         // Node tools can rename their process, so npm shows as "npm install".
         if let first = program.split(separator: " ").first { names.insert(String(first)) }
-        guard interpreters.contains(where: { program == $0 || program.hasPrefix($0 + "3") }) else { return names }
+        guard isInterpreter(program) else { return names }
 
         let rest = command.line.hasPrefix(command.program) ? command.line.dropFirst(command.program.count) : command.line[...]
         names.formUnion(rest.split(separator: " ", omittingEmptySubsequences: true).prefix(scriptSearchLimit).map(lastName))
@@ -117,6 +123,10 @@ nonisolated enum BuildCacheInUseCheck {
             names.formUnion(["gradle", "maven"].filter(line.contains))
         }
         return names
+    }
+
+    private static func isInterpreter(_ program: String) -> Bool {
+        interpreters.contains { program == $0 || program.hasPrefix($0 + "3") }
     }
 
     /// The last part of a path, without a script's extension.
@@ -300,7 +310,7 @@ nonisolated enum BuildCacheInUseCheck {
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
             let program = String(cString: path)
-            return RunningCommand(line: program, program: program)
+            return RunningCommand(line: program, program: program, argumentsAreMissing: true)
         }
     }
 
