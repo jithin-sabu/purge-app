@@ -22,6 +22,9 @@ import Foundation
 ///
 /// When either list can't be read the answer is `.unavailable`, and the item
 /// stays: an empty answer is not proof that nothing is using it.
+///
+/// Both lists hold only the user's own processes, so another account's tool using
+/// the cache is not seen.
 nonisolated enum BuildCacheInUseCheck {
     enum Result: Equatable, Sendable {
         case free
