@@ -95,6 +95,23 @@ struct BuildCacheInUseCheckTests {
         #expect(check(folder, commands: program + arguments, program: program) == .inUse)
     }
 
+    /// `ps` is read twice, and a build can start in between. It is then in the
+    /// second list only, and its path must still be read whole.
+    @Test func aToolThatStartsBetweenTheTwoReadsCounts() {
+        let go = "/Users/a/SDK Files/bin/go"
+        let running = BuildCacheInUseCheck.join(
+            lines: [1: "/sbin/launchd", 2: "/usr/bin/ended --now"],
+            programs: [1: "/sbin/launchd", 7: go]
+        )
+        #expect(Set(running.map(\.program)) == ["/sbin/launchd", "/usr/bin/ended", go])
+        let result = BuildCacheInUseCheck.check(
+            URL(fileURLWithPath: "/Users/a/Library/Caches/go-build"), home: Self.home,
+            openFiles: { "p1\ncNotes\nfcwd\nn/" },
+            commands: { running }
+        )
+        #expect(result == .inUse)
+    }
+
     @Test func aToolKeepsOnlyItsOwnCache() {
         #expect(check("/Users/a/Library/Caches/go-build", commands: "npm install") == .free)
         #expect(check("/Users/a/Library/Caches/Foo", commands: "xcodebuild build") == .free)

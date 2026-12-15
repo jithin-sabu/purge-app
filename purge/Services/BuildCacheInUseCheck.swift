@@ -280,12 +280,23 @@ nonisolated enum BuildCacheInUseCheck {
     }
 
     static let liveCommands: CommandLister = {
-        guard let programs = processColumn("comm"), let lines = processColumn("args") else { return nil }
-        return lines.map { pid, line in
-            // A process that started between the two reads has no program yet.
-            let program = programs[pid] ?? line.split(separator: " ").first.map(String.init) ?? line
-            return RunningCommand(line: line, program: program)
+        // The programs are read last, so a tool that starts between the two reads
+        // is still listed by its whole path.
+        guard let lines = processColumn("args"), let programs = processColumn("comm") else { return nil }
+        return join(lines: lines, programs: programs)
+    }
+
+    /// The two reads of `ps` as one list, by process id. The reads are a moment
+    /// apart, so a process can be in only one of them, and it counts either way.
+    /// That can't be an error: the second `ps` is never in the first one's list.
+    static func join(lines: [Int32: String], programs: [Int32: String]) -> [RunningCommand] {
+        let started = programs.map { pid, program in
+            RunningCommand(line: lines[pid] ?? program, program: program)
         }
+        let ended = lines.filter { programs[$0.key] == nil }.values.map { line in
+            RunningCommand(line: line, program: line.split(separator: " ").first.map(String.init) ?? line)
+        }
+        return started + ended
     }
 
     /// One column of `ps` for the user's processes, by process id, or nil when it
