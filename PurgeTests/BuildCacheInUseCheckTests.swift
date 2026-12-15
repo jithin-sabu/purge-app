@@ -83,7 +83,7 @@ struct BuildCacheInUseCheckTests {
         #expect(check(folder, commands: command) == .inUse)
     }
 
-    /// `ps` quotes nothing, so a space in the program's path must not cut it short.
+    /// A space in the program's path must not cut its name short.
     @Test(arguments: [
         ("/Users/a/.android/build-cache", "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java",
          " -Xmx2g -cp /x/launcher.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.9"),
@@ -95,21 +95,65 @@ struct BuildCacheInUseCheckTests {
         #expect(check(folder, commands: program + arguments, program: program) == .inUse)
     }
 
-    /// `ps` is read twice, and a build can start in between. It is then in the
-    /// second list only, and its path must still be read whole.
-    @Test func aToolThatStartsBetweenTheTwoReadsCounts() {
+    /// What the kernel returns for one process: the argument count, the path that
+    /// was run, padding, the arguments, then the environment.
+    private static func kernelArguments(path: String, _ arguments: [String], environment: String = "PATH=/usr/bin") -> [UInt8] {
+        var bytes: [UInt8] = withUnsafeBytes(of: Int32(arguments.count)) { Array($0) }
+        bytes += Array(path.utf8)
+        bytes += [0, 0, 0, 0]
+        for text in arguments + [environment] {
+            bytes += Array(text.utf8)
+            bytes.append(0)
+        }
+        return bytes
+    }
+
+    /// The program and its arguments come from one read, so a path with a space
+    /// stays whole and an interpreter keeps the script that names the cache.
+    @Test func theKernelsArgumentsAreReadApart() {
         let go = "/Users/a/SDK Files/bin/go"
-        let running = BuildCacheInUseCheck.join(
-            lines: [1: "/sbin/launchd", 2: "/usr/bin/ended --now"],
-            programs: [1: "/sbin/launchd", 7: go]
+        let build = BuildCacheInUseCheck.command(fromArguments: Self.kernelArguments(path: go, [go, "build", "./..."])[...])
+        #expect(build == .init(line: "\(go) build ./...", program: go))
+
+        let script = "/Users/a/.npm/_npx/5f1c/node_modules/.bin/dev-server"
+        let server = BuildCacheInUseCheck.command(
+            // The environment is not part of the command line.
+            fromArguments: Self.kernelArguments(path: "/usr/local/bin/node", ["node", script], environment: "X=/Users/a/.npm")[...]
         )
-        #expect(Set(running.map(\.program)) == ["/sbin/launchd", "/usr/bin/ended", go])
-        let result = BuildCacheInUseCheck.check(
-            URL(fileURLWithPath: "/Users/a/Library/Caches/go-build"), home: Self.home,
-            openFiles: { "p1\ncNotes\nfcwd\nn/" },
-            commands: { running }
-        )
-        #expect(result == .inUse)
+        #expect(server == .init(line: "node \(script)", program: "node"))
+
+        #expect(BuildCacheInUseCheck.command(fromArguments: []) == nil)
+        #expect(BuildCacheInUseCheck.command(fromArguments: [1, 0, 0, 0]) == nil)
+        #expect(BuildCacheInUseCheck.command(fromArguments: Self.kernelArguments(path: go, [])[...]) == nil)
+        // npm renames itself over its own arguments, which leaves the rest empty.
+        let npm = BuildCacheInUseCheck.command(fromArguments: Self.kernelArguments(path: "/usr/local/bin/node", ["npm install", "", ""])[...])
+        #expect(npm.map(BuildCacheInUseCheck.programNames(of:)) == ["npm install", "npm"])
+    }
+
+    /// The real list, with a real program in a folder whose name has a space.
+    @Test func aRealProgramPathWithASpaceIsReadWhole() async throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("SDK Files \(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        let tool = folder.appendingPathComponent("go")
+        try fm.createSymbolicLink(at: tool, withDestinationURL: URL(fileURLWithPath: "/bin/sleep"))
+
+        let process = Process()
+        process.executableURL = tool
+        process.arguments = ["30"]
+        try process.run()
+        defer { process.terminate() }
+
+        var found: BuildCacheInUseCheck.RunningCommand?
+        for _ in 0..<20 where found == nil {
+            found = await Task.detached { BuildCacheInUseCheck.liveCommands() }.value?
+                .first { $0.program.contains(folder.lastPathComponent) }
+            if found == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+        }
+        let command = try #require(found)
+        #expect(command.line == "\(command.program) 30")
+        #expect(BuildCacheInUseCheck.programNames(of: command) == ["go"])
     }
 
     @Test func aToolKeepsOnlyItsOwnCache() {
@@ -193,7 +237,7 @@ struct BuildCacheInUseCheckTests {
         #expect(BuildCacheInUseCheck.Result.free.skipReason == nil)
     }
 
-    /// The real `ps` and `lsof`: a process that has read its script and closed
+    /// The real process list and `lsof`: a process that has read its script and closed
     /// it, as Node does, still keeps the folder the script is in.
     @Test func aRealProcessRunningFromTheFolderKeepsIt() async throws {
         let fm = FileManager.default

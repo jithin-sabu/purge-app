@@ -16,7 +16,7 @@ import Foundation
 ///    (`lsof`).
 /// 2. A process names the folder, or something in it, on its command line.
 ///    Node reads a script and closes it, so a running `npx` server shows
-///    nothing in `lsof`, only its path in `ps`.
+///    nothing in `lsof`, only its path among its arguments.
 /// 3. A build tool that keeps its cache there is running. Between two files,
 ///    `go build` has nothing open in its cache.
 ///
@@ -47,9 +47,8 @@ nonisolated enum BuildCacheInUseCheck {
     /// One process: its whole command line, and the program that starts it.
     struct RunningCommand: Equatable, Sendable {
         let line: String
-        /// `ps` joins the arguments with spaces and quotes none, so a program in
-        /// `/Applications/Android Studio.app` can't be cut out of the line. It is
-        /// read on its own.
+        /// Kept apart from the line, where a program in
+        /// `/Applications/Android Studio.app` would end at its first space.
         let program: String
     }
 
@@ -279,43 +278,67 @@ nonisolated enum BuildCacheInUseCheck {
         return tools
     }
 
+    /// The user's own processes, read from the kernel. `ps` can't do this in one go:
+    /// it cuts every column but the last, and reading it twice leaves a moment where
+    /// a tool can start and be seen only in part. Here a process's program and
+    /// arguments come together, already apart from each other.
     static let liveCommands: CommandLister = {
-        // The programs are read last, so a tool that starts between the two reads
-        // is still listed by its whole path.
-        guard let lines = processColumn("args"), let programs = processColumn("comm") else { return nil }
-        return join(lines: lines, programs: programs)
+        guard let pids = userProcesses() else { return nil }
+        // As large as arguments can get, so none are cut. Used again for each process.
+        var limit: Int32 = 0
+        var limitSize = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.argmax", &limit, &limitSize, nil, 0) == 0, limit > 0 else { return nil }
+        var buffer = [UInt8](repeating: 0, count: Int(limit))
+        return pids.compactMap { pid in
+            var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+            var size = buffer.count
+            if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, let command = command(fromArguments: buffer[..<size]) {
+                return command
+            }
+            // Its arguments can't be read, but its program may be. A process that
+            // has ended since it was listed has neither, and uses nothing.
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+            let program = String(cString: path)
+            return RunningCommand(line: program, program: program)
+        }
     }
 
-    /// The two reads of `ps` as one list, by process id. The reads are a moment
-    /// apart, so a process can be in only one of them, and it counts either way.
-    /// That can't be an error: the second `ps` is never in the first one's list.
-    static func join(lines: [Int32: String], programs: [Int32: String]) -> [RunningCommand] {
-        let started = programs.map { pid, program in
-            RunningCommand(line: lines[pid] ?? program, program: program)
+    /// The process ids of the user's own processes, or nil when they can't be listed.
+    private static func userProcesses() -> [pid_t]? {
+        var capacity = 4096
+        while capacity <= 1 << 20 {
+            var pids = [pid_t](repeating: 0, count: capacity)
+            let bytes = proc_listpids(
+                UInt32(PROC_UID_ONLY), getuid(), &pids, Int32(capacity * MemoryLayout<pid_t>.stride)
+            )
+            guard bytes > 0 else { return nil }
+            let count = Int(bytes) / MemoryLayout<pid_t>.stride
+            // A full list may have been cut short.
+            if count < capacity { return pids[..<count].filter { $0 > 0 } }
+            capacity *= 4
         }
-        let ended = lines.filter { programs[$0.key] == nil }.values.map { line in
-            RunningCommand(line: line, program: line.split(separator: " ").first.map(String.init) ?? line)
-        }
-        return started + ended
+        return nil
     }
 
-    /// One column of `ps` for the user's processes, by process id, or nil when it
-    /// could not be read.
-    private static func processColumn(_ column: String) -> [Int32: String]? {
-        guard let output = ProcessRunner.run(
-            executablePath: "/bin/ps",
-            // `-ww` keeps long lines whole: a path near the end still counts.
-            arguments: ["-x", "-ww", "-o", "pid=,\(column)=", "-U", String(getuid())],
-            timeout: 10
-        ), output.succeeded else { return nil }
-        // Decoded leniently: one argument that isn't UTF-8 would turn the whole
-        // list into an empty one, and no build cache would ever move.
-        var values: [Int32: String] = [:]
-        for row in String(decoding: output.stdout, as: UTF8.self).split(whereSeparator: \.isNewline) {
-            let parts = row.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
-            guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
-            values[pid] = parts[1].trimmingCharacters(in: .whitespaces)
+    /// One process from what `KERN_PROCARGS2` returns: the number of arguments, the
+    /// path that was run, padding, then each argument ended by a zero byte.
+    static func command(fromArguments bytes: ArraySlice<UInt8>) -> RunningCommand? {
+        let countSize = MemoryLayout<Int32>.size
+        guard bytes.count > countSize else { return nil }
+        let count = Int(bytes.prefix(countSize).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) })
+        var rest = bytes.dropFirst(countSize)
+        guard let pathEnd = rest.firstIndex(of: 0) else { return nil }
+        rest = rest[pathEnd...].drop { $0 == 0 }
+
+        var arguments: [String] = []
+        while arguments.count < count, !rest.isEmpty {
+            let end = rest.firstIndex(of: 0) ?? rest.endIndex
+            // Decoded leniently: one odd byte must not hide the process.
+            arguments.append(String(decoding: rest[..<end], as: UTF8.self))
+            rest = rest[end...].dropFirst()
         }
-        return values
+        guard let program = arguments.first, !program.isEmpty else { return nil }
+        return RunningCommand(line: arguments.joined(separator: " "), program: program)
     }
 }
