@@ -1348,6 +1348,9 @@
 "iCloud Drive" = "iCloud 云盘";
 "This file is open in an app. Quit the app, then try again." = "此文件正在某个应用中打开。请退出该应用，然后再试一次。";
 "Purge couldn't check whether an app has this file open." = "Purge 无法确认是否有应用打开了此文件。";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge 无法确认是否有应用或工具正在使用此项目，因此未作处理。";
+"An app or tool is using this, so Purge left it alone." = "有应用或工具正在使用此项目，因此 Purge 未作处理。";
+"Nothing moved. Everything safe to clean was in use, or Purge couldn't check it." = "未移动任何项目。所有可安全清理的项目都在使用中，或 Purge 无法检查。";
 "Keep this file only in iCloud?" = "只在 iCloud 中保留此文件吗？";
 "Keep Only in iCloud" = "只在 iCloud 中保留";
 "Nothing changed" = "没有任何更改";

@@ -848,6 +848,9 @@
 "Purge could not find %@ in its app list" = "Purge не нашёл %@ в списке приложений";
 "Purge could not find %@ where it was. It may have been moved or already removed." = "Purge не нашёл %@ на прежнем месте. Возможно, его переместили или уже удалили.";
 "Purge couldn't check whether an app has this file open." = "Purge не удалось проверить, открыт ли этот файл в каком-либо приложении.";
+"Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge не удалось проверить, использует ли этот объект приложение или инструмент, поэтому он его не тронул.";
+"An app or tool is using this, so Purge left it alone." = "Этот объект использует приложение или инструмент, поэтому Purge его не тронул.";
+"Nothing moved. Everything safe to clean was in use, or Purge couldn't check it." = "Ничего не перемещено. Всё, что можно безопасно очистить, используется, или Purge не удалось это проверить.";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "Purge не смог проверить, используются ли эти инструменты, поэтому не тронул их. Попробуйте ещё раз чуть позже.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "Purge не нашёл %@ на этом Mac. Скопируйте команду и выполните её в «Терминале».";
 "Purge couldn't find Homebrew to remove %@." = "Purge не удалось найти Homebrew, чтобы удалить %@.";

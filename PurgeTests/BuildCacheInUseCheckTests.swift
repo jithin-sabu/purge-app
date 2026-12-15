@@ -1,0 +1,155 @@
+import Foundation
+import Testing
+@testable import Purge
+
+/// Whether a running tool is using a build cache a scheduled clean is about to
+/// move. Every list here is made up, except in the one test that starts a
+/// process of its own.
+@Suite("Build cache in-use check")
+struct BuildCacheInUseCheckTests {
+    private static let home = "/Users/a"
+    private static let idle = "/sbin/launchd\n/Applications/Notes.app/Contents/MacOS/Notes"
+
+    private func check(
+        _ path: String,
+        openFiles: String? = "p1\ncNotes\nfcwd\nn/",
+        commands: String? = idle
+    ) -> BuildCacheInUseCheck.Result {
+        BuildCacheInUseCheck.check(
+            URL(fileURLWithPath: path, isDirectory: true),
+            home: Self.home,
+            openFiles: { openFiles },
+            commands: { commands }
+        )
+    }
+
+    @Test func aFolderNothingUsesIsFree() {
+        #expect(check("/Users/a/.npm/_npx") == .free)
+        #expect(check("/Users/a/Library/Developer/Xcode/DerivedData") == .free)
+    }
+
+    @Test func anOpenFileInsideCounts() {
+        let listing = "p7\ncSWBBuildService\nf3\nn/Users/a/Library/Developer/Xcode/DerivedData/App-x/Build/build.db"
+        #expect(check("/Users/a/Library/Developer/Xcode/DerivedData", openFiles: listing) == .inUse)
+    }
+
+    /// Node closes a script once it has read it, so a server started with `npx`
+    /// has nothing open in the cache it runs from. Only its command line names it.
+    @Test func anNpxServerCountsWithNothingOpen() {
+        let server = "node /Users/a/.npm/_npx/5f1c/node_modules/.bin/dev-server /Users/a/work"
+        #expect(check("/Users/a/.npm/_npx", commands: server) == .inUse)
+        // The download cache beside it is not what the server runs from.
+        #expect(check("/Users/a/.npm/_cacache", commands: server) == .free)
+    }
+
+    @Test func aFolderWhoseNameOnlyStartsTheSameIsNotNamed() {
+        #expect(check("/Users/a/.npm/_npx", commands: "/bin/cat /Users/a/.npm/_npx2/x") == .free)
+        #expect(check("/Users/a/.npm/_npx", commands: "/bin/cat /Users/a/.npm/_npx2 /Users/a/.npm/_npx/x") == .inUse)
+        #expect(check("/Users/a/.npm/_npx", commands: "du -sh /users/a/.NPM/_npx") == .inUse)
+    }
+
+    /// Browsers keep their caches open all day, so a scheduled clean would move
+    /// little if those counted. Neither list is read for them.
+    @Test func aCacheNoBuildToolKeepsIsNeverHeld() {
+        let cache = "/Users/a/Library/Caches/com.google.Chrome"
+        #expect(check(cache, openFiles: "p7\ncChrome\nf3\nn\(cache)/index", commands: "/bin/cat \(cache)/index") == .free)
+        #expect(check(cache, openFiles: nil, commands: nil) == .free)
+    }
+
+    /// Between two files a build has nothing open in its cache, and no path on
+    /// its command line.
+    @Test(arguments: [
+        ("/Users/a/Library/Developer/Xcode/DerivedData", "xcodebuild -scheme App build"),
+        ("/Users/a/Library/Developer/Xcode/DerivedData", "/Applications/Xcode.app/Contents/MacOS/Xcode"),
+        ("/Users/a/Library/Caches/org.swift.swiftpm", "/usr/bin/swift-build -c release"),
+        ("/Users/a/.npm/_cacache", "npm install"),
+        ("/Users/a/.npm/_cacache", "node /opt/homebrew/bin/npm ci"),
+        ("/Users/a/.npm/_npx", "node /opt/homebrew/lib/node_modules/npm/bin/npx-cli.js -y some-server"),
+        ("/Users/a/Library/Caches/go-build", "go test ./..."),
+        ("/Users/a/.cargo/registry", "/Users/a/.cargo/bin/cargo build"),
+        ("/Users/a/.gradle/caches", "/usr/bin/java -Xmx512m -cp /x/launcher.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.9"),
+        ("/Users/a/Library/Caches/Homebrew", "/bin/bash -p /opt/homebrew/bin/brew upgrade"),
+        ("/Users/a/Library/Caches/pip", "/usr/bin/python3.12 -m pip install x"),
+    ])
+    func aRunningBuildToolKeepsItsCache(folder: String, command: String) {
+        #expect(check(folder, commands: command) == .inUse)
+    }
+
+    @Test func aToolKeepsOnlyItsOwnCache() {
+        #expect(check("/Users/a/Library/Caches/go-build", commands: "npm install") == .free)
+        #expect(check("/Users/a/Library/Caches/Foo", commands: "xcodebuild build") == .free)
+        // A word among a program's arguments is not a program it runs.
+        #expect(check("/Users/a/Library/Caches/go-build", commands: "/usr/bin/vim go") == .free)
+    }
+
+    /// Rows for an app's own cache, which the app keeps open while it runs.
+    private static let appCacheLabels: Set<String> = [
+        "VS Code Cache", "Cursor Cache", "JetBrains Cache", "Zed Cache", "Electron App Caches",
+        // Shell state, read once at login. No build uses it.
+        "Oh My Zsh Cache", "Zsh Cache",
+    ]
+
+    /// A Safe Dev Tools cache with no row in the table is never checked, so a
+    /// scheduled clean could move it in the middle of a build.
+    @MainActor
+    @Test func everySafeToolCacheHasARow() throws {
+        struct Entry: Decodable { let key: String; let tag: String }
+        let url = try #require(Bundle.main.url(forResource: "explanations", withExtension: "json"))
+        let entries = try JSONDecoder().decode([Entry].self, from: Data(contentsOf: url))
+        let checkFirst = Set(entries.filter { $0.tag == "medium" }.map(\.key))
+        let browsers = Set(DeletionSafetyPolicy.chromiumUserDataStores.map(\.label))
+
+        let definitions = DevScanner.globalCacheDefinitions(home: URL(fileURLWithPath: Self.home, isDirectory: true))
+        #expect(definitions.count > 40)
+        for definition in definitions {
+            if let key = DevScanner.toolExplanationKeys[definition.label], checkFirst.contains(key) { continue }
+            if Self.appCacheLabels.contains(definition.label) || browsers.contains(definition.label) { continue }
+            for path in definition.paths {
+                #expect(
+                    !BuildCacheInUseCheck.toolsKeepingACache(at: path.path, home: Self.home).isEmpty,
+                    "\(definition.label): \(path.path) has no row in toolsByCacheFolder"
+                )
+            }
+        }
+    }
+
+    /// An unreadable or empty list proves nothing, so the folder stays.
+    @Test func aListThatCannotBeReadIsNeverFree() {
+        #expect(check("/Users/a/.npm/_npx", openFiles: nil) == .unavailable)
+        #expect(check("/Users/a/.npm/_npx", commands: nil) == .unavailable)
+        #expect(check("/Users/a/.npm/_npx", commands: "") == .unavailable)
+        #expect(BuildCacheInUseCheck.Result.unavailable.skipReason != nil)
+        #expect(BuildCacheInUseCheck.Result.inUse.skipReason != nil)
+        #expect(BuildCacheInUseCheck.Result.free.skipReason == nil)
+    }
+
+    /// The real `ps` and `lsof`: a process that has read its script and closed
+    /// it, as Node does, still keeps the folder the script is in.
+    @Test func aRealProcessRunningFromTheFolderKeepsIt() async throws {
+        let fm = FileManager.default
+        // Stands in for the home folder, so the folder counts as a build cache.
+        let home = fm.temporaryDirectory.appendingPathComponent("BuildCacheInUseCheckTests-\(UUID().uuidString)", isDirectory: true)
+        let folder = home.appendingPathComponent(".cache/act", isDirectory: true)
+        let homePath = home.standardizedFileURL.path
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: home) }
+
+        #expect(await Task.detached { BuildCacheInUseCheck.check(folder, home: homePath) }.value == .free)
+
+        // A shell that waits for input: it never opens the path, which is only
+        // on its command line.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "read line", folder.appendingPathComponent("server.js").path]
+        process.standardInput = Pipe()
+        try process.run()
+        defer { process.terminate() }
+
+        var result = BuildCacheInUseCheck.Result.free
+        for _ in 0..<20 where result == .free {
+            result = await Task.detached { BuildCacheInUseCheck.check(folder, home: homePath) }.value
+            if result == .free { try await Task.sleep(nanoseconds: 100_000_000) }
+        }
+        #expect(result == .inUse)
+    }
+}

@@ -176,6 +176,62 @@ struct UnattendedSafeCleanTests {
         #expect(entry.trigger == .scheduled)
     }
 
+    /// A scheduled clean starts by itself, so a build can be running. The cache it
+    /// uses stays, and the rest moves.
+    @Test func aScheduledCleanLeavesABuildCacheInUse() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash)
+        let free = Self.row(.safe)
+        let busy = Self.row(.safe)
+        let unknown = Self.row(.safe)
+        store.cacheItems = [free, busy, unknown]
+        let busyPath = Self.path(busy)
+        let unknownPath = Self.path(unknown)
+        let preferences = ScheduledCleaningPreferenceStore(userDefaults: suite.defaults)
+        preferences.isEnabled = true
+
+        let summary = await store.performScheduledClean(preferences: preferences) { url in
+            switch url.standardizedFileURL.path {
+            case busyPath: return .inUse
+            case unknownPath: return .unavailable
+            default: return .free
+            }
+        }
+
+        #expect(trash.trashedPaths == [Self.path(free)])
+        #expect(summary.deletedCount == 1)
+        #expect(!summary.failed)
+        #expect(!summary.everythingWasInUse)
+        let entry = try #require(CleanupHistoryStore.shared.archive.entries.first { entry in
+            entry.deletedItems.contains { $0.path == Self.path(free) }
+        })
+        let reasons = Dictionary(uniqueKeysWithValues: entry.skippedItems.map { ($0.path, $0.reason) })
+        #expect(reasons == [
+            busyPath: BuildCacheInUseCheck.inUseReasonKey,
+            unknownPath: BuildCacheInUseCheck.unavailableReasonKey,
+        ])
+    }
+
+    /// "Moved 0 items" would leave the user wondering why.
+    @Test func aScheduledCleanWithEverythingInUseSaysSo() async {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash)
+        store.cacheItems = [Self.row(.safe)]
+        let preferences = ScheduledCleaningPreferenceStore(userDefaults: suite.defaults)
+        preferences.isEnabled = true
+
+        let summary = await store.performScheduledClean(preferences: preferences, inUseCheck: { _ in .inUse })
+
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(summary.everythingWasInUse)
+        #expect(!summary.failed)
+        #expect(SettingsView.scheduledCleanNowMessage(for: summary).contains("in use"))
+    }
+
     // MARK: The first scheduled clean (#331)
 
     @Test func theFirstScheduledCleansListMovesNothing() async throws {

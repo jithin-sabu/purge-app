@@ -5401,6 +5401,9 @@ final class PurgeStore: ObservableObject {
         /// True when no row was left to move, so no clean started. For the
         /// approved first clean this keeps the approval unused (#331).
         var hadNothingToMove = false
+        /// True when nothing moved because every item was a build cache in use, or
+        /// one Purge couldn't check. It counts as done, like a clean that found nothing.
+        var everythingWasInUse = false
 
         var failedCount: Int { failedItems.count }
     }
@@ -5412,8 +5415,14 @@ final class PurgeStore: ObservableObject {
 
     /// Reads whether scheduled cleaning is on from `preferences`. Tests pass ones
     /// kept in throwaway defaults, never the user's own.
+    ///
+    /// It starts by itself, so a build can be running. `inUseCheck` is asked about
+    /// each item right before it moves, and a build cache in use stays.
     @discardableResult
-    func performScheduledClean(preferences: ScheduledCleaningPreferenceStore) async -> ScheduledCleaningSummary {
+    func performScheduledClean(
+        preferences: ScheduledCleaningPreferenceStore,
+        inUseCheck: @escaping FileDeleter.InUseCheck = { BuildCacheInUseCheck.check($0) }
+    ) async -> ScheduledCleaningSummary {
         // `performSafeCleanup` reruns the developer scan with the access Purge has
         // now, then checks every candidate with `ProtectedLocations.isReadable`
         // before it moves, so a revoked grant never cleans a locked folder.
@@ -5423,7 +5432,8 @@ final class PurgeStore: ObservableObject {
         return await performSafeCleanup(
             historyTrigger: .scheduled,
             scheduledNotifications: true,
-            clearSelectionsAfterCleanup: false
+            clearSelectionsAfterCleanup: false,
+            inUseCheck: inUseCheck
         )
     }
 
@@ -5720,6 +5730,7 @@ final class PurgeStore: ObservableObject {
         clearSelectionsAfterCleanup: Bool,
         pinnedCandidates: [DeletionCandidate]? = nil,
         approvedByUser: Bool = false,
+        inUseCheck: FileDeleter.InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async -> ScheduledCleaningSummary {
         var combined: [URL] = []
@@ -5763,6 +5774,7 @@ final class PurgeStore: ObservableObject {
                 at: combined,
                 pathToDisplayName: pathToDisplayName,
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
+                inUseCheck: inUseCheck,
                 onProgress: onProgress
             )
             let elapsedSeconds = Date().timeIntervalSince(engineStart)
@@ -5776,9 +5788,12 @@ final class PurgeStore: ObservableObject {
             // Nothing moved and something failed: the clean did not do its job. A
             // clean that moved some items counts as done; the rest are listed as failed.
             let failed = report.movedNothingAndFailed
+            let everythingWasInUse = report.leftEverythingInUse
             if scheduledNotifications {
                 if failed {
                     await ScheduledCleanupNotifier.notifyScheduledCleanFailed()
+                } else if everythingWasInUse {
+                    await ScheduledCleanupNotifier.notifyEverythingInUse()
                 } else {
                     await ScheduledCleanupNotifier.notifyScheduledCleanFinished(
                         bytesMovedToTrash: movedBytes,
@@ -5792,7 +5807,8 @@ final class PurgeStore: ObservableObject {
                 elapsedSeconds: elapsedSeconds,
                 movedToTrashCount: report.movedToTrashCount,
                 failedItems: report.userVisibleFailures,
-                failed: failed
+                failed: failed,
+                everythingWasInUse: everythingWasInUse
             )
         } catch {
             if scheduledNotifications {
