@@ -5550,9 +5550,12 @@ final class PurgeStore: ObservableObject {
     @discardableResult
     /// - Parameter progressBuffer: Receives engine progress when no interactive
     ///   cleanup owns it, so the menu bar can show real bytes moved.
+    /// - Parameter inUseCheck: Asked about each item right before it moves, for a
+    ///   clean that can start with nobody at the Mac.
     func performManualSafeCleanNow(
         pinnedCandidates: [DeletionCandidate]? = nil,
-        progressBuffer: DeletionProgressBuffer? = nil
+        progressBuffer: DeletionProgressBuffer? = nil,
+        inUseCheck: FileDeleter.InUseCheck? = nil
     ) async -> ScheduledCleaningSummary {
         var onProgress: (@Sendable (DeletionProgressEvent) -> Void)?
         if let buffer = interactiveSafeCleanupProgressBuffer ?? progressBuffer {
@@ -5563,6 +5566,7 @@ final class PurgeStore: ObservableObject {
             scheduledNotifications: false,
             clearSelectionsAfterCleanup: true,
             pinnedCandidates: pinnedCandidates,
+            inUseCheck: inUseCheck,
             onProgress: onProgress
         )
         publishOnboardingCelebrationIfNeeded(movedToTrashBytes: summary.bytesMovedToTrash)
@@ -5681,9 +5685,14 @@ final class PurgeStore: ObservableObject {
     /// the Trash, the same set the menu bar and the scheduled clean move, with the
     /// cleanup overlay showing progress and the summary.
     /// Returns the running clean, so the Clean Safe Junk action can report what
-    /// it moved, or nil when nothing started.
+    /// it moved, or nil when nothing started. That action passes `inUseCheck`,
+    /// because a Shortcuts automation can run it with nobody at the Mac; the
+    /// button doesn't.
     @discardableResult
-    func cleanSafeItemsFromOverview(reduceMotion: Bool) -> Task<ScheduledCleaningSummary, Never>? {
+    func cleanSafeItemsFromOverview(
+        reduceMotion: Bool,
+        inUseCheck: FileDeleter.InUseCheck? = nil
+    ) -> Task<ScheduledCleaningSummary, Never>? {
         let candidates = manualSafeCleanupCandidates()
         // A pending onboarding celebration owns the post-clean screen; presenting
         // the live session too would stack two summaries on the same run.
@@ -5695,7 +5704,7 @@ final class PurgeStore: ObservableObject {
         ) else { return nil }
 
         return Task { @MainActor in
-            let summary = await performManualSafeCleanNow(pinnedCandidates: candidates)
+            let summary = await performManualSafeCleanNow(pinnedCandidates: candidates, inUseCheck: inUseCheck)
             if errorMessage == nil {
                 completeInteractiveSafeCleanup(summary: summary)
             } else {

@@ -574,7 +574,7 @@
 "Scanning app caches" = "正在扫描应用缓存";
 "Scanning..." = "正在扫描…";
 "Scanning…" = "正在扫描…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone." = "扫描垃圾文件，并将应用缓存和开发工具中的安全项目移到废纸篓，与 Purge 菜单栏的“清理”相同。不会处理“先检查”项目。";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "扫描垃圾文件，并将应用缓存和开发工具中的安全项目移到废纸篓，与 Purge 菜单栏的“清理”相同。不会处理“先检查”项目和正在使用的构建缓存。";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "扫描会跳过这些文件、文件夹及其所有内容。可在此添加文件夹，或右键点击扫描结果并选择“从扫描中排除”。";
 "Scheduled clean" = "定时清理";
 "Scheduled clean finished" = "定时清理完成";

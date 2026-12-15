@@ -573,7 +573,7 @@
 "Scanning app caches" = "Uygulama önbellekleri taranıyor";
 "Scanning..." = "Taranıyor...";
 "Scanning…" = "Taranıyor…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone." = "Gereksiz dosyaları tarar ve Purge'ün menü çubuğundaki Temizle gibi Uygulama Önbellekleri ile Geliştirici Araçları'ndaki Güvenli öğeleri Çöp Sepeti'ne taşır. \"Önce Kontrol Et\" öğelerine dokunulmaz.";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "Gereksiz dosyaları tarar ve Purge'ün menü çubuğundaki Temizle gibi Uygulama Önbellekleri ile Geliştirici Araçları'ndaki Güvenli öğeleri Çöp Sepeti'ne taşır. \"Önce Kontrol Et\" öğelerine ve kullanımdaki derleme önbelleklerine dokunulmaz.";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "Taramalar bu dosya ve klasörleri ve içlerindeki her şeyi atlar. Buraya bir klasör ekleyin veya herhangi bir tarama sonucuna sağ tıklayıp Taramalardan hariç tut'u seçin.";
 "Scheduled clean" = "Zamanlanmış temizlik";
 "Scheduled clean finished" = "Zamanlanmış temizlik bitti";

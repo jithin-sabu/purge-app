@@ -3,13 +3,13 @@ import AppKit
 
 /// The menu bar's Clean, from Spotlight or Siri: scans, then moves Safe items
 /// in App Caches and Dev Tools to the Trash, where they can be recovered.
-/// Check First items are never touched. Only explicit cleaning words lead
+/// Check First items are never touched, and a build cache in use stays. Only explicit cleaning words lead
 /// here; vague ones ("free up space", "clean up my Mac") stay with Scan for
 /// Junk, so a loose request never cleans by accident.
 struct CleanSafeJunkIntent: AppIntent {
     static let title: LocalizedStringResource = "Clean Safe Junk"
     static let description = IntentDescription(
-        "Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone.",
+        "Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone.",
         searchKeywords: [
             "clean", "clean junk", "clean safe junk",
             "clear junk", "clear cache", "clear caches", "delete junk", "remove junk",
@@ -48,6 +48,8 @@ extension IntentRouter.CleanOutcome {
             return String(localized: "The scan stopped before it finished, so nothing was cleaned.")
         case .cleaned(let bytes, let failedCount) where bytes > 0:
             return String(localized: "Moved \(formatBytes(bytes)) of junk to the Trash.") + Self.failureNote(failedCount)
+        case .nothingMovedWithCacheInUse:
+            return String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
         case .cleaned:
             return String(localized: "Purge couldn't move the junk to the Trash. Open Purge to see why.")
         }

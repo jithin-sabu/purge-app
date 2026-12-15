@@ -1,10 +1,10 @@
 import Foundation
 
-/// Whether something on this Mac is using a build cache a scheduled clean is
-/// about to move.
+/// Whether something on this Mac is using a build cache that a clean nobody is
+/// watching is about to move.
 ///
-/// A scheduled clean starts by itself when Purge opens, and nobody looks at a
-/// list first. A build can be writing to DerivedData just then, or a server
+/// A scheduled clean starts by itself when Purge opens, and a Shortcuts automation
+/// can run Clean Safe Junk. Nobody looks at a list first. A build can be writing to DerivedData just then, or a server
 /// started with `npx` can be running from `~/.npm/_npx`. Both are Safe, so the
 /// clean asks this about every item, right before the move, and leaves alone a
 /// build cache that is in use. Any other item is free without a look: browsers

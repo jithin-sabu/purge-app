@@ -1116,7 +1116,7 @@ nonisolated final class FileDeleter: Sendable {
                     sizeBytes: item.sizeBytes,
                     route: item.route
                 )
-            case .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .keptForOtherApp,
+            case .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
                  .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing,
                  .moveInFinder:
                 return item
@@ -1133,7 +1133,7 @@ nonisolated final class FileDeleter: Sendable {
                 return true
             case .needsFullDiskAccess:
                 return isChosenBundle(item.path)
-            case .needsAdministrator, .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped,
+            case .needsAdministrator, .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked,
                  .keptForOtherApp, .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart,
                  .simulatorToolsMissing, .moveInFinder:
                 return false

@@ -1023,7 +1023,7 @@
 "Scanning app caches" = "Analisando caches de apps";
 "Scanning..." = "Analisando...";
 "Scanning…" = "Analisando…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items are left alone." = "Procura tralha e move os itens seguros de Caches de Apps e Ferramentas Dev para o Lixo, como Limpar na barra de menus do Purge. Itens “Verifique Antes” não são tocados.";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "Procura tralha e move os itens seguros de Caches de Apps e Ferramentas Dev para o Lixo, como Limpar na barra de menus do Purge. Itens “Verifique Antes” e caches de compilação em uso não são tocados.";
 "Scans run one at a time." = "As análises rodam uma por vez.";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "As análises pulam estes arquivos e pastas e tudo o que há dentro deles. Adicione uma pasta aqui ou clique com o botão direito em qualquer resultado e escolha Ignorar nas análises.";
 "Scans skip these folders and everything inside them. You can also right-click a scan result and choose Exclude from scans." = "As análises pulam estas pastas e tudo o que há dentro delas. Você também pode clicar com o botão direito em um resultado e escolher Ignorar nas análises.";

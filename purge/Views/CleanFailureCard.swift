@@ -112,7 +112,7 @@ struct CleanFailureCard: View {
 private extension CleanFailureReason {
     var tileTone: AppBadge.Tone {
         switch self {
-        case .safetySkipped, .keptForOtherApp:
+        case .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp:
             .warning
         case .needsFullDiskAccess, .needsAdministrator, .needsAdministratorAccount, .systemProtected,
              .moveInFinder:
@@ -146,7 +146,7 @@ private extension CleanFailureReason {
     /// Settings button instead, or where the explanation already says what to do.
     var statusBadgeTitle: String? {
         switch self {
-        case .safetySkipped: String(localized: "Skipped")
+        case .safetySkipped, .cacheInUse, .cacheNotChecked: String(localized: "Skipped")
         case .keptForOtherApp: String(localized: "Kept")
         case .systemProtected: String(localized: "Protected")
         case .needsFullDiskAccess, .needsAdministrator, .needsAdministratorAccount, .inUse,

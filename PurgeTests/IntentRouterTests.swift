@@ -170,6 +170,59 @@ struct IntentRouterTests {
         fake.cleanUp()
     }
 
+    /// An automation can run this with nobody at the Mac, so a build cache in use
+    /// stays, and the answer and the cleaning screen both say why (#567).
+    @Test("A build cache in use stays, and the answer says so")
+    func cleanLeavesACacheInUse() async throws {
+        func row(_ name: String) -> CacheItem {
+            let folder = "com.purge.test.intent-\(name)-\(UUID().uuidString).ShipIt"
+            return CacheItem(
+                definitionKey: nil,
+                location: CacheLocation(
+                    path: URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
+                        .appendingPathComponent("Library/Caches/\(folder)", isDirectory: true),
+                    sizeBytes: 2_000_000,
+                    lastModified: .distantPast,
+                    folderName: folder
+                ),
+                appName: name,
+                safetyInfo: SafetyInfo(level: .safe, headline: name, explanation: "", recoverySteps: "", reinstallCommand: nil)
+            )
+        }
+        let check: FileDeleter.InUseCheck = { url in
+            if url.path.contains("intent-busy") { return .inUse }
+            return url.path.contains("intent-unknown") ? .unavailable : .free
+        }
+        func run(_ rows: [CacheItem]) async -> (IntentRouter.CleanOutcome, FakeTrash, DeletionSession?) {
+            let fake = FakeScans()
+            defer { fake.cleanUp() }
+            fake.hasAccess = true
+            fake.generalEvents = rows.flatMap { item -> [CacheScanEvent] in
+                [.found(item), .sizeResolved(path: item.path.standardizedFileURL.path, sizeBytes: 2_000_000, lastModified: .distantPast)]
+            }
+            let trash = FakeTrash()
+            let store = fake.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+            let router = Self.makeRouter(store: store, reveals: RevealCounter())
+            let outcome = await router.cleanSafeJunk(reduceMotion: true, inUseCheck: check)
+            return (outcome, trash, store.interactiveSafeCleanupSession)
+        }
+
+        let (kept, untouched, keptSession) = await run([row("busy"), row("unknown")])
+        #expect(kept == .nothingMovedWithCacheInUse)
+        #expect(kept.dialog == "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
+        #expect(untouched.trashedPaths.isEmpty)
+        let session = try #require(keptSession)
+        #expect(session.outcome == .skippedOnly)
+        #expect(Set(session.failedItems.map(\.reason)) == [.cacheInUse, .cacheNotChecked])
+        // A Retry doesn't look again, so it would move a cache still in use.
+        #expect(session.failedItems.allSatisfy { !$0.reason.showsRetry })
+
+        let idle = row("idle")
+        let (some, trash, _) = await run([row("busy"), idle])
+        #expect(some == .cleaned(bytes: 2_000_000, failedCount: 1))
+        #expect(trash.trashedPaths == [idle.path.standardizedFileURL.path])
+    }
+
     @Test("Results from the last hour are cleaned from without scanning again")
     func cleanReusesFreshResults() async {
         let fake = FakeScans()

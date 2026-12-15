@@ -26,7 +26,7 @@ enum CleanOutcome: Equatable {
     static func resolve(removedCount: Int, failedItems: [CleanFailureItem]) -> CleanOutcome {
         if failedItems.isEmpty { return removedCount > 0 ? .success : .nothingLeft }
         if removedCount > 0 { return .partial }
-        return failedItems.allSatisfy { $0.reason == .safetySkipped } ? .skippedOnly : .failed
+        return failedItems.allSatisfy(\.reason.isSafetySkip) ? .skippedOnly : .failed
     }
 }
 
