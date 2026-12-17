@@ -51,7 +51,7 @@ struct OverviewAppleIntelligenceRow: View {
                 if store.showsUpdateNote {
                     Text("Before a macOS update, remove the profile and restart")
                         .font(AppStyle.Typography.metadata)
-                        .foregroundStyle(AppColors.textTertiary)
+                        .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
