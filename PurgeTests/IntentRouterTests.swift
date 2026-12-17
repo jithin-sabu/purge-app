@@ -161,10 +161,14 @@ struct IntentRouterTests {
             [.found(item), .sizeResolved(path: item.path.standardizedFileURL.path, sizeBytes: 2_000_000, lastModified: .distantPast)]
         }
         let trash = FakeTrash()
-        let store = fake.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let permanent = FakeTrash()
+        let store = fake.makeStore(fileDeleter: FileDeleter(trash: trash.trash, removePermanently: permanent.trash))
+        store.setDeletePermanently(true)
         let router = Self.makeRouter(store: store, reveals: RevealCounter())
 
         #expect(await router.cleanSafeJunk(reduceMotion: true) == .cleaned(bytes: 2_000_000, failedCount: 0))
+        #expect(permanent.trashedPaths.isEmpty)
+        #expect(store.interactiveSafeCleanupSession?.disposition == .moveToTrash)
         #expect(trash.trashedPaths == [safe.path.standardizedFileURL.path])
         #expect(fake.generalAccesses.count == 1)
         fake.cleanUp()

@@ -571,6 +571,19 @@ final class PurgeStore: ObservableObject {
     /// True while the sheet shows one row opened with ⌘⌫. Its clean then unticks
     /// only what it removed, instead of every tick in App Caches and Dev Tools.
     private(set) var deletionSheetKeepsOtherSelections = false
+
+    private static let permanentKey = "cleaning.deletePermanently"
+    @Published private(set) var deletePermanently: Bool
+
+    func setDeletePermanently(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.permanentKey)
+        deletePermanently = enabled
+    }
+
+    private var manualDisposition: FileDeleter.DeletionDisposition {
+        deletePermanently ? .deletePermanently : .moveToTrash
+    }
+
     @Published var lastDeletionReport: DeletionReport?
     /// Live session behind the cleanup overlay for manual "Clean Selected" runs.
     /// Presented in `.cleaning` when deletion starts; flips to `.complete` in place.
@@ -938,6 +951,7 @@ final class PurgeStore: ObservableObject {
                 everythingElseMeasurer: EverythingElseMeasurer()
             )
         self.defaults = defaults
+        self.deletePermanently = defaults.bool(forKey: Self.permanentKey)
         self.buildFolderBackup = BuildFolderBackupController(
             defaults: defaults,
             ledger: BuildFolderBackupExclusion.liveLedger()
@@ -1497,7 +1511,7 @@ final class PurgeStore: ObservableObject {
     ///
     /// False, and nothing opens, when the row is no longer listed (a saved row
     /// from the last scan never is), a tool was not found on this Mac, or any part
-    /// would be deleted permanently instead of moved to the Trash. Simulators,
+    /// requires permanent removal even with the preference off. Simulators,
     /// runtimes and Xcode components have no target case for that reason.
     @discardableResult
     func presentKeyboardDeletionSheet(_ target: KeyboardDeletionTarget) -> Bool {
@@ -1514,7 +1528,7 @@ final class PurgeStore: ObservableObject {
             guard let artifact = projectGroups.lazy.flatMap(\.artifacts).first(where: { $0.id == id }) else { return false }
             candidates = [artifactDeletionCandidate(artifact)]
         }
-        guard !candidates.isEmpty, permanentlyDeletedCandidateIDs(in: candidates).isEmpty else { return false }
+        guard !candidates.isEmpty, inherentlyPermanentCandidateIDs(in: candidates).isEmpty else { return false }
         presentDeletionSheet(candidates: candidates)
         deletionSheetKeepsOtherSelections = true
         return true
@@ -1614,7 +1628,15 @@ final class PurgeStore: ObservableObject {
     /// to the Trash. Anything in the cleanup that is deleted permanently was named
     /// in the sheet's permanent note, so the alert doesn't repeat it (#508).
     var highRiskDeletionSecondConfirmMessage: String {
-        String(localized: "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first.")
+        if deletePermanently {
+            return String(localized: "Purge doesn't know what these folders are for. Permanent deletion cannot be undone. Check that nothing depends on them first.")
+        }
+        return String(localized: "Purge doesn't know what these folders are for. They go to the Trash, so you can put them back, but check nothing depends on them first.")
+    }
+
+    func permanentlyDeletedCandidateIDs(in candidates: [DeletionCandidate]) -> Set<String> {
+        guard deletePermanently else { return inherentlyPermanentCandidateIDs(in: candidates) }
+        return Set(candidates.filter { !MacOSInstallLeftovers.isEntryPath($0.path.standardizedFileURL.path) }.map(\.id))
     }
 
     /// The ids of the picks `FileDeleter.deleteItems` deletes permanently instead of
@@ -1622,7 +1644,7 @@ final class PurgeStore: ObservableObject {
     /// components by path, devices by the CoreSimulator device-folder shape. The
     /// confirm sheet lists these on their own, so what it promises can't drift
     /// from what the engine does (#170).
-    func permanentlyDeletedCandidateIDs(in candidates: [DeletionCandidate]) -> Set<String> {
+    func inherentlyPermanentCandidateIDs(in candidates: [DeletionCandidate]) -> Set<String> {
         let runtimePaths = Set(simulatorRuntimeIDsByPath().keys)
         let componentPaths = Set(xcodeComponentsByPath().keys)
         return Set(candidates.lazy
@@ -1637,10 +1659,11 @@ final class PurgeStore: ObservableObject {
     /// (#508). So a confirmed clean goes straight to the engine.
     private func beginManualDeletionPipeline(with picks: [DeletionCandidate]) {
         stagedDeletionCandidates = picks
-        Task { await executeStagedDeletion(trigger: .manual) }
+        let disposition = manualDisposition
+        Task { await executeStagedDeletion(trigger: .manual, disposition: disposition) }
     }
 
-    private func executeStagedDeletion(trigger: CleanupTrigger) async {
+    private func executeStagedDeletion(trigger: CleanupTrigger, disposition: FileDeleter.DeletionDisposition) async {
         guard let staged = stagedDeletionCandidates else { return }
         stagedDeletionCandidates = nil
         let keepsOtherSelections = stagedDeletionKeepsOtherSelections
@@ -1675,7 +1698,7 @@ final class PurgeStore: ObservableObject {
         var progressPoller: Task<Void, Never>?
         if presentsSession {
             let totalBytes = candidates.reduce(Int64(0)) { $0 + $1.sizeBytes }
-            let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+            let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count, disposition: disposition)
             manualDeletionSession = liveSession
             session = liveSession
             progressPoller = liveSession.pollProgress(from: progressBuffer)
@@ -1695,6 +1718,7 @@ final class PurgeStore: ObservableObject {
             }
             let report = try await fileDeleter.deleteItems(
                 at: urls,
+                disposition: disposition,
                 pathToDisplayName: pathToDisplayName,
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
                 simulatorRuntimeIDsByPath: simulatorRuntimeIDsByPath,
@@ -1812,6 +1836,7 @@ final class PurgeStore: ObservableObject {
 
         let outcome = await fileDeleter.retryDeleteItem(
             at: url,
+            disposition: session.disposition,
             displayName: item.displayName,
             expectedSizeBytes: item.sizeBytes,
             route: item.route,
@@ -2170,6 +2195,7 @@ final class PurgeStore: ObservableObject {
             RemovedAppMonitor.shared.noteRemovalByPurge(of: [bundleURL])
             guard let report = try? await fileDeleter.deleteUserSelectedFiles(
                 at: [bundleURL],
+                disposition: session.disposition,
                 pathToDisplayName: [bundleKey: bundleName],
                 pathToExpectedSizeBytes: [bundleKey: bundleSize],
                 privilegedEligiblePaths: [bundleKey],
@@ -2239,6 +2265,7 @@ final class PurgeStore: ObservableObject {
             let stoppedJobs = await stopStartupJobs(among: deletableLeftovers.map(\.path))
             leftoverReport = try? await fileDeleter.deleteUserSelectedFiles(
                 at: deletableLeftovers.map(\.path),
+                disposition: session.disposition,
                 pathToDisplayName: names,
                 pathToExpectedSizeBytes: sizes,
                 privilegedEligiblePaths: eligible
@@ -2248,8 +2275,9 @@ final class PurgeStore: ObservableObject {
         }
 
         let movedBytes = bundleReport.bytesMovedToTrash + (leftoverReport?.bytesMovedToTrash ?? 0)
+        let directBytes = bundleReport.bytesRemovedDirectly + (leftoverReport?.bytesRemovedDirectly ?? 0)
+        session.addRetriedMovedBytes(movedBytes + directBytes)
         if movedBytes > 0 {
-            session.addRetriedMovedBytes(movedBytes)
             incrementMovedToTrashTotal(by: movedBytes)
         }
         if !bundleReport.ownershipWarningPaths.isEmpty
@@ -2258,7 +2286,7 @@ final class PurgeStore: ObservableObject {
         }
         let report = DeletionReport(
             bytesMovedToTrash: movedBytes,
-            bytesRemovedDirectly: 0,
+            bytesRemovedDirectly: directBytes,
             deletedItems: bundleReport.deletedItems + (leftoverReport?.deletedItems ?? []),
             failedItems: leftoverReport?.failedItems ?? [],
             skippedItems: leftoverReport?.skippedItems ?? [],
@@ -2268,6 +2296,7 @@ final class PurgeStore: ObservableObject {
         )
         reflectDeletionReportInScanState(report)
         session.noteMovedToTrash(count: report.movedToTrashCount)
+        session.noteRemovedPermanently(count: report.deletedItems.count - report.movedToTrashCount)
         recordCleanup(report, trigger: .manual, source: .uninstall, addToHistory: false)
 
         // The app is gone. Any leftover that still failed becomes its own plain row,
@@ -2312,7 +2341,7 @@ final class PurgeStore: ObservableObject {
             session.replaceFailure(id: item.id, with: replacements)
         }
 
-        return movedBytes > 0 ? movedBytes : nil
+        return movedBytes + directBytes > 0 ? movedBytes + directBytes : nil
     }
 
     /// Updates in-memory scan results so removed folders disappear without requiring a full rescan
@@ -2866,6 +2895,7 @@ final class PurgeStore: ObservableObject {
             // the original checked once more right before it moves.
             guard let report = try? await deleter.deleteUserSelectedFiles(
                 at: [url],
+                disposition: .moveToTrash,
                 pathToExpectedSizeBytes: [url.standardizedFileURL.path: size],
                 largeFilesOnly: true,
                 beforeTrash: stillChecked
@@ -3038,7 +3068,7 @@ final class PurgeStore: ObservableObject {
         afterDelete: () async -> Void = {}
     ) async {
         let progressBuffer = DeletionProgressBuffer()
-        let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+        let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count, disposition: manualDisposition)
         manualDeletionSession = liveSession
         let progressPoller = liveSession.pollProgress(from: progressBuffer)
 
@@ -3056,6 +3086,7 @@ final class PurgeStore: ObservableObject {
         do {
             let report = try await fileDeleter.deleteUserSelectedFiles(
                 at: urls,
+                disposition: liveSession.disposition,
                 pathToDisplayName: pathToDisplayName,
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
                 aiModelPaths: aiModelPaths,
@@ -3070,12 +3101,13 @@ final class PurgeStore: ObservableObject {
             }))
             progressPoller.cancel()
             liveSession.completeRun(
-                bytesMovedToTrash: report.bytesMovedToTrash,
+                bytesMovedToTrash: report.bytesMovedToTrash + report.bytesRemovedDirectly,
                 elapsedSeconds: elapsedSeconds,
                 failedItems: report.userVisibleFailures.map {
                     $0.markingScriptsFolder(approvedWithFiles: scriptsFoldersApprovedWithFiles)
                 },
-                movedToTrashCount: report.movedToTrashCount
+                movedToTrashCount: report.movedToTrashCount,
+                removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount
             )
             if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
             recordCleanup(report, trigger: .manual, source: source)
@@ -3782,6 +3814,10 @@ final class PurgeStore: ObservableObject {
     /// time; Purge deletes none of those files itself. The batch is one History
     /// entry.
     func confirmCommandLineToolRemoval() async {
+        let disposition = manualDisposition
+        let failure = disposition == .deletePermanently
+            ? String(localized: "Purge couldn't delete this folder permanently.")
+            : String(localized: "Purge couldn't move this folder to the Trash.")
         guard var plan = commandLineToolRemovalPlan, plan.phase == .review else { return }
         guard claimConfirmedCleanOrExplain() else { return }
         // Claimed now, not after the in-use check: that check can take seconds,
@@ -3844,6 +3880,7 @@ final class PurgeStore: ObservableObject {
             do {
                 let report = try await fileDeleter.deleteUserSelectedFiles(
                     at: urls,
+                    disposition: disposition,
                     pathToDisplayName: pathToDisplayName,
                     pathToExpectedSizeBytes: pathToExpectedSizeBytes
                 )
@@ -3851,16 +3888,17 @@ final class PurgeStore: ObservableObject {
                 failedItems += report.failedItems
                 skippedItems += report.skippedItems
                 bytesMovedToTrash += report.bytesMovedToTrash
+                bytesRemovedDirectly += report.bytesRemovedDirectly
                 incrementMovedToTrashTotal(by: report.bytesMovedToTrash)
                 let moved = Set(report.deletedItems.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
                 for tool in plan.tools {
                     plan.states[tool.id] = moved.contains(tool.folder.standardizedFileURL.path)
-                        ? .movedToTrash
-                        : .failed(String(localized: "Purge couldn't move this folder to the Trash."))
+                        ? (disposition == .deletePermanently ? .deletedPermanently : .movedToTrash)
+                        : .failed(failure)
                 }
             } catch {
                 for tool in plan.tools {
-                    plan.states[tool.id] = .failed(String(localized: "Purge couldn't move this folder to the Trash."))
+                    plan.states[tool.id] = .failed(failure)
                 }
             }
             publish()
@@ -3914,7 +3952,7 @@ final class PurgeStore: ObservableObject {
 
         let cleared = Set(plan.states.compactMap { id, state -> String? in
             switch state {
-            case .movedToTrash, .removedByManager: return id
+            case .movedToTrash, .deletedPermanently, .removedByManager: return id
             case .waiting, .running, .failed, .managerMissing: return nil
             }
         })
@@ -4259,6 +4297,7 @@ final class PurgeStore: ObservableObject {
     /// structure but differ in what a row is and what happens after (apps leaving
     /// the picker), and the large-files path is on the shipping critical path.
     private func performUninstallPlan(_ plan: UninstallPlan) async {
+        let disposition = manualDisposition
         let selectedByApp = plan.apps.map { ($0.app, $0.selectedItems) }.filter { !$0.1.isEmpty }
         guard !selectedByApp.isEmpty else { return }
         guard claimConfirmedCleanOrExplain() else { return }
@@ -4332,7 +4371,7 @@ final class PurgeStore: ObservableObject {
                 totalItems += 1
             }
         }
-        let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: totalItems)
+        let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: totalItems, disposition: disposition)
         manualDeletionSession = liveSession
         let progressPoller = liveSession.pollProgress(from: progressBuffer)
 
@@ -4438,6 +4477,7 @@ final class PurgeStore: ObservableObject {
             do {
                 let report = try await fileDeleter.deleteUserSelectedFiles(
                     at: urls,
+                    disposition: disposition,
                     pathToDisplayName: names,
                     pathToExpectedSizeBytes: sizes,
                     privilegedEligiblePaths: eligible,
@@ -4457,13 +4497,15 @@ final class PurgeStore: ObservableObject {
             }
         }
 
-        // Now the Trash route has run, each Homebrew fallback can say what really
-        // happened: moved to the Trash, or still on this Mac with its own row.
+        // A fallback may have deleted the bundle directly or used the helper.
+        let trashedBundles = Set((bundleReport?.deletedItems ?? []).filter(\.movedToTrash).map {
+            URL(fileURLWithPath: $0.path).standardizedFileURL.path
+        })
         for fallback in homebrewFallbacks {
             homebrewNotes.append(Self.homebrewFallbackNote(
                 name: fallback.name,
                 reason: fallback.reason,
-                movedToTrash: movedBundlePaths.contains(fallback.bundlePath)
+                movedToTrash: trashedBundles.contains(fallback.bundlePath)
             ))
         }
 
@@ -4546,6 +4588,7 @@ final class PurgeStore: ObservableObject {
             // Bundles already moved; a leftover failure here must not discard that.
             leftoverReport = try? await fileDeleter.deleteUserSelectedFiles(
                 at: urls,
+                disposition: disposition,
                 pathToDisplayName: names,
                 pathToExpectedSizeBytes: sizes,
                 privilegedEligiblePaths: eligible,
@@ -4561,7 +4604,7 @@ final class PurgeStore: ObservableObject {
         let movedBytes = (bundleReport?.bytesMovedToTrash ?? 0) + (leftoverReport?.bytesMovedToTrash ?? 0)
         let report = DeletionReport(
             bytesMovedToTrash: movedBytes,
-            bytesRemovedDirectly: homebrewBytes,
+            bytesRemovedDirectly: homebrewBytes + (bundleReport?.bytesRemovedDirectly ?? 0) + (leftoverReport?.bytesRemovedDirectly ?? 0),
             deletedItems: homebrewDeleted + (bundleReport?.deletedItems ?? []) + (leftoverReport?.deletedItems ?? []),
             failedItems: leftoverReport?.failedItems ?? [],
             skippedItems: leftoverReport?.skippedItems ?? [],
@@ -5382,6 +5425,10 @@ final class PurgeStore: ObservableObject {
         let deletedCount: Int
         /// Bytes moved to the trash, pending until the trash is emptied.
         let bytesMovedToTrash: Int64
+        var bytesRemovedDirectly: Int64 = 0
+        var removedPermanentlyCount: Int = 0
+        var totalRemovedBytes: Int64 { bytesMovedToTrash + bytesRemovedDirectly }
+        var disposition: FileDeleter.DeletionDisposition = .moveToTrash
         /// Real engine time for the deletion run, in seconds.
         var elapsedSeconds: Double = 0
         var movedToTrashCount: Int = 0
@@ -5430,6 +5477,7 @@ final class PurgeStore: ObservableObject {
             return ScheduledCleaningSummary(deletedCount: 0, bytesMovedToTrash: 0)
         }
         return await performSafeCleanup(
+            disposition: .moveToTrash,
             historyTrigger: .scheduled,
             scheduledNotifications: true,
             clearSelectionsAfterCleanup: false,
@@ -5537,6 +5585,7 @@ final class PurgeStore: ObservableObject {
             onProgress = { @Sendable event in buffer.ingest(event) }
         }
         return await performSafeCleanup(
+            disposition: .moveToTrash,
             historyTrigger: .scheduled,
             scheduledNotifications: false,
             clearSelectionsAfterCleanup: false,
@@ -5553,6 +5602,7 @@ final class PurgeStore: ObservableObject {
     /// - Parameter inUseCheck: Asked about each item right before it moves, for a
     ///   clean that can start with nobody at the Mac.
     func performManualSafeCleanNow(
+        disposition: FileDeleter.DeletionDisposition? = nil,
         pinnedCandidates: [DeletionCandidate]? = nil,
         progressBuffer: DeletionProgressBuffer? = nil,
         inUseCheck: FileDeleter.InUseCheck? = nil
@@ -5562,6 +5612,7 @@ final class PurgeStore: ObservableObject {
             onProgress = { @Sendable event in buffer.ingest(event) }
         }
         let summary = await performSafeCleanup(
+            disposition: disposition ?? manualDisposition,
             historyTrigger: .manual,
             scheduledNotifications: false,
             clearSelectionsAfterCleanup: true,
@@ -5574,6 +5625,7 @@ final class PurgeStore: ObservableObject {
     }
 
     func beginInteractiveSafeCleanup(
+        disposition: FileDeleter.DeletionDisposition = .moveToTrash,
         candidates: [DeletionCandidate],
         reduceMotion: Bool,
         presentsLiveSession: Bool = false
@@ -5603,7 +5655,8 @@ final class PurgeStore: ObservableObject {
             let liveSession = DeletionSession(
                 totalBytes: totalBytes,
                 totalItems: orderedPaths.count,
-                startedAt: startedAt
+                startedAt: startedAt,
+                disposition: disposition
             )
             interactiveSafeCleanupSession = liveSession
             let buffer = DeletionProgressBuffer()
@@ -5644,21 +5697,24 @@ final class PurgeStore: ObservableObject {
         interactiveSafeCleanupProgressBuffer = nil
         if let liveSession = interactiveSafeCleanupSession, liveSession.isLiveRun {
             liveSession.completeRun(
-                bytesMovedToTrash: summary.bytesMovedToTrash,
+                bytesMovedToTrash: summary.totalRemovedBytes,
                 elapsedSeconds: summary.elapsedSeconds,
                 failedItems: summary.failedItems,
-                movedToTrashCount: summary.movedToTrashCount
+                movedToTrashCount: summary.movedToTrashCount,
+                removedPermanentlyCount: summary.removedPermanentlyCount
             )
         } else {
             let elapsedSeconds = interactiveCleanupStartedAt.map {
                 Date().timeIntervalSince($0)
             } ?? summary.elapsedSeconds
             interactiveSafeCleanupSession = .completed(
-                bytesMovedToTrash: summary.bytesMovedToTrash,
+                bytesMovedToTrash: summary.totalRemovedBytes,
                 elapsedSeconds: elapsedSeconds,
                 movedToTrashCount: summary.movedToTrashCount,
+                removedPermanentlyCount: summary.removedPermanentlyCount,
                 failedItems: summary.failedItems,
-                startedAt: interactiveCleanupStartedAt
+                startedAt: interactiveCleanupStartedAt,
+                disposition: summary.disposition
             )
         }
         interactiveCleanupStartedAt = nil
@@ -5681,8 +5737,7 @@ final class PurgeStore: ObservableObject {
         cancelInteractiveSafeCleanup()
     }
 
-    /// The Overview's Clean button: moves every safe App Caches and Dev Tools item to
-    /// the Trash, the same set the menu bar and the scheduled clean move, with the
+    /// The Overview cleans the same Safe items as the menu and schedule, with the
     /// cleanup overlay showing progress and the summary.
     /// Returns the running clean, so the Clean Safe Junk action can report what
     /// it moved, or nil when nothing started. That action passes `inUseCheck`,
@@ -5691,20 +5746,23 @@ final class PurgeStore: ObservableObject {
     @discardableResult
     func cleanSafeItemsFromOverview(
         reduceMotion: Bool,
+        disposition requestedDisposition: FileDeleter.DeletionDisposition? = nil,
         inUseCheck: FileDeleter.InUseCheck? = nil
     ) -> Task<ScheduledCleaningSummary, Never>? {
+        let disposition = requestedDisposition ?? manualDisposition
         let candidates = manualSafeCleanupCandidates()
         // A pending onboarding celebration owns the post-clean screen; presenting
         // the live session too would stack two summaries on the same run.
         let pendingCelebration = defaults.bool(forKey: Self.pendingOnboardingCelebrationKey)
         guard beginInteractiveSafeCleanup(
+            disposition: disposition,
             candidates: candidates,
             reduceMotion: reduceMotion,
             presentsLiveSession: !pendingCelebration
         ) else { return nil }
 
         return Task { @MainActor in
-            let summary = await performManualSafeCleanNow(pinnedCandidates: candidates, inUseCheck: inUseCheck)
+            let summary = await performManualSafeCleanNow(disposition: disposition, pinnedCandidates: candidates, inUseCheck: inUseCheck)
             if errorMessage == nil {
                 completeInteractiveSafeCleanup(summary: summary)
             } else {
@@ -5734,6 +5792,7 @@ final class PurgeStore: ObservableObject {
     }
 
     private func performSafeCleanup(
+        disposition: FileDeleter.DeletionDisposition,
         historyTrigger: CleanupTrigger,
         scheduledNotifications: Bool,
         clearSelectionsAfterCleanup: Bool,
@@ -5781,6 +5840,7 @@ final class PurgeStore: ObservableObject {
         do {
             let report = try await fileDeleter.deleteItems(
                 at: combined,
+                disposition: disposition,
                 pathToDisplayName: pathToDisplayName,
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
                 inUseCheck: inUseCheck,
@@ -5788,6 +5848,9 @@ final class PurgeStore: ObservableObject {
             )
             let elapsedSeconds = Date().timeIntervalSince(engineStart)
             let movedBytes = report.bytesMovedToTrash
+            if !defaults.bool(forKey: Self.pendingOnboardingCelebrationKey) {
+                lastDeletionReport = report
+            }
             incrementMovedToTrashTotal(by: movedBytes)
             reflectDeletionReportInScanState(report)
             recordCleanup(report, trigger: historyTrigger, source: .clean)
@@ -5813,6 +5876,9 @@ final class PurgeStore: ObservableObject {
             return ScheduledCleaningSummary(
                 deletedCount: report.deletedItems.count,
                 bytesMovedToTrash: movedBytes,
+                bytesRemovedDirectly: report.bytesRemovedDirectly,
+                removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount,
+                disposition: disposition,
                 elapsedSeconds: elapsedSeconds,
                 movedToTrashCount: report.movedToTrashCount,
                 failedItems: report.userVisibleFailures,

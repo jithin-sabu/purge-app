@@ -1478,6 +1478,7 @@ private struct LargeFileThumbnailIcon: View {
 }
 
 struct LargeFileDeletionConfirmSheet: View {
+    var deletePermanently = false
     let files: [LargeFile]
     /// Duplicate groups the selection would erase entirely. Purge never picks
     /// which copy survives — issue #17 is explicit that this is the user's call —
@@ -1517,10 +1518,11 @@ struct LargeFileDeletionConfirmSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
             RemovalSheetHeader(
-                title: String(localized: "Move selected files to Trash?"),
-                intro: String(localized: "These are your own files. You can put them back if you change your mind.")
+                title: deletePermanently ? String(localized: "Delete permanently?") : String(localized: "Move selected files to Trash?"),
+                intro: deletePermanently ? nil : String(localized: "These are your own files. You can put them back if you change your mind.")
             )
 
+            if deletePermanently { RemovalNotice(tone: .permanent, lead: ManualRemoval.warning) }
             cautionNotice
 
             ScrollView {
@@ -1534,9 +1536,10 @@ struct LargeFileDeletionConfirmSheet: View {
             .frame(minHeight: 260)
 
             RemovalSheetFooter(
-                sizeLine: RemovalSizeLine.text(toTrash: totalBytes),
-                confirmTitle: String(localized: "Move \(files.count) to Trash"),
+                sizeLine: ManualRemoval.size(totalBytes, permanently: deletePermanently),
+                confirmTitle: ManualRemoval.title(files.count, permanently: deletePermanently),
                 itemCount: files.count,
+                returnConfirms: !deletePermanently,
                 onCancel: onCancel,
                 onConfirm: onConfirm
             )
@@ -1572,7 +1575,7 @@ struct LargeFileDeletionConfirmSheet: View {
 
                 if file.syncsWithICloud {
                     RemovalRowNote(
-                        String(localized: "Syncs with iCloud. Trashing it also removes it from your other devices."),
+                        String(localized: "Syncs with iCloud. Deleting it also removes it from your other devices."),
                         symbol: "icloud"
                     )
                 }
@@ -1643,8 +1646,8 @@ struct LargeFileDeletionConfirmSheet: View {
             points.append(RemovalNotePoint(
                 names: RemovalNoteNames.list(synced),
                 outcome: synced.count == 1
-                    ? String(localized: "Syncs with iCloud. Trashing it also removes it from your other devices.")
-                    : String(localized: "Sync with iCloud. Trashing them also removes them from your other devices."),
+                    ? String(localized: "Syncs with iCloud. Deleting it also removes it from your other devices.")
+                    : String(localized: "Sync with iCloud. Deleting them also removes them from your other devices."),
                 sentence: iCloudWarning
             ))
         }
@@ -1670,6 +1673,7 @@ struct LargeFileDeletionConfirmSheet: View {
 /// is a tap away from changing, so a user who disagrees with the suggestion moves
 /// it here rather than cancelling and hunting through the list.
 struct DuplicateCleanupSheet: View {
+    let deletePermanently: Bool
     let request: DuplicateCleanupRequest
     let onCancel: () -> Void
     let onConfirm: ([String: String]) -> Void
@@ -1677,11 +1681,13 @@ struct DuplicateCleanupSheet: View {
     @State private var keeperByGroup: [String: String]
 
     init(
+        deletePermanently: Bool = false,
         request: DuplicateCleanupRequest,
         onCancel: @escaping () -> Void,
         onConfirm: @escaping ([String: String]) -> Void
     ) {
         self.request = request
+        self.deletePermanently = deletePermanently
         self.onCancel = onCancel
         self.onConfirm = onConfirm
         _keeperByGroup = State(
@@ -1725,9 +1731,10 @@ struct DuplicateCleanupSheet: View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
             RemovalSheetHeader(
                 title: String(localized: "Delete extra copies"),
-                intro: String(localized: "The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead.")
+                intro: deletePermanently ? String(localized: "Click the copy to keep in each set. All other copies will be deleted permanently.") : String(localized: "The copies are identical, so keeping one is safe. Purge picks one to keep, preferring a copy in a real folder with the original name, and moves the rest to the Trash. Click a copy to keep it instead.")
             )
 
+            if deletePermanently { RemovalNotice(tone: .permanent, lead: ManualRemoval.warning) }
             if let iCloudWarning {
                 RemovalNotice(tone: .caution, lead: iCloudWarning)
             }
@@ -1743,7 +1750,9 @@ struct DuplicateCleanupSheet: View {
             .frame(minHeight: 280)
 
             HStack(spacing: AppStyle.Spacing.small) {
-                Text("Keeping \(request.sets.count), moving \(formatBytes(reclaimedBytes)) to Trash")
+                Text(deletePermanently
+                    ? ManualRemoval.size(reclaimedBytes, permanently: true)
+                    : String(localized: "Keeping \(request.sets.count), moving \(formatBytes(reclaimedBytes)) to Trash"))
                     .font(AppStyle.Typography.metadataEmphasis.numbers)
                     .monospacedDigit()
                     .foregroundStyle(AppColors.textSecondary)
@@ -1754,11 +1763,11 @@ struct DuplicateCleanupSheet: View {
                     .buttonStyle(.purge(.secondary))
                     .keyboardShortcut(.cancelAction)
 
-                Button("Move \(deleteCount) to Trash") {
+                Button(ManualRemoval.title(deleteCount, permanently: deletePermanently)) {
                     onConfirm(keeperByGroup)
                 }
                 .buttonStyle(.purge(.destructive))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(deletePermanently ? nil : .defaultAction)
             }
         }
         .padding(AppStyle.Spacing.large)
@@ -1834,14 +1843,14 @@ struct DuplicateCleanupSheet: View {
             file.path.deletingLastPathComponent().path
                 + (file.syncsWithICloud ? String(localized: ", syncs with iCloud") : "")
         )
-        .accessibilityValue(isKeeper ? "Keeping" : "Moving to Trash")
+        .accessibilityValue(isKeeper ? String(localized: "Keeping") : (deletePermanently ? String(localized: "Delete permanently") : String(localized: "Moving to Trash")))
         .accessibilityAddTraits(isKeeper ? [.isSelected] : [])
     }
 
     /// Reuses the app's tag palette: green for the copy that stays, red for the
     /// ones headed to Trash, so the plan reads at a glance.
     private func statusTag(isKeeper: Bool) -> some View {
-        Text(isKeeper ? LocalizedStringKey("Keep") : LocalizedStringKey("Trash"))
+        Text(isKeeper ? LocalizedStringKey("Keep") : (deletePermanently ? LocalizedStringKey("Delete") : LocalizedStringKey("Trash")))
             .font(AppStyle.Typography.metadataEmphasis)
             .foregroundStyle(isKeeper ? AppColors.statusSafeText : AppColors.statusDangerText)
             .padding(.horizontal, AppStyle.Spacing.xSmall)
@@ -1861,7 +1870,7 @@ struct LargeFileICloudMark: View {
         Image(systemName: "icloud")
             .font(AppStyle.Typography.metadata)
             .foregroundStyle(AppColors.textSecondary)
-            .help("Syncs with iCloud. Trashing it also removes it from your other devices.")
+            .help("Syncs with iCloud. Deleting it also removes it from your other devices.")
             .accessibilityLabel("Syncs with iCloud")
     }
 }

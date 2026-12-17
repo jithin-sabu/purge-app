@@ -9,8 +9,8 @@ enum MenuState: Equatable {
     case checking
     case clear(lastScanned: Date)
     case ready(bytes: Int64, lastScanned: Date)
-    case cleaning(cleaned: Int64, total: Int64)
-    case cleaned(bytes: Int64)
+    case cleaning(cleaned: Int64, total: Int64, permanent: Bool = false)
+    case cleaned(bytes: Int64, permanent: Bool = false)
 }
 
 /// Owns the menu's live state and timing. Reuses `PurgeStore`'s existing scan
@@ -29,6 +29,7 @@ final class MenuViewModel: ObservableObject {
     static let swapAnimation = Animation.spring(response: 0.4, dampingFraction: 0.9)
 
     @Published private(set) var state: MenuState = .checking
+    @Published private(set) var deletePermanently = false
 
     /// The dropdown panel window, handed over by `MenuOpenDetector`. When a
     /// menu-initiated scan or notification-initiated clean resolves while the
@@ -81,6 +82,13 @@ final class MenuViewModel: ObservableObject {
         hasAttached = true
         self.store = store
         registerWakeObserver()
+        store.$deletePermanently
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                self?.deletePermanently = enabled
+                MenuScanNotifier.configure(permanently: enabled)
+            }
+            .store(in: &cancellables)
         observeStoreScans(store)
         if scansAtLaunch {
             // Scan on app launch.
@@ -386,16 +394,17 @@ final class MenuViewModel: ObservableObject {
 
         cancelBackgroundRefresh()
         activeWorkTask?.cancel()
-        setState(.cleaning(cleaned: 0, total: total))
+        let permanent = deletePermanently
+        setState(.cleaning(cleaned: 0, total: total, permanent: permanent))
 
         activeWorkTask = Task { @MainActor [weak self] in
-            await self?.runClean(candidates: candidates)
+            await self?.runClean(candidates: candidates, permanent: permanent)
             self?.activeWorkTask = nil
         }
         return true
     }
 
-    private func runClean(candidates: [PurgeStore.DeletionCandidate]) async {
+    private func runClean(candidates: [PurgeStore.DeletionCandidate], permanent: Bool) async {
         guard let store else { return }
 
         // The menu says "Moved X of Y to trash", so X must be what the engine has
@@ -409,6 +418,7 @@ final class MenuViewModel: ObservableObject {
         }
 
         let summary = await store.performManualSafeCleanNow(
+            disposition: permanent ? .deletePermanently : .moveToTrash,
             pinnedCandidates: candidates,
             progressBuffer: progress
         )
@@ -419,14 +429,15 @@ final class MenuViewModel: ObservableObject {
 
         // Nothing moved: no "cleaned" beat and no "Moved 0 KB" notification.
         // The menu shows what the scan still holds.
-        guard !summary.skippedForAnotherClean, !summary.failed, summary.bytesMovedToTrash > 0 else {
+        guard !summary.skippedForAnotherClean, !summary.failed, summary.totalRemovedBytes > 0 else {
             settleOnCleanableBytes()
             return
         }
 
-        setState(.cleaned(bytes: summary.bytesMovedToTrash))
+        let deletedPermanently = summary.removedPermanentlyCount > 0
+        setState(.cleaned(bytes: summary.totalRemovedBytes, permanent: deletedPermanently))
         if fromNotification, !isPanelVisible {
-            Task { await MenuScanNotifier.notifyCleaned(bytesMovedToTrash: summary.bytesMovedToTrash) }
+            Task { await MenuScanNotifier.notifyCleaned(bytes: summary.totalRemovedBytes, permanently: deletedPermanently) }
         }
 
         // Settle on what is left and let the all-time total tick up. Rows that
@@ -438,9 +449,9 @@ final class MenuViewModel: ObservableObject {
     }
 
     private func mirrorCleaningProgress(_ movedBytes: Int64) {
-        guard case .cleaning(let cleaned, let total) = state else { return }
+        guard case .cleaning(let cleaned, let total, let permanent) = state else { return }
         let moved = min(movedBytes, total)
         guard moved != cleaned else { return }
-        state = .cleaning(cleaned: moved, total: total)
+        state = .cleaning(cleaned: moved, total: total, permanent: permanent)
     }
 }

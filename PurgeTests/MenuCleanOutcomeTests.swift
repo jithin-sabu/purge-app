@@ -32,9 +32,9 @@ struct MenuCleanOutcomeTests {
     }
 
     /// A menu whose launch scan has settled, showing `rows` as ready to clean.
-    private func readyMenu(_ scans: FakeScans, trash: FakeTrash, rows: [CacheItem]) async throws -> (PurgeStore, MenuViewModel) {
+    private func readyMenu(_ scans: FakeScans, trash: FakeTrash, permanent: FakeTrash = FakeTrash(), rows: [CacheItem]) async throws -> (PurgeStore, MenuViewModel) {
         scans.hasAccess = true
-        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash, removePermanently: permanent.trash))
         let model = MenuViewModel()
         model.attach(store: store)
         // Every part of the launch scan has settled, its enrichment and the
@@ -91,6 +91,24 @@ struct MenuCleanOutcomeTests {
         #expect(await eventually { states.contains(.cleaned(bytes: 1_000_000)) })
         #expect(await eventually { isReady(model.state, bytes: 1_000_000) })
         #expect(!states.contains { if case .clear = $0 { return true }; return false })
+    }
+
+    @Test func permanentMenuCleanTracksTheSettingAndActualOutcome() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let permanent = FakeTrash()
+        let row = Self.row()
+        let (store, model) = try await readyMenu(scans, trash: trash, permanent: permanent, rows: [row])
+        store.setDeletePermanently(true)
+        #expect(model.deletePermanently)
+        #expect(model.clean())
+        #expect(model.state == .cleaning(cleaned: 0, total: 1_000_000, permanent: true))
+        store.setDeletePermanently(false)
+        #expect(await eventually { model.state == .cleaned(bytes: 1_000_000, permanent: true) })
+        #expect(store.lastDeletionReport?.bytesRemovedDirectly == 1_000_000)
+        #expect(permanent.trashedPaths == [row.path.standardizedFileURL.path])
+        #expect(trash.trashedPaths.isEmpty)
     }
 
     @Test func aCleanThatTookEverythingIsAllClear() async throws {

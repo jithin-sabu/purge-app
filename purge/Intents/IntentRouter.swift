@@ -167,7 +167,7 @@ final class IntentRouter {
         guard store.safeRecoverableBytes > 0 else { return .nothingToClean }
         // A clean may have started while this waited on the scan.
         guard !store.isDeleting, !store.isInteractiveSafeCleanupInProgress else { return .busyCleaning }
-        guard let clean = store.cleanSafeItemsFromOverview(reduceMotion: reduceMotion, inUseCheck: inUseCheck) else {
+        guard let clean = store.cleanSafeItemsFromOverview(reduceMotion: reduceMotion, disposition: .moveToTrash, inUseCheck: inUseCheck) else {
             return .nothingToClean
         }
         let summary = await clean.value

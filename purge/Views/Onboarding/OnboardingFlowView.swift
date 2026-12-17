@@ -234,7 +234,7 @@ struct OnboardingFlowView: View {
     }
 
     Task { @MainActor in
-      let summary = await store.performManualSafeCleanNow(pinnedCandidates: candidates)
+      let summary = await store.performManualSafeCleanNow(disposition: .moveToTrash, pinnedCandidates: candidates)
       if store.errorMessage == nil {
         store.completeInteractiveSafeCleanup(summary: summary)
       } else {

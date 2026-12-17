@@ -18,7 +18,7 @@ enum DeletionProgressEvent: Sendable {
 /// ~120ms so `@Published` state is never updated per item.
 final class DeletionProgressBuffer: @unchecked Sendable {
     struct Snapshot: Equatable {
-        /// Running sum of sizes moved to the trash, not space reclaimed.
+        /// Running sum of sizes removed by either route.
         var bytesMovedToTrash: Int64 = 0
         var itemsCompleted: Int = 0
         var currentItemName: String?
@@ -112,7 +112,10 @@ final class DeletionSession: ObservableObject, Identifiable {
 
     func addNote(_ note: String) { notes.append(note) }
 
-    init(totalBytes: Int64, totalItems: Int, startedAt: Date = Date()) {
+    let disposition: FileDeleter.DeletionDisposition
+
+    init(totalBytes: Int64, totalItems: Int, startedAt: Date = Date(), disposition: FileDeleter.DeletionDisposition = .moveToTrash) {
+        self.disposition = disposition
         self.totalBytes = totalBytes
         self.totalItems = totalItems
         self.isLiveRun = true
@@ -120,7 +123,8 @@ final class DeletionSession: ObservableObject, Identifiable {
         self.phase = .cleaning
     }
 
-    private init(movedBytes: Int64, startedAt: Date?) {
+    private init(movedBytes: Int64, startedAt: Date?, disposition: FileDeleter.DeletionDisposition) {
+        self.disposition = disposition
         self.totalBytes = movedBytes
         self.totalItems = 0
         self.isLiveRun = false
@@ -134,9 +138,10 @@ final class DeletionSession: ObservableObject, Identifiable {
         movedToTrashCount: Int,
         removedPermanentlyCount: Int = 0,
         failedItems: [CleanFailureItem],
-        startedAt: Date? = nil
+        startedAt: Date? = nil,
+        disposition: FileDeleter.DeletionDisposition = .moveToTrash
     ) -> DeletionSession {
-        let session = DeletionSession(movedBytes: bytesMovedToTrash, startedAt: startedAt)
+        let session = DeletionSession(movedBytes: bytesMovedToTrash, startedAt: startedAt, disposition: disposition)
         session.finalBytesMovedToTrash = bytesMovedToTrash
         session.elapsedSeconds = elapsedSeconds
         session.movedToTrashCount = movedToTrashCount

@@ -1847,3 +1847,25 @@
 "Spotlight didn’t answer for this folder." = "Spotlight не ответил для этой папки.";
 "Open Search Privacy" = "Открыть Конфиденциальность Поиска";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Показывает %@ в Finder и открывает Spotlight в Системных настройках.";
+
+"Click the copy to keep in each set. All other copies will be deleted permanently." = "В каждой группе нажмите на копию, которую хотите оставить. Остальные будут удалены навсегда.";
+"Delete" = "Удалить";
+"Delete All Permanently" = "Удалить всё навсегда";
+"Delete %@ permanently?" = "Удалить %@ навсегда?";
+"Delete permanently" = "Удалить навсегда";
+"Delete permanently?" = "Удалить навсегда?";
+"Deleted %@ of %@ permanently" = "Удалено навсегда %@ из %@";
+"Deleted %@ permanently" = "Удалено навсегда %@";
+"Deletes the app but leaves it listed in Homebrew." = "Приложение будет удалено, но останется в списке Homebrew.";
+"Files you clean manually skip the Trash and cannot be recovered. Scheduled and automatic cleans still move Safe items to the Trash." = "При ручной очистке файлы удаляются без Корзины и их нельзя восстановить. При очистке по расписанию и автоматической очистке безопасные объекты по-прежнему попадают в Корзину.";
+"Its branch stays. Its entry in the repository's .git folder is deleted permanently too." = "Ветка останется. Запись в папке .git репозитория тоже будет удалена навсегда.";
+"Manual cleans skip the Trash. Scheduled and automatic cleans still move Safe items to the Trash." = "Ручная очистка обходит Корзину. При очистке по расписанию и автоматической очистке безопасные объекты по-прежнему попадают в Корзину.";
+"Permanent deletion cannot be undone." = "Удаление навсегда нельзя отменить.";
+"Purge couldn't delete this folder permanently." = "Purge не удалось удалить эту папку навсегда.";
+"Purge doesn't know what these folders are for. Permanent deletion cannot be undone. Check that nothing depends on them first." = "Purge не знает назначения этих папок. Удаление навсегда нельзя отменить. Убедитесь, что от них ничего не зависит.";
+"Purge permanently deletes each tool's folder, including its settings, keys and history." = "Purge навсегда удалит папку каждого инструмента вместе с настройками, ключами и историей.";
+"Safe items rebuild when needed. Once deleted, they cannot be put back." = "Безопасные объекты создаются заново по мере необходимости. После удаления их нельзя вернуть.";
+"Selected items are deleted permanently. Items requiring the administrator helper go to the Trash." = "Выбранные объекты удаляются навсегда. Объекты, требующие помощника администратора, попадут в Корзину.";
+"Sync with iCloud. Deleting them also removes them from your other devices." = "Синхронизируются с iCloud. При удалении исчезнут и с других устройств.";
+"Syncs with iCloud. Deleting it also removes it from your other devices." = "Синхронизируется с iCloud. При удалении исчезнет и с других устройств.";
+"Delete every Safe item in App Caches and Dev Tools permanently" = "Удалить навсегда все безопасные объекты в кэшах приложений и инструментах разработчика";

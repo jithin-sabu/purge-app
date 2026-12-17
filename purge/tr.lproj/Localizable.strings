@@ -1888,3 +1888,25 @@
 "Spotlight didn’t answer for this folder." = "Spotlight bu klasör için yanıt vermedi.";
 "Open Search Privacy" = "Arama Gizliliğini Aç";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "%@ klasörünü Finder'da gösterir ve Sistem Ayarları'nda Spotlight'ı açar.";
+
+"Click the copy to keep in each set. All other copies will be deleted permanently." = "Her grupta saklanacak kopyayı tıklayın. Diğer kopyalar kalıcı olarak silinir.";
+"Delete" = "Sil";
+"Delete All Permanently" = "Tümünü kalıcı olarak sil";
+"Delete %@ permanently?" = "%@ kalıcı olarak silinsin mi?";
+"Delete permanently" = "Kalıcı olarak sil";
+"Delete permanently?" = "Kalıcı olarak silinsin mi?";
+"Deleted %@ of %@ permanently" = "%@ / %@ kalıcı olarak silindi";
+"Deleted %@ permanently" = "%@ kalıcı olarak silindi";
+"Deletes the app but leaves it listed in Homebrew." = "Uygulamayı siler ancak Homebrew listesinde bırakır.";
+"Files you clean manually skip the Trash and cannot be recovered. Scheduled and automatic cleans still move Safe items to the Trash." = "Elle temizlenen dosyalar Çöp Sepeti’ne gitmez ve kurtarılamaz. Zamanlanmış ve otomatik temizlikler güvenli öğeleri yine Çöp Sepeti’ne taşır.";
+"Its branch stays. Its entry in the repository's .git folder is deleted permanently too." = "Dal kalır. Deponun .git klasöründeki kayıt da kalıcı olarak silinir.";
+"Manual cleans skip the Trash. Scheduled and automatic cleans still move Safe items to the Trash." = "Elle temizlik Çöp Sepeti’ni atlar. Zamanlanmış ve otomatik temizlikler güvenli öğeleri yine Çöp Sepeti’ne taşır.";
+"Permanent deletion cannot be undone." = "Kalıcı silme geri alınamaz.";
+"Purge couldn't delete this folder permanently." = "Purge bu klasörü kalıcı olarak silemedi.";
+"Purge doesn't know what these folders are for. Permanent deletion cannot be undone. Check that nothing depends on them first." = "Purge bu klasörlerin amacını bilmiyor. Kalıcı silme geri alınamaz. Önce hiçbir şeyin bunlara bağlı olmadığını doğrulayın.";
+"Purge permanently deletes each tool's folder, including its settings, keys and history." = "Purge her aracın klasörünü ayarları, anahtarları ve geçmişiyle birlikte kalıcı olarak siler.";
+"Safe items rebuild when needed. Once deleted, they cannot be put back." = "Güvenli öğeler gerektiğinde yeniden oluşturulur. Silindikten sonra geri getirilemez.";
+"Selected items are deleted permanently. Items requiring the administrator helper go to the Trash." = "Seçilen öğeler kalıcı olarak silinir. Yönetici yardımcısı gerektiren öğeler Çöp Sepeti’ne gider.";
+"Sync with iCloud. Deleting them also removes them from your other devices." = "iCloud ile eşzamanlanırlar. Silerseniz diğer aygıtlarınızdan da kaldırılırlar.";
+"Syncs with iCloud. Deleting it also removes it from your other devices." = "iCloud ile eşzamanlanır. Silerseniz diğer aygıtlarınızdan da kaldırılır.";
+"Delete every Safe item in App Caches and Dev Tools permanently" = "Uygulama önbellekleri ve geliştirici araçlarındaki tüm güvenli öğeleri kalıcı olarak sil";

@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 // MARK: - Review sheet
 
 struct UninstallReviewSheet: View {
+    let deletePermanently: Bool
     @State private var plan: UninstallPlan
     let onCancel: () -> Void
     let onConfirm: (UninstallPlan) -> Void
@@ -15,12 +16,14 @@ struct UninstallReviewSheet: View {
     let onOpenUninstaller: (URL) -> Void
 
     init(
+        deletePermanently: Bool = false,
         plan: UninstallPlan,
         onCancel: @escaping () -> Void,
         onConfirm: @escaping (UninstallPlan) -> Void,
         onOpenUninstaller: @escaping (URL) -> Void = { _ in }
     ) {
         _plan = State(initialValue: plan)
+        self.deletePermanently = deletePermanently
         self.onCancel = onCancel
         self.onConfirm = onConfirm
         self.onOpenUninstaller = onOpenUninstaller
@@ -51,9 +54,9 @@ struct UninstallReviewSheet: View {
     /// then one caution note for every partial suite (#508).
     @ViewBuilder
     private var header: some View {
-        RemovalSheetHeader(title: titleText, intro: Self.introText(for: plan))
-
-        if let homebrew = Self.homebrewNotice(for: plan) {
+        RemovalSheetHeader(title: titleText, intro: Self.introText(for: plan, deletePermanently: deletePermanently))
+        if deletePermanently { RemovalNotice(tone: .permanent, lead: ManualRemoval.warning) }
+        if let homebrew = Self.homebrewNotice(for: plan, deletePermanently: deletePermanently) {
             RemovalNotice(tone: .permanent, lead: homebrew.lead, points: homebrew.points)
         }
 
@@ -103,7 +106,8 @@ struct UninstallReviewSheet: View {
     /// the permanent note explains the two buttons, because that choice is the
     /// one place the permanent removal is decided, so the intro only says what
     /// both buttons share (#508).
-    static func introText(for plan: UninstallPlan) -> String {
+    static func introText(for plan: UninstallPlan, deletePermanently: Bool = false) -> String {
+        if deletePermanently { return ManualRemoval.helperNotice }
         if homebrewCandidates(in: plan).isEmpty {
             return String(localized: "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind.")
         }
@@ -113,7 +117,7 @@ struct UninstallReviewSheet: View {
     /// The permanent note when a cask app's bundle is ticked (#254): what Remove
     /// with Homebrew does that the Trash can't undo, and what Move All to Trash
     /// keeps.
-    static func homebrewNotice(for plan: UninstallPlan) -> (lead: String, points: [RemovalNotePoint])? {
+    static func homebrewNotice(for plan: UninstallPlan, deletePermanently: Bool = false) -> (lead: String, points: [RemovalNotePoint])? {
         let candidates = homebrewCandidates(in: plan)
         guard !candidates.isEmpty else { return nil }
         let names = RemovalNoteNames.list(candidates.map(\.app.name))
@@ -121,24 +125,26 @@ struct UninstallReviewSheet: View {
         let homebrew = candidates.count == 1
             ? String(localized: "Runs the cask's own uninstall and Homebrew forgets the app. It can also stop background services and permanently delete helper tools and installer files.")
             : String(localized: "Runs each cask's own uninstall and Homebrew forgets those apps. It can also stop background services and permanently delete helper tools and installer files.")
-        let trash = candidates.count == 1
+        let trash = deletePermanently ? String(localized: "Deletes the app but leaves it listed in Homebrew.") : candidates.count == 1
             ? String(localized: "Keeps \(names) recoverable, but Homebrew still lists it.")
             : String(localized: "Keeps them recoverable, but Homebrew still lists them.")
         return (lead, [
             RemovalNotePoint(names: String(localized: "Remove with Homebrew"), outcome: homebrew, sentence: homebrew),
-            RemovalNotePoint(names: String(localized: "Move All to Trash"), outcome: trash, sentence: trash),
+            RemovalNotePoint(names: deletePermanently ? String(localized: "Delete All Permanently") : String(localized: "Move All to Trash"), outcome: trash, sentence: trash),
         ])
     }
 
     /// With no cask app there is one button, as before. With one, the choice
     /// is the button: Remove with Homebrew, or Move All to Trash beside it.
-    static func primaryButtonTitle(for plan: UninstallPlan) -> String {
-        if homebrewCandidates(in: plan).isEmpty { return String(localized: "Move \(plan.totalSelectedItems) to Trash") }
+    static func primaryButtonTitle(for plan: UninstallPlan, deletePermanently: Bool = false) -> String {
+        if homebrewCandidates(in: plan).isEmpty {
+            return ManualRemoval.title(plan.totalSelectedItems, permanently: deletePermanently)
+        }
         return String(localized: "Remove with Homebrew")
     }
 
-    static func secondaryButtonTitle(for plan: UninstallPlan) -> String? {
-        homebrewCandidates(in: plan).isEmpty ? nil : String(localized: "Move All to Trash")
+    static func secondaryButtonTitle(for plan: UninstallPlan, deletePermanently: Bool = false) -> String? {
+        homebrewCandidates(in: plan).isEmpty ? nil : (deletePermanently ? String(localized: "Delete All Permanently") : String(localized: "Move All to Trash"))
     }
 
     /// The plan a button hands back: every cask app set to Homebrew, or every
@@ -221,11 +227,11 @@ struct UninstallReviewSheet: View {
     /// the left, and Cancel sits with the two real choices on the right.
     @ViewBuilder
     private var footer: some View {
-        if let secondary = Self.secondaryButtonTitle(for: plan) {
+        if let secondary = Self.secondaryButtonTitle(for: plan, deletePermanently: deletePermanently) {
             HStack(spacing: AppStyle.Spacing.small) {
                 // Not "Moving … to Trash" or "Freeing …": which one is true
                 // depends on the button (#191).
-                Text(String(localized: "\(formatBytes(plan.totalSelectedBytes)) selected"))
+                Text(deletePermanently ? ManualRemoval.size(plan.totalSelectedBytes, permanently: true) : String(localized: "\(formatBytes(plan.totalSelectedBytes)) selected"))
                     .font(AppStyle.Typography.metadataEmphasis.numbers)
                     .foregroundStyle(AppColors.textSecondary)
 
@@ -250,9 +256,10 @@ struct UninstallReviewSheet: View {
             }
         } else {
             RemovalSheetFooter(
-                sizeLine: RemovalSizeLine.text(toTrash: plan.totalSelectedBytes),
-                confirmTitle: Self.primaryButtonTitle(for: plan),
+                sizeLine: ManualRemoval.size(plan.totalSelectedBytes, permanently: deletePermanently),
+                confirmTitle: Self.primaryButtonTitle(for: plan, deletePermanently: deletePermanently),
                 itemCount: plan.totalSelectedItems,
+                returnConfirms: !deletePermanently,
                 onCancel: onCancel,
                 onConfirm: { onConfirm(Self.plan(plan, removingThroughHomebrew: true)) }
             )
@@ -263,16 +270,19 @@ struct UninstallReviewSheet: View {
 // MARK: - Orphan review sheet
 
 struct OrphanReviewSheet: View {
+    let deletePermanently: Bool
     @State private var plan: OrphanCleanupPlan
     let onCancel: () -> Void
     let onConfirm: (OrphanCleanupPlan) -> Void
 
     init(
+        deletePermanently: Bool = false,
         plan: OrphanCleanupPlan,
         onCancel: @escaping () -> Void,
         onConfirm: @escaping (OrphanCleanupPlan) -> Void
     ) {
         _plan = State(initialValue: plan)
+        self.deletePermanently = deletePermanently
         self.onCancel = onCancel
         self.onConfirm = onConfirm
     }
@@ -307,8 +317,9 @@ struct OrphanReviewSheet: View {
     private var header: some View {
         RemovalSheetHeader(
             title: String(localized: "Remove leftovers from removed apps?"),
-            intro: String(localized: "This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it.")
+            intro: deletePermanently ? ManualRemoval.helperNotice : String(localized: "This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it.")
         )
+        if deletePermanently { RemovalNotice(tone: .permanent, lead: ManualRemoval.warning) }
         let nameOnly = plan.items.filter { $0.matchReason == .appName }.map(\.safetyInfo.headline)
         if !nameOnly.isEmpty {
             RemovalNotice(
@@ -320,9 +331,10 @@ struct OrphanReviewSheet: View {
 
     private var footer: some View {
         RemovalSheetFooter(
-            sizeLine: RemovalSizeLine.text(toTrash: plan.totalSelectedBytes),
-            confirmTitle: String(localized: "Move \(plan.totalSelectedItems) to Trash"),
+            sizeLine: ManualRemoval.size(plan.totalSelectedBytes, permanently: deletePermanently),
+            confirmTitle: ManualRemoval.title(plan.totalSelectedItems, permanently: deletePermanently),
             itemCount: plan.totalSelectedItems,
+            returnConfirms: !deletePermanently,
             onCancel: onCancel,
             onConfirm: { onConfirm(plan) }
         )
@@ -334,16 +346,19 @@ struct OrphanReviewSheet: View {
 /// Shown unprompted when an app leaves the Applications folders outside Purge
 /// (issue #65), so it says which app and why Purge appeared before anything else.
 struct RemovedAppLeftoverSheet: View {
+    let deletePermanently: Bool
     @State private var plan: RemovedAppLeftoverPlan
     let onCancel: () -> Void
     let onConfirm: (RemovedAppLeftoverPlan) -> Void
 
     init(
+        deletePermanently: Bool = false,
         plan: RemovedAppLeftoverPlan,
         onCancel: @escaping () -> Void,
         onConfirm: @escaping (RemovedAppLeftoverPlan) -> Void
     ) {
         _plan = State(initialValue: plan)
+        self.deletePermanently = deletePermanently
         self.onCancel = onCancel
         self.onConfirm = onConfirm
     }
@@ -351,6 +366,7 @@ struct RemovedAppLeftoverSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
             header
+            if deletePermanently { RemovalNotice(tone: .permanent, lead: ManualRemoval.warning) }
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmallPlus) {
@@ -390,7 +406,7 @@ struct RemovedAppLeftoverSheet: View {
                 Text("\(plan.app.name) left files behind")
                     .font(AppStyle.Typography.pageTitle)
                     .foregroundStyle(AppColors.textPrimary)
-                Text("\(plan.app.name) was removed, but these files are still on your Mac. Anything you keep ticked moves to the Trash, so you can put it back until you empty it.")
+                Text(deletePermanently ? ManualRemoval.helperNotice : String(localized: "\(plan.app.name) was removed, but these files are still on your Mac. Anything you keep ticked moves to the Trash, so you can put it back until you empty it."))
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -400,10 +416,11 @@ struct RemovedAppLeftoverSheet: View {
 
     private var footer: some View {
         RemovalSheetFooter(
-            sizeLine: RemovalSizeLine.text(toTrash: plan.totalSelectedBytes),
+            sizeLine: ManualRemoval.size(plan.totalSelectedBytes, permanently: deletePermanently),
             cancelTitle: "Keep Files",
-            confirmTitle: String(localized: "Move \(plan.totalSelectedItems) to Trash"),
+            confirmTitle: ManualRemoval.title(plan.totalSelectedItems, permanently: deletePermanently),
             itemCount: plan.totalSelectedItems,
+            returnConfirms: !deletePermanently,
             onCancel: onCancel,
             onConfirm: { onConfirm(plan) }
         )

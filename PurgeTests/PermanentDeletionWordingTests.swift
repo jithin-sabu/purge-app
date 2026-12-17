@@ -61,6 +61,46 @@ struct DeletionConfirmSheetPermanentTests {
         )
     }
 
+    @Test func permanentModeKeepsRiskWarnings() {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        let trashMessage = store.highRiskDeletionSecondConfirmMessage
+        store.setDeletePermanently(true)
+        let unknown = candidate(cacheFolder(), level: .unknown)
+        var checkFirst = candidate(cacheFolder())
+        checkFirst.gitStatus = .dirty
+        checkFirst.reinstallSafety = .missingLockfile
+        let picks = [checkFirst, unknown]
+        let confirm = sheet(store, picks)
+        #expect(confirm.permanentCandidates.count == 2)
+        #expect(confirm.showsElevatedRiskLayout)
+        #expect(confirm.unknownCandidates.map(\.id) == [unknown.id])
+        #expect(confirm.primaryButtonTitle == String(localized: "Delete \(2) Permanently"))
+        #expect(!DeletionConfirmSheet.returnConfirms(permanent: confirm.permanentCandidates, trash: []))
+        #expect(DeletionConfirmSheet.cautionPoints(trash: confirm.permanentCandidates).count == 3)
+        #expect(store.highRiskDeletionSecondConfirmMessage != trashMessage)
+        #expect(ManualRemoval.title(2, permanently: true) == confirm.primaryButtonTitle)
+        #expect(ManualRemoval.size(2, permanently: true) == confirm.sizeLine)
+        let tools = CommandLineToolRemovalPlan(tools: [], managed: [])
+        #expect(!CommandLineToolReviewSheet.returnConfirms(for: tools, deletePermanently: true))
+        let install = candidate(MacOSInstallLeftovers.root.appendingPathComponent("InstallInfo.plist"))
+        #expect(store.permanentlyDeletedCandidateIDs(in: [install]).isEmpty)
+    }
+
+    @Test func aPermanentWorktreeNoteDoesNotPromiseRestoration() {
+        let pick = candidate(cacheFolder())
+        FinishedWorktreeScanPolicy.record(
+            .init(name: "wt", branch: "feature", defaultBranch: "main", finish: .contained),
+            ofWorktree: pick.path.standardizedFileURL.path
+        )
+        let trash = DeletionConfirmSheet.rowNotes(for: pick)
+        let permanent = DeletionConfirmSheet.rowNotes(for: pick, permanently: true)
+        #expect(trash == [DeletionConfirmSheet.finishedWorktreeRowNote])
+        #expect(permanent.count == 1)
+        #expect(permanent != trash)
+    }
+
     @Test func trashOnlyKeepsTheTrashWording() {
         let scans = FakeScans()
         defer { scans.cleanUp() }

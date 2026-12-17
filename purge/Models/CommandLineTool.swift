@@ -28,7 +28,7 @@ nonisolated struct CommandLineToolScanResult: Equatable, Sendable {
 }
 
 /// The command-line tools the user ticked, both kinds, from review to done.
-/// Drives one sheet: script installs move to the Trash after the in-use check,
+/// Drives one sheet: script installs follow the manual setting after the in-use check,
 /// then each package manager removes its own tools, one at a time.
 nonisolated struct CommandLineToolRemovalPlan: Identifiable, Equatable, Sendable {
     nonisolated enum Phase: Equatable, Sendable {
@@ -44,6 +44,7 @@ nonisolated struct CommandLineToolRemovalPlan: Identifiable, Equatable, Sendable
         case waiting
         case running
         case movedToTrash
+        case deletedPermanently
         case removedByManager
         case failed(String)
         /// Purge found no program for the manager; nothing ran.
@@ -71,7 +72,7 @@ nonisolated struct CommandLineToolRemovalPlan: Identifiable, Equatable, Sendable
         states.values.filter { state in
             switch state {
             case .failed, .managerMissing: return true
-            case .waiting, .running, .movedToTrash, .removedByManager: return false
+            case .waiting, .running, .movedToTrash, .deletedPermanently, .removedByManager: return false
             }
         }.count
     }

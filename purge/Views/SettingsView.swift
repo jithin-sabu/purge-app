@@ -52,6 +52,7 @@ struct SettingsView: View {
     /// Uninstall… turns red under the pointer.
     @State private var isHoveringUninstall = false
     @State private var showCustomIntervalSheet = false
+    @State private var showDeletePermanentlyWarning = false
     /// Session cache of on-disk sizes for excluded paths, keyed by path. No entry
     /// means the size is still loading.
     @State private var excludedPathSizes: [String: ExcludedPathSize] = [:]
@@ -316,6 +317,26 @@ struct SettingsView: View {
                 settingsSectionDivider
 
                 runScheduledCleanNowRow
+            }
+
+            settingsSectionDivider
+
+            settingsToggleRow(
+                title: String(localized: "Delete permanently"),
+                caption: String(localized: "Manual cleans skip the Trash. Scheduled and automatic cleans still move Safe items to the Trash."),
+                isOn: Binding(
+                    get: { store.deletePermanently },
+                    set: { enabled in
+                        if enabled { showDeletePermanentlyWarning = true }
+                        else { store.setDeletePermanently(false) }
+                    }
+                )
+            )
+            .alert("Delete permanently?", isPresented: $showDeletePermanentlyWarning) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete permanently", role: .destructive) { store.setDeletePermanently(true) }
+            } message: {
+                Text("Files you clean manually skip the Trash and cannot be recovered. Scheduled and automatic cleans still move Safe items to the Trash.")
             }
 
             settingsSectionDivider

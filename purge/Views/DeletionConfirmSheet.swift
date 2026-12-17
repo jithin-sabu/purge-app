@@ -1,5 +1,19 @@
 import SwiftUI
 
+/// Shared copy for manual reviews where the whole selection has one destination.
+enum ManualRemoval {
+    static func title(_ count: Int, permanently: Bool) -> String {
+        permanently ? String(localized: "Delete \(count) Permanently") : String(localized: "Move \(count) to Trash")
+    }
+
+    static func size(_ bytes: Int64, permanently: Bool) -> String {
+        permanently ? RemovalSizeLine.text(toTrash: nil, permanently: bytes) : RemovalSizeLine.text(toTrash: bytes)
+    }
+
+    static var warning: String { String(localized: "Permanent deletion cannot be undone.") }
+    static var helperNotice: String { String(localized: "Selected items are deleted permanently. Items requiring the administrator helper go to the Trash.") }
+}
+
 struct DeletionConfirmSheet: View {
     let candidates: [PurgeStore.DeletionCandidate]
     /// Ids of the picks the engine deletes permanently instead of moving to the
@@ -27,8 +41,8 @@ struct DeletionConfirmSheet: View {
         candidates.filter { !permanentIDs.contains($0.id) }
     }
 
-    private var unknownCandidates: [PurgeStore.DeletionCandidate] {
-        trashCandidates.filter { $0.safetyInfo.level == .unknown }.sorted { $0.sizeBytes > $1.sizeBytes }
+    var unknownCandidates: [PurgeStore.DeletionCandidate] {
+        candidates.filter { $0.safetyInfo.level == .unknown }.sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
     /// Safe + Check First only (shown as lower-risk additions in the elevated layout).
@@ -47,7 +61,7 @@ struct DeletionConfirmSheet: View {
         localized: "Its branch stays. Its entry in the repository's .git folder goes too. Put both back to restore it."
     )
 
-    private var showsElevatedRiskLayout: Bool {
+    var showsElevatedRiskLayout: Bool {
         candidates.contains { $0.safetyInfo.level == .unknown }
     }
 
@@ -157,7 +171,7 @@ struct DeletionConfirmSheet: View {
         if let notice = RemovalNotice(
             tone: .caution,
             heading: String(localized: "Check these before you clean"),
-            points: Self.cautionPoints(trash: trashCandidates, includesCheckFirst: includesCheckFirst)
+            points: Self.cautionPoints(trash: candidates, includesCheckFirst: includesCheckFirst)
         ) {
             notice
         }
@@ -226,9 +240,10 @@ struct DeletionConfirmSheet: View {
     /// The cards the permanent note is about. Each card keeps its own safety tag.
     @ViewBuilder
     private var permanentSection: some View {
-        if !permanentCandidates.isEmpty {
+        let items = permanentCandidates.filter { $0.safetyInfo.level != .unknown }
+        if !items.isEmpty {
             sectionHeader(String(localized: "Deleted permanently"))
-            ForEach(permanentCandidates) { item in
+            ForEach(items) { item in
                 candidateCard(item)
             }
         }
@@ -244,7 +259,7 @@ struct DeletionConfirmSheet: View {
                 symbol: "questionmark.circle.fill"
             )
             permanentNotice
-            cautionNotice(includesCheckFirst: false)
+            cautionNotice(includesCheckFirst: !permanentCandidates.isEmpty)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
@@ -309,7 +324,7 @@ struct DeletionConfirmSheet: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    ForEach(Self.rowNotes(for: item), id: \.self) { note in
+                    ForEach(Self.rowNotes(for: item, permanently: permanentIDs.contains(item.id)), id: \.self) { note in
                         RemovalRowNote(note)
                     }
                 }
@@ -348,9 +363,13 @@ struct DeletionConfirmSheet: View {
 
     /// The facts about one card, on the card: a worktree's .git entry, changes
     /// not committed to git, no lockfile.
-    static func rowNotes(for item: PurgeStore.DeletionCandidate) -> [String] {
+    static func rowNotes(for item: PurgeStore.DeletionCandidate, permanently: Bool = false) -> [String] {
         var notes: [String] = []
-        if isFinishedWorktree(item) { notes.append(finishedWorktreeRowNote) }
+        if isFinishedWorktree(item) {
+            notes.append(permanently
+                ? String(localized: "Its branch stays. Its entry in the repository's .git folder is deleted permanently too.")
+                : finishedWorktreeRowNote)
+        }
         if item.needsUncommittedGitFriction { notes.append(String(localized: "Changes not committed to git")) }
         if item.needsReinstallFriction { notes.append(String(localized: "No lockfile")) }
         return notes

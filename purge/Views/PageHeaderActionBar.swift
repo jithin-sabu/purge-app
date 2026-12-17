@@ -241,7 +241,9 @@ struct PageHeaderActionBar: View {
             isBusy: isCleaning,
             isDisabled: store.safeRecoverableBytes == 0 || !isReady || store.isDeleting || isCleaning,
             help: isReady
-                ? "Move every Safe item in App Caches and Dev Tools to the Trash"
+                ? (store.deletePermanently
+                    ? "Delete every Safe item in App Caches and Dev Tools permanently"
+                    : "Move every Safe item in App Caches and Dev Tools to the Trash")
                 : "Waiting for App Caches and Dev Tools to finish scanning"
         ) {
             isConfirmingSafeClean = true

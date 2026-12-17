@@ -1814,3 +1814,25 @@
 "Spotlight didn’t answer for this folder." = "O Spotlight não respondeu para esta pasta.";
 "Open Search Privacy" = "Abrir Privacidade na Busca";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Mostra %@ no Finder e abre o Spotlight nos Ajustes do Sistema.";
+
+"Click the copy to keep in each set. All other copies will be deleted permanently." = "Clique na cópia a manter em cada conjunto. As demais serão excluídas permanentemente.";
+"Delete" = "Excluir";
+"Delete All Permanently" = "Excluir tudo permanentemente";
+"Delete %@ permanently?" = "Excluir %@ permanentemente?";
+"Delete permanently" = "Excluir permanentemente";
+"Delete permanently?" = "Excluir permanentemente?";
+"Deleted %@ of %@ permanently" = "%@ de %@ excluídos permanentemente";
+"Deleted %@ permanently" = "%@ excluídos permanentemente";
+"Deletes the app but leaves it listed in Homebrew." = "Exclui o app, mas o mantém na lista do Homebrew.";
+"Files you clean manually skip the Trash and cannot be recovered. Scheduled and automatic cleans still move Safe items to the Trash." = "Arquivos removidos manualmente ignoram o Lixo e não podem ser recuperados. Limpezas agendadas e automáticas ainda movem itens seguros para o Lixo.";
+"Its branch stays. Its entry in the repository's .git folder is deleted permanently too." = "O branch permanece. A entrada na pasta .git do repositório também é excluída permanentemente.";
+"Manual cleans skip the Trash. Scheduled and automatic cleans still move Safe items to the Trash." = "A limpeza manual ignora o Lixo. Limpezas agendadas e automáticas ainda movem itens seguros para o Lixo.";
+"Permanent deletion cannot be undone." = "A exclusão permanente não pode ser desfeita.";
+"Purge couldn't delete this folder permanently." = "O Purge não conseguiu excluir esta pasta permanentemente.";
+"Purge doesn't know what these folders are for. Permanent deletion cannot be undone. Check that nothing depends on them first." = "O Purge não sabe para que servem estas pastas. A exclusão permanente não pode ser desfeita. Primeiro verifique se nada depende delas.";
+"Purge permanently deletes each tool's folder, including its settings, keys and history." = "O Purge exclui permanentemente a pasta de cada ferramenta, incluindo ajustes, chaves e histórico.";
+"Safe items rebuild when needed. Once deleted, they cannot be put back." = "Itens seguros são recriados quando necessário. Depois de excluídos, não podem ser restaurados.";
+"Selected items are deleted permanently. Items requiring the administrator helper go to the Trash." = "Os itens selecionados são excluídos permanentemente. Itens que exigem o auxiliar de administrador vão para o Lixo.";
+"Sync with iCloud. Deleting them also removes them from your other devices." = "Sincronizam com o iCloud. Excluí-los também os remove dos outros dispositivos.";
+"Syncs with iCloud. Deleting it also removes it from your other devices." = "Sincroniza com o iCloud. Excluí-lo também o remove dos outros dispositivos.";
+"Delete every Safe item in App Caches and Dev Tools permanently" = "Excluir permanentemente todos os itens seguros em caches de apps e ferramentas de desenvolvimento";

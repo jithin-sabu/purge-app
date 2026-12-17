@@ -145,7 +145,7 @@ struct MenuBarContentView: View {
                 }
                 .transition(Self.heroTransition)
 
-            case .cleaning(let cleaned, let total):
+            case .cleaning(let cleaned, let total, let permanent):
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
                     Text("Cleaning…")
                         .font(AppStyle.Typography.headline)
@@ -154,19 +154,23 @@ struct MenuBarContentView: View {
                         fraction: total > 0 ? Double(cleaned) / Double(total) : 0,
                         tint: AppColors.actionPrimary
                     )
-                    Text("Moved \(menuBytes(cleaned)) of \(menuBytes(total)) to trash")
+                    Text(permanent
+                        ? String(localized: "Deleted \(menuBytes(cleaned)) of \(menuBytes(total)) permanently")
+                        : String(localized: "Moved \(menuBytes(cleaned)) of \(menuBytes(total)) to trash"))
                         .font(AppStyle.Typography.metadata.numbers)
                         .monospacedDigit()
                         .foregroundStyle(AppColors.textSecondary)
                 }
                 .transition(Self.heroTransition)
 
-            case .cleaned(let bytes):
+            case .cleaned(let bytes, let permanent):
                 HStack(spacing: AppStyle.Spacing.xSmall) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 16))
                         .foregroundStyle(AppColors.statusSafeText)
-                    Text("Moved \(menuBytes(bytes)) to trash")
+                    Text(permanent
+                        ? String(localized: "Deleted \(menuBytes(bytes)) permanently")
+                        : String(localized: "Moved \(menuBytes(bytes)) to trash"))
                         .font(AppStyle.Typography.headline.numbers)
                         .monospacedDigit()
                         .foregroundStyle(AppColors.textPrimary)
@@ -183,7 +187,7 @@ struct MenuBarContentView: View {
 
     private var menuActionRows: some View {
         VStack(spacing: 0) {
-            MenuTextRow(title: String(localized: "Clean Safe Files"), isEnabled: canClean) {
+            MenuTextRow(title: model.deletePermanently ? String(localized: "Delete permanently") : String(localized: "Clean Safe Files"), isEnabled: canClean) {
                 model.clean()
             }
             // Refreshes the safe-to-clean figure this menu shows. Scan Everything in the

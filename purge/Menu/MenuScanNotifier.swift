@@ -9,12 +9,18 @@ enum MenuScanNotifier {
     static let categoryIdentifier = "purge.menuScan.result"
     static let cleanActionIdentifier = "purge.menuScan.clean"
 
+    // Bootstrap also calls configure() after the model publishes its initial setting.
+    private static var registeredPermanent: Bool?
+
     /// Registers the result category + Clean action. Idempotent; safe to call
     /// on every launch.
-    static func configure() {
+    static func configure(permanently requested: Bool? = nil) {
+        let permanently = requested ?? registeredPermanent ?? false
+        guard !TestHost.isActive(), registeredPermanent != permanently else { return }
+        registeredPermanent = permanently
         let clean = UNNotificationAction(
             identifier: cleanActionIdentifier,
-            title: String(localized: "Clean Safe Files"),
+            title: permanently ? String(localized: "Delete permanently") : String(localized: "Clean Safe Files"),
             options: []
         )
         let category = UNNotificationCategory(
@@ -44,12 +50,16 @@ enum MenuScanNotifier {
         await deliver(content)
     }
 
-    static func notifyCleaned(bytesMovedToTrash bytes: Int64) async {
+    static func notifyCleaned(bytes: Int64, permanently: Bool) async {
         guard !TestHost.isActive() else { return }
         guard await ScheduledCleanupNotifier.requestAuthorizationIfNeeded() else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Moved \(formatBytes(bytes)) to Trash")
-        content.body = String(localized: "Empty the trash to reclaim the space.")
+        if permanently {
+            content.title = String(localized: "Deleted \(formatBytes(bytes)) permanently")
+        } else {
+            content.title = String(localized: "Moved \(formatBytes(bytes)) to Trash")
+            content.body = String(localized: "Empty the trash to reclaim the space.")
+        }
         content.sound = .default
         await deliver(content)
     }

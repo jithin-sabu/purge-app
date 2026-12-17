@@ -44,6 +44,42 @@ struct UnattendedSafeCleanTests {
         return scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
     }
 
+    @Test(arguments: [true, false])
+    func manualCleanUsesPermanentDestination(overview: Bool) async throws {
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let permanent = FakeTrash()
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash, removePermanently: permanent.trash))
+        store.setDeletePermanently(true)
+        let safe = Self.row(.safe)
+        store.cacheItems = [safe]
+        let before = store.totalMovedToTrashBytes
+        if overview {
+            let task = try #require(store.cleanSafeItemsFromOverview(reduceMotion: true))
+            let summary = await task.value
+            #expect(summary.totalRemovedBytes == 1_000_000)
+            #expect(summary.bytesMovedToTrash == 0)
+        } else {
+            try #require(store.presentKeyboardDeletionSheet(.cache(id: safe.id)))
+            store.userConfirmedDeletionFromPrimarySheet()
+            try #require(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        }
+        let session = try #require(store.interactiveSafeCleanupSession ?? store.manualDeletionSession)
+        #expect(session.disposition == .deletePermanently)
+        #expect(session.removedPermanentlyCount == 1)
+        #expect(session.movedToTrashCount == 0)
+        #expect(session.removalWording == String(localized: "deleted permanently"))
+        #expect(store.lastDeletionReport?.bytesRemovedDirectly == 1_000_000)
+        #expect(store.totalMovedToTrashBytes == before)
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(permanent.trashedPaths == [Self.path(safe)])
+        #expect(CleanupHistoryStore.shared.archive.entries.contains { entry in
+            entry.permanentlyDeletedItems.contains { $0.path == Self.path(safe) }
+        })
+    }
+
     // MARK: Clean Safe Items
 
     @Test func cleanSafeItemsMovesSafeRowsOnly() async throws {
@@ -157,7 +193,10 @@ struct UnattendedSafeCleanTests {
         let scans = FakeScans()
         defer { scans.cleanUp() }
         let trash = FakeTrash()
-        let store = makeStore(scans, trash: trash)
+        let permanent = FakeTrash()
+        scans.hasAccess = true
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash, removePermanently: permanent.trash))
+        store.setDeletePermanently(true)
         let safe = Self.row(.safe)
         store.cacheItems = [safe, Self.row(.medium)]
         let preferences = ScheduledCleaningPreferenceStore(userDefaults: suite.defaults)
@@ -174,6 +213,9 @@ struct UnattendedSafeCleanTests {
             entry.deletedItems.contains { $0.path == Self.path(safe) }
         })
         #expect(entry.trigger == .scheduled)
+        #expect(permanent.trashedPaths.isEmpty)
+        #expect(entry.trashedItems.count == 1)
+        #expect(summary.disposition == .moveToTrash)
     }
 
     /// A scheduled clean starts by itself, so a build can be running. The cache it
@@ -295,7 +337,10 @@ struct UnattendedSafeCleanTests {
         let scans = FakeScans()
         defer { scans.cleanUp() }
         let trash = FakeTrash()
-        let store = makeStore(scans, trash: trash)
+        let permanent = FakeTrash()
+        scans.hasAccess = true
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash, removePermanently: permanent.trash))
+        store.setDeletePermanently(true)
         let shown = Self.row(.safe)
         let demoted = Self.row(.safe)
         store.cacheItems = [shown, demoted]
@@ -319,6 +364,9 @@ struct UnattendedSafeCleanTests {
             entry.deletedItems.contains { $0.path == Self.path(shown) }
         })
         #expect(entry.trigger == .scheduled)
+        #expect(permanent.trashedPaths.isEmpty)
+        #expect(entry.trashedItems.count == 1)
+        #expect(summary.disposition == .moveToTrash)
     }
 
     /// Every shown row stopped being Safe while the list was open. Nothing moves,

@@ -1316,10 +1316,14 @@ struct OverviewCleanSafeConfirmation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
             VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
-                Text("Move \(formatBytes(store.safeRecoverableBytes)) to the Trash?")
+                Text(store.deletePermanently
+                    ? String(localized: "Delete \(formatBytes(store.safeRecoverableBytes)) permanently?")
+                    : String(localized: "Move \(formatBytes(store.safeRecoverableBytes)) to the Trash?"))
                     .font(AppStyle.Typography.sectionTitle.numbers)
                     .foregroundStyle(AppColors.textPrimary)
-                Text("Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash.")
+                Text(store.deletePermanently
+                    ? String(localized: "Safe items rebuild when needed. Once deleted, they cannot be put back.")
+                    : String(localized: "Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash."))
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1339,7 +1343,7 @@ struct OverviewCleanSafeConfirmation: View {
                 Button("Cancel", action: onCancel)
                     .buttonStyle(.purge(.secondary))
                     .keyboardShortcut(.cancelAction)
-                Button("Move to Trash", action: onConfirm)
+                Button(store.deletePermanently ? String(localized: "Delete permanently") : String(localized: "Move to Trash"), action: onConfirm)
                     .buttonStyle(.purge(.destructive))
             }
         }

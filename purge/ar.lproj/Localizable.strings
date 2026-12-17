@@ -1822,3 +1822,25 @@
 "Spotlight didn’t answer for this folder." = "لم يستجب الباحث لهذا المجلد.";
 "Open Search Privacy" = "فتح خصوصية البحث";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "يعرض %@ في Finder ويفتح الباحث في إعدادات النظام.";
+
+"Click the copy to keep in each set. All other copies will be deleted permanently." = "اختر النسخة التي تريد الاحتفاظ بها في كل مجموعة. ستُحذف بقية النسخ نهائيًا.";
+"Delete" = "حذف";
+"Delete All Permanently" = "حذف الكل نهائيًا";
+"Delete %@ permanently?" = "حذف %@ نهائيًا؟";
+"Delete permanently" = "حذف نهائي";
+"Delete permanently?" = "حذف نهائي؟";
+"Deleted %@ of %@ permanently" = "حُذف %@ من %@ نهائيًا";
+"Deleted %@ permanently" = "حُذف %@ نهائيًا";
+"Deletes the app but leaves it listed in Homebrew." = "يحذف التطبيق ويبقيه مدرجًا في Homebrew.";
+"Files you clean manually skip the Trash and cannot be recovered. Scheduled and automatic cleans still move Safe items to the Trash." = "لا تمر الملفات التي تنظفها يدويًا بسلة المهملات ولا يمكن استعادتها. تظل عمليات التنظيف المجدولة والتلقائية تنقل العناصر الآمنة إلى سلة المهملات.";
+"Its branch stays. Its entry in the repository's .git folder is deleted permanently too." = "يبقى الفرع. يُحذف سجله في مجلد ‎.git للمستودع نهائيًا أيضًا.";
+"Manual cleans skip the Trash. Scheduled and automatic cleans still move Safe items to the Trash." = "يتجاوز التنظيف اليدوي سلة المهملات. تظل عمليات التنظيف المجدولة والتلقائية تنقل العناصر الآمنة إلى سلة المهملات.";
+"Permanent deletion cannot be undone." = "لا يمكن التراجع عن الحذف النهائي.";
+"Purge couldn't delete this folder permanently." = "تعذر على Purge حذف هذا المجلد نهائيًا.";
+"Purge doesn't know what these folders are for. Permanent deletion cannot be undone. Check that nothing depends on them first." = "لا يعرف Purge الغرض من هذه المجلدات. لا يمكن التراجع عن الحذف النهائي. تأكد أولًا أن لا شيء يعتمد عليها.";
+"Purge permanently deletes each tool's folder, including its settings, keys and history." = "يحذف Purge مجلد كل أداة نهائيًا بما فيه الإعدادات والمفاتيح والسجل.";
+"Safe items rebuild when needed. Once deleted, they cannot be put back." = "تُنشأ العناصر الآمنة مجددًا عند الحاجة. لا يمكن استعادتها بعد الحذف.";
+"Selected items are deleted permanently. Items requiring the administrator helper go to the Trash." = "تُحذف العناصر المحددة نهائيًا. تنتقل العناصر التي تتطلب مساعد المسؤول إلى سلة المهملات.";
+"Sync with iCloud. Deleting them also removes them from your other devices." = "تتزامن مع iCloud. حذفها يزيلها أيضًا من أجهزتك الأخرى.";
+"Syncs with iCloud. Deleting it also removes it from your other devices." = "يتزامن مع iCloud. حذفه يزيله أيضًا من أجهزتك الأخرى.";
+"Delete every Safe item in App Caches and Dev Tools permanently" = "حذف كل عنصر آمن في ذاكرات التطبيقات المؤقتة وأدوات المطور نهائيًا";

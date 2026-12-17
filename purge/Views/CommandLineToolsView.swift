@@ -70,7 +70,7 @@ struct CommandLineToolsSection: View {
 
     /// What the keys do to a tool (#96). ⌘⌫ opens the review for one tool a
     /// script installed. A tool a package manager owns beeps: its manager
-    /// deletes it permanently, and ⌘⌫ only ever moves things to the Trash.
+    /// always deletes it permanently, independent of the manual setting.
     private var keyboardActions: ScanListKeyActions<String> {
         let store = store
         let exists: (String) -> Bool = { id in
@@ -228,6 +228,7 @@ private struct CommandLineToolRow: View {
 /// removal runs, each card shows how it went; a refusal before it starts stays
 /// in the sheet.
 struct CommandLineToolReviewSheet: View {
+    var deletePermanently = false
     let plan: CommandLineToolRemovalPlan
     let onClose: () -> Void
     let onConfirm: () -> Void
@@ -236,8 +237,9 @@ struct CommandLineToolReviewSheet: View {
 
     /// Script installs wait in the Trash. Only what a package manager removes is
     /// freed straight away (#191).
-    static func sizeLine(for plan: CommandLineToolRemovalPlan) -> String {
-        RemovalSizeLine.text(
+    static func sizeLine(for plan: CommandLineToolRemovalPlan, deletePermanently: Bool = false) -> String {
+        if deletePermanently { return ManualRemoval.size(plan.totalBytes, permanently: true) }
+        return RemovalSizeLine.text(
             toTrash: RemovalSizeLine.total(plan.tools, \.sizeBytes),
             permanently: RemovalSizeLine.total(plan.managed, \.sizeBytes)
         )
@@ -257,7 +259,7 @@ struct CommandLineToolReviewSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
                     if !plan.tools.isEmpty {
-                        groupTitle(String(localized: "Moves to the Trash"))
+                        groupTitle(deletePermanently ? String(localized: "Deleted permanently") : String(localized: "Moves to the Trash"))
                         ForEach(plan.tools) { tool in
                             toolCard(tool)
                         }
@@ -289,6 +291,9 @@ struct CommandLineToolReviewSheet: View {
     @ViewBuilder
     private var header: some View {
         RemovalSheetHeader(title: titleText, intro: introText)
+        if deletePermanently, !plan.tools.isEmpty, plan.phase == .review || plan.phase == .checking {
+            RemovalNotice(tone: .permanent, lead: ManualRemoval.warning)
+        }
         if let lead = Self.permanentLead(for: plan), plan.phase == .review || plan.phase == .checking {
             RemovalNotice(
                 tone: .permanent,
@@ -299,8 +304,8 @@ struct CommandLineToolReviewSheet: View {
     }
 
     /// No Return when a package manager deletes anything permanently (#508).
-    static func returnConfirms(for plan: CommandLineToolRemovalPlan) -> Bool {
-        plan.managed.isEmpty
+    static func returnConfirms(for plan: CommandLineToolRemovalPlan, deletePermanently: Bool = false) -> Bool {
+        !deletePermanently && plan.managed.isEmpty
     }
 
     /// The permanent note's lead when a package manager removes anything (#508),
@@ -331,7 +336,10 @@ struct CommandLineToolReviewSheet: View {
     /// What happens to the tools that go to the Trash. What a package manager
     /// removes is in the permanent note instead (#508).
     private var introText: String? {
-        plan.tools.isEmpty
+        if deletePermanently && !plan.tools.isEmpty {
+            return String(localized: "Purge permanently deletes each tool's folder, including its settings, keys and history.")
+        }
+        return plan.tools.isEmpty
             ? nil
             : String(localized: "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first.")
     }
@@ -379,6 +387,8 @@ struct CommandLineToolReviewSheet: View {
             EmptyView()
         case .running:
             ProgressView().controlSize(.small)
+        case .deletedPermanently:
+            statusLabel(String(localized: "Deleted permanently"), symbol: "checkmark.circle.fill", color: AppColors.statusSafeText)
         case .movedToTrash:
             statusLabel(String(localized: "Moved to Trash"), symbol: "checkmark.circle.fill", color: AppColors.statusSafeText)
         case .removedByManager:
@@ -485,7 +495,7 @@ struct CommandLineToolReviewSheet: View {
         HStack(spacing: AppStyle.Spacing.small) {
             switch plan.phase {
             case .review, .checking:
-                Text(Self.sizeLine(for: plan))
+                Text(Self.sizeLine(for: plan, deletePermanently: deletePermanently))
                     .font(AppStyle.Typography.metadataEmphasis.numbers)
                     .foregroundStyle(AppColors.textSecondary)
                 Spacer()
@@ -498,14 +508,14 @@ struct CommandLineToolReviewSheet: View {
                         title: plan.phase == .checking
                             ? String(localized: "Checking...")
                             : (plan.refusal == nil
-                                ? String(localized: "Remove \(plan.itemCount)")
+                                ? (deletePermanently ? ManualRemoval.title(plan.itemCount, permanently: true) : String(localized: "Remove \(plan.itemCount)"))
                                 : String(localized: "Try Again")),
                         systemImage: nil,
                         isCleaning: plan.phase == .checking
                     )
                 }
                 .buttonStyle(.purge(.destructive))
-                .keyboardShortcut(Self.returnConfirms(for: plan) ? .defaultAction : nil)
+                .keyboardShortcut(Self.returnConfirms(for: plan, deletePermanently: deletePermanently) ? .defaultAction : nil)
                 .disabled(isBusy)
             case .working:
                 Text("Removing…")

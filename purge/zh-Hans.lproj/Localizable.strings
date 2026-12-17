@@ -1888,3 +1888,25 @@
 "Spotlight didn’t answer for this folder." = "聚焦没有返回这个文件夹的结果。";
 "Open Search Privacy" = "打开搜索隐私";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "在访达中显示 %@ 并打开系统设置中的聚焦。";
+
+"Click the copy to keep in each set. All other copies will be deleted permanently." = "点按每组中要保留的副本。其余副本将被永久删除。";
+"Delete" = "删除";
+"Delete All Permanently" = "全部永久删除";
+"Delete %@ permanently?" = "永久删除 %@？";
+"Delete permanently" = "永久删除";
+"Delete permanently?" = "永久删除？";
+"Deleted %@ of %@ permanently" = "已永久删除 %@，共 %@";
+"Deleted %@ permanently" = "已永久删除 %@";
+"Deletes the app but leaves it listed in Homebrew." = "删除应用，但保留 Homebrew 中的记录。";
+"Files you clean manually skip the Trash and cannot be recovered. Scheduled and automatic cleans still move Safe items to the Trash." = "手动清理的文件不会移到废纸篓，且无法恢复。定时和自动清理仍会将安全项目移到废纸篓。";
+"Its branch stays. Its entry in the repository's .git folder is deleted permanently too." = "分支会保留。仓库 .git 文件夹中的对应条目也将永久删除。";
+"Manual cleans skip the Trash. Scheduled and automatic cleans still move Safe items to the Trash." = "手动清理会跳过废纸篓。定时和自动清理仍会将安全项目移到废纸篓。";
+"Permanent deletion cannot be undone." = "永久删除无法撤销。";
+"Purge couldn't delete this folder permanently." = "Purge 无法永久删除此文件夹。";
+"Purge doesn't know what these folders are for. Permanent deletion cannot be undone. Check that nothing depends on them first." = "Purge 不知道这些文件夹的用途。永久删除无法撤销。请先确认没有任何项目依赖它们。";
+"Purge permanently deletes each tool's folder, including its settings, keys and history." = "Purge 会永久删除每个工具的文件夹，包括其中的设置、密钥和历史记录。";
+"Safe items rebuild when needed. Once deleted, they cannot be put back." = "安全项目会在需要时重建。删除后无法放回原处。";
+"Selected items are deleted permanently. Items requiring the administrator helper go to the Trash." = "所选项目将永久删除。需要管理员辅助工具的项目会移到废纸篓。";
+"Sync with iCloud. Deleting them also removes them from your other devices." = "与 iCloud 同步。删除后也会从其他设备移除。";
+"Syncs with iCloud. Deleting it also removes it from your other devices." = "与 iCloud 同步。删除后也会从其他设备移除。";
+"Delete every Safe item in App Caches and Dev Tools permanently" = "永久删除应用缓存和开发者工具中的所有安全项目";

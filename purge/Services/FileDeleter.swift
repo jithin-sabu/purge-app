@@ -75,8 +75,7 @@ nonisolated struct DeletionReport: Identifiable {
     /// what was reclaimed: the files still occupy the volume until the trash is
     /// emptied. Never present this as freed space.
     let bytesMovedToTrash: Int64
-    /// Sum of the sizes of items removed outright rather than trashed (simulators,
-    /// via `simctl delete`). These bytes really are gone, so they are not pending.
+    /// Sizes removed directly by manual preference or by tools such as simctl.
     let bytesRemovedDirectly: Int64
     let deletedItems: [DeletedItem]
     let failedItems: [FailedDeletionItem]
@@ -214,8 +213,12 @@ nonisolated final class FileDeleter: Sendable {
     typealias InUseCheck = @Sendable (_ url: URL) -> BuildCacheInUseCheck.Result
     typealias ContentsLister = @Sendable (_ folder: URL) throws -> [URL]
 
-    /// How one item moves to the Trash. Tests hand in a fake so nothing they make
-    /// reaches the user's own Trash (#171).
+    /// Applies only to ordinary filesystem operations after the policy checks.
+    nonisolated enum DeletionDisposition: Sendable, Equatable {
+        case moveToTrash, deletePermanently
+    }
+
+    private let removePermanently: Trasher
     private let trash: Trasher
 
     /// Lists a folder that is emptied entry by entry, such as `~/Library/Caches`.
@@ -320,6 +323,7 @@ nonisolated final class FileDeleter: Sendable {
     private func moveWorktreeAdminFolder(
         _ admin: FinishedWorktreeScanPolicy.AdminFolder,
         worktree: URL,
+        disposition: DeletionDisposition,
         deletedItems: inout [DeletedItem],
         skippedItems: inout [SkippedDeletionItem]
     ) -> Int64 {
@@ -335,8 +339,8 @@ nonisolated final class FileDeleter: Sendable {
             return 0
         }
         do {
-            try trash(admin.folder)
-            deletedItems.append(DeletedItem(path: admin.folder.path, sizeBytes: size, displayName: name))
+            try (disposition == .moveToTrash ? trash : removePermanently)(admin.folder)
+            deletedItems.append(DeletedItem(path: admin.folder.path, sizeBytes: size, displayName: name, movedToTrash: disposition == .moveToTrash))
             return size
         } catch {
             skippedItems.append(SkippedDeletionItem(
@@ -366,6 +370,7 @@ nonisolated final class FileDeleter: Sendable {
         installLeftoverRule: @escaping @Sendable () -> Bool = { MacOSInstallLeftovers.isLeftover() },
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         trash: @escaping Trasher = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+        removePermanently: @escaping Trasher = { try FileManager.default.removeItem(at: $0) },
         listContents: @escaping ContentsLister = { try FileDeleter.visibleContents(of: $0) },
         fullDiskAccessGranted: @escaping @Sendable () -> Bool = { PermissionChecker().hasFullDiskAccess() },
         immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck()
@@ -374,6 +379,7 @@ nonisolated final class FileDeleter: Sendable {
         self.simulatorRuntimeRemover = simulatorRuntimeRemover
         self.simulatorDeviceRemover = simulatorDeviceRemover
         self.xcodeComponentRemover = xcodeComponentRemover
+        self.removePermanently = removePermanently
         self.privilegedMover = privilegedMover
         self.installLeftoverRule = installLeftoverRule
         self.home = home
@@ -400,6 +406,7 @@ nonisolated final class FileDeleter: Sendable {
     ///   deletes. Must be cheap; UI publishing is buffered elsewhere.
     @concurrent func deleteItems(
         at urls: [URL],
+        disposition: DeletionDisposition = .moveToTrash,
         pathToDisplayName: [String: String] = [:],
         pathToExpectedSizeBytes: [String: Int64] = [:],
         simulatorRuntimeIDsByPath: [String: String] = [:],
@@ -408,6 +415,9 @@ nonisolated final class FileDeleter: Sendable {
         inUseCheck: InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
+        let toTrash = disposition == .moveToTrash
+        let remove = toTrash ? trash : removePermanently
+        var regularBytes: Int64 = 0
         var bytesMovedToTrash: Int64 = 0
         var bytesRemovedDirectly: Int64 = 0
         var deletedItems: [DeletedItem] = []
@@ -637,7 +647,7 @@ nonisolated final class FileDeleter: Sendable {
                         for contentURL in offered {
                             let entryBytes = entrySizes[contentURL] ?? 0
                             do {
-                                try trash(contentURL)
+                                try remove(contentURL)
                                 didDeleteAnyContent = true
                                 movedBytes += entryBytes
                                 onProgress?(.itemPartlyDeleted(sizeBytes: entryBytes))
@@ -669,11 +679,12 @@ nonisolated final class FileDeleter: Sendable {
                     }
 
                     if didDeleteAnyContent {
-                        bytesMovedToTrash += movedBytes
+                        regularBytes += movedBytes
                         deletedItems.append(DeletedItem(
                             path: url.path,
                             sizeBytes: movedBytes,
-                            displayName: friendlyTitle
+                            displayName: friendlyTitle,
+                            movedToTrash: toTrash
                         ))
                         onProgress?(.itemDeleted(sizeBytes: 0))
                     }
@@ -764,14 +775,15 @@ nonisolated final class FileDeleter: Sendable {
                         worktreeAdmin = admin
                     }
                     do {
-                        try trash(url)
-                        bytesMovedToTrash += size
-                        deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle))
+                        try remove(url)
+                        regularBytes += size
+                        deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle, movedToTrash: toTrash))
                         onProgress?(.itemDeleted(sizeBytes: size))
                         if let worktreeAdmin {
-                            bytesMovedToTrash += moveWorktreeAdminFolder(
+                            regularBytes += moveWorktreeAdminFolder(
                                 worktreeAdmin,
                                 worktree: url,
+                                disposition: disposition,
                                 deletedItems: &deletedItems,
                                 skippedItems: &skippedItems
                             )
@@ -821,8 +833,8 @@ nonisolated final class FileDeleter: Sendable {
 
         let capacityAfter = VolumeCapacityReader.read(for: volumeURL)
         let report = DeletionReport(
-            bytesMovedToTrash: bytesMovedToTrash,
-            bytesRemovedDirectly: bytesRemovedDirectly,
+            bytesMovedToTrash: bytesMovedToTrash + (toTrash ? regularBytes : 0),
+            bytesRemovedDirectly: bytesRemovedDirectly + (toTrash ? 0 : regularBytes),
             deletedItems: deletedItems,
             failedItems: failedItems,
             skippedItems: skippedItems,
@@ -913,6 +925,7 @@ nonisolated final class FileDeleter: Sendable {
     /// still the file whose copy it checked.
     @concurrent func deleteUserSelectedFiles(
         at urls: [URL],
+        disposition: DeletionDisposition = .moveToTrash,
         pathToDisplayName: [String: String] = [:],
         pathToExpectedSizeBytes: [String: Int64] = [:],
         aiModelPaths: Set<String> = [],
@@ -923,6 +936,8 @@ nonisolated final class FileDeleter: Sendable {
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
         var bytesMovedToTrash: Int64 = 0
+        let toTrash = disposition == .moveToTrash
+        var bytesRemovedDirectly: Int64 = 0
         var deletedItems: [DeletedItem] = []
         var failedItems: [FailedDeletionItem] = []
         var fullDiskAccess: Bool?
@@ -993,9 +1008,9 @@ nonisolated final class FileDeleter: Sendable {
             onProgress?(.itemStarted(name: friendlyTitle ?? url.lastPathComponent))
             let size = pathToExpectedSizeBytes[standardizedPath] ?? FolderSizing.singleFileSize(at: url)
             do {
-                try trash(url)
-                bytesMovedToTrash += size
-                deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle))
+                try (toTrash ? trash : removePermanently)(url)
+                if toTrash { bytesMovedToTrash += size } else { bytesRemovedDirectly += size }
+                deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle, movedToTrash: toTrash))
                 onProgress?(.itemDeleted(sizeBytes: size))
             } catch {
                 recordDeletionFailure(
@@ -1028,7 +1043,7 @@ nonisolated final class FileDeleter: Sendable {
         let capacityAfter = VolumeCapacityReader.read(for: volumeURL)
         let report = DeletionReport(
             bytesMovedToTrash: bytesMovedToTrash,
-            bytesRemovedDirectly: 0,
+            bytesRemovedDirectly: bytesRemovedDirectly,
             deletedItems: deletedItems,
             failedItems: failedItems,
             skippedItems: skippedItems,
@@ -1534,6 +1549,7 @@ nonisolated final class FileDeleter: Sendable {
     /// vanish from the report, which left Retry on the screen for good.
     func retryDeleteItem(
         at url: URL,
+        disposition: DeletionDisposition = .moveToTrash,
         displayName: String?,
         expectedSizeBytes: Int64,
         route: DeletionRoute,
@@ -1558,6 +1574,7 @@ nonisolated final class FileDeleter: Sendable {
             case .cache:
                 report = try await deleteItems(
                     at: [url],
+                    disposition: disposition,
                     pathToDisplayName: names,
                     pathToExpectedSizeBytes: sizes,
                     simulatorRuntimeIDsByPath: simulatorRuntimeID.map { [key: $0] } ?? [:],
@@ -1567,6 +1584,7 @@ nonisolated final class FileDeleter: Sendable {
             case .userSelected(let isAIModel, let privilegedEligible):
                 report = try await deleteUserSelectedFiles(
                     at: [url],
+                    disposition: disposition,
                     pathToDisplayName: names,
                     pathToExpectedSizeBytes: sizes,
                     aiModelPaths: isAIModel ? [key] : [],

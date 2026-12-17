@@ -103,7 +103,7 @@ struct ContentView: View {
                 isPresented: $store.showHighRiskDeletionSecondConfirm
             ) {
                 Button("Cancel", role: .cancel) { store.cancelHighRiskDeletionSecondStep() }
-                Button("Clean anyway", role: .destructive) { store.confirmHighRiskDeletionSecondStep() }
+                Button(store.deletePermanently ? String(localized: "Delete permanently") : String(localized: "Clean anyway"), role: .destructive) { store.confirmHighRiskDeletionSecondStep() }
             } message: {
                 Text(store.highRiskDeletionSecondConfirmMessage)
             }
@@ -178,6 +178,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: $store.showLargeFileDeletionSheet) {
                 LargeFileDeletionConfirmSheet(
+                    deletePermanently: store.deletePermanently,
                     files: store.largeFileDeletionSheetFiles,
                     fullyConsumedDuplicateGroups: store.duplicateGroupsFullyConsumedBySheet,
                     onCancel: { store.dismissLargeFileDeletionSheet() },
@@ -209,6 +210,7 @@ struct ContentView: View {
             }
             .sheet(item: $store.pendingDuplicateCleanup) { request in
                 DuplicateCleanupSheet(
+                    deletePermanently: store.deletePermanently,
                     request: request,
                     onCancel: { store.dismissDuplicateCleanup() },
                     onConfirm: { keepers in Task { await store.confirmDuplicateCleanup(keeperByGroupID: keepers) } }
@@ -216,6 +218,7 @@ struct ContentView: View {
             }
             .sheet(item: $store.uninstallPlan) { plan in
                 UninstallReviewSheet(
+                    deletePermanently: store.deletePermanently,
                     plan: plan,
                     onCancel: { store.dismissUninstallPlan() },
                     onConfirm: { edited in Task { await store.confirmUninstallPlan(edited) } },
@@ -224,6 +227,7 @@ struct ContentView: View {
             }
             .sheet(item: $store.orphanCleanupPlan) { plan in
                 OrphanReviewSheet(
+                    deletePermanently: store.deletePermanently,
                     plan: plan,
                     onCancel: { store.cancelOrphanCleanup() },
                     onConfirm: { edited in Task { await store.confirmOrphanCleanup(edited) } }
@@ -231,6 +235,7 @@ struct ContentView: View {
             }
             .sheet(item: $store.commandLineToolRemovalPlan) { plan in
                 CommandLineToolReviewSheet(
+                    deletePermanently: store.deletePermanently,
                     plan: plan,
                     onClose: { store.closeCommandLineToolRemoval() },
                     onConfirm: { Task { await store.confirmCommandLineToolRemoval() } }
@@ -238,6 +243,7 @@ struct ContentView: View {
             }
             .sheet(item: $store.removedAppLeftoverPlan) { plan in
                 RemovedAppLeftoverSheet(
+                    deletePermanently: store.deletePermanently,
                     plan: plan,
                     onCancel: { store.cancelRemovedAppLeftovers() },
                     onConfirm: { edited in Task { await store.confirmRemovedAppLeftovers(edited) } }

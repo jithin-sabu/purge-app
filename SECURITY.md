@@ -22,7 +22,15 @@ patient, but safety reports get priority over everything else.
 
 - **Trash by default.** Files and folders are moved to the macOS Trash, so
   you can put them back until you empty it yourself. Purge has no button that
-  empties the Trash. Some removals are for good. iOS simulators
+  empties the Trash.
+- **Optional permanent deletion.** After you confirm **Delete permanently** in
+  Settings, manual cleans can remove files irreversibly through the same checks.
+  This changes no eligible paths or safety levels. Retries keep the original
+  destination. Scheduled and automatic cleans, the Clean Safe Junk Shortcut,
+  moving files to another drive, and uninstalling Purge still use the Trash.
+  The administrator helper only moves files to the Trash, including macOS
+  installation leftovers. History records where each item went.
+- **Some removals are always permanent.** iOS simulators
   and simulator runtimes go through Xcode's `simctl`. Xcode's optional Metal
   Toolchain goes through `xcodebuild -deleteComponent`, and Xcode downloads it
   again when a project needs it. Time Machine local
@@ -36,9 +44,8 @@ patient, but safety reports get priority over everything else.
   uninstalled by that manager (`brew uninstall`, `npm uninstall -g`, and so
   on), which deletes them permanently and, for a cask, runs its own uninstall
   steps (services, helper tools, installer receipts) permanently too; the
-  review sheet says so, and a cask app has a Move All to Trash button to take
-  the Trash route instead. Docker Desktop's data
-  folder goes to the Trash. Purge does not run `docker system prune`.
+  review sheet says so, and a cask app has a second button to use your manual
+  cleaning setting instead. Docker Desktop's data folder follows that setting. Purge does not run `docker system prune`.
   Keep Only in iCloud in Large Files (Finder's Remove Download) deletes
   nothing: it drops the copy of an iCloud file on this Mac through
   `FileManager.evictUbiquitousItem(at:)`, and the file stays in iCloud and in
