@@ -1888,3 +1888,9 @@
 "Spotlight didn’t answer for this folder." = "Spotlight bu klasör için yanıt vermedi.";
 "Open Search Privacy" = "Arama Gizliliğini Aç";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "%@ klasörünü Finder'da gösterir ve Sistem Ayarları'nda Spotlight'ı açar.";
+"Delete These Items Permanently" = "Bu Öğeleri Kalıcı Olarak Sil";
+"Delete these items permanently?" = "Bu öğeler kalıcı olarak silinsin mi?";
+"Delete Permanently" = "Kalıcı Olarak Sil";
+"You won't be able to put them back. Everything else in the Trash stays." = "Bunları geri koyamazsınız. Çöp Sepeti'ndeki diğer her şey kalır.";
+"Some items changed or couldn't be fully deleted. What's left is still in the Trash." = "Bazı öğeler değişti veya tamamen silinemedi. Kalanlar hâlâ Çöp Sepeti'nde.";
+"Some items were no longer in the Trash, so Purge left them alone." = "Bazı öğeler artık Çöp Sepeti'nde değildi, bu yüzden Purge onlara dokunmadı.";

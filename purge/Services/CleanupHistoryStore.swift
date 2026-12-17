@@ -149,6 +149,15 @@ final class CleanupHistoryStore: ObservableObject {
         )
     }
 
+    /// After the user deletes a clean's items from the Trash on its finished
+    /// screen (#368), so History doesn't say they can still be put back.
+    func markDeletedFromTrash(entryID: UUID, _ result: TrashedCopyRemover.Result) {
+        guard !result.deleted.isEmpty,
+              let index = archive.entries.firstIndex(where: { $0.id == entryID }) else { return }
+        archive.entries[index] = archive.entries[index].markingDeletedFromTrash(result)
+        persist()
+    }
+
     func clear() {
         archive.clear()
         persist()

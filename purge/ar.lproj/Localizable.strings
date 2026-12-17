@@ -1822,3 +1822,9 @@
 "Spotlight didn’t answer for this folder." = "لم يستجب الباحث لهذا المجلد.";
 "Open Search Privacy" = "فتح خصوصية البحث";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "يعرض %@ في Finder ويفتح الباحث في إعدادات النظام.";
+"Delete These Items Permanently" = "حذف هذه العناصر نهائيًا";
+"Delete these items permanently?" = "هل تريد حذف هذه العناصر نهائيًا؟";
+"Delete Permanently" = "حذف نهائي";
+"You won't be able to put them back. Everything else in the Trash stays." = "لن تتمكن من استعادتها. يبقى كل شيء آخر في سلة المهملات كما هو.";
+"Some items changed or couldn't be fully deleted. What's left is still in the Trash." = "تغيّرت بعض العناصر أو تعذّر حذفها بالكامل. ما تبقّى منها لا يزال في سلة المهملات.";
+"Some items were no longer in the Trash, so Purge left them alone." = "لم تعد بعض العناصر في سلة المهملات، لذا لم يمسّها Purge.";

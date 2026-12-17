@@ -218,7 +218,7 @@ final class CleanupLedgerStore {
             id = entry.id
             date = entry.date
             trigger = entry.trigger
-            bytesMovedToTrash = entry.bytesMovedToTrash
+            bytesMovedToTrash = entry.bytesMovedToTrashByClean
             bytesReclaimedOnVolume = entry.bytesReclaimedOnVolume
             skippedForSafetyCount = entry.skippedItems.filter(\.isUserVisible).count
             failedCount = entry.failedItems.count

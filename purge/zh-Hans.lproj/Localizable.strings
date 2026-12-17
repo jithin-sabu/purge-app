@@ -1888,3 +1888,9 @@
 "Spotlight didn’t answer for this folder." = "聚焦没有返回这个文件夹的结果。";
 "Open Search Privacy" = "打开搜索隐私";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "在访达中显示 %@ 并打开系统设置中的聚焦。";
+"Delete These Items Permanently" = "永久删除这些项目";
+"Delete these items permanently?" = "要永久删除这些项目吗？";
+"Delete Permanently" = "永久删除";
+"You won't be able to put them back. Everything else in the Trash stays." = "删除后无法放回原处。废纸篓中的其他内容会保留。";
+"Some items changed or couldn't be fully deleted. What's left is still in the Trash." = "部分项目已更改或无法完全删除，剩余内容仍在废纸篓中。";
+"Some items were no longer in the Trash, so Purge left them alone." = "部分项目已不在废纸篓中，Purge 未对其进行任何操作。";

@@ -17,12 +17,19 @@ struct CleanupHistoryDeletedItemDTO: Codable, Hashable, Identifiable {
     /// Where Move to… put the file's copy (#434). Its name differs from the
     /// original's when the folder already had one. Nil for every other item.
     let copyPath: String?
+    /// True when it went to the Trash first and the user then deleted it from the
+    /// finished screen (#368). `movedToTrash` is false for it. Nil otherwise.
+    let deletedFromTrash: Bool?
 
-    init(path: String, sizeBytes: Int64, movedToTrash: Bool? = nil, copyPath: String? = nil) {
+    init(
+        path: String, sizeBytes: Int64, movedToTrash: Bool? = nil, copyPath: String? = nil,
+        deletedFromTrash: Bool? = nil
+    ) {
         self.path = path
         self.sizeBytes = sizeBytes
         self.movedToTrash = movedToTrash
         self.copyPath = copyPath
+        self.deletedFromTrash = deletedFromTrash
     }
 
     /// Entries written before #170 don't say, so a path the engine only ever deletes
@@ -129,6 +136,50 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         self.skippedItems = skippedItems
         self.failedItems = failedItems
         self.destination = destination
+    }
+
+    /// The same entry after the finished screen deleted items from the Trash
+    /// (#368). An item that went only in part is listed under both, each with the
+    /// bytes that belong there.
+    func markingDeletedFromTrash(_ result: TrashedCopyRemover.Result) -> CleanupHistoryEntry {
+        let deletedBytes = result.deleted.reduce(into: [String: Int64]()) { $0[$1.itemPath, default: 0] += $1.sizeBytes }
+        let incomplete = Set((result.remaining + result.noLongerThere).map(\.itemPath))
+        var movedOff: Int64 = 0
+        var items: [CleanupHistoryDeletedItemDTO] = []
+        for item in deletedItems {
+            guard item.wentToTrash, let bytes = deletedBytes[item.path] else {
+                items.append(item)
+                continue
+            }
+            let gone = min(bytes, item.sizeBytes)
+            movedOff += gone
+            if gone < item.sizeBytes || incomplete.contains(item.path) {
+                items.append(CleanupHistoryDeletedItemDTO(
+                    path: item.path, sizeBytes: item.sizeBytes - gone, movedToTrash: true, copyPath: item.copyPath
+                ))
+            }
+            items.append(CleanupHistoryDeletedItemDTO(
+                path: item.path, sizeBytes: gone, movedToTrash: false, copyPath: item.copyPath, deletedFromTrash: true
+            ))
+        }
+        return CleanupHistoryEntry(
+            id: id,
+            date: date,
+            trigger: trigger,
+            bytesMovedToTrash: max(0, bytesMovedToTrash - movedOff),
+            bytesReclaimedOnVolume: bytesReclaimedOnVolume,
+            deletedItems: items,
+            skippedItems: skippedItems,
+            failedItems: failedItems,
+            kind: kind,
+            destination: destination
+        )
+    }
+
+    /// What the clean moved to the Trash, with what the finished screen has
+    /// deleted from there since. The yearly ledger counts the clean this way.
+    var bytesMovedToTrashByClean: Int64 {
+        deletedItems.reduce(bytesMovedToTrash) { $1.deletedFromTrash == true ? $0 + $1.sizeBytes : $0 }
     }
 
     /// An ordinary clean's items, split by where they went (#170).

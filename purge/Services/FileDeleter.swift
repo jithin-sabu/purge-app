@@ -93,6 +93,9 @@ nonisolated struct DeletionReport: Identifiable {
     /// Runtimes `simctl` removed while Apple kept the download they came from, so
     /// that space is still in use (#165). Empty for every ordinary run.
     var keptRuntimeDownloads: [KeptRuntimeDownload] = []
+    /// Where the items landed in the Trash (#368). An item is missing here when
+    /// the helper moved it or part of it couldn't be traced.
+    var trashedCopies: [TrashedCopy] = []
 
     /// The measured volume delta, the only number that may be called reclaimed.
     /// `nil` when it was never measured. May be negative or near zero: a trash move
@@ -143,12 +146,14 @@ nonisolated enum RetryOutcome: Sendable, Equatable {
     /// `keptRuntimeDownloads` is a runtime whose download Apple kept (#165).
     /// `worktreeEntryKept` is a worktree that went while its entry in
     /// `.git/worktrees` stayed, so git still lists it (#483).
+    /// `trashedCopies` is where it landed in the Trash (#368).
     case deleted(
         bytes: Int64,
         movedToTrash: Bool,
         remaining: [FailedDeletionItem],
         keptRuntimeDownloads: [KeptRuntimeDownload] = [],
-        worktreeEntryKept: Bool = false
+        worktreeEntryKept: Bool = false,
+        trashedCopies: [TrashedCopy] = []
     )
     /// Nothing was at the path any more. Something else removed it since the clean.
     case alreadyGone
@@ -210,13 +215,15 @@ nonisolated final class FileDeleter: Sendable {
     typealias XcodeComponentRemover = @Sendable (_ kind: XcodeComponent.Kind, _ expectedAsset: URL) async -> XcodeComponentRemoval
     typealias PrivilegedMover = @Sendable (_ urls: [URL]) async -> PrivilegedMoveResult
     typealias Trasher = @Sendable (_ url: URL) throws -> Void
+    /// Moves one item to the Trash and says where it landed.
+    typealias LocatingTrasher = @Sendable (_ url: URL) throws -> URL?
     /// Whether something is using a build cache right before it moves.
     typealias InUseCheck = @Sendable (_ url: URL) -> BuildCacheInUseCheck.Result
     typealias ContentsLister = @Sendable (_ folder: URL) throws -> [URL]
 
     /// How one item moves to the Trash. Tests hand in a fake so nothing they make
     /// reaches the user's own Trash (#171).
-    private let trash: Trasher
+    private let trash: LocatingTrasher
 
     /// Lists a folder that is emptied entry by entry, such as `~/Library/Caches`.
     /// Tests hand in a fixed list, so the per-entry gate can be checked without
@@ -321,7 +328,8 @@ nonisolated final class FileDeleter: Sendable {
         _ admin: FinishedWorktreeScanPolicy.AdminFolder,
         worktree: URL,
         deletedItems: inout [DeletedItem],
-        skippedItems: inout [SkippedDeletionItem]
+        skippedItems: inout [SkippedDeletionItem],
+        trashedCopies: inout [TrashedCopy]
     ) -> Int64 {
         let name = String(localized: "Git's entry for \(worktree.lastPathComponent)")
         let size = FolderSizing.directoryByteSize(at: admin.folder)
@@ -335,7 +343,9 @@ nonisolated final class FileDeleter: Sendable {
             return 0
         }
         do {
-            try trash(admin.folder)
+            if let copy = try moveToTrash(admin.folder, itemPath: admin.folder.path, sizeBytes: size) {
+                trashedCopies.append(copy)
+            }
             deletedItems.append(DeletedItem(path: admin.folder.path, sizeBytes: size, displayName: name))
             return size
         } catch {
@@ -365,7 +375,12 @@ nonisolated final class FileDeleter: Sendable {
         privilegedMover: @escaping PrivilegedMover = { await PrivilegedUninstall.moveToTrash($0) },
         installLeftoverRule: @escaping @Sendable () -> Bool = { MacOSInstallLeftovers.isLeftover() },
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        trash: @escaping Trasher = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+        trash: Trasher? = nil,
+        locatingTrash: @escaping LocatingTrasher = { url in
+            var landed: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &landed)
+            return landed as URL?
+        },
         listContents: @escaping ContentsLister = { try FileDeleter.visibleContents(of: $0) },
         fullDiskAccessGranted: @escaping @Sendable () -> Bool = { PermissionChecker().hasFullDiskAccess() },
         immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck()
@@ -377,7 +392,14 @@ nonisolated final class FileDeleter: Sendable {
         self.privilegedMover = privilegedMover
         self.installLeftoverRule = installLeftoverRule
         self.home = home
-        self.trash = trash
+        if let trash {
+            self.trash = { url in
+                try trash(url)
+                return nil
+            }
+        } else {
+            self.trash = locatingTrash
+        }
         self.listContents = listContents
         self.fullDiskAccessGranted = fullDiskAccessGranted
     }
@@ -409,6 +431,7 @@ nonisolated final class FileDeleter: Sendable {
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
         var bytesMovedToTrash: Int64 = 0
+        var trashedCopies: [TrashedCopy] = []
         var bytesRemovedDirectly: Int64 = 0
         var deletedItems: [DeletedItem] = []
         var failedItems: [FailedDeletionItem] = []
@@ -621,6 +644,8 @@ nonisolated final class FileDeleter: Sendable {
 
                 if deletesContentsOnly {
                     var didDeleteAnyContent = false
+                    var entryCopies: [TrashedCopy] = []
+                    var tracedEveryEntry = true
                     var movedBytes: Int64 = 0
 
                     do {
@@ -637,7 +662,11 @@ nonisolated final class FileDeleter: Sendable {
                         for contentURL in offered {
                             let entryBytes = entrySizes[contentURL] ?? 0
                             do {
-                                try trash(contentURL)
+                                if let copy = try moveToTrash(contentURL, itemPath: url.path, sizeBytes: entryBytes) {
+                                    entryCopies.append(copy)
+                                } else {
+                                    tracedEveryEntry = false
+                                }
                                 didDeleteAnyContent = true
                                 movedBytes += entryBytes
                                 onProgress?(.itemPartlyDeleted(sizeBytes: entryBytes))
@@ -669,6 +698,7 @@ nonisolated final class FileDeleter: Sendable {
                     }
 
                     if didDeleteAnyContent {
+                        if tracedEveryEntry { trashedCopies += entryCopies }
                         bytesMovedToTrash += movedBytes
                         deletedItems.append(DeletedItem(
                             path: url.path,
@@ -764,7 +794,9 @@ nonisolated final class FileDeleter: Sendable {
                         worktreeAdmin = admin
                     }
                     do {
-                        try trash(url)
+                        if let copy = try moveToTrash(url, itemPath: url.path, sizeBytes: size) {
+                            trashedCopies.append(copy)
+                        }
                         bytesMovedToTrash += size
                         deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle))
                         onProgress?(.itemDeleted(sizeBytes: size))
@@ -773,7 +805,8 @@ nonisolated final class FileDeleter: Sendable {
                                 worktreeAdmin,
                                 worktree: url,
                                 deletedItems: &deletedItems,
-                                skippedItems: &skippedItems
+                                skippedItems: &skippedItems,
+                                trashedCopies: &trashedCopies
                             )
                         }
                     } catch {
@@ -830,7 +863,8 @@ nonisolated final class FileDeleter: Sendable {
             capacityAfter: capacityAfter,
             timestamp: Date(),
             ownershipWarningPaths: ownershipWarningPaths,
-            keptRuntimeDownloads: keptRuntimeDownloads
+            keptRuntimeDownloads: keptRuntimeDownloads,
+            trashedCopies: trashedCopies
         )
         return report
     }
@@ -923,6 +957,7 @@ nonisolated final class FileDeleter: Sendable {
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
         var bytesMovedToTrash: Int64 = 0
+        var trashedCopies: [TrashedCopy] = []
         var deletedItems: [DeletedItem] = []
         var failedItems: [FailedDeletionItem] = []
         var fullDiskAccess: Bool?
@@ -993,7 +1028,9 @@ nonisolated final class FileDeleter: Sendable {
             onProgress?(.itemStarted(name: friendlyTitle ?? url.lastPathComponent))
             let size = pathToExpectedSizeBytes[standardizedPath] ?? FolderSizing.singleFileSize(at: url)
             do {
-                try trash(url)
+                if let copy = try moveToTrash(url, itemPath: url.path, sizeBytes: size) {
+                    trashedCopies.append(copy)
+                }
                 bytesMovedToTrash += size
                 deletedItems.append(DeletedItem(path: url.path, sizeBytes: size, displayName: friendlyTitle))
                 onProgress?(.itemDeleted(sizeBytes: size))
@@ -1035,7 +1072,8 @@ nonisolated final class FileDeleter: Sendable {
             capacityBefore: capacityBefore,
             capacityAfter: capacityAfter,
             timestamp: Date(),
-            ownershipWarningPaths: ownershipWarningPaths
+            ownershipWarningPaths: ownershipWarningPaths,
+            trashedCopies: trashedCopies
         )
         return report
     }
@@ -1587,7 +1625,8 @@ nonisolated final class FileDeleter: Sendable {
                 movedToTrash: report.deletedItems.allSatisfy(\.movedToTrash),
                 remaining: report.failedItems,
                 keptRuntimeDownloads: report.keptRuntimeDownloads,
-                worktreeEntryKept: report.skippedItems.contains { $0.reason == Self.worktreeEntryKeptReason }
+                worktreeEntryKept: report.skippedItems.contains { $0.reason == Self.worktreeEntryKeptReason },
+                trashedCopies: report.trashedCopies
             )
         }
         if let failed = report.failedItems.first { return .failed(failed.reason) }
@@ -1603,6 +1642,14 @@ nonisolated final class FileDeleter: Sendable {
         var info = stat()
         if lstat(url.path, &info) == 0 { return true }
         return !(errno == ENOENT || errno == ENOTDIR)
+    }
+
+    /// Moves one item to the Trash. Returns where it landed, or nil when that
+    /// can't be told for sure, and the item then stays in the Trash (#368).
+    private func moveToTrash(_ url: URL, itemPath: String, sizeBytes: Int64) throws -> TrashedCopy? {
+        let source = TrashedCopy.Identity(at: url)
+        guard let landed = try trash(url) else { return nil }
+        return TrashedCopy(at: landed, source: source, itemPath: itemPath, sizeBytes: sizeBytes)
     }
 
     /// Probes Full Disk Access the first time a run needs to know, then reuses the

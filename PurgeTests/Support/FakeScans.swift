@@ -127,6 +127,7 @@ final class FakeScans {
     func makeStore(
         gitChecker: GitStatusChecker = GitStatusChecker(),
         fileDeleter: FileDeleter = FileDeleter(),
+        trashedCopyRemover: TrashedCopyRemover = TrashedCopyRemover(),
         lastScanStore: LastScanStore? = nil
     ) -> PurgeStore {
         let store = PurgeStore(
@@ -134,6 +135,7 @@ final class FakeScans {
             scanSources: sources,
             gitChecker: gitChecker,
             fileDeleter: fileDeleter,
+            trashedCopyRemover: trashedCopyRemover,
             lastScanStore: lastScanStore,
             scanRecordStore: scanRecordStore
         )

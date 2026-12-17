@@ -190,6 +190,65 @@ final class DeletionSession: ObservableObject, Identifiable {
         phase = .complete
     }
 
+    /// What this clean moved to the Trash and can still delete from there (#368).
+    @Published private(set) var trashedCopies: [TrashedCopy] = []
+    @Published private(set) var isDeletingTrashedCopies = false
+    /// Some items stayed in the Trash when the user asked to delete them.
+    @Published private(set) var someTrashedCopiesStayed = false
+    /// Some items had left the Trash before the user asked to delete them.
+    @Published private(set) var someTrashedCopiesWereGone = false
+    /// Items found to have left the Trash whole, though this run put them there.
+    @Published private(set) var goneFromTrashCount = 0
+    /// Whether the finished screen may offer to delete for good. Only a clean the
+    /// user started and confirmed sets it, and a retry on that screen keeps it.
+    private(set) var offersPermanentDeletion = false
+    /// The clean's entry in Cleanup History.
+    private(set) var historyEntryID: UUID?
+
+    /// The items the button would delete. A folder emptied entry by entry is one.
+    var offeredItemCount: Int { Set(trashedCopies.map(\.itemPath)).count }
+    var offeredBytes: Int64 { trashedCopies.reduce(0) { $0 + $1.sizeBytes } }
+
+    func allowPermanentDeletion(historyEntryID: UUID?) {
+        offersPermanentDeletion = true
+        self.historyEntryID = historyEntryID
+    }
+
+    func offerTrashedCopies(_ copies: [TrashedCopy]) {
+        guard offersPermanentDeletion else { return }
+        trashedCopies += copies
+    }
+
+    /// Returns what to delete.
+    func beginDeletingTrashedCopies() -> [TrashedCopy] {
+        isDeletingTrashedCopies = true
+        someTrashedCopiesStayed = false
+        someTrashedCopiesWereGone = false
+        return trashedCopies
+    }
+
+    /// Counts an item as deleted for good when none of it is left in the Trash.
+    /// One that had only left the Trash some other way keeps counting as moved.
+    /// What stayed isn't offered again: it changed or is locked, so a second try
+    /// would end the same way.
+    func noteDeletedTrashedCopies(_ result: TrashedCopyRemover.Result) {
+        let handled = Set((result.deleted + result.remaining + result.noLongerThere).map(\.itemPath))
+        let left = handled.subtracting(result.remaining.map(\.itemPath))
+        let deleted = left.intersection(result.deleted.map(\.itemPath))
+        trashedCopies.removeAll { handled.contains($0.itemPath) }
+        if !result.remaining.isEmpty { someTrashedCopiesStayed = true }
+        if !result.noLongerThere.isEmpty { someTrashedCopiesWereGone = true }
+
+        let deletedCount = min(deleted.count, movedToTrashCount)
+        movedToTrashCount -= deletedCount
+        removedPermanentlyCount += deletedCount
+        goneFromTrashCount += left.subtracting(deleted).count
+    }
+
+    func endDeletingTrashedCopies() {
+        isDeletingTrashedCopies = false
+    }
+
     /// Everything the run and its retries removed, to the Trash or outright.
     var removedCount: Int { movedToTrashCount + removedPermanentlyCount }
 

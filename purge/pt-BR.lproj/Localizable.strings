@@ -1814,3 +1814,9 @@
 "Spotlight didn’t answer for this folder." = "O Spotlight não respondeu para esta pasta.";
 "Open Search Privacy" = "Abrir Privacidade na Busca";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Mostra %@ no Finder e abre o Spotlight nos Ajustes do Sistema.";
+"Delete These Items Permanently" = "Apagar Estes Itens Permanentemente";
+"Delete these items permanently?" = "Apagar estes itens permanentemente?";
+"Delete Permanently" = "Apagar Permanentemente";
+"You won't be able to put them back. Everything else in the Trash stays." = "Você não poderá colocá-los de volta. Todo o resto no Lixo permanece.";
+"Some items changed or couldn't be fully deleted. What's left is still in the Trash." = "Alguns itens mudaram ou não puderam ser apagados por completo. O que sobrou ainda está no Lixo.";
+"Some items were no longer in the Trash, so Purge left them alone." = "Alguns itens não estavam mais no Lixo, então o Purge não mexeu neles.";

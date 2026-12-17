@@ -22,7 +22,12 @@ patient, but safety reports get priority over everything else.
 
 - **Trash by default.** Files and folders are moved to the macOS Trash, so
   you can put them back until you empty it yourself. Purge has no button that
-  empties the Trash. Some removals are for good. iOS simulators
+  empties the Trash. After a clean you start, the finished screen can delete
+  for good what that clean moved to your Trash, once you confirm. Purge
+  remembers each item's identity on disk, not only its name, and leaves alone
+  anything you put back or replaced. Right before deleting a folder it checks
+  whether anything was added to it since, and keeps the folder if so.
+  Some removals are for good from the start. iOS simulators
   and simulator runtimes go through Xcode's `simctl`. Xcode's optional Metal
   Toolchain goes through `xcodebuild -deleteComponent`, and Xcode downloads it
   again when a project needs it. Time Machine local

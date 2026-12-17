@@ -330,7 +330,7 @@ struct PageHeaderActionBar: View {
             onCancel: { isConfirmingSafeClean = false },
             onConfirm: {
                 isConfirmingSafeClean = false
-                store.cleanSafeItemsFromOverview(reduceMotion: reduceMotion)
+                store.cleanSafeItemsFromOverview(reduceMotion: reduceMotion, offersPermanentDeletion: true)
             },
             onReview: { category in
                 isConfirmingSafeClean = false

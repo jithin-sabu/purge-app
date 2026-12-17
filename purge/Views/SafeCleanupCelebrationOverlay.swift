@@ -19,6 +19,7 @@ struct SafeCleanupCelebrationOverlay: View {
     @EnvironmentObject private var store: PurgeStore
     @ObservedObject private var helperPrefs = PrivilegedHelperPreferenceStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmsPermanentDeletion = false
     @State private var checkmarkProgress: CGFloat = 0
     @State private var checkmarkScale: CGFloat
     @State private var checkmarkVisible: Bool
@@ -240,7 +241,16 @@ struct SafeCleanupCelebrationOverlay: View {
                 }
             }
 
+            if session.phase == .complete, session.someTrashedCopiesStayed {
+                trashNote("Some items changed or couldn't be fully deleted. What's left is still in the Trash.")
+            }
+            if session.phase == .complete, session.someTrashedCopiesWereGone {
+                trashNote("Some items were no longer in the Trash, so Purge left them alone.")
+            }
+
             footerButtons
+
+            deleteFromTrashButton
 
             if session.phase == .complete, let supportFooterLine {
                 SupportFooterLink(
@@ -490,6 +500,7 @@ struct SafeCleanupCelebrationOverlay: View {
                 onRetryAll: retryAllFailures,
                 onShowInFinder: showFailureInFinder
             )
+            .disabled(session.isDeletingTrashedCopies)
             .transition(.opacity)
         }
     }
@@ -559,10 +570,52 @@ struct SafeCleanupCelebrationOverlay: View {
             Button(LocalizedStringKey(doneTitle), action: onDone)
                 .buttonStyle(.purge(.primary, size: .large, width: .fixed(300)))
                 .keyboardShortcut(.defaultAction)
-                .disabled(!footerVisible)
+                .disabled(!footerVisible || session.isDeletingTrashedCopies)
         }
     }
 
+    /// Deletes only what this clean moved to the Trash, once the user confirms
+    /// (#368). Never the default button, and Return doesn't confirm the alert.
+    @ViewBuilder
+    private var deleteFromTrashButton: some View {
+        if session.phase == .complete, completionHeaderShown, !session.trashedCopies.isEmpty {
+            Button {
+                confirmsPermanentDeletion = true
+            } label: {
+                if session.isDeletingTrashedCopies {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Text("Delete These Items Permanently")
+                }
+            }
+            .buttonStyle(.purge(.secondary, size: .large, width: .fixed(300)))
+            .disabled(!footerVisible || store.isDeleting || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
+            .alert("Delete these items permanently?", isPresented: $confirmsPermanentDeletion) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete Permanently", role: .destructive) {
+                    Task { await store.deleteTrashedCopies(of: session) }
+                }
+            } message: {
+                Text(permanentDeletionMessage)
+            }
+        }
+    }
+
+    private var permanentDeletionMessage: String {
+        let items = String(localized: "\(session.offeredItemCount) items")
+        let warning = String(localized: "You won't be able to put them back. Everything else in the Trash stays.")
+        return "\(items) · \(formatBytes(session.offeredBytes))\n\(warning)"
+    }
+
+    private func trashNote(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(AppStyle.Typography.metadata)
+            .foregroundStyle(AppColors.textTertiary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 420)
+    }
 
     private var progressGroup: some View {
         VStack(spacing: AppStyle.Spacing.xSmall) {
@@ -604,7 +657,7 @@ struct SafeCleanupCelebrationOverlay: View {
             retryInstallLeftovers(session.failedItems.filter { $0.isMacOSInstallLeftover && $0.reason.showsRetry })
             return
         }
-        guard !retryingFailureIDs.contains(item.id) else { return }
+        guard !session.isDeletingTrashedCopies, !retryingFailureIDs.contains(item.id) else { return }
         retryFailedIDs.remove(item.id)
         retryingFailureIDs.insert(item.id)
         Task {
@@ -687,7 +740,7 @@ struct SafeCleanupCelebrationOverlay: View {
     /// the first would be refused, because each move changes the folder's date.
     private func retryInstallLeftovers(_ items: [CleanFailureItem]) {
         let ids = Set(items.map(\.id))
-        guard !ids.isEmpty, retryingFailureIDs.isDisjoint(with: ids) else { return }
+        guard !session.isDeletingTrashedCopies, !ids.isEmpty, retryingFailureIDs.isDisjoint(with: ids) else { return }
         retryFailedIDs.subtract(ids)
         retryingFailureIDs.formUnion(ids)
         Task {
@@ -760,12 +813,13 @@ struct SafeCleanupCelebrationOverlay: View {
             onPrimaryAction: handleAdministratorAction,
             onRevealInFinder: revealAdministratorItemInFinder
         )
+        .disabled(session.isDeletingTrashedCopies)
     }
 
     /// Shown in the complete phase only when something actually went to Trash.
     /// During cleaning the (invisible) footer reserves its space so nothing shifts.
     private var reservesTrashDisclaimerSpace: Bool {
-        session.phase == .cleaning || session.movedToTrashCount > 0
+        session.phase == .cleaning || session.movedToTrashCount > session.goneFromTrashCount
     }
 
     /// The Trash line, which also asks for a restart once startup items were
