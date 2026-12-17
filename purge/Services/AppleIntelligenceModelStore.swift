@@ -142,6 +142,14 @@ final class AppleIntelligenceModelStore: ObservableObject {
     var isBusy: Bool { phase != .idle }
     var isWaitingInSettings: Bool { phase == .waitingForProfileInstall || phase == .waitingForProfileRemoval }
     var isProfileInstalled: Bool { !installedBlocks.isEmpty }
+    /// The installed profile stalls macOS updates, so the row says to remove it
+    /// first (#570). While Purge works, the row's own line says what to do.
+    var showsUpdateNote: Bool { Self.showsUpdateNote(isProfileInstalled: isProfileInstalled, isIdle: phase == .idle) }
+
+    nonisolated static func showsUpdateNote(isProfileInstalled: Bool, isIdle: Bool) -> Bool {
+        isProfileInstalled && isIdle
+    }
+
     /// A removal can stop while it checks the sets or between releases.
     var canStop: Bool { phase == .checking || phase == .releasing }
 

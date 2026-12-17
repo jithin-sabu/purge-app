@@ -160,7 +160,9 @@ and the one change it makes that outlasts the app:
   macOS does not fetch them again. It stays in Device Management until you
   choose Download Again or remove it there. Download Again also asks macOS
   for the models back. When a removal took nothing, the same button reads
-  Remove Profile and only removes the profile.
+  Remove Profile and only removes the profile. The profile can make a macOS
+  update get stuck, because the update also tries to fetch the blocked
+  models. Remove the profile and restart the Mac before you update.
 - **One log read, after a failure only.** When a request fails, Purge reads
   what the asset service, `assetsubscriptiond`, logged meanwhile with
   `log show`, so the row's Details can show it. Private values stay redacted,

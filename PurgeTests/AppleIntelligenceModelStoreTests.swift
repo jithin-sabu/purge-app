@@ -56,6 +56,14 @@ struct AppleIntelligenceModelStoreTests {
         #expect(!unread.remove && !unread.downloadAgain)
     }
 
+    /// The profile stalls macOS updates (#570), so the row says so for as long
+    /// as it is installed, and stays out of the way while Purge works.
+    @Test func updateNoteShowsOnlyWhileTheProfileIsInstalled() {
+        #expect(AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: true, isIdle: true))
+        #expect(!AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: true, isIdle: false))
+        #expect(!AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: false, isIdle: true))
+    }
+
     /// One set can start minutes after the one before it, so the watch does not
     /// end after a short pause; and it does not say "downloading" forever when
     /// nothing comes.
