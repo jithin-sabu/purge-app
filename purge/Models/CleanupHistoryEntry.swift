@@ -20,16 +20,20 @@ struct CleanupHistoryDeletedItemDTO: Codable, Hashable, Identifiable {
     /// True when it went to the Trash first and the user then deleted it from the
     /// finished screen (#368). `movedToTrash` is false for it. Nil otherwise.
     let deletedFromTrash: Bool?
+    /// The part of `sizeBytes` a retry moved to the Trash, not the clean. The
+    /// yearly ledger has that retry on a line of its own. Nil otherwise.
+    let retriedBytes: Int64?
 
     init(
         path: String, sizeBytes: Int64, movedToTrash: Bool? = nil, copyPath: String? = nil,
-        deletedFromTrash: Bool? = nil
+        deletedFromTrash: Bool? = nil, retriedBytes: Int64? = nil
     ) {
         self.path = path
         self.sizeBytes = sizeBytes
         self.movedToTrash = movedToTrash
         self.copyPath = copyPath
         self.deletedFromTrash = deletedFromTrash
+        self.retriedBytes = retriedBytes
     }
 
     /// Entries written before #170 don't say, so a path the engine only ever deletes
@@ -55,7 +59,8 @@ struct CleanupHistorySkippedItemDTO: Codable, Hashable, Identifiable {
 }
 
 /// An item the clean tried and could not remove (#303). A record of that clean:
-/// a later Retry is not written to History, so the item may be gone since.
+/// a later Retry is not written to History, so the item may be gone since. Only
+/// one whose retried copy was then deleted from the Trash is taken off (#368).
 struct CleanupHistoryFailedItemDTO: Codable, Hashable, Identifiable {
     var id: String { path }
 
@@ -140,10 +145,19 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
 
     /// The same entry after the finished screen deleted items from the Trash
     /// (#368). An item that went only in part is listed under both, each with the
-    /// bytes that belong there.
-    func markingDeletedFromTrash(_ result: TrashedCopyRemover.Result) -> CleanupHistoryEntry {
-        let deletedBytes = result.deleted.reduce(into: [String: Int64]()) { $0[$1.itemPath, default: 0] += $1.sizeBytes }
-        let incomplete = Set((result.remaining + result.noLongerThere).map(\.itemPath))
+    /// bytes that belong there. An item only a retry moved was listed as failed,
+    /// and is now listed as deleted, unless part of it is in `stillFailing`.
+    func markingDeletedFromTrash(
+        _ result: TrashedCopyRemover.Result, stillFailing: [String] = []
+    ) -> CleanupHistoryEntry {
+        func bytesByItem(_ copies: [TrashedCopy]) -> [String: Int64] {
+            copies.reduce(into: [:]) { $0[$1.itemPath, default: 0] += $1.sizeBytes }
+        }
+        let deletedBytes = bytesByItem(result.deleted.filter { !$0.movedByRetry })
+        let retriedBytes = bytesByItem(result.deleted.filter(\.movedByRetry))
+        let left = result.remaining + result.noLongerThere
+        let incomplete = Set(left.filter { !$0.movedByRetry }.map(\.itemPath))
+        let incompleteRetries = Set(left.filter(\.movedByRetry).map(\.itemPath))
         var movedOff: Int64 = 0
         var items: [CleanupHistoryDeletedItemDTO] = []
         for item in deletedItems {
@@ -162,6 +176,14 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
                 path: item.path, sizeBytes: gone, movedToTrash: false, copyPath: item.copyPath, deletedFromTrash: true
             ))
         }
+        for (path, bytes) in retriedBytes.sorted(by: { $0.key < $1.key }) {
+            let index = items.firstIndex { $0.path == path && $0.deletedFromTrash == true }
+            let listed = index.map { items.remove(at: $0) }
+            items.insert(CleanupHistoryDeletedItemDTO(
+                path: path, sizeBytes: (listed?.sizeBytes ?? 0) + bytes, movedToTrash: false,
+                copyPath: listed?.copyPath, deletedFromTrash: true, retriedBytes: (listed?.retriedBytes ?? 0) + bytes
+            ), at: index ?? items.endIndex)
+        }
         return CleanupHistoryEntry(
             id: id,
             date: date,
@@ -170,16 +192,22 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
             bytesReclaimedOnVolume: bytesReclaimedOnVolume,
             deletedItems: items,
             skippedItems: skippedItems,
-            failedItems: failedItems,
+            failedItems: failedItems.filter { failed in
+                retriedBytes[failed.path] == nil || incompleteRetries.contains(failed.path)
+                    || stillFailing.contains { PathContainment.isSameOrInside($0, failed.path) }
+            },
             kind: kind,
             destination: destination
         )
     }
 
     /// What the clean moved to the Trash, with what the finished screen has
-    /// deleted from there since. The yearly ledger counts the clean this way.
+    /// deleted from there since, and without what its retries moved. The yearly
+    /// ledger counts the clean this way.
     var bytesMovedToTrashByClean: Int64 {
-        deletedItems.reduce(bytesMovedToTrash) { $1.deletedFromTrash == true ? $0 + $1.sizeBytes : $0 }
+        deletedItems.reduce(bytesMovedToTrash) {
+            $1.deletedFromTrash == true ? $0 + $1.sizeBytes - ($1.retriedBytes ?? 0) : $0
+        }
     }
 
     /// An ordinary clean's items, split by where they went (#170).

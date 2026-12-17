@@ -39,16 +39,18 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
 
     let url: URL
     let identity: Identity
-    /// When something was last added to or taken from the top of the folder.
-    /// Moving the folder itself leaves this alone.
+    /// When the file was last written, or something was last added to or taken
+    /// from the top of the folder. Moving it leaves this alone.
     let contentsChanged: Timestamp
-    /// The move to the Trash, by the disk's own clock. A folder inside the copy
-    /// that changed later holds something the clean did not move.
+    /// The move to the Trash, by the disk's own clock. What changed inside the
+    /// copy later is not what the clean moved.
     let landed: Timestamp
     /// The cleaned item this came from. A folder emptied entry by entry has one
     /// copy per entry.
     let itemPath: String
     let sizeBytes: Int64
+    /// True when a retry on the finished screen moved it, not the clean itself.
+    var movedByRetry = false
 
     /// Nil when the copy can't be read, or isn't the file that `source` was read
     /// from before the move. It then stays in the Trash and is never offered.
@@ -181,10 +183,15 @@ nonisolated struct TrashedCopyRemover: Sendable {
             && url.deletingLastPathComponent().path == trashFolder.path
     }
 
+    /// `_DELETE_OK` from `<sys/unistd.h>`, which Swift does not import. It asks
+    /// about access lists too, which the permission bits leave out.
+    private static let mayDelete: Int32 = 1 << 12
+
     /// Whether the copy holds only what the clean moved, and all of it can go.
-    /// A folder is refused when anything was added to it since, when another disk
-    /// is mounted inside it, or when a part is locked or can't be read: deleting
-    /// would stop halfway.
+    /// It is refused when a file was written to or a folder gained or lost
+    /// something since, or when another disk is mounted inside it. So is a folder
+    /// with a part that is locked or that the user may not delete, or a folder
+    /// inside it that can't be read: deleting would stop halfway.
     private func isUnchanged(_ copy: TrashedCopy, at staged: URL) -> Bool {
         guard let path = strdup(staged.path) else { return false }
         defer { free(path) }
@@ -198,13 +205,19 @@ nonisolated struct TrashedCopyRemover: Sendable {
             if kind == FTS_DP { continue }
             guard kind != FTS_DNR, kind != FTS_ERR, kind != FTS_NS, let info = entry.pointee.fts_statp?.pointee,
                   info.st_dev == copy.identity.device, info.st_flags & locked == 0 else { return false }
-            if kind == FTS_D {
-                let isTop = entry.pointee.fts_level == FTS_ROOTLEVEL
-                let isUntouched = isTop
-                    ? TrashedCopy.Timestamp(info.st_mtimespec) == copy.contentsChanged
-                    : TrashedCopy.Timestamp(info.st_ctimespec) <= copy.landed
-                guard isUntouched, access(entry.pointee.fts_accpath, W_OK | X_OK) == 0 else { return false }
+            let written = TrashedCopy.Timestamp(info.st_mtimespec)
+            let changed = TrashedCopy.Timestamp(info.st_ctimespec)
+            let isUntouched = if entry.pointee.fts_level == FTS_ROOTLEVEL {
+                written == copy.contentsChanged
+            } else if kind == FTS_D {
+                changed <= copy.landed
+            } else {
+                min(written, changed) <= copy.landed
             }
+            guard isUntouched,
+                  faccessat(AT_FDCWD, entry.pointee.fts_accpath, Self.mayDelete, AT_SYMLINK_NOFOLLOW) == 0
+            else { return false }
+            if kind == FTS_D, access(entry.pointee.fts_accpath, W_OK | X_OK) != 0 { return false }
             errno = 0
         }
         return errno == 0

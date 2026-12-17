@@ -67,6 +67,68 @@ struct TrashedCopyTests {
         #expect(try trashNames() == ["cache"])
     }
 
+    @Test func aFileWrittenToInTheTrashStays() async throws {
+        defer { fixture.cleanUp() }
+        let file = try fixture.trashFile("notes")
+        let folder = try fixture.trashFolder("cache", files: ["a", "inner/b"])
+        for url in [file.url, folder.url.appendingPathComponent("inner/b")] {
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.write(contentsOf: Data("edited".utf8))
+            try handle.close()
+        }
+
+        let result = await fixture.remover.remove([file, folder])
+
+        #expect(result == .init(remaining: [file, folder]))
+        #expect(try String(contentsOf: file.url, encoding: .utf8) == "edited")
+        #expect(exists(folder.url.appendingPathComponent("a")))
+    }
+
+    /// Neither a date ahead of the clock nor a new attribute is a write.
+    @Test func aFileOnlyItsAttributesChangedOnIsDeleted() async throws {
+        defer { fixture.cleanUp() }
+        let folder = try fixture.trashFolder("cache", files: ["future", "tagged"]) { folder in
+            try? FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: 86_400)],
+                ofItemAtPath: folder.appendingPathComponent("future").path)
+        }
+        #expect(setxattr(folder.url.appendingPathComponent("tagged").path, "com.purge.test", "x", 1, 0, 0) == 0)
+
+        #expect(await fixture.remover.remove([folder]).deleted == [folder])
+    }
+
+    @Test func aFolderWithAPartAnAccessListProtectsStaysWhole() async throws {
+        defer { fixture.cleanUp() }
+        let folder = try fixture.trashFolder("cache", files: ["a", "kept", "z"])
+        let kept = folder.url.appendingPathComponent("kept").path
+        func chmodACL(_ arguments: String...) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/chmod")
+            process.arguments = arguments + [kept]
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+        }
+        try chmodACL("+a", "everyone deny delete")
+
+        let result = await fixture.remover.remove([folder])
+
+        #expect(result.remaining == [folder])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path).sorted() == ["a", "kept", "z"])
+        try chmodACL("-N")
+    }
+
+    /// An unreadable file can still be deleted, so the folder goes whole.
+    @Test func aFolderWithAnUnreadableFileAndABrokenLinkIsDeleted() async throws {
+        defer { fixture.cleanUp() }
+        let folder = try fixture.trashFolder("cache", files: ["a", "secret"]) { folder in
+            chmod(folder.appendingPathComponent("secret").path, 0)
+            symlink("/nowhere/368", folder.appendingPathComponent("broken").path)
+        }
+        #expect(await fixture.remover.remove([folder]).deleted == [folder])
+        #expect(try trashNames().isEmpty)
+    }
+
     /// Deleting would stop halfway, so nothing in it is deleted.
     @Test func aFolderWithAPartThatCannotBeDeletedStaysWhole() async throws {
         defer { fixture.cleanUp() }
@@ -237,6 +299,64 @@ struct TrashedCopyAccountingTests {
         #expect(CleanupHistorySummaryRow(entry: saved).detailText == String(localized: "\(1) items"))
         let reread = try JSONDecoder().decode(CleanupHistoryEntry.self, from: JSONEncoder().encode(saved))
         #expect(reread.bytesMovedToTrashByClean == 9)
+        let imported = CleanupLedgerStore.HistorySnapshot(saved).items
+        #expect(imported.map(\.path) == ["/368/logs"] && imported.map(\.bytes) == [9])
+    }
+
+    /// The clean failed on it, a retry moved it, and the user then deleted it.
+    /// The retry has its own ledger line, so the clean's import leaves it out.
+    @Test func aRetriedItemIsListedAsDeletedNotFailed() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let file = fixture.root.appendingPathComponent("home/Movies/b.mov")
+        try fixture.write(file)
+        let entry = UUID()
+        CleanupHistoryStore.shared.append(id: entry, trigger: .manual, report: DeletionReport(
+            bytesMovedToTrash: 3, bytesRemovedDirectly: 0,
+            deletedItems: [DeletedItem(path: "/368/a", sizeBytes: 3, displayName: nil)],
+            failedItems: [FailedDeletionItem(path: file.path, displayName: "b", reason: .unknown, sizeBytes: 7)],
+            skippedItems: [], capacityBefore: nil, capacityAfter: nil, timestamp: Date()))
+        #expect(try savedEntry(entry).failedItems.map(\.path) == [file.path])
+        let item = CleanFailureItem(
+            path: file.path, displayName: "b", reason: .unknown, sizeBytes: 7,
+            route: .userSelected(isAIModel: false, privilegedEligible: false))
+        let session = DeletionSession.completed(
+            bytesMovedToTrash: 3, elapsedSeconds: 1, movedToTrashCount: 1, failedItems: [item])
+        session.allowPermanentDeletion(historyEntryID: entry)
+        let store = scans.makeStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
+        let moved = try #require(await store.retryCleanFailure(item, session: session))
+
+        await store.deleteTrashedCopies(of: session)
+
+        let saved = try savedEntry(entry)
+        #expect(saved.failedItems.isEmpty)
+        #expect(saved.permanentlyDeletedItems.map(\.path) == [file.path])
+        #expect(saved.bytesDeletedPermanently == moved && saved.bytesMovedToTrash == 3)
+        #expect(saved.bytesMovedToTrashByClean == 3)
+        #expect(CleanupLedgerStore.HistorySnapshot(saved).items.map(\.path) == ["/368/a"])
+    }
+
+    /// The clean moved part of a folder and a retry moved more of it, but some
+    /// of it still fails.
+    @Test func aFolderRetriedInPartStaysListedAsFailed() throws {
+        defer { fixture.cleanUp() }
+        let byClean = try fixture.trashFile("a", item: "/368/logs", size: 4)
+        var byRetry = try fixture.trashFile("b", item: "/368/logs", size: 2)
+        byRetry.movedByRetry = true
+        let entry = CleanupHistoryEntry(
+            trigger: .manual, bytesMovedToTrash: 4,
+            deletedItems: [CleanupHistoryDeletedItemDTO(path: "/368/logs", sizeBytes: 4, movedToTrash: true)],
+            failedItems: [CleanupHistoryFailedItemDTO(path: "/368/logs", sizeBytes: 3, reason: .unknown)])
+        let result = TrashedCopyRemover.Result(deleted: [byClean, byRetry])
+
+        let marked = entry.markingDeletedFromTrash(result, stillFailing: ["/368/logs/c"])
+
+        #expect(marked.failedItems == entry.failedItems)
+        #expect(marked.deletedItems.map(\.sizeBytes) == [6] && marked.bytesMovedToTrash == 0)
+        #expect(marked.bytesMovedToTrashByClean == 4)
+        #expect(CleanupLedgerStore.HistorySnapshot(marked).items.map(\.bytes) == [4])
+        #expect(entry.markingDeletedFromTrash(result).failedItems.isEmpty)
     }
 
     @Test func anItemThatHadLeftTheTrashIsNotCalledDeleted() async throws {

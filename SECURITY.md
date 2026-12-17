@@ -25,8 +25,9 @@ patient, but safety reports get priority over everything else.
   empties the Trash. After a clean you start, the finished screen can delete
   for good what that clean moved to your Trash, once you confirm. Purge
   remembers each item's identity on disk, not only its name, and leaves alone
-  anything you put back or replaced. Right before deleting a folder it checks
-  whether anything was added to it since, and keeps the folder if so.
+  anything you put back or replaced. Right before deleting an item it checks
+  whether the item was written to, or anything was added to it, since, and
+  keeps it if so. This needs Full Disk Access.
   Some removals are for good from the start. iOS simulators
   and simulator runtimes go through Xcode's `simctl`. Xcode's optional Metal
   Toolchain goes through `xcodebuild -deleteComponent`, and Xcode downloads it

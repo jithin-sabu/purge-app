@@ -1776,7 +1776,8 @@ final class PurgeStore: ObservableObject {
             let result = await trashedCopyRemover.remove(batch.flatMap { copiesByItem[$0] ?? [] })
             session.noteDeletedTrashedCopies(result)
             if let entryID = session.historyEntryID {
-                CleanupHistoryStore.shared.markDeletedFromTrash(entryID: entryID, result)
+                CleanupHistoryStore.shared.markDeletedFromTrash(
+                    entryID: entryID, result, stillFailing: session.failedItems.map(\.path))
             }
         }
     }
@@ -1877,7 +1878,12 @@ final class PurgeStore: ObservableObject {
                 session.addNote(String(localized: "Git still lists this worktree. Run git worktree prune in its repository to remove it."))
             }
             if session.offersPermanentDeletion {
-                session.offerTrashedCopies(await trashedCopyRemover.offered(trashedCopies))
+                let retried = trashedCopies.map { copy in
+                    var copy = copy
+                    copy.movedByRetry = true
+                    return copy
+                }
+                session.offerTrashedCopies(await trashedCopyRemover.offered(retried))
             }
             return bytes
         case .alreadyGone:
