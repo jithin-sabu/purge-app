@@ -25,6 +25,11 @@ struct OverviewAppleIntelligenceRow: View {
 
     private static let info = String(localized: "These are the on-device models Apple Intelligence uses. macOS counts them as System Data. Remove has you install a profile that stops them downloading again, then asks macOS to delete them. Download Again has you remove the profile, then asks macOS to download them again. The size is Apple's number. You'll usually get back less than that.")
 
+    /// The block stalls a macOS update until the profile is gone and the Mac has
+    /// restarted (#570). The confirmation and the info popover both say so.
+    static let updateNoteLead = String(localized: "The Purge profile can make a macOS update get stuck.")
+    static let updateNoteDetail = String(localized: "Before you update macOS, remove the profile and restart your Mac. macOS then downloads the models again, and you can remove them after the update.")
+
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
             // Apple's own mark for the feature, as an icon image with its own
@@ -43,6 +48,12 @@ struct OverviewAppleIntelligenceRow: View {
                     .lineLimit(showsFailure ? 2 : 1)
                     .fixedSize(horizontal: false, vertical: true)
                     .help(detail)
+                if store.showsUpdateNote {
+                    Text("Before a macOS update, remove the profile and restart")
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: AppStyle.Spacing.small)
             trailing
@@ -103,6 +114,9 @@ struct OverviewAppleIntelligenceRow: View {
         .popover(isPresented: $isShowingInfo, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: AppStyle.Spacing.medium) {
                 AppleIntelligenceBreakdown(reading: store.reading)
+                if store.isProfileInstalled {
+                    RemovalNotice(tone: .caution, lead: Self.updateNoteLead, detail: Self.updateNoteDetail)
+                }
                 Text(Self.info)
                     .font(AppStyle.Typography.callout)
                     .foregroundStyle(AppColors.textSecondary)
@@ -361,7 +375,12 @@ struct OverviewAppleIntelligenceConfirmation: View {
                 detail: String(localized: "Download Again gets them back from Apple.")
             )
 
-            // The caution note follows the permanent one (#508).
+            // The caution notes follow the permanent one (#508).
+            RemovalNotice(
+                tone: .caution,
+                lead: OverviewAppleIntelligenceRow.updateNoteLead,
+                detail: OverviewAppleIntelligenceRow.updateNoteDetail
+            )
             if downloadAgainMayFail {
                 RemovalNotice(
                     tone: .caution,
