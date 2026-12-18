@@ -1626,6 +1626,7 @@
 "Remove this profile in System Settings > General > Device Management, then restart your Mac." = "Удалите этот профиль в «Системных настройках» > «Основные» > «Управление устройством», затем перезагрузите Mac.";
 "Replace the profile with one macOS doesn't keep retrying" = "Заменить профиль таким, который macOS не будет пытаться повторять";
 "The profile wasn't updated" = "Профиль не обновлён";
+"Purge couldn't read which downloads are blocked, so nothing was removed" = "Purge не удалось прочитать, какие загрузки заблокированы, поэтому ничего не удалено";
 "Profile updated. Restart your Mac if a macOS update is stuck" = "Профиль обновлён. Если обновление macOS зависло, перезагрузите Mac";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS удаляет модели безвозвратно. В Корзину они не попадают.";
 "No lockfile" = "Нет lock-файла";

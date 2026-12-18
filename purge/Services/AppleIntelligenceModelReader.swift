@@ -402,7 +402,15 @@ nonisolated enum AppleIntelligenceDownloadBlock {
     /// profile: a profile that goes between two reads could otherwise look
     /// current (#570).
     static func blocks(path: String = managedPreferences, fileManager: FileManager = .default) -> AppleIntelligenceBlocks {
-        guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return AppleIntelligenceBlocks() }
+        // No file is no profile in force. A file that is there but can't be
+        // read or parsed says nothing either way, so it is marked unreadable
+        // rather than taken for no profile.
+        guard let data = fileManager.contents(atPath: path) else {
+            return AppleIntelligenceBlocks(isReadable: !fileManager.fileExists(atPath: path))
+        }
+        guard let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else {
+            return AppleIntelligenceBlocks(isReadable: false)
+        }
         var blocks = AppleIntelligenceBlocks()
         for (key, value) in plist {
             guard key.hasPrefix(keyPrefix), let url = value as? String else { continue }
@@ -750,10 +758,14 @@ nonisolated struct AppleIntelligenceBlocks: Equatable, Sendable {
     /// Types blocked with an earlier version's address, which stalls macOS
     /// updates (#570).
     var outdated: [String] = []
+    /// False when the preferences file is there but couldn't be read, so the
+    /// empty lists prove nothing: not that no profile is in force.
+    var isReadable = true
 
-    init(current: [String] = [], outdated: [String] = []) {
+    init(current: [String] = [], outdated: [String] = [], isReadable: Bool = true) {
         self.current = current
         self.outdated = outdated
+        self.isReadable = isReadable
     }
 
     /// Every type the block covers, at either address.

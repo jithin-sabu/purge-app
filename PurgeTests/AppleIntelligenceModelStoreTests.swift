@@ -433,6 +433,7 @@ struct AppleIntelligenceModelStoreTests {
             }
             var snapshot: AppleIntelligenceBlocks { lock.withLock { state } }
             func install(_ types: [String]) { lock.withLock { state = AppleIntelligenceBlocks(current: types) } }
+            func makeUnreadable() { lock.withLock { state = AppleIntelligenceBlocks(isReadable: false) } }
             func set(blocks: [String], outdated: [String]) {
                 lock.withLock {
                     state = AppleIntelligenceBlocks(current: blocks.filter { !outdated.contains($0) }, outdated: outdated)
@@ -444,6 +445,9 @@ struct AppleIntelligenceModelStoreTests {
         /// Changes what the profile reads as from now on, as an install in
         /// System Settings while Purge is not looking would.
         func setProfile(blocks: [String], outdated: [String]) { profileBox?.set(blocks: blocks, outdated: outdated) }
+        /// Makes every read from now on fail, as a preferences file that is
+        /// there but can't be read would.
+        func makeProfileUnreadable() { profileBox?.makeUnreadable() }
 
         func paused() { duringPause?() }
 
@@ -679,6 +683,10 @@ struct AppleIntelligenceModelStoreTests {
         await store.refresh()
         #expect(store.lastOutcome == .profileNotUpdated)
 
+        mac.makeProfileUnreadable()
+        await store.refresh()
+        #expect(store.lastOutcome == .profileNotUpdated)
+
         // An older profile of today's that blocks only A.
         mac.setProfile(blocks: [a], outdated: [])
         await store.refresh()
@@ -719,6 +727,11 @@ struct AppleIntelligenceModelStoreTests {
             await store.remove(sets: [catalog[0], catalog[1]])
             #expect(store.lastOutcome == (cancels ? nil : .profileNotInstalled))
 
+            // A read that fails in between proves nothing and keeps the tracking.
+            mac.makeProfileUnreadable()
+            await store.refresh()
+            #expect(store.lastOutcome == (cancels ? nil : .profileNotInstalled))
+
             mac.setProfile(blocks: types, outdated: [])
             await store.refresh()
 
@@ -746,6 +759,25 @@ struct AppleIntelligenceModelStoreTests {
         let offered = Set(mac.offeredProfiles.first ?? [])
         #expect(offered.isSuperset(of: [a, b, catalog[1].assetType]))
         #expect(mac.resets == [catalog[0].name, catalog[1].name])
+    }
+
+    /// Run whole: the read right before the profile step fails. A profile
+    /// built from it could leave out a type blocked now, so Remove offers
+    /// none and releases nothing.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func removeStopsWhenTheBlockCantBeRead() async {
+        let a = catalog[0].assetType
+        let b = catalog[2].assetType
+        let mac = FakeMac(reading: reading(present: 2), blocks: [a, b])
+        mac.afterLookup = { mac.makeProfileUnreadable() }
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+
+        await store.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(mac.offeredProfiles.isEmpty)
+        #expect(mac.resets.isEmpty)
+        #expect(store.phase == .idle)
+        if case .notReady = store.lastOutcome {} else { Issue.record("expected notReady, got \(String(describing: store.lastOutcome))") }
     }
 
     /// Run whole: once the user installs the new profile, Remove goes on and

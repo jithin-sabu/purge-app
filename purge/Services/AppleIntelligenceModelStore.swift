@@ -586,8 +586,17 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // block already installed as well as today's sets.
         // Read again here, not from the reading before the awaits above: a
         // profile installed meanwhile may block more types, and the new one
-        // replaces it whole.
-        blocks = services.blocks()
+        // replaces it whole. A read that fails proves nothing, and a profile
+        // built from it could leave out a type that is blocked now, so the
+        // removal stops there.
+        let freshBlocks = services.blocks()
+        guard freshBlocks.isReadable else {
+            phase = .idle
+            lastOutcome = .notReady(
+                String(localized: "Purge couldn't read which downloads are blocked, so nothing was removed"), details: nil)
+            return
+        }
+        blocks = freshBlocks
         let blockTypes = AppleIntelligenceDownloadBlock.typesToBlock(
             installed: installedBlocks, adding: targets.map(\.assetType))
         if !Self.profileIsCurrent(blocking: blockTypes, in: blocks) {
@@ -1215,7 +1224,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// profile that blocks only some of them doesn't count. With no profile
     /// left, the user removed it: "wasn't updated" no longer applies.
     private func noteLateReplacement(_ latest: AppleIntelligenceBlocks) {
-        guard let types = unfinishedReplacement, !types.isEmpty else { return }
+        // A read that failed says nothing, so the next one decides.
+        guard let types = unfinishedReplacement, !types.isEmpty, latest.isReadable else { return }
         if Self.profileIsCurrent(blocking: types, in: latest) {
             unfinishedReplacement = nil
             replacedOutdatedProfile = true
