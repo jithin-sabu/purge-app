@@ -349,8 +349,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
         case .stopped(let removed, let left):
             guard left > sets else { return .removed(sets: removed + sets, freedShownBytes: nil, freedRawBytes: nil) }
             return .stopped(removed: removed + sets, left: left - sets)
-        case .removed, .profileNotInstalled, .profileNotUpdated, .notReady, .downloadRequested, .downloadNotStarted,
-             .profileStillInstalled, .downloadRequestFailed, nil:
+        case .removed, .profileNotInstalled, .profileNotUpdated, .profileUpdated, .notReady, .downloadRequested,
+             .downloadNotStarted, .profileStillInstalled, .downloadRequestFailed, nil:
             return nil
         }
     }
@@ -417,7 +417,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         case .none:
             // Too old to pick up again.
             return (nil, true)
-        case .removed, .someLeft, .stopped, .profileNotInstalled, .profileNotUpdated, .notReady,
+        case .removed, .someLeft, .stopped, .profileNotInstalled, .profileNotUpdated, .profileUpdated, .notReady,
              .profileStillInstalled, .downloadRequestFailed:
             // Another action has taken over from the request.
             return (current, true)
@@ -1165,11 +1165,17 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// types at today's address, so blocked downloads fail at once instead of
     /// holding up a macOS update (#570). Nothing is released or downloaded.
     func updateProfile() async {
-        guard !isBusy, Self.isSupported, isProfileOutdated else { return }
+        guard !isBusy, Self.isSupported else { return }
+        // Read now, not from the last refresh: a profile installed since then
+        // may block more types, and the new one replaces it whole, so a type
+        // left out would come unblocked.
+        blocks = services.blocks()
+        guard isProfileOutdated else { return }
         lastOutcome = nil
         switch await installProfile(blocking: installedBlocks) {
         case .installed:
             phase = .idle
+            lastOutcome = .profileUpdated
         case .writeFailed(let message):
             phase = .idle
             lastOutcome = .notReady(String(localized: "Purge couldn't write the profile: \(message)"), details: nil)

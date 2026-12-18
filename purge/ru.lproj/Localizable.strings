@@ -1624,6 +1624,7 @@
 "Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "«Обновить профиль» заменит его профилем без этой проблемы. Если обновление уже зависло, перезагрузите Mac после обновления профиля.";
 "Replace the profile with one that lets macOS updates finish" = "Заменить профиль на тот, с которым обновления macOS завершаются";
 "The profile wasn't updated" = "Профиль не обновлён";
+"Profile updated. Restart your Mac if a macOS update is stuck" = "Профиль обновлён. Если обновление macOS зависло, перезагрузите Mac";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS удаляет модели безвозвратно. В Корзину они не попадают.";
 "No lockfile" = "Нет lock-файла";
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "Для %@ не найден lock-файл, поэтому при переустановке могут скачаться немного другие версии.";

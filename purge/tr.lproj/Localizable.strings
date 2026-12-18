@@ -1665,6 +1665,7 @@
 "Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "Profili Güncelle, bunu bu soruna yol açmayan bir profille değiştirir. Bir güncelleme zaten takıldıysa profili güncelledikten sonra Mac'inizi yeniden başlatın.";
 "Replace the profile with one that lets macOS updates finish" = "Profili, macOS güncellemelerinin tamamlanmasına izin veren bir profille değiştirin";
 "The profile wasn't updated" = "Profil güncellenmedi";
+"Profile updated. Restart your Mac if a macOS update is stuck" = "Profil güncellendi. Bir macOS güncellemesi takıldıysa Mac'inizi yeniden başlatın";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS modelleri kalıcı olarak siler. Çöp Sepeti'ne gitmezler.";
 "No lockfile" = "Kilit dosyası yok";
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "%@ için kilit dosyası bulunamadı, bu yüzden yeniden kurulumda biraz farklı sürümler gelebilir.";

@@ -84,8 +84,8 @@ struct OverviewAppleIntelligenceRow: View {
         switch store.lastOutcome {
         case .someLeft, .notReady, .downloadRequestFailed:
             return true
-        case .removed, .stopped, .profileNotInstalled, .profileNotUpdated, .downloadRequested, .downloadNotStarted,
-             .profileStillInstalled, nil:
+        case .removed, .stopped, .profileNotInstalled, .profileNotUpdated, .profileUpdated, .downloadRequested,
+             .downloadNotStarted, .profileStillInstalled, nil:
             return false
         }
     }
@@ -264,6 +264,8 @@ struct OverviewAppleIntelligenceRow: View {
             return String(localized: "The profile wasn't installed, so nothing was removed")
         case .profileNotUpdated:
             return String(localized: "The profile wasn't updated")
+        case .profileUpdated:
+            return String(localized: "Profile updated. Restart your Mac if a macOS update is stuck")
         case .notReady(let reason, _):
             return reason
         case .downloadRequested:
