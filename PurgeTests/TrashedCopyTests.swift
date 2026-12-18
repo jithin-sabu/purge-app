@@ -157,6 +157,27 @@ struct TrashedCopyTests {
         #expect(try trashNames() == ["cache"])
     }
 
+    /// Something took the copy's name while the delete ran. The copy goes back
+    /// under another name, and that is the one a second try deletes.
+    @Test func aCopyPutBackUnderAnotherNameIsFoundAgain() async throws {
+        defer { fixture.cleanUp() }
+        let copy = try fixture.trashFile("cache")
+        let newcomer = trash.appendingPathComponent("cache")
+        let failing = TrashedCopyRemover(trashFolder: trash, delete: { _ in
+            try Data("someone else's".utf8).write(to: newcomer)
+            throw CocoaError(.fileWriteNoPermission)
+        })
+
+        let kept = try #require(await failing.remove([copy]).remaining.first)
+
+        #expect(kept.url != copy.url && kept.url.lastPathComponent.hasSuffix(" cache"))
+        #expect(TrashedCopy.Identity(at: kept.url) == copy.identity)
+
+        #expect(await fixture.remover.remove([kept]).deleted == [kept])
+        #expect(try trashNames() == ["cache"])
+        #expect(try String(contentsOf: newcomer, encoding: .utf8) == "someone else's")
+    }
+
     /// A process that still has the copy open could write to it while it is
     /// deleted. This one reads the real `lsof`.
     /// Like Empty Trash: an item a process still has open goes too. The
@@ -290,6 +311,38 @@ struct TrashedCopyAccountingTests {
         #expect(session.trashedCopies.isEmpty)
         #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 1)
         #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == ["flagged"])
+    }
+
+    /// The first try deletes part of a folder and the second the rest. History
+    /// lists the folder once, with all of its bytes.
+    @Test func aSecondTryMergesIntoTheSameHistoryRow() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let first = try fixture.trashFile("first", item: "/368/logs", size: 4)
+        let second = try fixture.trashFile("second", item: "/368/logs", size: 5)
+        let entry = try saveEntry(["/368/logs": 9])
+        let session = session([first, second], moved: 1, entry: entry)
+        let failingOnSecond = TrashedCopyRemover(trashFolder: fixture.trash, delete: { url in
+            guard url.lastPathComponent != "second" else { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.removeItem(at: url)
+        })
+
+        await scans.makeOfferingStore(trashedCopyRemover: failingOnSecond).deleteTrashedCopies(of: session)
+
+        #expect(session.trashedCopies == [second] && session.removedPermanentlyCount == 0)
+        var saved = try savedEntry(entry)
+        #expect(saved.trashedItems.map(\.sizeBytes) == [5])
+        #expect(saved.permanentlyDeletedItems.map(\.sizeBytes) == [4])
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+
+        #expect(session.trashedCopies.isEmpty && session.removedPermanentlyCount == 1)
+        saved = try savedEntry(entry)
+        #expect(saved.trashedItems.isEmpty)
+        #expect(saved.permanentlyDeletedItems.map(\.path) == ["/368/logs"])
+        #expect(saved.permanentlyDeletedItems.map(\.sizeBytes) == [9])
+        #expect(saved.bytesMovedToTrash == 0 && saved.bytesMovedToTrashByClean == 9)
     }
 
     @Test func deletedItemsMoveToDeletedPermanently() async throws {

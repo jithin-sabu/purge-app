@@ -48,7 +48,9 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
         }
     }
 
-    let url: URL
+    /// Where it is in the Trash. It changes only when a copy that couldn't be
+    /// deleted goes back under another name, because its own was taken.
+    private(set) var url: URL
     let identity: Identity
     /// The cleaned item this came from. A folder emptied entry by entry has one
     /// copy per entry.
@@ -66,6 +68,13 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
         identity = source
         self.itemPath = itemPath
         self.sizeBytes = sizeBytes
+    }
+
+    /// The same copy at another place in the Trash.
+    func moved(to url: URL) -> TrashedCopy {
+        var copy = self
+        copy.url = url
+        return copy
     }
 }
 
@@ -186,8 +195,10 @@ nonisolated struct TrashedCopyRemover: Sendable {
             if (try? delete(stagedCopy)) != nil {
                 result.deleted.append(copy)
             } else {
-                putBack(name, from: staging, to: trash)
-                result.keep([copy], .failed)
+                // Kept under the name it went back to, so a second try finds
+                // this copy and not whatever took its old name.
+                let landed = putBack(name, from: staging, to: trash)
+                result.keep([copy.moved(to: trashFolder.appendingPathComponent(landed))], .failed)
             }
         }
         return result
@@ -226,9 +237,13 @@ nonisolated struct TrashedCopyRemover: Sendable {
 
     /// Returns a staged file to the Trash, under another name when its own was
     /// taken meanwhile. Nothing there is ever replaced.
-    private func putBack(_ name: String, from staging: Int32, to trash: Int32) {
-        guard renameatx_np(staging, name, trash, name, UInt32(RENAME_EXCL)) != 0 else { return }
-        renameatx_np(staging, name, trash, "\(UUID().uuidString.prefix(8)) \(name)", UInt32(RENAME_EXCL))
+    /// Returns the name it went back under.
+    @discardableResult
+    private func putBack(_ name: String, from staging: Int32, to trash: Int32) -> String {
+        guard renameatx_np(staging, name, trash, name, UInt32(RENAME_EXCL)) != 0 else { return name }
+        let other = "\(UUID().uuidString.prefix(8)) \(name)"
+        renameatx_np(staging, name, trash, other, UInt32(RENAME_EXCL))
+        return other
     }
 
     /// Needs to list the folder, which macOS refuses without Full Disk Access

@@ -176,6 +176,25 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
                 path: item.path, sizeBytes: gone, movedToTrash: false, copyPath: item.copyPath, deletedFromTrash: true
             ))
         }
+        // A second try on the finished screen deletes the rest of an item the
+        // first one deleted in part. It stays one row, with both parts' bytes.
+        var merged: [CleanupHistoryDeletedItemDTO] = []
+        for item in items {
+            guard item.deletedFromTrash == true,
+                  let index = merged.firstIndex(where: { $0.path == item.path && $0.deletedFromTrash == true })
+            else {
+                merged.append(item)
+                continue
+            }
+            let first = merged[index]
+            let retried = (first.retriedBytes ?? 0) + (item.retriedBytes ?? 0)
+            merged[index] = CleanupHistoryDeletedItemDTO(
+                path: first.path, sizeBytes: first.sizeBytes + item.sizeBytes, movedToTrash: false,
+                copyPath: first.copyPath ?? item.copyPath, deletedFromTrash: true,
+                retriedBytes: retried > 0 ? retried : nil
+            )
+        }
+        items = merged
         for (path, bytes) in retriedBytes.sorted(by: { $0.key < $1.key }) {
             let index = items.firstIndex { $0.path == path && $0.deletedFromTrash == true }
             let listed = index.map { items.remove(at: $0) }

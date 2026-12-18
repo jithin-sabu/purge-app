@@ -28,8 +28,10 @@ patient, but safety reports get priority over everything else.
   remembers each item's identity on disk, not only its name, and leaves alone
   anything you put back or replaced. Past that it works like Empty Trash: an
   item is deleted even when an app still has it open, or when something was
-  written or added to it after the clean. An item with a locked or protected
-  part stays whole, and the screen lists it with the reason. This needs Full
+  written or added to it after the clean. A file or folder with a locked or
+  protected part stays whole, and the screen lists it with the reason. A
+  folder that Purge empties entry by entry is judged entry by entry, so its
+  other entries can be deleted while a locked one stays. This needs Full
   Disk Access.
   Some removals are for good from the start. iOS simulators
   and simulator runtimes go through Xcode's `simctl`. Xcode's optional Metal
