@@ -42,6 +42,11 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// already stuck on the old address can stay stuck until a restart, so
     /// the row says so after the removal too (#570). Cleared by the next action.
     @Published private(set) var replacedOutdatedProfile = false
+    /// The types of an outdated profile's replacement that Remove or Update
+    /// Profile stopped waiting for, by timeout or a cancel. System Settings
+    /// can still install it after that, and a refresh then says to restart
+    /// if an update is stuck. Nothing is released then.
+    private var unfinishedReplacement: [String]?
     /// Asset types the installed profile blocks; empty when none is installed.
     var installedBlocks: [String] { blocks.installed }
     /// The blocked types whose profile an earlier version installed, with an
@@ -278,12 +283,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         if pass == latestPass {
             reading = fresh
             blocks = latestBlocks
-            // An outdated profile replaced by hand after Update Profile gave
-            // up: the row no longer says it wasn't updated. With a profile in
-            // force it says to restart, as a finished update does.
-            if phase == .idle, lastOutcome == .profileNotUpdated, latestBlocks.outdated.isEmpty {
-                lastOutcome = latestBlocks.installed.isEmpty ? nil : .profileUpdated
-            }
+            if phase == .idle { noteLateReplacement(latestBlocks) }
             noteArrivals(fresh)
             noteLateRemovals(fresh)
             let stillGone = Self.forgetting(present: fresh.present.map(\.set.name), from: removedSetNames)
@@ -533,6 +533,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         isStopping = false
         lastOutcome = nil
         replacedOutdatedProfile = false
+        unfinishedReplacement = nil
         leftWatch = nil
         downloadRequest = nil
         let before = await readLatest()
@@ -583,6 +584,10 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // 1. The block first, so nothing comes back between release and the reading.
         // The profile replaces any earlier one of Purge's, so it carries every
         // block already installed as well as today's sets.
+        // Read again here, not from the reading before the awaits above: a
+        // profile installed meanwhile may block more types, and the new one
+        // replaces it whole.
+        blocks = services.blocks()
         let blockTypes = AppleIntelligenceDownloadBlock.typesToBlock(
             installed: installedBlocks, adding: targets.map(\.assetType))
         if !Self.profileIsCurrent(blocking: blockTypes, in: blocks) {
@@ -599,6 +604,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
                 // A cancel is the user changing their mind: the row goes back to
                 // how it was, with nothing to report.
                 lastOutcome = waitCancelled ? nil : .profileNotInstalled
+                if replacesOutdated { unfinishedReplacement = blockTypes }
                 return
             }
         }
@@ -807,6 +813,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         isStopping = false
         lastOutcome = nil
         replacedOutdatedProfile = false
+        unfinishedReplacement = nil
         leftWatch = nil
         downloadRequest = nil
         let setsAtRequest = await readLatest().sets
@@ -1186,7 +1193,9 @@ final class AppleIntelligenceModelStore: ObservableObject {
         guard isProfileOutdated else { return }
         lastOutcome = nil
         replacedOutdatedProfile = false
-        switch await installProfile(blocking: installedBlocks) {
+        unfinishedReplacement = nil
+        let requested = installedBlocks
+        switch await installProfile(blocking: requested) {
         case .installed:
             phase = .idle
             lastOutcome = .profileUpdated
@@ -1196,6 +1205,24 @@ final class AppleIntelligenceModelStore: ObservableObject {
         case .notInstalled:
             phase = .idle
             lastOutcome = waitCancelled ? nil : .profileNotUpdated
+            unfinishedReplacement = requested
+        }
+    }
+
+    /// Follows a replacement Purge stopped waiting for. Once one read shows
+    /// every type it asked for at today's address, the failure goes and the
+    /// row says to restart if an update is stuck, as a finished one does. A
+    /// profile that blocks only some of them doesn't count. With no profile
+    /// left, the user removed it: "wasn't updated" no longer applies.
+    private func noteLateReplacement(_ latest: AppleIntelligenceBlocks) {
+        guard let types = unfinishedReplacement, !types.isEmpty else { return }
+        if Self.profileIsCurrent(blocking: types, in: latest) {
+            unfinishedReplacement = nil
+            replacedOutdatedProfile = true
+            if lastOutcome == .profileNotUpdated || lastOutcome == .profileNotInstalled { lastOutcome = nil }
+        } else if latest.installed.isEmpty {
+            unfinishedReplacement = nil
+            if lastOutcome == .profileNotUpdated { lastOutcome = nil }
         }
     }
 
