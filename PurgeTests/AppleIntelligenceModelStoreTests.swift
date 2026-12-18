@@ -64,17 +64,20 @@ struct AppleIntelligenceModelStoreTests {
         #expect(!AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: false, isIdle: true))
     }
 
-    /// Remove installs a profile until every type is blocked at today's
-    /// address, so removing more sets also replaces an outdated profile, and
-    /// Update Profile waits for the same thing (#570).
+    /// Remove installs a profile until one read shows every type blocked at
+    /// today's address, so removing more sets also replaces an outdated
+    /// profile, and Update Profile waits for the same thing (#570). An old
+    /// address never counts, and neither does no block at all, which is what
+    /// a read finds once the old profile is gone and before the new one is in.
     @Test func aProfileIsCurrentOnlyWithEveryTypeAtTodaysAddress() {
         let a = catalog[0].assetType
         let b = catalog[1].assetType
-        #expect(Store.profileIsCurrent(blocking: [a], installed: [a, b], outdated: []))
-        #expect(!Store.profileIsCurrent(blocking: [a, b], installed: [a], outdated: []))
-        #expect(!Store.profileIsCurrent(blocking: [a], installed: [a], outdated: [a]))
-        #expect(!Store.profileIsCurrent(blocking: [a], installed: [a, b], outdated: [b]))
-        #expect(!Store.profileIsCurrent(blocking: [a], installed: [], outdated: []))
+        #expect(Store.profileIsCurrent(blocking: [a], in: AppleIntelligenceBlocks(current: [a, b])))
+        #expect(Store.profileIsCurrent(blocking: [a, b], in: AppleIntelligenceBlocks(current: [a, b])))
+        #expect(!Store.profileIsCurrent(blocking: [a, b], in: AppleIntelligenceBlocks(current: [a])))
+        #expect(!Store.profileIsCurrent(blocking: [a], in: AppleIntelligenceBlocks(outdated: [a])))
+        #expect(!Store.profileIsCurrent(blocking: [a, b], in: AppleIntelligenceBlocks(current: [a], outdated: [b])))
+        #expect(!Store.profileIsCurrent(blocking: [a], in: AppleIntelligenceBlocks()))
     }
 
     /// A refresh reads which blocks are outdated, and the row offers the update
@@ -414,6 +417,9 @@ struct AppleIntelligenceModelStoreTests {
         /// Whether the user installs an offered profile, so its types read as
         /// blocked at today's address from then on.
         var installsOfferedProfile = false
+        /// Whether the old profile goes once a profile is offered, and the new
+        /// one never arrives, so every later read finds no block at all.
+        var dropsOldProfileOnOffer = false
         /// Runs once a profile is offered, as a click on Cancel would.
         var afterOffer: (() -> Void)?
         /// How long the store waits in System Settings before it gives up.
@@ -421,11 +427,12 @@ struct AppleIntelligenceModelStoreTests {
         /// The blocks each reading sees, which an install changes.
         final class ProfileBox: @unchecked Sendable {
             private let lock = NSLock()
-            private var state: (blocks: [String], outdated: [String])
-            init(blocks: [String], outdated: [String]) { state = (blocks, outdated) }
-            var blocks: [String] { lock.withLock { state.blocks } }
-            var outdated: [String] { lock.withLock { state.outdated } }
-            func install(_ types: [String]) { lock.withLock { state = (types, []) } }
+            private var state: AppleIntelligenceBlocks
+            init(blocks: [String], outdated: [String]) {
+                state = AppleIntelligenceBlocks(current: blocks.filter { !outdated.contains($0) }, outdated: outdated)
+            }
+            var snapshot: AppleIntelligenceBlocks { lock.withLock { state } }
+            func install(_ types: [String]) { lock.withLock { state = AppleIntelligenceBlocks(current: types) } }
         }
 
         func paused() { duringPause?() }
@@ -468,11 +475,11 @@ struct AppleIntelligenceModelStoreTests {
             let current = current
             services.read = { current.get() }
             let profile = ProfileBox(blocks: blocks, outdated: outdated)
-            services.installedBlocks = { profile.blocks }
-            services.outdatedBlocks = { profile.outdated }
+            services.blocks = { profile.snapshot }
             services.offerProfile = { [self] types in
                 self.offeredProfiles.append(types)
                 if self.installsOfferedProfile { profile.install(types) }
+                if self.dropsOldProfileOnOffer { profile.install([]) }
                 self.afterOffer?()
                 return URL(fileURLWithPath: "/nonexistent/purge-test-profile.mobileconfig")
             }
@@ -588,6 +595,19 @@ struct AppleIntelligenceModelStoreTests {
         #expect(cancelled.resets.isEmpty)
         #expect(cancelling.lastOutcome == nil)
         #expect(cancelling.phase == .idle)
+
+        // The old profile goes and the new one never arrives: no read shows
+        // today's address, so nothing is released with no block in force.
+        let dropped = FakeMac(reading: reading(present: 2), blocks: types)
+        dropped.outdated = types
+        dropped.dropsOldProfileOnOffer = true
+        let dropping = Store(defaults: defaults.defaults, services: dropped.services)
+
+        await dropping.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(dropped.resets.isEmpty)
+        #expect(dropping.lastOutcome == .profileNotInstalled)
+        #expect(!dropping.isProfileInstalled)
     }
 
     /// Run whole: once the user installs the new profile, Remove goes on and

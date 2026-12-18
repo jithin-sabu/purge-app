@@ -399,6 +399,10 @@ struct AppleIntelligenceDownloadBlockTests {
             == ["com.apple.MobileAsset.UAF.FM.CodeLM", "com.apple.MobileAsset.UAF.FM.Visual"])
         #expect(AppleIntelligenceDownloadBlock.outdatedBlocks(path: file.path) == ["com.apple.MobileAsset.UAF.FM.CodeLM"])
         #expect(AppleIntelligenceDownloadBlock.outdatedBlocks(path: file.path + ".missing") == [])
+        // One read gives both lists, so they always describe the same profile.
+        #expect(AppleIntelligenceDownloadBlock.blocks(path: file.path) == AppleIntelligenceBlocks(
+            current: ["com.apple.MobileAsset.UAF.FM.Visual"], outdated: ["com.apple.MobileAsset.UAF.FM.CodeLM"]))
+        #expect(AppleIntelligenceDownloadBlock.blocks(path: file.path + ".missing") == AppleIntelligenceBlocks())
     }
 
     /// The profile Purge writes points every type at Apple's server, which

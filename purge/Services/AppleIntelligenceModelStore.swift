@@ -36,11 +36,13 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// Nil until the first reading lands.
     @Published private(set) var reading: AppleIntelligenceReading?
     @Published private(set) var hasTriedReading = false
+    /// Purge's block as last read, both lists from one read.
+    @Published private(set) var blocks = AppleIntelligenceBlocks()
     /// Asset types the installed profile blocks; empty when none is installed.
-    @Published private(set) var installedBlocks: [String] = []
+    var installedBlocks: [String] { blocks.installed }
     /// The blocked types whose profile an earlier version installed, with an
     /// address that stalls macOS updates (#570). Empty when it is current.
-    @Published private(set) var outdatedBlocks: [String] = []
+    var outdatedBlocks: [String] { blocks.outdated }
     @Published private(set) var otherAccounts: [AppleIntelligenceAccount] = []
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var lastOutcome: AppleIntelligenceOutcome?
@@ -89,8 +91,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// worker, no profile, no history entry.
     struct Services {
         var read: @Sendable () -> AppleIntelligenceReading = { AppleIntelligenceModelReader.read() }
-        var installedBlocks: @Sendable () -> [String] = { AppleIntelligenceDownloadBlock.installedBlocks() }
-        var outdatedBlocks: @Sendable () -> [String] = { AppleIntelligenceDownloadBlock.outdatedBlocks() }
+        var blocks: @Sendable () -> AppleIntelligenceBlocks = { AppleIntelligenceDownloadBlock.blocks() }
         var runWorker: (String, [String: Any], TimeInterval) async -> AppleIntelligenceWorker.Outcome = {
             await AppleIntelligenceWorker.run($0, $1, timeout: $2)
         }
@@ -171,11 +172,12 @@ final class AppleIntelligenceModelStore: ObservableObject {
         isProfileOutdated && isIdle
     }
 
-    /// The installed profile blocks every type in `blockTypes`, and with
-    /// today's address. Remove installs a new profile until this holds, so a
-    /// removal also replaces an outdated one (#570).
-    nonisolated static func profileIsCurrent(blocking blockTypes: [String], installed: [String], outdated: [String]) -> Bool {
-        blockTypes.allSatisfy { installed.contains($0) } && outdated.isEmpty
+    /// One read of the block shows every type in `blockTypes` with today's
+    /// address. Remove installs a new profile until this holds, so a removal
+    /// also replaces an outdated one (#570). A type at the old address, or
+    /// one that is not blocked at all, does not count.
+    nonisolated static func profileIsCurrent(blocking blockTypes: [String], in blocks: AppleIntelligenceBlocks) -> Bool {
+        blockTypes.allSatisfy { blocks.current.contains($0) }
     }
 
     /// A removal can stop while it checks the sets or between releases.
@@ -267,13 +269,11 @@ final class AppleIntelligenceModelStore: ObservableObject {
         let pass = latestPass
         let read = services.read
         let fresh = await Task.detached(priority: .utility) { read() }.value
-        let blocks = services.installedBlocks()
-        let outdated = services.outdatedBlocks()
+        let latestBlocks = services.blocks()
         hasTriedReading = true
         if pass == latestPass {
             reading = fresh
-            installedBlocks = blocks
-            outdatedBlocks = outdated
+            blocks = latestBlocks
             noteArrivals(fresh)
             noteLateRemovals(fresh)
             let stillGone = Self.forgetting(present: fresh.present.map(\.set.name), from: removedSetNames)
@@ -574,7 +574,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // block already installed as well as today's sets.
         let blockTypes = AppleIntelligenceDownloadBlock.typesToBlock(
             installed: installedBlocks, adding: targets.map(\.assetType))
-        if !Self.profileIsCurrent(blocking: blockTypes, installed: installedBlocks, outdated: outdatedBlocks) {
+        if !Self.profileIsCurrent(blocking: blockTypes, in: blocks) {
             switch await installProfile(blocking: blockTypes) {
             case .installed:
                 break
@@ -806,15 +806,14 @@ final class AppleIntelligenceModelStore: ObservableObject {
             phase = .waitingForProfileRemoval
             openProfilesPane()
             SettingsGuidePanel.shared.show(.removeProfile, owner: self) { [weak self] in self?.cancelWaiting() }
-            let readBlocks = services.installedBlocks
-            let removed = await waitUntil { readBlocks().isEmpty }
+            let readBlocks = services.blocks
+            let removed = await waitUntil { readBlocks().installed.isEmpty }
             if removed {
                 SettingsGuidePanel.shared.finish(.removeProfile, owner: self)
             } else {
                 SettingsGuidePanel.shared.hide(.removeProfile, owner: self)
             }
-            installedBlocks = services.installedBlocks()
-            outdatedBlocks = services.outdatedBlocks()
+            blocks = services.blocks()
             guard removed else {
                 phase = .idle
                 lastOutcome = waitCancelled ? nil : .profileStillInstalled
@@ -1144,10 +1143,9 @@ final class AppleIntelligenceModelStore: ObservableObject {
             openProfilesPane()
             SettingsGuidePanel.shared.show(.installProfile, owner: self) { [weak self] in self?.cancelWaiting() }
         }
-        let readBlocks = services.installedBlocks
-        let readOutdated = services.outdatedBlocks
+        let readBlocks = services.blocks
         let installed = await waitUntil {
-            Self.profileIsCurrent(blocking: blockTypes, installed: readBlocks(), outdated: readOutdated())
+            Self.profileIsCurrent(blocking: blockTypes, in: readBlocks())
         }
         if services.opensSettings {
             if installed {
@@ -1159,8 +1157,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // System Settings keeps its own copy once opened; the file would only
         // linger. Only Purge's own regular file goes, nothing that replaced it.
         AppleIntelligenceDownloadBlock.removeProfile(at: profileURL)
-        installedBlocks = services.installedBlocks()
-        outdatedBlocks = services.outdatedBlocks()
+        blocks = services.blocks()
         return installed ? .installed : .notInstalled
     }
 

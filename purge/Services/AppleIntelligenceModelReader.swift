@@ -395,28 +395,38 @@ nonisolated enum AppleIntelligenceDownloadBlock {
         return uuid.uuidString
     }
 
-    /// The asset types the installed managed preferences block with Purge's URL,
-    /// today's or an earlier one.
-    /// Empty when no profile is in force. Read from the file `mobileassetd`
-    /// itself reads, so it says what the daemon sees.
-    static func installedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
-        guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return [] }
-        return plist.compactMap { key, value -> String? in
-            guard key.hasPrefix(keyPrefix), let url = value as? String,
-                  url == blockedURL || earlierBlockedURLs.contains(url) else { return nil }
-            return String(key.dropFirst(keyPrefix.count))
-        }.sorted()
+    /// The asset types the installed managed preferences block with Purge's
+    /// URLs, from one read of the file `mobileassetd` itself reads, so it says
+    /// what the daemon sees. Empty when no profile is in force or the file
+    /// can't be read. One read, so the two lists always describe the same
+    /// profile: a profile that goes between two reads could otherwise look
+    /// current (#570).
+    static func blocks(path: String = managedPreferences, fileManager: FileManager = .default) -> AppleIntelligenceBlocks {
+        guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return AppleIntelligenceBlocks() }
+        var blocks = AppleIntelligenceBlocks()
+        for (key, value) in plist {
+            guard key.hasPrefix(keyPrefix), let url = value as? String else { continue }
+            let type = String(key.dropFirst(keyPrefix.count))
+            if url == blockedURL {
+                blocks.current.append(type)
+            } else if earlierBlockedURLs.contains(url) {
+                blocks.outdated.append(type)
+            }
+        }
+        blocks.current.sort()
+        blocks.outdated.sort()
+        return blocks
     }
 
-    /// The asset types an earlier version's profile blocks with an address
-    /// that stalls macOS updates (#570). Empty when the installed profile is
-    /// current or there is none.
+    /// Every type Purge's block covers, with today's address or an earlier one.
+    static func installedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
+        blocks(path: path, fileManager: fileManager).installed
+    }
+
+    /// The types an earlier version's profile blocks with an address that
+    /// stalls macOS updates (#570).
     static func outdatedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
-        guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return [] }
-        return plist.compactMap { key, value -> String? in
-            guard key.hasPrefix(keyPrefix), let url = value as? String, earlierBlockedURLs.contains(url) else { return nil }
-            return String(key.dropFirst(keyPrefix.count))
-        }.sorted()
+        blocks(path: path, fileManager: fileManager).outdated
     }
 
     /// Where the profile is written for System Settings to pick up: a folder of
@@ -731,4 +741,21 @@ nonisolated enum VolumeRawCapacityReader {
 private nonisolated func readPlistDictionary(atPath path: String, fileManager: FileManager) -> [String: Any]? {
     guard let data = fileManager.contents(atPath: path) else { return nil }
     return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+}
+
+/// Purge's download block as one read of the managed preferences found it.
+nonisolated struct AppleIntelligenceBlocks: Equatable, Sendable {
+    /// Types blocked with today's address.
+    var current: [String] = []
+    /// Types blocked with an earlier version's address, which stalls macOS
+    /// updates (#570).
+    var outdated: [String] = []
+
+    init(current: [String] = [], outdated: [String] = []) {
+        self.current = current
+        self.outdated = outdated
+    }
+
+    /// Every type the block covers, at either address.
+    var installed: [String] { (current + outdated).sorted() }
 }
