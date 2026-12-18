@@ -1898,4 +1898,5 @@
 "Kept in the Trash" = "Çöp Sepeti'nde kaldı";
 "Locked or protected, so it can't be deleted here." = "Kilitli veya korumalı, burada silinemez.";
 "Couldn't be deleted. Try again." = "Silinemedi. Tekrar deneyin.";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "Silinemedi. Çöp Sepeti'ndeki %@ klasöründe duruyor.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Bazı öğeler artık Çöp Sepeti'nde değildi, bu yüzden Purge onlara dokunmadı.";

@@ -198,11 +198,12 @@ nonisolated struct TrashedCopyRemover: Sendable {
                 // Kept under the name it went back to, so a second try finds
                 // this copy and not whatever took its old name.
                 // One that couldn't go back is recorded where it is, in this
-                // run's folder. A second try won't find it directly in the
-                // Trash and reports it as no longer there, deleting nothing.
-                let landed = putBack(name, from: staging, to: trash)
-                    .map { trashFolder.appendingPathComponent($0) } ?? stagedCopy
-                result.keep([copy.moved(to: landed)], .failed)
+                // run's folder, with a reason of its own that is not retried.
+                if let landed = putBack(name, from: staging, to: trash) {
+                    result.keep([copy.moved(to: trashFolder.appendingPathComponent(landed))], .failed)
+                } else {
+                    result.keep([copy.moved(to: stagedCopy)], .stranded(folder: stagingName))
+                }
             }
         }
         return result
@@ -214,12 +215,17 @@ nonisolated struct TrashedCopyRemover: Sendable {
         case locked
         /// The delete itself failed, or the Trash refused the move.
         case failed
+        /// The delete failed and the copy couldn't go back to its place. It is
+        /// in this run's folder inside the Trash, which has this name.
+        case stranded(folder: String)
 
         /// Trying later can change a failure. A locked copy would end the same way.
         var canRetry: Bool {
             switch self {
             case .failed: true
-            case .locked: false
+            // A second try looks only directly in the Trash, so it would not
+            // find a stranded copy.
+            case .locked, .stranded: false
             }
         }
     }

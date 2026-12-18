@@ -25,6 +25,8 @@ struct SafeCleanupCelebrationOverlay: View {
     @State private var deleteNowExit: DeleteNowExit = .idle
     /// The Trash line as it read when the user confirmed, shown until it fades.
     @State private var heldTrashLine = ""
+    /// The copies the alert counted when it opened. Only these are deleted.
+    @State private var confirmedCopies: [TrashedCopy] = []
     /// The line under the figure as it read when the user confirmed. It holds
     /// while the delete runs, so its change is a step of its own.
     @State private var heldWording: String?
@@ -654,10 +656,19 @@ struct SafeCleanupCelebrationOverlay: View {
         return deleteNowExit != .idle || (!session.trashedCopies.isEmpty && session.keptInTrash.isEmpty)
     }
 
+    /// Opens the alert on what is offered at this moment. The alert counts
+    /// these copies and Delete Permanently deletes these and no others, so a
+    /// retry that finishes while the alert is open adds nothing to the delete.
+    private func askToDeletePermanently() {
+        confirmedCopies = session.trashedCopies
+        confirmsPermanentDeletion = true
+    }
+
     private func confirmDeleteNow() {
+        let confirmed = Set(confirmedCopies.map(\.url))
         // Try Again from the kept list: the list stays where it is.
         guard session.keptInTrash.isEmpty else {
-            Task { await store.deleteTrashedCopies(of: session) }
+            Task { await store.deleteTrashedCopies(of: session, confirmed: confirmed) }
             return
         }
         heldTrashLine = trashDisclaimer
@@ -666,7 +677,7 @@ struct SafeCleanupCelebrationOverlay: View {
         wordingSettled = false
         deleteNowExit = .holding
         Task {
-            await store.deleteTrashedCopies(of: session)
+            await store.deleteTrashedCopies(of: session, confirmed: confirmed)
             await finishDeleteNow()
         }
     }
@@ -704,7 +715,7 @@ struct SafeCleanupCelebrationOverlay: View {
 
     private var deleteNowButton: some View {
         Button {
-            confirmsPermanentDeletion = true
+            askToDeletePermanently()
         } label: {
             if session.isDeletingTrashedCopies {
                 ProgressView()
@@ -739,7 +750,7 @@ struct SafeCleanupCelebrationOverlay: View {
                 Spacer(minLength: 0)
                 if !session.trashedCopies.isEmpty {
                     Button {
-                        confirmsPermanentDeletion = true
+                        askToDeletePermanently()
                     } label: {
                         if session.isDeletingTrashedCopies {
                             ProgressView()
@@ -820,11 +831,15 @@ struct SafeCleanupCelebrationOverlay: View {
             String(localized: "Locked or protected, so it can't be deleted here.")
         case .failed:
             String(localized: "Couldn't be deleted. Try again.")
+        case .stranded(let folder):
+            String(localized: "Couldn't be deleted. It's in the folder \(folder) in your Trash.")
         }
     }
 
     private var permanentDeletionMessage: String {
-        String(localized: "This deletes the \(session.offeredItemCount) items (\(formatBytes(session.offeredBytes))) this clean moved to the Trash. You can't put them back.")
+        let count = Set(confirmedCopies.map(\.itemPath)).count
+        let bytes = confirmedCopies.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        return String(localized: "This deletes the \(count) items (\(formatBytes(bytes))) this clean moved to the Trash. You can't put them back.")
     }
 
     private func trashNote(_ text: LocalizedStringKey) -> some View {

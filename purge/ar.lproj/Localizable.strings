@@ -1832,4 +1832,5 @@
 "Kept in the Trash" = "بقي في سلة المهملات";
 "Locked or protected, so it can't be deleted here." = "مقفل أو محمي، ولا يمكن حذفه من هنا.";
 "Couldn't be deleted. Try again." = "تعذّر حذفه. أعد المحاولة.";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "تعذّر حذفه. إنه في المجلد «%@» في سلة المهملات.";
 "Some items were no longer in the Trash, so Purge left them alone." = "لم تعد بعض العناصر في سلة المهملات، لذا لم يمسّها Purge.";

@@ -178,6 +178,29 @@ struct TrashedCopyTests {
         #expect(try String(contentsOf: newcomer, encoding: .utf8) == "someone else's")
     }
 
+    /// The delete failed and the Trash then refused the copy back. It is
+    /// reported where it is, with a reason that is not tried again.
+    @Test func aCopyThatCannotGoBackIsReportedWhereItIs() async throws {
+        defer { fixture.cleanUp() }
+        let copy = try fixture.trashFile("cache")
+        let trash = trash
+        defer { chmod(trash.path, 0o755) }
+        let failing = TrashedCopyRemover(trashFolder: trash, delete: { _ in
+            chmod(trash.path, 0o555)
+            throw CocoaError(.fileWriteNoPermission)
+        })
+
+        let result = await failing.remove([copy])
+        chmod(trash.path, 0o755)
+
+        let kept = try #require(result.remaining.first)
+        let folder = kept.url.deletingLastPathComponent().lastPathComponent
+        #expect(folder.hasPrefix("Purge ") && kept.url.lastPathComponent == "cache")
+        #expect(result.reasons == [kept.url: .stranded(folder: folder)])
+        #expect(TrashedCopy.Identity(at: kept.url) == copy.identity)
+        #expect(!TrashedCopyRemover.KeptReason.stranded(folder: folder).canRetry)
+    }
+
     /// The longest name a file can have leaves no room for the prefix, so the
     /// other name is cut to fit and keeps the end, where the extension is.
     @Test func aCopyWithTheLongestNameStillGoesBack() async throws {
@@ -365,6 +388,24 @@ struct TrashedCopyAccountingTests {
         #expect(saved.permanentlyDeletedItems.map(\.path) == ["/368/logs"])
         #expect(saved.permanentlyDeletedItems.map(\.sizeBytes) == [9])
         #expect(saved.bytesMovedToTrash == 0 && saved.bytesMovedToTrashByClean == 9)
+    }
+
+    /// A retry added a copy while the alert was open. The alert never counted
+    /// it, so it is not deleted and stays offered.
+    @Test func onlyTheCopiesTheAlertCountedAreDeleted() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let counted = try fixture.trashFile("counted", item: "/368/counted", size: 2)
+        let late = try fixture.trashFile("late", item: "/368/late", size: 3)
+        let session = session([counted, late], moved: 2)
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover)
+            .deleteTrashedCopies(of: session, confirmed: [counted.url])
+
+        #expect(session.trashedCopies == [late])
+        #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == ["late"])
     }
 
     @Test func deletedItemsMoveToDeletedPermanently() async throws {

@@ -1763,13 +1763,18 @@ final class PurgeStore: ObservableObject {
     /// Deletes for good only what `session`'s clean moved to the Trash, after the
     /// user confirmed it. Nothing else calls this (#368). History is saved along
     /// the way, so quitting partway leaves it close to what happened.
-    func deleteTrashedCopies(of session: DeletionSession) async {
+    ///
+    /// `confirmed` is where the copies were that the alert counted. A copy a
+    /// retry added to the session while the alert was open is not among them,
+    /// so it stays in the Trash and stays offered. Nil, which only tests pass,
+    /// means everything offered.
+    func deleteTrashedCopies(of session: DeletionSession, confirmed: Set<URL>? = nil) async {
         guard PermanentDeletionOffer.isEnabled(userDefaults: defaults),
               !session.isDeletingTrashedCopies, !session.trashedCopies.isEmpty,
               claimConfirmedCleanOrExplain() else { return }
         isDeleting = true
         defer { isDeleting = false }
-        let copies = session.beginDeletingTrashedCopies()
+        let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
         defer { session.endDeletingTrashedCopies() }
         let copiesByItem = Dictionary(grouping: copies, by: \.itemPath)
         var waiting = copiesByItem.keys.sorted()[...]

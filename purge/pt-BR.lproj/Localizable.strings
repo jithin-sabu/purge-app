@@ -1824,4 +1824,5 @@
 "Kept in the Trash" = "Mantido no Lixo";
 "Locked or protected, so it can't be deleted here." = "Bloqueado ou protegido, não pode ser apagado aqui.";
 "Couldn't be deleted. Try again." = "Não foi possível apagar. Tente de novo.";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "Não foi possível apagar. Está na pasta %@ no Lixo.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Alguns itens não estavam mais no Lixo, então o Purge não mexeu neles.";

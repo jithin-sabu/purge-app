@@ -1857,4 +1857,5 @@
 "Kept in the Trash" = "Осталось в Корзине";
 "Locked or protected, so it can't be deleted here." = "Заблокировано или защищено, здесь удалить нельзя.";
 "Couldn't be deleted. Try again." = "Не удалось удалить. Повторите попытку.";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "Не удалось удалить. Объект находится в папке «%@» в Корзине.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Некоторых объектов уже не было в Корзине, поэтому Purge их не тронул.";

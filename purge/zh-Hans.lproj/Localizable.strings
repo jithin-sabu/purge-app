@@ -1898,4 +1898,5 @@
 "Kept in the Trash" = "仍留在废纸篓中";
 "Locked or protected, so it can't be deleted here." = "已锁定或受保护，无法在此删除。";
 "Couldn't be deleted. Try again." = "无法删除。请重试。";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "无法删除。它在废纸篓的“%@”文件夹中。";
 "Some items were no longer in the Trash, so Purge left them alone." = "部分项目已不在废纸篓中，Purge 未对其进行任何操作。";
