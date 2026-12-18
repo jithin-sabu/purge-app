@@ -178,6 +178,28 @@ struct TrashedCopyTests {
         #expect(try String(contentsOf: newcomer, encoding: .utf8) == "someone else's")
     }
 
+    /// The longest name a file can have leaves no room for the prefix, so the
+    /// other name is cut to fit and keeps the end, where the extension is.
+    @Test func aCopyWithTheLongestNameStillGoesBack() async throws {
+        defer { fixture.cleanUp() }
+        let name = String(repeating: "n", count: 251) + ".zip"
+        let copy = try fixture.trashFile(name)
+        let newcomer = trash.appendingPathComponent(name)
+        let failing = TrashedCopyRemover(trashFolder: trash, delete: { _ in
+            try Data("someone else's".utf8).write(to: newcomer)
+            throw CocoaError(.fileWriteNoPermission)
+        })
+
+        let kept = try #require(await failing.remove([copy]).remaining.first)
+
+        #expect(kept.url.deletingLastPathComponent().path == trash.path)
+        #expect(kept.url.lastPathComponent.utf8.count == 255 && kept.url.pathExtension == "zip")
+        #expect(TrashedCopy.Identity(at: kept.url) == copy.identity)
+        #expect(try trashNames().count == 2)
+        let fallback = TrashedCopyRemover.fallbackName(for: String(repeating: "\u{e9}", count: 127) + "x")
+        #expect(fallback.utf8.count <= 255 && fallback.hasSuffix("x"))
+    }
+
     /// A process that still has the copy open could write to it while it is
     /// deleted. This one reads the real `lsof`.
     /// Like Empty Trash: an item a process still has open goes too. The

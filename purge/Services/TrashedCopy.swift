@@ -197,8 +197,12 @@ nonisolated struct TrashedCopyRemover: Sendable {
             } else {
                 // Kept under the name it went back to, so a second try finds
                 // this copy and not whatever took its old name.
+                // One that couldn't go back is recorded where it is, in this
+                // run's folder. A second try won't find it directly in the
+                // Trash and reports it as no longer there, deleting nothing.
                 let landed = putBack(name, from: staging, to: trash)
-                result.keep([copy.moved(to: trashFolder.appendingPathComponent(landed))], .failed)
+                    .map { trashFolder.appendingPathComponent($0) } ?? stagedCopy
+                result.keep([copy.moved(to: landed)], .failed)
             }
         }
         return result
@@ -237,13 +241,29 @@ nonisolated struct TrashedCopyRemover: Sendable {
 
     /// Returns a staged file to the Trash, under another name when its own was
     /// taken meanwhile. Nothing there is ever replaced.
-    /// Returns the name it went back under.
+    /// Returns the name it went back under, or nil when it couldn't go back.
+    /// It then stays in this run's folder inside the Trash, which is left in
+    /// place for it, so it is still in the Trash and nothing is lost.
     @discardableResult
-    private func putBack(_ name: String, from staging: Int32, to trash: Int32) -> String {
-        guard renameatx_np(staging, name, trash, name, UInt32(RENAME_EXCL)) != 0 else { return name }
-        let other = "\(UUID().uuidString.prefix(8)) \(name)"
-        renameatx_np(staging, name, trash, other, UInt32(RENAME_EXCL))
-        return other
+    private func putBack(_ name: String, from staging: Int32, to trash: Int32) -> String? {
+        if renameatx_np(staging, name, trash, name, UInt32(RENAME_EXCL)) == 0 { return name }
+        for _ in 0..<3 {
+            let other = Self.fallbackName(for: name)
+            if renameatx_np(staging, name, trash, other, UInt32(RENAME_EXCL)) == 0 { return other }
+        }
+        return nil
+    }
+
+    /// Another name for a copy whose own was taken: eight random characters
+    /// and a space before it. A name too long to take that prefix loses its
+    /// start, so its extension stays and the whole still fits in 255 bytes.
+    static func fallbackName(for name: String) -> String {
+        let prefix = "\(UUID().uuidString.prefix(8)) "
+        var kept = Substring(name)
+        while prefix.utf8.count + kept.utf8.count > Int(NAME_MAX), !kept.isEmpty {
+            kept = kept.dropFirst()
+        }
+        return prefix + kept
     }
 
     /// Needs to list the folder, which macOS refuses without Full Disk Access
