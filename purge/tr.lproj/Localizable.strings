@@ -1888,9 +1888,14 @@
 "Spotlight didn’t answer for this folder." = "Spotlight bu klasör için yanıt vermedi.";
 "Open Search Privacy" = "Arama Gizliliğini Aç";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "%@ klasörünü Finder'da gösterir ve Sistem Ayarları'nda Spotlight'ı açar.";
-"Delete These Items Permanently" = "Bu Öğeleri Kalıcı Olarak Sil";
+"Delete Now…" = "Şimdi Sil…";
+"Offer to delete cleaned items permanently" = "Temizlenen öğeleri kalıcı olarak silmeyi öner";
+"After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "Başlattığınız bir temizlikten sonra bitiş ekranı yalnızca o temizliğin Çöp Sepeti'ne taşıdıklarını silebilir. Tam Disk Erişimi gerekiyor.";
+"Items deleted this way can't be put back." = "Bu şekilde silinen öğeler geri konamaz.";
 "Delete these items permanently?" = "Bu öğeler kalıcı olarak silinsin mi?";
 "Delete Permanently" = "Kalıcı Olarak Sil";
-"You won't be able to put them back. Everything else in the Trash stays." = "Bunları geri koyamazsınız. Çöp Sepeti'ndeki diğer her şey kalır.";
-"Some items changed or couldn't be fully deleted. What's left is still in the Trash." = "Bazı öğeler değişti veya tamamen silinemedi. Kalanlar hâlâ Çöp Sepeti'nde.";
+"This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back." = "Bu, bu temizliğin Çöp Sepeti'ne taşıdığı %lld öğeyi (%@) siler. Geri koyamazsınız.";
+"Kept in the Trash" = "Çöp Sepeti'nde kaldı";
+"Locked or protected, so it can't be deleted here." = "Kilitli veya korumalı, burada silinemez.";
+"Couldn't be deleted. Try again." = "Silinemedi. Tekrar deneyin.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Bazı öğeler artık Çöp Sepeti'nde değildi, bu yüzden Purge onlara dokunmadı.";

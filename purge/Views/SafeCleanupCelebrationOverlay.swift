@@ -20,6 +20,21 @@ struct SafeCleanupCelebrationOverlay: View {
     @ObservedObject private var helperPrefs = PrivilegedHelperPreferenceStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmsPermanentDeletion = false
+    @AppStorage(PermanentDeletionOffer.userDefaultsKey) private var offersPermanentDeletion = false
+    /// How far the screen is through Delete Now (#368).
+    @State private var deleteNowExit: DeleteNowExit = .idle
+    /// The Trash line as it read when the user confirmed, shown until it fades.
+    @State private var heldTrashLine = ""
+    /// The line under the figure as it read when the user confirmed. It holds
+    /// while the delete runs, so its change is a step of its own.
+    @State private var heldWording: String?
+    /// On only while the line under the figure rolls to its new wording. A
+    /// numeric-text transition left on draws the line out of place for a few
+    /// frames when the layout around it animates, so it goes off again, in a
+    /// still moment, before anything moves.
+    @State private var wordingRolls = false
+    /// Set once that roll has finished: the line has no transition left to run.
+    @State private var wordingSettled = false
     @State private var checkmarkProgress: CGFloat = 0
     @State private var checkmarkScale: CGFloat
     @State private var checkmarkVisible: Bool
@@ -122,12 +137,23 @@ struct SafeCleanupCelebrationOverlay: View {
 
                 footerStack
                     .opacity(footerVisible ? 1 : 0)
+                    // One alert for Delete Now and for the kept list's Try
+                    // Again. Return doesn't confirm it.
+                    .alert("Delete these items permanently?", isPresented: $confirmsPermanentDeletion) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Delete Permanently", role: .destructive, action: confirmDeleteNow)
+                    } message: {
+                        Text(permanentDeletionMessage)
+                    }
             }
             .padding(.horizontal, 52) // design-lint: allow, sheet margins
             .padding(.vertical, 44) // design-lint: allow, sheet margins
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(sheetBackground)
             .accessibilityElement(children: .contain)
+            // Delete Now changes the line under the figure and can list what
+            // stayed (#368). Both ease instead of jumping.
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: trashOfferOutcome)
         }
         .onAppear {
             handleAppear()
@@ -193,14 +219,21 @@ struct SafeCleanupCelebrationOverlay: View {
             // After startup items moved or were paused (#462), the same
             // line asks for a restart too: empty the Trash, then
             // restart, one line rather than two stacked.
-            if reservesTrashDisclaimerSpace {
+            // What Delete Now kept takes the Trash line's place, as a list (#368).
+            if showsKeptInTrashCard {
+                keptInTrashCard
+                    .transition(.opacity)
+            } else if reservesTrashDisclaimerSpace || deleteNowExit != .idle {
                 HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
                     Image(systemName: "trash")
-                    Text(trashDisclaimer)
+                    Text(deleteNowExit == .idle ? trashDisclaimer : heldTrashLine)
                 }
                 .font(AppStyle.Typography.body.weight(.medium))
                 .foregroundStyle(AppColors.textTertiary)
                 .multilineTextAlignment(.center)
+                // A line that is about to go fades first, and gives up its
+                // room only after that.
+                .opacity(deleteNowExit == .fading && !reservesTrashDisclaimerSpace ? 0 : 1)
             }
 
             // The helper moved a protected app but could not hand every file
@@ -215,8 +248,10 @@ struct SafeCleanupCelebrationOverlay: View {
                 .multilineTextAlignment(.center)
             }
 
-            // With no Trash line, the restart gets a line of its own.
-            if session.phase == .complete, !reservesTrashDisclaimerSpace, let restart = session.startupRestart {
+            // With no Trash line, or the card in its place, the restart gets a
+            // line of its own.
+            if session.phase == .complete, !reservesTrashDisclaimerSpace || showsKeptInTrashCard,
+               let restart = session.startupRestart {
                 HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
                     Image(systemName: "power")
                     Text(restart.line)
@@ -241,16 +276,16 @@ struct SafeCleanupCelebrationOverlay: View {
                 }
             }
 
-            if session.phase == .complete, session.someTrashedCopiesStayed {
-                trashNote("Some items changed or couldn't be fully deleted. What's left is still in the Trash.")
-            }
             if session.phase == .complete, session.someTrashedCopiesWereGone {
                 trashNote("Some items were no longer in the Trash, so Purge left them alone.")
             }
 
             footerButtons
 
-            deleteFromTrashButton
+            if showsDeleteNowButton {
+                deleteNowButton
+                    .opacity(deleteNowExit == .fading ? 0 : 1)
+            }
 
             if session.phase == .complete, let supportFooterLine {
                 SupportFooterLink(
@@ -377,7 +412,12 @@ struct SafeCleanupCelebrationOverlay: View {
                     .monospacedDigit()
                     .foregroundStyle(AppColors.textSecondary)
                     .multilineTextAlignment(.center)
-                    .contentTransition(.opacity)
+                    // Once Delete Now has run, the wording rolls the way the
+                    // figure does. Before that it cross-fades from "of 13 MB".
+                    .contentTransition(wordingTransition)
+                    // Its glyphs follow the header as one piece when the layout
+                    // moves, not each from where the last transition left it.
+                    .movingAsOnePiece()
 
                 // The cleaning-phase progress group draws into the slot the
                 // completion lines occupy (always laid out, opacity-toggled),
@@ -574,38 +614,217 @@ struct SafeCleanupCelebrationOverlay: View {
         }
     }
 
-    /// Deletes only what this clean moved to the Trash, once the user confirms
-    /// (#368). Never the default button, and Return doesn't confirm the alert.
-    @ViewBuilder
-    private var deleteFromTrashButton: some View {
-        if session.phase == .complete, completionHeaderShown, !session.trashedCopies.isEmpty {
-            Button {
-                confirmsPermanentDeletion = true
-            } label: {
-                if session.isDeletingTrashedCopies {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Text("Delete These Items Permanently")
+    /// The steps Delete Now takes off the screen (#368). The button and the
+    /// Trash line hold their places while the delete runs, fade, and only then
+    /// give up their room, so Done and the header move once and last.
+    private enum DeleteNowExit {
+        case idle
+        /// Deleting: the button shows its spinner and nothing moves.
+        case holding
+        /// Done: what is leaving fades in place.
+        case fading
+    }
+
+    private var wordingTransition: ContentTransition {
+        if reduceMotion || wordingSettled { return .identity }
+        return wordingRolls ? .numericText() : .opacity
+    }
+
+    /// What Delete Now changes on the screen besides its own exit: what stayed,
+    /// and the result line, which rolls like the figure above it.
+    private struct TrashOfferOutcome: Equatable {
+        let kept: [KeptInTrash]
+        let wording: String
+    }
+
+    private var trashOfferOutcome: TrashOfferOutcome {
+        TrashOfferOutcome(kept: session.keptInTrash, wording: session.removalWording)
+    }
+
+    /// Whether the list of what stayed takes the Trash line's place.
+    private var showsKeptInTrashCard: Bool {
+        offersPermanentDeletion && session.phase == .complete && completionHeaderShown
+            && !session.keptInTrash.isEmpty && deleteNowExit == .idle
+    }
+
+    /// The second button under Done: Settings' switch is on and this clean left
+    /// something it may delete (#368). It stays through its own exit.
+    private var showsDeleteNowButton: Bool {
+        guard offersPermanentDeletion, session.phase == .complete, completionHeaderShown else { return false }
+        return deleteNowExit != .idle || (!session.trashedCopies.isEmpty && session.keptInTrash.isEmpty)
+    }
+
+    private func confirmDeleteNow() {
+        // Try Again from the kept list: the list stays where it is.
+        guard session.keptInTrash.isEmpty else {
+            Task { await store.deleteTrashedCopies(of: session) }
+            return
+        }
+        heldTrashLine = trashDisclaimer
+        heldWording = session.removalWording
+        wordingRolls = true
+        wordingSettled = false
+        deleteNowExit = .holding
+        Task {
+            await store.deleteTrashedCopies(of: session)
+            await finishDeleteNow()
+        }
+    }
+
+    /// One thing at a time, each finished before the next starts: the line
+    /// under the figure rolls to its new wording, then what is leaving fades in
+    /// place, and only then does the rest move into the room it left. When the
+    /// button stays, because an item can be tried again, only the line changes.
+    private func finishDeleteNow() async {
+        guard !reduceMotion else {
+            heldWording = nil
+            wordingRolls = false
+            wordingSettled = true
+            deleteNowExit = .idle
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.35)) { heldWording = nil }
+        let buttonStays = !session.trashedCopies.isEmpty && session.keptInTrash.isEmpty
+        try? await Task.sleep(for: .milliseconds(450))
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            wordingRolls = false
+            wordingSettled = true
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        guard !buttonStays else {
+            deleteNowExit = .idle
+            return
+        }
+        withAnimation(.easeOut(duration: 0.25)) { deleteNowExit = .fading }
+        try? await Task.sleep(for: .milliseconds(330))
+        withAnimation(.easeInOut(duration: 0.4)) { deleteNowExit = .idle }
+    }
+
+    private var deleteNowButton: some View {
+        Button {
+            confirmsPermanentDeletion = true
+        } label: {
+            if session.isDeletingTrashedCopies {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Text("Delete Now…")
+            }
+        }
+        .buttonStyle(.purge(.secondary, size: .large, width: .fixed(300)))
+        .disabled(
+            !footerVisible || store.isDeleting || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty
+                || deleteNowExit != .idle)
+    }
+
+    /// What stayed in the Trash after Delete Now, one row per item with its
+    /// reason (#368). Try Again takes the rows a second try can change, and asks
+    /// again first, since a retried row may have joined them.
+    private var keptInTrashCard: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: AppStyle.Spacing.small) {
+                Text("Kept in the Trash")
+                    .font(AppStyle.Typography.headline)
+                    .foregroundStyle(AppColors.textPrimary)
+                    .lineLimit(1)
+                // A list that scrolls says how long it is.
+                if session.keptInTrash.count > Self.keptRowsBeforeScroll {
+                    Text("\(session.keptInTrash.count) items")
+                        .font(AppStyle.Typography.callout)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if !session.trashedCopies.isEmpty {
+                    Button {
+                        confirmsPermanentDeletion = true
+                    } label: {
+                        if session.isDeletingTrashedCopies {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text("Try Again")
+                        }
+                    }
+                    .buttonStyle(.purge(.soft, size: .small))
+                    .disabled(!footerVisible || store.isDeleting || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
                 }
             }
-            .buttonStyle(.purge(.secondary, size: .large, width: .fixed(300)))
-            .disabled(!footerVisible || store.isDeleting || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
-            .alert("Delete these items permanently?", isPresented: $confirmsPermanentDeletion) {
-                Button("Cancel", role: .cancel) {}
-                Button("Delete Permanently", role: .destructive) {
-                    Task { await store.deleteTrashedCopies(of: session) }
+            .padding(.horizontal, AppStyle.Spacing.medium)
+            .padding(.vertical, AppStyle.Spacing.xSmall)
+
+            Rectangle()
+                .fill(AppColors.borderSubtle)
+                .frame(height: 0.5)
+
+            if session.keptInTrash.count > Self.keptRowsBeforeScroll {
+                ScrollView {
+                    keptInTrashRows
                 }
-            } message: {
-                Text(permanentDeletionMessage)
+                .scrollIndicators(.visible)
+                .frame(height: Self.keptListHeight)
+            } else {
+                keptInTrashRows
             }
+        }
+        .frame(maxWidth: 440)
+        .background(
+            RoundedRectangle(cornerRadius: AppStyle.Radius.xl, style: .continuous)
+                .fill(AppColors.surfaceCard)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppStyle.Radius.xl, style: .continuous)
+                .strokeBorder(AppColors.borderSubtle, lineWidth: 0.5)
+        )
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Three rows show before the list scrolls, and the fourth peeks.
+    private static let keptRowsBeforeScroll = 3
+    private static let keptListHeight: CGFloat = 156
+
+    private var keptInTrashRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(session.keptInTrash.enumerated()), id: \.element.id) { index, kept in
+                if index > 0 {
+                    Rectangle()
+                        .fill(AppColors.borderSubtle)
+                        .frame(height: 0.5)
+                        .padding(.horizontal, AppStyle.Spacing.medium)
+                }
+                VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                    Text(kept.displayName)
+                        .font(AppStyle.Typography.rowTitle)
+                        .foregroundStyle(AppColors.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(Self.explanation(of: kept.reason))
+                        .font(AppStyle.Typography.callout)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, AppStyle.Spacing.medium)
+                .padding(.vertical, AppStyle.Spacing.xSmall)
+                .help(kept.itemPath)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    static func explanation(of reason: TrashedCopyRemover.KeptReason) -> String {
+        switch reason {
+        case .locked:
+            String(localized: "Locked or protected, so it can't be deleted here.")
+        case .failed:
+            String(localized: "Couldn't be deleted. Try again.")
         }
     }
 
     private var permanentDeletionMessage: String {
-        let items = String(localized: "\(session.offeredItemCount) items")
-        let warning = String(localized: "You won't be able to put them back. Everything else in the Trash stays.")
-        return "\(items) · \(formatBytes(session.offeredBytes))\n\(warning)"
+        String(localized: "This deletes the \(session.offeredItemCount) items (\(formatBytes(session.offeredBytes))) this clean moved to the Trash. You can't put them back.")
     }
 
     private func trashNote(_ text: LocalizedStringKey) -> some View {
@@ -644,7 +863,9 @@ struct SafeCleanupCelebrationOverlay: View {
     /// files are in the trash and still on the volume; nothing is reclaimed until the
     /// trash is emptied, so this must never read as an achievement.
     private var subtitleText: String {
-        subtitleShowsComplete ? session.removalWording : String(localized: "of \(formatBytes(session.totalBytes))")
+        subtitleShowsComplete
+            ? heldWording ?? session.removalWording
+            : String(localized: "of \(formatBytes(session.totalBytes))")
     }
 
     private var currentItemText: String {
@@ -1388,5 +1609,17 @@ extension AnyTransition {
             active: SafeCleanupCelebrationBlurModifier(radius: 18, opacity: 0),
             identity: SafeCleanupCelebrationBlurModifier(radius: 0, opacity: 1)
         )
+    }
+}
+
+private extension View {
+    /// `geometryGroup()` where macOS has it (14 and later).
+    @ViewBuilder
+    func movingAsOnePiece() -> some View {
+        if #available(macOS 14.0, *) {
+            geometryGroup()
+        } else {
+            self
+        }
     }
 }

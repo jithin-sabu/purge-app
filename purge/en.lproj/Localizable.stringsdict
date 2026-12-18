@@ -338,5 +338,21 @@
 			<string>%lld build folders left out of backups.</string>
 		</dict>
 	</dict>
+	<key>This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>This deletes the %1$lld item (%2$@) this clean moved to the Trash. You can't put it back.</string>
+			<key>other</key>
+			<string>This deletes the %1$lld items (%2$@) this clean moved to the Trash. You can't put them back.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
