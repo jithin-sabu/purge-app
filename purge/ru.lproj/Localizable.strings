@@ -1618,9 +1618,12 @@
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "Папка каждого инструмента и команды, которые его запускают, перемещаются в Корзину вместе с настройками, ключами и историей внутри. Сначала Purge проверит, что их никто не использует.";
 "Every account on this Mac shares them: %@." = "Их используют все учётные записи на этом Mac: %@.";
 "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS предложит установить профиль, который не даст им скачиваться снова. Он находится в «Системных настройках» > «Основные» > «Управление устройством».";
-"The Purge profile can make a macOS update get stuck." = "Из-за профиля Purge обновление macOS может зависнуть.";
-"Before you update macOS, remove the profile and restart your Mac. macOS then downloads the models again, and you can remove them after the update." = "Перед обновлением macOS удалите профиль и перезагрузите Mac. После этого macOS снова скачает модели, и их можно будет удалить после обновления.";
-"Before a macOS update, remove the profile and restart" = "Перед обновлением macOS удалите профиль и перезагрузите Mac";
+"Update Profile" = "Обновить профиль";
+"This profile can make macOS updates get stuck" = "Из-за этого профиля обновления macOS могут зависать";
+"This profile can make a macOS update get stuck." = "Из-за этого профиля обновление macOS может зависнуть.";
+"Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "«Обновить профиль» заменит его профилем без этой проблемы. Если обновление уже зависло, перезагрузите Mac после обновления профиля.";
+"Replace the profile with one that lets macOS updates finish" = "Заменить профиль на тот, с которым обновления macOS завершаются";
+"The profile wasn't updated" = "Профиль не обновлён";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS удаляет модели безвозвратно. В Корзину они не попадают.";
 "No lockfile" = "Нет lock-файла";
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "Для %@ не найден lock-файл, поэтому при переустановке могут скачаться немного другие версии.";

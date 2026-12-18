@@ -381,6 +381,46 @@ struct AppleIntelligenceDownloadBlockTests {
         #expect(AppleIntelligenceDownloadBlock.installedBlocks(path: file.path) == ["com.apple.MobileAsset.UAF.FM.Visual"])
         #expect(AppleIntelligenceDownloadBlock.installedBlocks(path: file.path + ".missing") == [])
     }
+
+    /// A profile an earlier version installed still counts as Purge's block, so
+    /// Download Again still waits for it to go, and it is the only one marked
+    /// outdated (#570).
+    @Test func earlierProfilesCountAsBlocksAndAsOutdated() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("purge-ai-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let earlier = try #require(AppleIntelligenceDownloadBlock.earlierBlockedURLs.first)
+        let managed: [String: Any] = [
+            "DownloadServerBaseURLOverride-com.apple.MobileAsset.UAF.FM.Visual": AppleIntelligenceDownloadBlock.blockedURL,
+            "DownloadServerBaseURLOverride-com.apple.MobileAsset.UAF.FM.CodeLM": earlier,
+            "DownloadServerBaseURLOverride-com.apple.MobileAsset.Other": "https://example.com/",
+        ]
+        try PropertyListSerialization.data(fromPropertyList: managed, format: .xml, options: 0).write(to: file)
+        #expect(AppleIntelligenceDownloadBlock.installedBlocks(path: file.path)
+            == ["com.apple.MobileAsset.UAF.FM.CodeLM", "com.apple.MobileAsset.UAF.FM.Visual"])
+        #expect(AppleIntelligenceDownloadBlock.outdatedBlocks(path: file.path) == ["com.apple.MobileAsset.UAF.FM.CodeLM"])
+        #expect(AppleIntelligenceDownloadBlock.outdatedBlocks(path: file.path + ".missing") == [])
+    }
+
+    /// The profile Purge writes points every type at Apple's server, which
+    /// refuses at once, and never at an address macOS retries for an hour per
+    /// asset while a macOS update waits (#570). It must stay a valid https URL:
+    /// `mobileassetd` drops one it can't parse and downloads from Apple.
+    @Test func newProfilesUseTheAddressThatFailsAtOnce() throws {
+        let types = AppleIntelligenceCatalog.sets.map(\.assetType)
+        let data = try AppleIntelligenceDownloadBlock.profileData(blocking: types)
+        let profile = try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        let payload = try #require((profile["PayloadContent"] as? [[String: Any]])?.first)
+        let domain = try #require((payload["PayloadContent"] as? [String: Any])?["com.apple.MobileAsset"] as? [String: Any])
+        let settings = try #require((domain["Forced"] as? [[String: Any]])?.first?["mcx_preference_settings"] as? [String: String])
+        #expect(settings.count == types.count)
+        for type in types {
+            #expect(settings[AppleIntelligenceDownloadBlock.keyPrefix + type] == AppleIntelligenceDownloadBlock.blockedURL)
+        }
+        #expect(!AppleIntelligenceDownloadBlock.earlierBlockedURLs.contains(AppleIntelligenceDownloadBlock.blockedURL))
+        let url = try #require(URL(string: AppleIntelligenceDownloadBlock.blockedURL))
+        #expect(url.scheme == "https")
+        #expect(url.host() == "updates.cdn-apple.com")
+    }
 }
 
 @Suite("Other accounts are named before the models go")

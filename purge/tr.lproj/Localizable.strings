@@ -1659,9 +1659,12 @@
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "Her aracın klasörü ve onu başlatan komutlar, içindeki ayarlar, anahtarlar ve geçmişle birlikte Çöp Sepeti'ne gider. Purge önce bunları hiçbir şeyin kullanmadığını denetler.";
 "Every account on this Mac shares them: %@." = "Bu Mac'teki tüm hesaplar bunları paylaşır: %@.";
 "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS, bunların yeniden indirilmesini engelleyen bir profil yüklemenizi ister. Profil, Sistem Ayarları > Genel > Aygıt Yönetimi'ndedir.";
-"The Purge profile can make a macOS update get stuck." = "Purge profili bir macOS güncellemesinin takılmasına neden olabilir.";
-"Before you update macOS, remove the profile and restart your Mac. macOS then downloads the models again, and you can remove them after the update." = "macOS'i güncellemeden önce profili kaldırın ve Mac'inizi yeniden başlatın. Ardından macOS modelleri yeniden indirir; güncellemeden sonra bunları kaldırabilirsiniz.";
-"Before a macOS update, remove the profile and restart" = "macOS güncellemesinden önce profili kaldırın ve yeniden başlatın";
+"Update Profile" = "Profili Güncelle";
+"This profile can make macOS updates get stuck" = "Bu profil macOS güncellemelerinin takılmasına neden olabilir";
+"This profile can make a macOS update get stuck." = "Bu profil bir macOS güncellemesinin takılmasına neden olabilir.";
+"Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "Profili Güncelle, bunu bu soruna yol açmayan bir profille değiştirir. Bir güncelleme zaten takıldıysa profili güncelledikten sonra Mac'inizi yeniden başlatın.";
+"Replace the profile with one that lets macOS updates finish" = "Profili, macOS güncellemelerinin tamamlanmasına izin veren bir profille değiştirin";
+"The profile wasn't updated" = "Profil güncellenmedi";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS modelleri kalıcı olarak siler. Çöp Sepeti'ne gitmezler.";
 "No lockfile" = "Kilit dosyası yok";
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "%@ için kilit dosyası bulunamadı, bu yüzden yeniden kurulumda biraz farklı sürümler gelebilir.";

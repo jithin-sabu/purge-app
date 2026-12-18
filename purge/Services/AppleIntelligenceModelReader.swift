@@ -314,14 +314,23 @@ nonisolated enum KeyedArchiveReader {
 
 /// The configuration profile that keeps removed models from downloading again.
 /// It forces `DownloadServerBaseURLOverride-<assetType>` in `com.apple.MobileAsset`
-/// to a dead loopback URL, which `mobileassetd` reads from
+/// to an address that refuses the download, which `mobileassetd` reads from
 /// `/Library/Managed Preferences` (technique from pared). It holds nothing
 /// else; removing it is the whole undo, and only the user can do that.
 nonisolated enum AppleIntelligenceDownloadBlock {
     static let profileIdentifier = "io.getpurge.app.apple-intelligence-models"
     static let domain = "com.apple.MobileAsset"
     static let keyPrefix = "DownloadServerBaseURLOverride-"
-    static let blockedURL = "https://127.0.0.1:9/purge-blocked/"
+    /// Apple's download server, at a path it has nothing under. It answers 403
+    /// at once, which the download service takes as a final failure, so a
+    /// blocked download ends in about two seconds (#570). It has to be a valid
+    /// URL: `mobileassetd` drops one it can't parse and downloads from Apple.
+    static let blockedURL = "https://updates.cdn-apple.com/purge-blocked/"
+    /// What earlier versions put in the profile. A refused connection or a name
+    /// that never resolves is retried with backoff for up to an hour per asset,
+    /// and a macOS update waits on those downloads, so it stalled (#570). Still
+    /// read as Purge's block, but a profile with one of these needs replacing.
+    static let earlierBlockedURLs = ["https://127.0.0.1:9/purge-blocked/"]
     static let managedPreferences = "/Library/Managed Preferences/com.apple.MobileAsset.plist"
 
     /// The name System Settings lists the profile under. The steps that send the
@@ -386,13 +395,26 @@ nonisolated enum AppleIntelligenceDownloadBlock {
         return uuid.uuidString
     }
 
-    /// The asset types the installed managed preferences block with Purge's URL.
+    /// The asset types the installed managed preferences block with Purge's URL,
+    /// today's or an earlier one.
     /// Empty when no profile is in force. Read from the file `mobileassetd`
     /// itself reads, so it says what the daemon sees.
     static func installedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
         guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return [] }
         return plist.compactMap { key, value -> String? in
-            guard key.hasPrefix(keyPrefix), value as? String == blockedURL else { return nil }
+            guard key.hasPrefix(keyPrefix), let url = value as? String,
+                  url == blockedURL || earlierBlockedURLs.contains(url) else { return nil }
+            return String(key.dropFirst(keyPrefix.count))
+        }.sorted()
+    }
+
+    /// The asset types an earlier version's profile blocks with an address
+    /// that stalls macOS updates (#570). Empty when the installed profile is
+    /// current or there is none.
+    static func outdatedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
+        guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return [] }
+        return plist.compactMap { key, value -> String? in
+            guard key.hasPrefix(keyPrefix), let url = value as? String, earlierBlockedURLs.contains(url) else { return nil }
             return String(key.dropFirst(keyPrefix.count))
         }.sorted()
     }

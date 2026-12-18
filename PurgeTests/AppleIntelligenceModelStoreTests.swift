@@ -56,12 +56,46 @@ struct AppleIntelligenceModelStoreTests {
         #expect(!unread.remove && !unread.downloadAgain)
     }
 
-    /// The profile stalls macOS updates (#570), so the row says so for as long
-    /// as it is installed, and stays out of the way while Purge works.
-    @Test func updateNoteShowsOnlyWhileTheProfileIsInstalled() {
-        #expect(AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: true, isIdle: true))
-        #expect(!AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: true, isIdle: false))
-        #expect(!AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: false, isIdle: true))
+    /// An earlier version's profile stalls macOS updates (#570), so the row
+    /// offers Update Profile for it, and stays out of the way while Purge works.
+    @Test func updateProfileShowsOnlyForAnOutdatedProfile() {
+        #expect(AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: true, isIdle: true))
+        #expect(!AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: true, isIdle: false))
+        #expect(!AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: false, isIdle: true))
+    }
+
+    /// Remove installs a profile until every type is blocked at today's
+    /// address, so removing more sets also replaces an outdated profile, and
+    /// Update Profile waits for the same thing (#570).
+    @Test func aProfileIsCurrentOnlyWithEveryTypeAtTodaysAddress() {
+        let a = catalog[0].assetType
+        let b = catalog[1].assetType
+        #expect(Store.profileIsCurrent(blocking: [a], installed: [a, b], outdated: []))
+        #expect(!Store.profileIsCurrent(blocking: [a, b], installed: [a], outdated: []))
+        #expect(!Store.profileIsCurrent(blocking: [a], installed: [a], outdated: [a]))
+        #expect(!Store.profileIsCurrent(blocking: [a], installed: [a, b], outdated: [b]))
+        #expect(!Store.profileIsCurrent(blocking: [a], installed: [], outdated: []))
+    }
+
+    /// A refresh reads which blocks are outdated, and the row offers the update
+    /// only then. Update Profile does nothing for a current profile.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func refreshMarksAnOutdatedProfile() async {
+        let mac = FakeMac(reading: reading(present: 0), blocks: [catalog[0].assetType])
+        mac.outdated = [catalog[0].assetType]
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+        #expect(store.isProfileInstalled)
+        #expect(store.isProfileOutdated)
+        #expect(store.showsProfileUpdate)
+
+        let current = FakeMac(reading: reading(present: 0), blocks: [catalog[0].assetType])
+        let currentStore = Store(defaults: defaults.defaults, services: current.services)
+        await currentStore.refresh()
+        #expect(!currentStore.isProfileOutdated)
+        await currentStore.updateProfile()
+        #expect(currentStore.phase == .idle)
+        #expect(currentStore.lastOutcome == nil)
     }
 
     /// One set can start minutes after the one before it, so the watch does not
@@ -336,6 +370,8 @@ struct AppleIntelligenceModelStoreTests {
     @MainActor
     private final class FakeMac {
         var blocks: [String]
+        /// Blocks an earlier version's profile installed, with the old address.
+        var outdated: [String] = []
         var siriLanguage: String? = "zh-TW"
         var resets: [String] = []
         /// Each release request as sent, so a test can see how many sets one named.
@@ -413,6 +449,7 @@ struct AppleIntelligenceModelStoreTests {
             let current = current
             services.read = { current.get() }
             services.installedBlocks = { [blocks] in blocks }
+            services.outdatedBlocks = { [outdated] in outdated }
             services.siriLanguage = { [siriLanguage] in siriLanguage }
             services.recordRemoval = { [self] sets, _, _ in self.recorded.append(sets) }
             services.pause = { [self] _ in await self.paused() }
@@ -989,6 +1026,7 @@ struct AppleIntelligenceModelStoreTests {
         #expect(AppleIntelligenceOutcome.notReady("r", details: nil).details == nil)
         #expect(AppleIntelligenceOutcome.removed(sets: 1, freedShownBytes: nil, freedRawBytes: nil).details == nil)
         #expect(AppleIntelligenceOutcome.profileNotInstalled.details == nil)
+        #expect(AppleIntelligenceOutcome.profileNotUpdated.details == nil)
         #expect(AppleIntelligenceOutcome.downloadRequested.details == nil)
         #expect(AppleIntelligenceOutcome.downloadNotStarted.details == nil)
         #expect(AppleIntelligenceOutcome.profileStillInstalled.details == nil)

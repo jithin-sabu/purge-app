@@ -38,6 +38,9 @@ final class AppleIntelligenceModelStore: ObservableObject {
     @Published private(set) var hasTriedReading = false
     /// Asset types the installed profile blocks; empty when none is installed.
     @Published private(set) var installedBlocks: [String] = []
+    /// The blocked types whose profile an earlier version installed, with an
+    /// address that stalls macOS updates (#570). Empty when it is current.
+    @Published private(set) var outdatedBlocks: [String] = []
     @Published private(set) var otherAccounts: [AppleIntelligenceAccount] = []
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var lastOutcome: AppleIntelligenceOutcome?
@@ -87,6 +90,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
     struct Services {
         var read: @Sendable () -> AppleIntelligenceReading = { AppleIntelligenceModelReader.read() }
         var installedBlocks: @Sendable () -> [String] = { AppleIntelligenceDownloadBlock.installedBlocks() }
+        var outdatedBlocks: @Sendable () -> [String] = { AppleIntelligenceDownloadBlock.outdatedBlocks() }
         var runWorker: (String, [String: Any], TimeInterval) async -> AppleIntelligenceWorker.Outcome = {
             await AppleIntelligenceWorker.run($0, $1, timeout: $2)
         }
@@ -142,12 +146,20 @@ final class AppleIntelligenceModelStore: ObservableObject {
     var isBusy: Bool { phase != .idle }
     var isWaitingInSettings: Bool { phase == .waitingForProfileInstall || phase == .waitingForProfileRemoval }
     var isProfileInstalled: Bool { !installedBlocks.isEmpty }
-    /// The installed profile stalls macOS updates, so the row says to remove it
-    /// first (#570). While Purge works, the row's own line says what to do.
-    var showsUpdateNote: Bool { Self.showsUpdateNote(isProfileInstalled: isProfileInstalled, isIdle: phase == .idle) }
+    /// An earlier version's profile, whose address stalls macOS updates (#570).
+    var isProfileOutdated: Bool { !outdatedBlocks.isEmpty }
+    /// The row offers Update Profile. While Purge works, its own line says what to do.
+    var showsProfileUpdate: Bool { Self.showsProfileUpdate(isProfileOutdated: isProfileOutdated, isIdle: phase == .idle) }
 
-    nonisolated static func showsUpdateNote(isProfileInstalled: Bool, isIdle: Bool) -> Bool {
-        isProfileInstalled && isIdle
+    nonisolated static func showsProfileUpdate(isProfileOutdated: Bool, isIdle: Bool) -> Bool {
+        isProfileOutdated && isIdle
+    }
+
+    /// The installed profile blocks every type in `blockTypes`, and with
+    /// today's address. Remove installs a new profile until this holds, so a
+    /// removal also replaces an outdated one (#570).
+    nonisolated static func profileIsCurrent(blocking blockTypes: [String], installed: [String], outdated: [String]) -> Bool {
+        blockTypes.allSatisfy { installed.contains($0) } && outdated.isEmpty
     }
 
     /// A removal can stop while it checks the sets or between releases.
@@ -240,10 +252,12 @@ final class AppleIntelligenceModelStore: ObservableObject {
         let read = services.read
         let fresh = await Task.detached(priority: .utility) { read() }.value
         let blocks = services.installedBlocks()
+        let outdated = services.outdatedBlocks()
         hasTriedReading = true
         if pass == latestPass {
             reading = fresh
             installedBlocks = blocks
+            outdatedBlocks = outdated
             noteArrivals(fresh)
             noteLateRemovals(fresh)
             let stillGone = Self.forgetting(present: fresh.present.map(\.set.name), from: removedSetNames)
@@ -319,7 +333,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         case .stopped(let removed, let left):
             guard left > sets else { return .removed(sets: removed + sets, freedShownBytes: nil, freedRawBytes: nil) }
             return .stopped(removed: removed + sets, left: left - sets)
-        case .removed, .profileNotInstalled, .notReady, .downloadRequested, .downloadNotStarted,
+        case .removed, .profileNotInstalled, .profileNotUpdated, .notReady, .downloadRequested, .downloadNotStarted,
              .profileStillInstalled, .downloadRequestFailed, nil:
             return nil
         }
@@ -387,7 +401,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         case .none:
             // Too old to pick up again.
             return (nil, true)
-        case .removed, .someLeft, .stopped, .profileNotInstalled, .notReady,
+        case .removed, .someLeft, .stopped, .profileNotInstalled, .profileNotUpdated, .notReady,
              .profileStillInstalled, .downloadRequestFailed:
             // Another action has taken over from the request.
             return (current, true)
@@ -544,40 +558,15 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // block already installed as well as today's sets.
         let blockTypes = AppleIntelligenceDownloadBlock.typesToBlock(
             installed: installedBlocks, adding: targets.map(\.assetType))
-        if !blockTypes.allSatisfy({ installedBlocks.contains($0) }) {
-            let profileURL: URL
-            do {
-                profileURL = try AppleIntelligenceDownloadBlock.writeProfile(
-                    AppleIntelligenceDownloadBlock.profileData(blocking: blockTypes))
-                NSWorkspace.shared.open(profileURL)
-            } catch {
+        if !Self.profileIsCurrent(blocking: blockTypes, installed: installedBlocks, outdated: outdatedBlocks) {
+            switch await installProfile(blocking: blockTypes) {
+            case .installed:
+                break
+            case .writeFailed(let message):
                 phase = .idle
-                lastOutcome = .notReady(
-                    String(localized: "Purge couldn't write the profile: \(error.localizedDescription)"), details: nil)
+                lastOutcome = .notReady(String(localized: "Purge couldn't write the profile: \(message)"), details: nil)
                 return
-            }
-            // The Cancel button shows with the phase, so the flag is cleared
-            // before it, not in the wait: a click during the pause was lost (#179).
-            waitCancelled = false
-            phase = .waitingForProfileInstall
-            try? await Task.sleep(for: .seconds(1))
-            openProfilesPane()
-            SettingsGuidePanel.shared.show(.installProfile, owner: self) { [weak self] in self?.cancelWaiting() }
-            let readBlocks = services.installedBlocks
-            let installed = await waitUntil {
-                let now = readBlocks()
-                return blockTypes.allSatisfy { now.contains($0) }
-            }
-            if installed {
-                SettingsGuidePanel.shared.finish(.installProfile, owner: self)
-            } else {
-                SettingsGuidePanel.shared.hide(.installProfile, owner: self)
-            }
-            // System Settings keeps its own copy once opened; the file would only
-            // linger. Only Purge's own regular file goes, nothing that replaced it.
-            AppleIntelligenceDownloadBlock.removeProfile(at: profileURL)
-            installedBlocks = services.installedBlocks()
-            guard installed else {
+            case .notInstalled:
                 phase = .idle
                 // A cancel is the user changing their mind: the row goes back to
                 // how it was, with nothing to report.
@@ -809,6 +798,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
                 SettingsGuidePanel.shared.hide(.removeProfile, owner: self)
             }
             installedBlocks = services.installedBlocks()
+            outdatedBlocks = services.outdatedBlocks()
             guard removed else {
                 phase = .idle
                 lastOutcome = waitCancelled ? nil : .profileStillInstalled
@@ -1107,6 +1097,70 @@ final class AppleIntelligenceModelStore: ObservableObject {
             defaults.set(data, forKey: downloadRequestKey)
         } else {
             defaults.removeObject(forKey: downloadRequestKey)
+        }
+    }
+
+    // MARK: Profile
+
+    enum ProfileInstall: Equatable {
+        case installed
+        case writeFailed(String)
+        /// Not installed before the wait ran out, or the user cancelled.
+        case notInstalled
+    }
+
+    /// Writes Purge's profile for `blockTypes`, opens it in System Settings,
+    /// and waits until it is in force with today's address. It replaces any
+    /// earlier profile of Purge's, because it keeps one identifier.
+    private func installProfile(blocking blockTypes: [String]) async -> ProfileInstall {
+        let profileURL: URL
+        do {
+            profileURL = try AppleIntelligenceDownloadBlock.writeProfile(
+                AppleIntelligenceDownloadBlock.profileData(blocking: blockTypes))
+            NSWorkspace.shared.open(profileURL)
+        } catch {
+            return .writeFailed(error.localizedDescription)
+        }
+        // The Cancel button shows with the phase, so the flag is cleared
+        // before it, not in the wait: a click during the pause was lost (#179).
+        waitCancelled = false
+        phase = .waitingForProfileInstall
+        try? await Task.sleep(for: .seconds(1))
+        openProfilesPane()
+        SettingsGuidePanel.shared.show(.installProfile, owner: self) { [weak self] in self?.cancelWaiting() }
+        let readBlocks = services.installedBlocks
+        let readOutdated = services.outdatedBlocks
+        let installed = await waitUntil {
+            Self.profileIsCurrent(blocking: blockTypes, installed: readBlocks(), outdated: readOutdated())
+        }
+        if installed {
+            SettingsGuidePanel.shared.finish(.installProfile, owner: self)
+        } else {
+            SettingsGuidePanel.shared.hide(.installProfile, owner: self)
+        }
+        // System Settings keeps its own copy once opened; the file would only
+        // linger. Only Purge's own regular file goes, nothing that replaced it.
+        AppleIntelligenceDownloadBlock.removeProfile(at: profileURL)
+        installedBlocks = services.installedBlocks()
+        outdatedBlocks = services.outdatedBlocks()
+        return installed ? .installed : .notInstalled
+    }
+
+    /// Replaces an earlier version's profile with one that blocks the same
+    /// types at today's address, so blocked downloads fail at once instead of
+    /// holding up a macOS update (#570). Nothing is released or downloaded.
+    func updateProfile() async {
+        guard !isBusy, Self.isSupported, isProfileOutdated else { return }
+        lastOutcome = nil
+        switch await installProfile(blocking: installedBlocks) {
+        case .installed:
+            phase = .idle
+        case .writeFailed(let message):
+            phase = .idle
+            lastOutcome = .notReady(String(localized: "Purge couldn't write the profile: \(message)"), details: nil)
+        case .notInstalled:
+            phase = .idle
+            lastOutcome = waitCancelled ? nil : .profileNotUpdated
         }
     }
 

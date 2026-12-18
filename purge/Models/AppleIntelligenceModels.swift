@@ -210,6 +210,9 @@ nonisolated enum AppleIntelligenceOutcome: Equatable, Sendable {
     case stopped(removed: Int, left: Int)
     /// The profile was never installed, so nothing was released.
     case profileNotInstalled
+    /// Update Profile ended before the new profile was installed, so the old
+    /// one, with the address that stalls macOS updates, is still in force (#570).
+    case profileNotUpdated
     case notReady(String, details: String?)
     case downloadRequested
     /// Download Again was accepted, but nothing arrived while Purge watched.
@@ -223,7 +226,7 @@ nonisolated enum AppleIntelligenceOutcome: Equatable, Sendable {
         switch self {
         case .someLeft(_, _, _, let details), .notReady(_, let details), .downloadRequestFailed(_, let details):
             return details
-        case .removed, .stopped, .profileNotInstalled, .downloadRequested, .downloadNotStarted, .profileStillInstalled:
+        case .removed, .stopped, .profileNotInstalled, .profileNotUpdated, .downloadRequested, .downloadNotStarted, .profileStillInstalled:
             return nil
         }
     }
@@ -248,7 +251,7 @@ nonisolated enum AppleIntelligenceOutcome: Equatable, Sendable {
                 String(localized: "Restart your Mac, then click Download Again."),
                 String(localized: "The profile is gone, so macOS also downloads the models by itself when you use a feature that needs them."),
             ]
-        case .removed, .stopped, .notReady, .profileNotInstalled, .downloadRequested, .downloadNotStarted,
+        case .removed, .stopped, .notReady, .profileNotInstalled, .profileNotUpdated, .downloadRequested, .downloadNotStarted,
              .profileStillInstalled:
             return []
         }
