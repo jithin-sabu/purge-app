@@ -172,7 +172,7 @@ Arquivos e pastas vão para o Lixo, e o Purge nunca o esvazia. Algumas coisas n�
 - Os modelos da Apple Intelligence no macOS 27, que o Purge pode baixar de novo
 - Ferramentas de linha de comando e apps do Homebrew, quando você escolhe removê-los com o gerenciador de pacotes deles
 
-Depois de uma limpeza que você inicia, a tela final oferece **Apagar Estes Itens Permanentemente**. Quando você confirma, ele apaga só o que aquela limpeza moveu para o Lixo e não mexe em mais nada lá. O botão precisa do Acesso Total ao Disco.
+Se você ativar **Oferecer para apagar itens limpos permanentemente** nos Ajustes, a tela final de uma limpeza que você inicia oferece **Apagar Agora…** no cartão do Lixo. Fica desativado até você ativar. Quando você confirma, ele apaga só o que aquela limpeza moveu para o Lixo e não mexe em mais nada lá. Precisa do Acesso Total ao Disco.
 
 A pasta do Docker Desktop vai para o Lixo. O Purge não roda `docker system prune`.
 
