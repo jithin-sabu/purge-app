@@ -51,10 +51,13 @@ file that was now in the Trash.
 
 ### What changed
 
-`OpenFileCheck.spellings(ofListed:)` reads each listed name back to the name on
+`OpenFileCheck.comparable(listed:)` reads each listed name back to the name on
 disk before it is compared. `^A` is also how `lsof` prints a real caret before
-an A, so both readings are tried and a path that fits either one is in use.
-A name that is not UTF-8 once decoded is compared as printed. Purge now runs
+an A, and nothing in the listing tells the two apart. So a control character
+is written `^X` on both sides, and a path is in use when each caret pair fits
+either way. The folder's end is found as a byte, because Swift joins a `/`
+and a combining mark after it into one character. The name as printed is
+still compared too, so nothing that matched before is lost. Purge now runs
 `lsof` with `LC_ALL=C`, so the spelling does not depend on how Purge was
 started. Xcode build folders and finished worktrees read the listing with
 their own lookup, `XcodeBuildFolderScanPolicy.foldersNamed`, which now reads
@@ -63,12 +66,15 @@ names the same way. Every other caller goes through `OpenFileCheck.holders`.
 ### What would have caught it earlier
 
 `PurgeTests/OpenFileCheckTests.swift` (`openFileWithAnUnusualNameIsInUse`)
-holds files open whose names have an accent, U+202F, a backslash, a caret, a
-tab and a control character, runs the real `lsof`, and expects each one to
-read as in use. Five of the six fail without the fix.
-`listedNamesAreReadAsTheyAreOnDisk` checks the decoding alone, and
-`folderLookupReadsAnEscapedName` checks the second lookup. The older test
-of the real `lsof` used a file named `log.txt`, which `lsof` prints as it is.
+holds ten files open, runs the real `lsof`, and expects each one to read as in
+use. Their names have an accent, U+202F, a backslash, a backslash before
+`x41`, a caret, a tab, a control character, a caret beside a control
+character, and a combining mark at the start. All but the plain caret fail
+without the fix. `listedNamesAreReadAsTheyAreOnDisk`, `caretPairFitsEitherReading`
+and `nameStartingWithACombiningMarkIsInsideItsFolder` check the reading
+alone, and `folderLookupReadsAnEscapedName` checks the second lookup. The
+older test of the real `lsof` used a file named `log.txt`, which `lsof` prints
+as it is.
 
 ## 2026-12-02: Uninstalling GarageBand offered the instruments Logic Pro uses
 

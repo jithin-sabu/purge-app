@@ -254,11 +254,26 @@ nonisolated enum XcodeBuildFolderScanPolicy {
     /// The folders, by their walked path, that any name in an `lsof -F pcn`
     /// listing is in: a file open there, a working folder or a program.
     static func foldersNamed(in listing: String, folderBySpelling: [String: String]) -> Set<String> {
+        // `lsof` prints some names escaped (#576), so each is looked up as
+        // printed and as `OpenFileCheck.comparable(listed:)` reads it.
+        var folderByComparable: [String: Set<String>] = [:]
+        for (spelling, folder) in folderBySpelling {
+            folderByComparable[OpenFileCheck.comparable(path: spelling), default: []].insert(folder)
+        }
+        let slash = UInt8(ascii: "/")
         var result: Set<String> = []
         for line in listing.split(separator: "\n", omittingEmptySubsequences: true) where line.first == "n" {
-            // `lsof` prints some names escaped (#576).
-            for name in OpenFileCheck.spellings(ofListed: String(line.dropFirst())) {
-                result.formUnion(foldersHolding(name, folderBySpelling: folderBySpelling))
+            let printed = String(line.dropFirst())
+            result.formUnion(foldersHolding(printed, folderBySpelling: folderBySpelling))
+            // Leading parts end at a `/` byte: Swift joins a `/` and a
+            // combining mark that starts the next name into one character.
+            let name = OpenFileCheck.comparable(listed: printed)
+            if let folders = folderByComparable[name] { result.formUnion(folders) }
+            let bytes = name.utf8
+            var end = bytes.endIndex
+            while let index = bytes[..<end].lastIndex(of: slash), index > bytes.startIndex {
+                if let folders = folderByComparable[String(name[..<index])] { result.formUnion(folders) }
+                end = index
             }
         }
         return result

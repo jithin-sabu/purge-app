@@ -51,6 +51,7 @@ nonisolated enum OpenFileCheck {
         var pid: Int32?
         var command = ""
         var counted = false
+        let roots = folders.map(comparable(path:))
         for line in listing.split(separator: "\n", omittingEmptySubsequences: true) {
             guard let field = line.first else { continue }
             let value = String(line.dropFirst())
@@ -63,8 +64,7 @@ nonisolated enum OpenFileCheck {
                 command = value
             case "n":
                 guard let pid, !counted else { continue }
-                let names = spellings(ofListed: value)
-                if folders.contains(where: { folder in names.contains { PathContainment.isSameOrInside($0, folder) } }) {
+                if listed(value, isSameOrInsideAnyOf: folders, comparable: roots) {
                     result.append(Holder(pid: pid, command: command))
                     counted = true
                 }
@@ -75,19 +75,32 @@ nonisolated enum OpenFileCheck {
         return result
     }
 
-    /// The names on disk a listed name can stand for. `lsof` writes a byte its
-    /// locale can't print as `\xHH`, a backslash as two, and a control character
-    /// as `\t`, `\n` or `^X`, so a name with an accent or a narrow space matches
-    /// no path as printed (#576). `^A` is also how it prints a real caret before
-    /// an A, so both readings are given, and a path that fits either is in use.
-    static func spellings(ofListed name: String) -> [String] {
-        guard name.contains("\\") || name.contains("^") else { return [name] }
-        let both = [unescaped(name, readingCarets: false), unescaped(name, readingCarets: true)]
-        return both[0] == both[1] ? [both[0]] : both
+    /// Whether a name from an `lsof -F pcn` listing is one of `folders` or
+    /// inside one. `lsof` does not print every name as it is on disk (#576),
+    /// so the name is compared as printed and as `comparable(listed:)` reads it.
+    static func listed(_ name: String, isSameOrInsideAnyOf folders: Set<String>) -> Bool {
+        listed(name, isSameOrInsideAnyOf: folders, comparable: folders.map(comparable(path:)))
     }
 
-    /// A name that isn't UTF-8 once decoded is returned as given.
-    private static func unescaped(_ name: String, readingCarets: Bool) -> String {
+    private static func listed(_ name: String, isSameOrInsideAnyOf folders: Set<String>, comparable roots: [String]) -> Bool {
+        if folders.contains(where: { PathContainment.isSameOrInside(name, $0) }) { return true }
+        let read = comparable(listed: name)
+        // The `/` after the folder is found as a byte: Swift joins a `/` and a
+        // combining mark that starts the next name into one character.
+        return roots.contains { read == $0 || PathContainment.separatorIndex(after: $0, in: read) != nil }
+    }
+
+    /// A listed name in the one spelling it is compared in. `lsof` writes a
+    /// byte its locale can't print as `\xHH`, a backslash as two, and a control
+    /// character as `\t`, `\n` or `^X`, so a name with an accent or a narrow
+    /// space matches no path as printed (#576). The backslash forms are read
+    /// back to the bytes on disk. `^A` is also how `lsof` prints a real caret
+    /// before an A, and nothing tells the two apart, so every control
+    /// character is written `^X` here and in `comparable(path:)`: a path fits
+    /// when each caret pair fits either way. Bytes that are not UTF-8 once
+    /// read back become U+FFFD, which leaves the folders above them as they are.
+    static func comparable(listed name: String) -> String {
+        guard name.utf8.contains(UInt8(ascii: "\\")) else { return comparable(path: name) }
         let bytes = Array(name.utf8)
         var out: [UInt8] = []
         out.reserveCapacity(bytes.count)
@@ -100,6 +113,10 @@ nonisolated enum OpenFileCheck {
             default: nil
             }
         }
+        let escapes: [UInt8: UInt8] = [
+            UInt8(ascii: "\\"): UInt8(ascii: "\\"), UInt8(ascii: "t"): 9, UInt8(ascii: "n"): 10,
+            UInt8(ascii: "r"): 13, UInt8(ascii: "b"): 8, UInt8(ascii: "f"): 12,
+        ]
         while index < bytes.count {
             let byte = bytes[index]
             if byte == UInt8(ascii: "\\"), index + 1 < bytes.count {
@@ -110,26 +127,32 @@ nonisolated enum OpenFileCheck {
                     index += 4
                     continue
                 }
-                let control: [UInt8: UInt8] = [
-                    UInt8(ascii: "\\"): UInt8(ascii: "\\"), UInt8(ascii: "t"): 9, UInt8(ascii: "n"): 10,
-                    UInt8(ascii: "r"): 13, UInt8(ascii: "b"): 8, UInt8(ascii: "f"): 12,
-                ]
-                if let plain = control[next] {
+                if let plain = escapes[next] {
                     out.append(plain)
                     index += 2
                     continue
                 }
             }
-            if readingCarets, byte == UInt8(ascii: "^"), index + 1 < bytes.count,
-               (UInt8(ascii: "@")...UInt8(ascii: "_")).contains(bytes[index + 1]) {
-                out.append(bytes[index + 1] - UInt8(ascii: "@"))
-                index += 2
-                continue
-            }
             out.append(byte)
             index += 1
         }
-        return String(data: Data(out), encoding: .utf8) ?? name
+        return comparable(path: String(decoding: out, as: UTF8.self))
+    }
+
+    /// A path with each control character written `^X`, the way `lsof` prints
+    /// most of them, so it compares with `comparable(listed:)`.
+    static func comparable(path: String) -> String {
+        guard path.utf8.contains(where: { $0 < 0x20 }) else { return path }
+        var out: [UInt8] = []
+        for byte in path.utf8 {
+            if byte < 0x20 {
+                out.append(UInt8(ascii: "^"))
+                out.append(byte + 0x40)
+            } else {
+                out.append(byte)
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     static let liveListing: Lister = {
@@ -138,7 +161,7 @@ nonisolated enum OpenFileCheck {
             arguments: ["-n", "-P", "-w", "-F", "pcn", "-u", String(getuid())],
             timeout: 15,
             // One spelling whatever locale Purge was started in: every byte
-            // outside ASCII escaped, which `spellings(ofListed:)` reads back.
+            // outside ASCII escaped, which `comparable(listed:)` reads back.
             environment: ["LC_ALL": "C"]
         ), output.succeeded, !output.stdout.isEmpty else { return nil }
         return output.stdoutText
