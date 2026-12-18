@@ -402,11 +402,17 @@ nonisolated enum AppleIntelligenceDownloadBlock {
     /// profile: a profile that goes between two reads could otherwise look
     /// current (#570).
     static func blocks(path: String = managedPreferences, fileManager: FileManager = .default) -> AppleIntelligenceBlocks {
-        // No file is no profile in force. A file that is there but can't be
-        // read or parsed says nothing either way, so it is marked unreadable
-        // rather than taken for no profile.
-        guard let data = fileManager.contents(atPath: path) else {
-            return AppleIntelligenceBlocks(isReadable: !fileManager.fileExists(atPath: path))
+        // Only "no such file" is no profile in force. Any other failure, such
+        // as a folder on the way that can't be searched, says nothing either
+        // way, so it is marked unreadable rather than taken for no profile.
+        // `fileExists` can't tell those apart: it answers false for both.
+        let data: Data
+        do {
+            data = try Data(contentsOf: URL(fileURLWithPath: path))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return AppleIntelligenceBlocks()
+        } catch {
+            return AppleIntelligenceBlocks(isReadable: false)
         }
         guard let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else {
             return AppleIntelligenceBlocks(isReadable: false)

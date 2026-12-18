@@ -409,6 +409,26 @@ struct AppleIntelligenceDownloadBlockTests {
         #expect(AppleIntelligenceDownloadBlock.blocks(path: file.path) == AppleIntelligenceBlocks(isReadable: false))
     }
 
+    /// A preferences file in a folder Purge can't search is not "no profile":
+    /// `fileExists` would answer false for it, as for a missing file (#570).
+    @Test func aFileInAFolderThatCantBeSearchedIsUnreadable() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("purge-ai-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let file = folder.appendingPathComponent("com.apple.MobileAsset.plist")
+        let managed = ["DownloadServerBaseURLOverride-com.apple.MobileAsset.UAF.FM.Visual": AppleIntelligenceDownloadBlock.blockedURL]
+        try PropertyListSerialization.data(fromPropertyList: managed, format: .xml, options: 0).write(to: file)
+        #expect(AppleIntelligenceDownloadBlock.blocks(path: file.path).current == ["com.apple.MobileAsset.UAF.FM.Visual"])
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(AppleIntelligenceDownloadBlock.blocks(path: file.path) == AppleIntelligenceBlocks(isReadable: false))
+        #expect(AppleIntelligenceDownloadBlock.blocks(path: folder.path + "-missing/x.plist") == AppleIntelligenceBlocks())
+    }
+
     /// The profile Purge writes points every type at Apple's server, which
     /// refuses at once, and never at an address macOS retries for an hour per
     /// asset while a macOS update waits (#570). It must stay a valid https URL:
