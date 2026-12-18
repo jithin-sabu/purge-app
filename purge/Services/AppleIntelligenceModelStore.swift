@@ -38,6 +38,10 @@ final class AppleIntelligenceModelStore: ObservableObject {
     @Published private(set) var hasTriedReading = false
     /// Purge's block as last read, both lists from one read.
     @Published private(set) var blocks = AppleIntelligenceBlocks()
+    /// Remove replaced an earlier version's profile on its way. A macOS update
+    /// already stuck on the old address can stay stuck until a restart, so
+    /// the row says so after the removal too (#570). Cleared by the next action.
+    @Published private(set) var replacedOutdatedProfile = false
     /// Asset types the installed profile blocks; empty when none is installed.
     var installedBlocks: [String] { blocks.installed }
     /// The blocked types whose profile an earlier version installed, with an
@@ -274,6 +278,12 @@ final class AppleIntelligenceModelStore: ObservableObject {
         if pass == latestPass {
             reading = fresh
             blocks = latestBlocks
+            // An outdated profile replaced by hand after Update Profile gave
+            // up: the row no longer says it wasn't updated. With a profile in
+            // force it says to restart, as a finished update does.
+            if phase == .idle, lastOutcome == .profileNotUpdated, latestBlocks.outdated.isEmpty {
+                lastOutcome = latestBlocks.installed.isEmpty ? nil : .profileUpdated
+            }
             noteArrivals(fresh)
             noteLateRemovals(fresh)
             let stillGone = Self.forgetting(present: fresh.present.map(\.set.name), from: removedSetNames)
@@ -522,6 +532,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         phase = .checking
         isStopping = false
         lastOutcome = nil
+        replacedOutdatedProfile = false
         leftWatch = nil
         downloadRequest = nil
         let before = await readLatest()
@@ -575,9 +586,10 @@ final class AppleIntelligenceModelStore: ObservableObject {
         let blockTypes = AppleIntelligenceDownloadBlock.typesToBlock(
             installed: installedBlocks, adding: targets.map(\.assetType))
         if !Self.profileIsCurrent(blocking: blockTypes, in: blocks) {
+            let replacesOutdated = isProfileOutdated
             switch await installProfile(blocking: blockTypes) {
             case .installed:
-                break
+                replacedOutdatedProfile = replacesOutdated
             case .writeFailed(let message):
                 phase = .idle
                 lastOutcome = .notReady(String(localized: "Purge couldn't write the profile: \(message)"), details: nil)
@@ -794,6 +806,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // A Stop left over from a removal must not cut this request's retries.
         isStopping = false
         lastOutcome = nil
+        replacedOutdatedProfile = false
         leftWatch = nil
         downloadRequest = nil
         let setsAtRequest = await readLatest().sets
@@ -1172,6 +1185,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
         blocks = services.blocks()
         guard isProfileOutdated else { return }
         lastOutcome = nil
+        replacedOutdatedProfile = false
         switch await installProfile(blocking: installedBlocks) {
         case .installed:
             phase = .idle

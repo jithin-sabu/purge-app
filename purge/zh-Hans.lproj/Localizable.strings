@@ -1662,8 +1662,10 @@
 "Update Profile" = "更新描述文件";
 "This profile can make macOS updates get stuck" = "此描述文件可能会导致 macOS 更新卡住";
 "This profile can make a macOS update get stuck." = "此描述文件可能会导致 macOS 更新卡住。";
-"Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "“更新描述文件”会用不会造成此问题的描述文件替换它。如果更新已经卡住，请在更新描述文件后重新启动 Mac。";
-"Replace the profile with one that lets macOS updates finish" = "用可让 macOS 更新顺利完成的描述文件替换它";
+"Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile." = "“更新描述文件”会用一个 macOS 不会反复重试的描述文件替换它。如果更新已经卡住，请在更新描述文件后重新启动 Mac。";
+"If a macOS update gets stuck" = "如果 macOS 更新卡住";
+"Remove this profile in System Settings > General > Device Management, then restart your Mac." = "请在“系统设置”>“通用”>“设备管理”中移除此描述文件，然后重新启动 Mac。";
+"Replace the profile with one macOS doesn't keep retrying" = "用 macOS 不会反复重试的描述文件替换它";
 "The profile wasn't updated" = "描述文件未更新";
 "Profile updated. Restart your Mac if a macOS update is stuck" = "描述文件已更新。如果 macOS 更新卡住，请重新启动 Mac";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS 会永久删除这些模型，不会移到废纸篓。";

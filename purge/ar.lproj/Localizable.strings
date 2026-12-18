@@ -1596,8 +1596,10 @@
 "Update Profile" = "تحديث ملف التعريف";
 "This profile can make macOS updates get stuck" = "قد يتسبب ملف التعريف هذا في توقف تحديثات macOS";
 "This profile can make a macOS update get stuck." = "قد يتسبب ملف التعريف هذا في توقف تحديث macOS.";
-"Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "يستبدله «تحديث ملف التعريف» بملف لا يسبب ذلك. إذا كان التحديث متوقفًا بالفعل، فأعد تشغيل جهاز Mac بعد تحديث ملف التعريف.";
-"Replace the profile with one that lets macOS updates finish" = "استبدال ملف التعريف بملف يسمح باكتمال تحديثات macOS";
+"Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile." = "يستبدله «تحديث ملف التعريف» بملف لا يواصل macOS إعادة المحاولة معه. إذا كان التحديث متوقفًا بالفعل، فأعد تشغيل جهاز Mac بعد تحديث ملف التعريف.";
+"If a macOS update gets stuck" = "إذا توقف تحديث macOS";
+"Remove this profile in System Settings > General > Device Management, then restart your Mac." = "أزل ملف التعريف هذا من إعدادات النظام > عام > إدارة الأجهزة، ثم أعد تشغيل جهاز Mac.";
+"Replace the profile with one macOS doesn't keep retrying" = "استبدال ملف التعريف بملف لا يواصل macOS إعادة المحاولة معه";
 "The profile wasn't updated" = "لم يُحدَّث ملف التعريف";
 "Profile updated. Restart your Mac if a macOS update is stuck" = "تم تحديث ملف التعريف. إذا توقف تحديث macOS، فأعد تشغيل جهاز Mac";
 "macOS deletes the models permanently. They don't go to the Trash." = "يحذف macOS النماذج نهائيًا. ولا تُنقل إلى سلة المهملات.";

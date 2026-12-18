@@ -1662,8 +1662,10 @@
 "Update Profile" = "Profili Güncelle";
 "This profile can make macOS updates get stuck" = "Bu profil macOS güncellemelerinin takılmasına neden olabilir";
 "This profile can make a macOS update get stuck." = "Bu profil bir macOS güncellemesinin takılmasına neden olabilir.";
-"Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "Profili Güncelle, bunu bu soruna yol açmayan bir profille değiştirir. Bir güncelleme zaten takıldıysa profili güncelledikten sonra Mac'inizi yeniden başlatın.";
-"Replace the profile with one that lets macOS updates finish" = "Profili, macOS güncellemelerinin tamamlanmasına izin veren bir profille değiştirin";
+"Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile." = "Profili Güncelle, bunu macOS'in yeniden denemeye devam etmediği bir profille değiştirir. Bir güncelleme zaten takıldıysa profili güncelledikten sonra Mac'inizi yeniden başlatın.";
+"If a macOS update gets stuck" = "Bir macOS güncellemesi takılırsa";
+"Remove this profile in System Settings > General > Device Management, then restart your Mac." = "Bu profili Sistem Ayarları > Genel > Aygıt Yönetimi'nden kaldırın, ardından Mac'inizi yeniden başlatın.";
+"Replace the profile with one macOS doesn't keep retrying" = "Profili, macOS'in yeniden denemeye devam etmediği bir profille değiştir";
 "The profile wasn't updated" = "Profil güncellenmedi";
 "Profile updated. Restart your Mac if a macOS update is stuck" = "Profil güncellendi. Bir macOS güncellemesi takıldıysa Mac'inizi yeniden başlatın";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS modelleri kalıcı olarak siler. Çöp Sepeti'ne gitmezler.";

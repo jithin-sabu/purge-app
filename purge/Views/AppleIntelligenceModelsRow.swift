@@ -28,7 +28,11 @@ struct OverviewAppleIntelligenceRow: View {
     /// An earlier version's profile stalls a macOS update (#570). A download
     /// already stuck on it keeps the old address until the Mac restarts.
     static let outdatedNoteLead = String(localized: "This profile can make a macOS update get stuck.")
-    static let outdatedNoteDetail = String(localized: "Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile.")
+    static let outdatedNoteDetail = String(localized: "Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile.")
+    /// For a current profile too: the new address is measured on downloads,
+    /// not on a whole macOS update, so the way out stays in reach (#570).
+    static let stuckUpdateLead = String(localized: "If a macOS update gets stuck")
+    static let stuckUpdateDetail = String(localized: "Remove this profile in System Settings > General > Device Management, then restart your Mac.")
 
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
@@ -48,6 +52,14 @@ struct OverviewAppleIntelligenceRow: View {
                     .lineLimit(showsFailure ? 2 : 1)
                     .fixedSize(horizontal: false, vertical: true)
                     .help(detail)
+                // A Remove that replaced an outdated profile says what Update
+                // Profile says once it's done (#570).
+                if store.replacedOutdatedProfile, store.phase == .idle, store.lastOutcome != .profileUpdated {
+                    Text("Profile updated. Restart your Mac if a macOS update is stuck")
+                        .font(AppStyle.Typography.metadata)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 // On its own line rather than beside the row's other buttons,
                 // where a third one cut off the size and Download Again (#570).
                 if store.showsProfileUpdate {
@@ -121,6 +133,8 @@ struct OverviewAppleIntelligenceRow: View {
                 AppleIntelligenceBreakdown(reading: store.reading)
                 if store.isProfileOutdated {
                     RemovalNotice(tone: .caution, lead: Self.outdatedNoteLead, detail: Self.outdatedNoteDetail)
+                } else if store.isProfileInstalled {
+                    RemovalNotice(tone: .info, lead: Self.stuckUpdateLead, detail: Self.stuckUpdateDetail)
                 }
                 Text(Self.info)
                     .font(AppStyle.Typography.callout)
@@ -208,7 +222,7 @@ struct OverviewAppleIntelligenceRow: View {
             Task { await store.updateProfile() }
         }
         .buttonStyle(.purge(.soft, size: .small))
-        .help("Replace the profile with one that lets macOS updates finish")
+        .help("Replace the profile with one macOS doesn't keep retrying")
     }
 
     /// Download Again, or Remove Profile when there is nothing of Purge's to

@@ -1621,8 +1621,10 @@
 "Update Profile" = "Обновить профиль";
 "This profile can make macOS updates get stuck" = "Из-за этого профиля обновления macOS могут зависать";
 "This profile can make a macOS update get stuck." = "Из-за этого профиля обновление macOS может зависнуть.";
-"Update Profile replaces it with one that doesn't. If an update is already stuck, restart your Mac after you update the profile." = "«Обновить профиль» заменит его профилем без этой проблемы. Если обновление уже зависло, перезагрузите Mac после обновления профиля.";
-"Replace the profile with one that lets macOS updates finish" = "Заменить профиль на тот, с которым обновления macOS завершаются";
+"Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile." = "«Обновить профиль» заменит его профилем, который macOS не будет пытаться повторять. Если обновление уже зависло, перезагрузите Mac после обновления профиля.";
+"If a macOS update gets stuck" = "Если обновление macOS зависло";
+"Remove this profile in System Settings > General > Device Management, then restart your Mac." = "Удалите этот профиль в «Системных настройках» > «Основные» > «Управление устройством», затем перезагрузите Mac.";
+"Replace the profile with one macOS doesn't keep retrying" = "Заменить профиль таким, который macOS не будет пытаться повторять";
 "The profile wasn't updated" = "Профиль не обновлён";
 "Profile updated. Restart your Mac if a macOS update is stuck" = "Профиль обновлён. Если обновление macOS зависло, перезагрузите Mac";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS удаляет модели безвозвратно. В Корзину они не попадают.";

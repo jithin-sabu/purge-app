@@ -570,6 +570,7 @@ struct AppleIntelligenceModelStoreTests {
 
         #expect(mac.resets == [catalog[1].name])
         #expect(store.phase == .idle)
+        #expect(!store.replacedOutdatedProfile)
         // The fake Mac still lists set 1 afterwards, so nothing was recorded as gone.
         #expect(mac.recorded.isEmpty)
         #expect(Store.loadRemovedSetNames(from: defaults.defaults).isEmpty)
@@ -659,6 +660,37 @@ struct AppleIntelligenceModelStoreTests {
         #expect(!idle.isProfileOutdated)
     }
 
+    /// Run whole: Update Profile gave up, then the user replaced the profile
+    /// by hand. The next refresh drops "wasn't updated": with the new profile
+    /// in, the row says to restart if an update is stuck, and with no profile
+    /// left it says nothing (#570).
+    @Test(.enabled(if: Store.isSupported, "the profile update is gated to macOS 27 on Apple silicon"))
+    @MainActor func aRefreshClearsWasNotUpdatedOnceTheProfileIsCurrent() async {
+        let a = catalog[0].assetType
+        let mac = FakeMac(reading: reading(present: 0), blocks: [a])
+        mac.outdated = [a]
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+        await store.updateProfile()
+        #expect(store.lastOutcome == .profileNotUpdated)
+
+        await store.refresh()
+        #expect(store.lastOutcome == .profileNotUpdated)
+
+        mac.setProfile(blocks: [a], outdated: [])
+        await store.refresh()
+        #expect(store.lastOutcome == .profileUpdated)
+
+        let gone = FakeMac(reading: reading(present: 0), blocks: [a])
+        gone.outdated = [a]
+        let goneStore = Store(defaults: defaults.defaults, services: gone.services)
+        await goneStore.refresh()
+        await goneStore.updateProfile()
+        gone.setProfile(blocks: [], outdated: [])
+        await goneStore.refresh()
+        #expect(goneStore.lastOutcome == nil)
+    }
+
     /// Run whole: once the user installs the new profile, Remove goes on and
     /// releases the sets, and the row no longer offers Update Profile.
     @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
@@ -677,6 +709,8 @@ struct AppleIntelligenceModelStoreTests {
         #expect(mac.resets == [catalog[0].name, catalog[1].name])
         #expect(outdatedAtRelease == [false, false])
         #expect(!store.isProfileOutdated)
+        // The row says to restart if an update is stuck, as Update Profile does.
+        #expect(store.replacedOutdatedProfile)
     }
 
     /// Run whole: with no profile to lift, Download Again subscribes to the
