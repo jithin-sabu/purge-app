@@ -188,8 +188,13 @@ nonisolated struct TrashedCopyRemover: Sendable {
             }
             let stagedCopy = stagingURL.appendingPathComponent(name)
             guard TrashedCopy.Identity(at: stagedCopy) == copy.identity else {
-                putBack(name, from: staging, to: trash)
-                result.noLongerThere.append(copy)
+                // Something else took the name at the last moment. It goes
+                // back untouched. If it can't, the row says where it is.
+                if putBack(name, from: staging, to: trash) != nil {
+                    result.noLongerThere.append(copy)
+                } else {
+                    result.keep([copy.moved(to: stagedCopy)], .stranded(folder: stagingName))
+                }
                 continue
             }
             if (try? delete(stagedCopy)) != nil {
@@ -250,7 +255,6 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// Returns the name it went back under, or nil when it couldn't go back.
     /// It then stays in this run's folder inside the Trash, which is left in
     /// place for it, so it is still in the Trash and nothing is lost.
-    @discardableResult
     private func putBack(_ name: String, from staging: Int32, to trash: Int32) -> String? {
         if renameatx_np(staging, name, trash, name, UInt32(RENAME_EXCL)) == 0 { return name }
         for _ in 0..<3 {
