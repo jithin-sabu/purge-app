@@ -1,6 +1,17 @@
 import Darwin
 import Foundation
 
+/// Settings' switch for the finished screen's offer to delete a clean's items
+/// from the Trash (#368). Missing means off. With it off nothing is offered,
+/// and nothing offered before is deleted.
+nonisolated enum PermanentDeletionOffer {
+    static let userDefaultsKey = "cleanup.offerPermanentDeletion"
+
+    static func isEnabled(userDefaults: UserDefaults = .standard) -> Bool {
+        userDefaults.bool(forKey: userDefaultsKey)
+    }
+}
+
 /// One file or folder a clean moved to the Trash: where it landed, and what it
 /// was then, so it can be told from anything else in the Trash later (#368).
 nonisolated struct TrashedCopy: Equatable, Sendable {
@@ -39,12 +50,6 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
 
     let url: URL
     let identity: Identity
-    /// When the file was last written, or something was last added to or taken
-    /// from the top of the folder. Moving it leaves this alone.
-    let contentsChanged: Timestamp
-    /// The move to the Trash, by the disk's own clock. What changed inside the
-    /// copy later is not what the clean moved.
-    let landed: Timestamp
     /// The cleaned item this came from. A folder emptied entry by entry has one
     /// copy per entry.
     let itemPath: String
@@ -59,10 +64,24 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
         guard let source, lstat(url.path, &info) == 0, Identity(info) == source else { return nil }
         self.url = url
         identity = source
-        contentsChanged = Timestamp(info.st_mtimespec)
-        landed = Timestamp(info.st_ctimespec)
         self.itemPath = itemPath
         self.sizeBytes = sizeBytes
+    }
+}
+
+/// A cleaned item that stayed in the Trash when the user asked to delete it,
+/// and why (#368).
+nonisolated struct KeptInTrash: Identifiable, Equatable, Sendable {
+    let itemPath: String
+    let reason: TrashedCopyRemover.KeptReason
+
+    var id: String { itemPath }
+    var displayName: String { URL(fileURLWithPath: itemPath).lastPathComponent }
+
+    /// One reason for an item with several copies. A locked part comes first,
+    /// since a retry can't change it and the item can't go whole either way.
+    static func merged(_ reasons: [TrashedCopyRemover.KeptReason]) -> TrashedCopyRemover.KeptReason {
+        reasons.first { !$0.canRetry } ?? reasons.first ?? .failed
     }
 }
 
@@ -100,59 +119,94 @@ nonisolated struct TrashedCopyRemover: Sendable {
         return copies.filter { !refused.contains($0.itemPath) }
     }
 
-    /// Each copy first moves to a new folder in the Trash that only this run
-    /// knows. What arrived there is checked, so a file that took the copy's name
-    /// at the last moment goes back instead of being deleted.
+    /// Deletes every copy the clean moved, as Empty Trash would: one an app
+    /// still has open goes, and so does one written to since the clean. The user
+    /// asked for these items to be deleted and confirmed it, so what is checked
+    /// is only that each copy is the file the clean moved, and that it can go
+    /// whole.
+    ///
+    /// A copy with a part that is locked or not the user's to delete is found
+    /// before anything moves, and never leaves its place: deleting it would stop
+    /// halfway. Each other copy first moves to a new folder in the Trash that
+    /// only this run knows. What arrived there is checked, so a file that took
+    /// the copy's name at the last moment goes back instead of being deleted.
     @concurrent func remove(_ copies: [TrashedCopy]) async -> Result {
         var result = Result()
         guard !copies.isEmpty else { return result }
         guard let trash = openTrash() else {
-            result.remaining = copies
+            result.keep(copies, .failed)
             return result
         }
         defer { close(trash) }
-        let stagingName = "Purge \(UUID().uuidString)"
-        guard mkdirat(trash, stagingName, 0o700) == 0 else {
-            result.remaining = copies
-            return result
-        }
-        defer { unlinkat(trash, stagingName, AT_REMOVEDIR) }
-        let staging = openat(trash, stagingName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard staging >= 0 else {
-            result.remaining = copies
-            return result
-        }
-        defer { close(staging) }
-        let stagingURL = trashFolder.appendingPathComponent(stagingName, isDirectory: true)
 
+        var movable: [TrashedCopy] = []
         for copy in copies {
             guard isDirectlyInTrash(copy.url), TrashedCopy.Identity(at: copy.url) == copy.identity else {
                 result.noLongerThere.append(copy)
                 continue
             }
+            if let reason = refusal(of: copy) {
+                result.keep([copy], reason)
+            } else {
+                movable.append(copy)
+            }
+        }
+        guard !movable.isEmpty else { return result }
+
+        let stagingName = "Purge \(UUID().uuidString)"
+        guard mkdirat(trash, stagingName, 0o700) == 0 else {
+            result.keep(movable, .failed)
+            return result
+        }
+        defer { unlinkat(trash, stagingName, AT_REMOVEDIR) }
+        let staging = openat(trash, stagingName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard staging >= 0 else {
+            result.keep(movable, .failed)
+            return result
+        }
+        defer { close(staging) }
+        let stagingURL = trashFolder.appendingPathComponent(stagingName, isDirectory: true)
+
+        for copy in movable {
             let name = copy.url.lastPathComponent
             guard renameatx_np(trash, name, staging, name, UInt32(RENAME_EXCL)) == 0 else {
                 if errno == ENOENT {
                     result.noLongerThere.append(copy)
                 } else {
-                    result.remaining.append(copy)
+                    result.keep([copy], .failed)
                 }
                 continue
             }
-            let staged = stagingURL.appendingPathComponent(name)
-            let isTheCopy = TrashedCopy.Identity(at: staged) == copy.identity
-            if isTheCopy, isUnchanged(copy, at: staged), (try? delete(staged)) != nil {
-                result.deleted.append(copy)
+            let stagedCopy = stagingURL.appendingPathComponent(name)
+            guard TrashedCopy.Identity(at: stagedCopy) == copy.identity else {
+                putBack(name, from: staging, to: trash)
+                result.noLongerThere.append(copy)
                 continue
             }
-            putBack(name, from: staging, to: trash)
-            if isTheCopy {
-                result.remaining.append(copy)
+            if (try? delete(stagedCopy)) != nil {
+                result.deleted.append(copy)
             } else {
-                result.noLongerThere.append(copy)
+                putBack(name, from: staging, to: trash)
+                result.keep([copy], .failed)
             }
         }
         return result
+    }
+
+    /// Why a copy stayed in the Trash, for the finished screen to say.
+    enum KeptReason: Equatable, Sendable {
+        /// Locked, not the user's to delete, unreadable, or on another disk.
+        case locked
+        /// The delete itself failed, or the Trash refused the move.
+        case failed
+
+        /// Trying later can change a failure. A locked copy would end the same way.
+        var canRetry: Bool {
+            switch self {
+            case .failed: true
+            case .locked: false
+            }
+        }
     }
 
     struct Result: Equatable, Sendable {
@@ -161,6 +215,13 @@ nonisolated struct TrashedCopyRemover: Sendable {
         var remaining: [TrashedCopy] = []
         /// Put back or deleted by someone else since the clean.
         var noLongerThere: [TrashedCopy] = []
+        /// Why each of `remaining` stayed, by where it is in the Trash.
+        var reasons: [URL: KeptReason] = [:]
+
+        fileprivate mutating func keep(_ copies: [TrashedCopy], _ reason: KeptReason) {
+            remaining += copies
+            for copy in copies { reasons[copy.url] = reason }
+        }
     }
 
     /// Returns a staged file to the Trash, under another name when its own was
@@ -187,16 +248,15 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// about access lists too, which the permission bits leave out.
     private static let mayDelete: Int32 = 1 << 12
 
-    /// Whether the copy holds only what the clean moved, and all of it can go.
-    /// It is refused when a file was written to or a folder gained or lost
-    /// something since, or when another disk is mounted inside it. So is a folder
-    /// with a part that is locked or that the user may not delete, or a folder
-    /// inside it that can't be read: deleting would stop halfway.
-    private func isUnchanged(_ copy: TrashedCopy, at staged: URL) -> Bool {
-        guard let path = strdup(staged.path) else { return false }
+    /// Nil when all of the copy can go. `.locked` when another disk is mounted
+    /// inside it, a part is locked or not the user's to delete, or a folder
+    /// inside can't be read: deleting would stop halfway. What was written or
+    /// added since the clean is not looked at.
+    private func refusal(of copy: TrashedCopy) -> KeptReason? {
+        guard let path = strdup(copy.url.path) else { return .failed }
         defer { free(path) }
         var roots: [UnsafeMutablePointer<CChar>?] = [path, nil]
-        guard let stream = fts_open(&roots, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return false }
+        guard let stream = fts_open(&roots, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return .failed }
         defer { fts_close(stream) }
         let locked = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND | SF_NOUNLINK)
         errno = 0
@@ -204,22 +264,12 @@ nonisolated struct TrashedCopyRemover: Sendable {
             let kind = Int32(entry.pointee.fts_info)
             if kind == FTS_DP { continue }
             guard kind != FTS_DNR, kind != FTS_ERR, kind != FTS_NS, let info = entry.pointee.fts_statp?.pointee,
-                  info.st_dev == copy.identity.device, info.st_flags & locked == 0 else { return false }
-            let written = TrashedCopy.Timestamp(info.st_mtimespec)
-            let changed = TrashedCopy.Timestamp(info.st_ctimespec)
-            let isUntouched = if entry.pointee.fts_level == FTS_ROOTLEVEL {
-                written == copy.contentsChanged
-            } else if kind == FTS_D {
-                changed <= copy.landed
-            } else {
-                min(written, changed) <= copy.landed
-            }
-            guard isUntouched,
+                  info.st_dev == copy.identity.device, info.st_flags & locked == 0,
                   faccessat(AT_FDCWD, entry.pointee.fts_accpath, Self.mayDelete, AT_SYMLINK_NOFOLLOW) == 0
-            else { return false }
-            if kind == FTS_D, access(entry.pointee.fts_accpath, W_OK | X_OK) != 0 { return false }
+            else { return .locked }
+            if kind == FTS_D, access(entry.pointee.fts_accpath, W_OK | X_OK) != 0 { return .locked }
             errno = 0
         }
-        return errno == 0
+        return errno == 0 ? nil : .locked
     }
 }

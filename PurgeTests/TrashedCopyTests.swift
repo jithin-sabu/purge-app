@@ -53,21 +53,18 @@ struct TrashedCopyTests {
         #expect(TrashedCopy(at: other, source: nil, itemPath: "/o", sizeBytes: 1) == nil)
     }
 
+    /// Like Empty Trash: what was added or written since the clean goes too.
     @Test(arguments: ["new", "inner/new", "inner/deep/new"])
-    func aFolderSomethingWasAddedToStaysWhole(added: String) async throws {
+    func aFolderSomethingWasAddedToIsDeletedWhole(added: String) async throws {
         defer { fixture.cleanUp() }
         let copy = try fixture.trashFolder("cache", files: ["inner/deep/file"])
-        try fixture.write(copy.url.appendingPathComponent(added), "valuable")
+        try fixture.write(copy.url.appendingPathComponent(added), "added later")
 
-        let result = await fixture.remover.remove([copy])
-
-        #expect(result.remaining == [copy] && result.deleted.isEmpty)
-        #expect(exists(copy.url.appendingPathComponent(added)))
-        #expect(exists(copy.url.appendingPathComponent("inner/deep/file")))
-        #expect(try trashNames() == ["cache"])
+        #expect(await fixture.remover.remove([copy]).deleted == [copy])
+        #expect(try trashNames().isEmpty)
     }
 
-    @Test func aFileWrittenToInTheTrashStays() async throws {
+    @Test func aFileWrittenToInTheTrashIsDeleted() async throws {
         defer { fixture.cleanUp() }
         let file = try fixture.trashFile("notes")
         let folder = try fixture.trashFolder("cache", files: ["a", "inner/b"])
@@ -77,14 +74,10 @@ struct TrashedCopyTests {
             try handle.close()
         }
 
-        let result = await fixture.remover.remove([file, folder])
-
-        #expect(result == .init(remaining: [file, folder]))
-        #expect(try String(contentsOf: file.url, encoding: .utf8) == "edited")
-        #expect(exists(folder.url.appendingPathComponent("a")))
+        #expect(await fixture.remover.remove([file, folder]).deleted == [file, folder])
+        #expect(try trashNames().isEmpty)
     }
 
-    /// Neither a date ahead of the clock nor a new attribute is a write.
     @Test func aFileOnlyItsAttributesChangedOnIsDeleted() async throws {
         defer { fixture.cleanUp() }
         let folder = try fixture.trashFolder("cache", files: ["future", "tagged"]) { folder in
@@ -146,6 +139,7 @@ struct TrashedCopyTests {
         let result = await fixture.remover.remove([readOnly, immutable])
 
         #expect(result.remaining == [readOnly, immutable])
+        #expect(result.reasons == [readOnly.url: .locked, immutable.url: .locked])
         #expect(exists(readOnly.url.appendingPathComponent("a")))
         #expect(exists(readOnly.url.appendingPathComponent("locked/b")))
         #expect(exists(immutable.url.appendingPathComponent("a")))
@@ -154,12 +148,27 @@ struct TrashedCopyTests {
     @Test func anItemThatFailsToDeleteGoesBackUnderItsName() async throws {
         defer { fixture.cleanUp() }
         let copy = try fixture.trashFile("cache")
-        let failing = TrashedCopyRemover(trashFolder: trash) { _ in throw CocoaError(.fileWriteNoPermission) }
+        let failing = TrashedCopyRemover(
+            trashFolder: trash, delete: { _ in throw CocoaError(.fileWriteNoPermission) })
 
         let result = await failing.remove([copy])
 
-        #expect(result == .init(remaining: [copy]))
+        #expect(result.remaining == [copy] && result.reasons == [copy.url: .failed])
         #expect(try trashNames() == ["cache"])
+    }
+
+    /// A process that still has the copy open could write to it while it is
+    /// deleted. This one reads the real `lsof`.
+    /// Like Empty Trash: an item a process still has open goes too. The
+    /// process keeps what it has until it closes the file.
+    @Test func aCopyAProcessHasOpenIsDeleted() async throws {
+        defer { fixture.cleanUp() }
+        let open = try fixture.trashFolder("open", files: ["inner/log"])
+        let handle = try FileHandle(forWritingTo: open.url.appendingPathComponent("inner/log"))
+        defer { try? handle.close() }
+
+        #expect(await fixture.remover.remove([open]).deleted == [open])
+        #expect(try trashNames().isEmpty)
     }
 
     @Test func nothingOutsideTheTrashIsDeleted() async throws {
@@ -252,6 +261,37 @@ struct TrashedCopyAccountingTests {
         try #require(CleanupHistoryStore.shared.archive.entries.first { $0.id == id })
     }
 
+    /// The screen names each item that stayed and why. One whose delete failed
+    /// is offered again, and a locked one is not.
+    @Test func anItemThatStayedIsListedWithItsReason() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let failed = try fixture.trashFile("busy", item: "/368/busy", size: 2)
+        let locked = try fixture.trashFile("flagged", item: "/368/flagged", size: 3)
+        chflags(locked.url.path, UInt32(UF_IMMUTABLE))
+        defer { chflags(locked.url.path, 0) }
+        let session = session([failed, locked], moved: 2)
+        let trash = fixture.trash
+        let failing = TrashedCopyRemover(trashFolder: trash, delete: { _ in throw CocoaError(.fileWriteNoPermission) })
+
+        await scans.makeOfferingStore(trashedCopyRemover: failing).deleteTrashedCopies(of: session)
+
+        #expect(session.keptInTrash == [
+            KeptInTrash(itemPath: "/368/busy", reason: .failed),
+            KeptInTrash(itemPath: "/368/flagged", reason: .locked),
+        ])
+        #expect(session.trashedCopies == [failed])
+        #expect(session.movedToTrashCount == 2 && session.removedPermanentlyCount == 0)
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+
+        #expect(session.keptInTrash == [KeptInTrash(itemPath: "/368/flagged", reason: .locked)])
+        #expect(session.trashedCopies.isEmpty)
+        #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == ["flagged"])
+    }
+
     @Test func deletedItemsMoveToDeletedPermanently() async throws {
         defer { fixture.cleanUp() }
         let scans = FakeScans()
@@ -259,7 +299,7 @@ struct TrashedCopyAccountingTests {
         let copy = try fixture.trashFile("a", item: "/368/a", size: 2)
         let entry = try saveEntry(["/368/a": 2, "/368/b": 3])
         let session = session([copy], moved: 2, entry: entry)
-        let store = scans.makeStore(trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(trashedCopyRemover: fixture.remover)
 
         await store.deleteTrashedCopies(of: session)
 
@@ -274,7 +314,7 @@ struct TrashedCopyAccountingTests {
         #expect(CleanupLedgerStore.HistorySnapshot(saved).bytesMovedToTrash == 5)
     }
 
-    /// One entry of a folder was put back and one grew, so neither is claimed.
+    /// One entry of a folder was put back and one is locked, so neither is claimed.
     @Test func aFolderDeletedInPartIsSplitInHistory() async throws {
         defer { fixture.cleanUp() }
         let scans = FakeScans()
@@ -283,11 +323,12 @@ struct TrashedCopyAccountingTests {
         let putBack = try fixture.trashFile("putBack", item: "/368/logs", size: 3)
         let grew = try fixture.trashFolder("grew", files: ["x"], item: "/368/logs", size: 2)
         try FileManager.default.moveItem(at: putBack.url, to: fixture.root.appendingPathComponent("putBack"))
-        try fixture.write(grew.url.appendingPathComponent("new"))
+        chflags(grew.url.appendingPathComponent("x").path, UInt32(UF_IMMUTABLE))
+        defer { chflags(grew.url.appendingPathComponent("x").path, 0) }
         let entry = try saveEntry(["/368/logs": 9])
         let session = session([gone, putBack, grew], moved: 1, entry: entry)
 
-        await scans.makeStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
 
         #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 0)
         #expect(session.someTrashedCopiesStayed && session.someTrashedCopiesWereGone)
@@ -324,7 +365,7 @@ struct TrashedCopyAccountingTests {
         let session = DeletionSession.completed(
             bytesMovedToTrash: 3, elapsedSeconds: 1, movedToTrashCount: 1, failedItems: [item])
         session.allowPermanentDeletion(historyEntryID: entry)
-        let store = scans.makeStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
         let moved = try #require(await store.retryCleanFailure(item, session: session))
 
         await store.deleteTrashedCopies(of: session)
@@ -367,7 +408,7 @@ struct TrashedCopyAccountingTests {
         try FileManager.default.removeItem(at: copy.url)
         let session = session([copy], moved: 1)
 
-        await scans.makeStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
 
         #expect(session.someTrashedCopiesWereGone && session.goneFromTrashCount == 1)
         #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 0)
@@ -379,7 +420,7 @@ struct TrashedCopyAccountingTests {
         defer { scans.cleanUp() }
         let copy = try fixture.trashFile("a")
         let session = session([copy], moved: 1)
-        let store = scans.makeStore(trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(trashedCopyRemover: fixture.remover)
         store.isDeleting = true
 
         await store.deleteTrashedCopies(of: session)
@@ -397,7 +438,7 @@ struct TrashedCopyAccountingTests {
         _ = session.beginDeletingTrashedCopies()
         let file = fixture.root.appendingPathComponent("home/Movies/b.mov")
         try fixture.write(file)
-        let store = scans.makeStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
         let item = CleanFailureItem(
             path: file.path, displayName: "b", reason: .unknown, sizeBytes: 1,
             route: .userSelected(isAIModel: false, privilegedEligible: false))
@@ -417,7 +458,7 @@ struct TrashedCopyOfferTests {
         let scans = FakeScans()
         defer { scans.cleanUp() }
         scans.hasAccess = true
-        let store = scans.makeStore(fileDeleter: FileDeleter(trash: FakeTrash().trash), trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(fileDeleter: FileDeleter(trash: FakeTrash().trash), trashedCopyRemover: fixture.remover)
         store.defaults.set(onboarding, forKey: PurgeStore.pendingOnboardingCelebrationKey)
         let folder = "com.purge.test.offer-\(UUID().uuidString).ShipIt"
         store.cacheItems = [CacheItem(
@@ -462,7 +503,7 @@ struct TrashedCopyOfferTests {
         defer { scans.cleanUp() }
         let movie = fixture.root.appendingPathComponent("home/Movies/old-\(UUID().uuidString).mov")
         try fixture.write(movie)
-        let store = scans.makeStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
         let file = LargeFile(path: movie, sizeBytes: 1, lastUsed: Date(), category: .video)
         store.largeFiles = [file]
         store.setLargeFileSelected(id: file.id, isSelected: true)
@@ -488,7 +529,7 @@ struct TrashedCopyOfferTests {
         defer { scans.cleanUp() }
         let file = fixture.root.appendingPathComponent("home/Movies/b.mov")
         try fixture.write(file)
-        let store = scans.makeStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
         let item = CleanFailureItem(
             path: file.path, displayName: "b", reason: .unknown, sizeBytes: 1,
             route: .userSelected(isAIModel: false, privilegedEligible: false))
@@ -501,11 +542,44 @@ struct TrashedCopyOfferTests {
         #expect(session.trashedCopies.count == (offers ? 1 : 0))
     }
 
+    /// Settings' switch is off until the user turns it on, and with it off a
+    /// clean offers nothing and an offer made before deletes nothing.
+    @Test func nothingIsOfferedOrDeletedWhileTheSwitchIsOff() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let movie = fixture.root.appendingPathComponent("home/Movies/old-\(UUID().uuidString).mov")
+        try fixture.write(movie)
+        let store = scans.makeStore(fileDeleter: fixture.deleter(), trashedCopyRemover: fixture.remover)
+        #expect(!PermanentDeletionOffer.isEnabled(userDefaults: store.defaults))
+        let file = LargeFile(path: movie, sizeBytes: 1, lastUsed: Date(), category: .video)
+        store.largeFiles = [file]
+        store.setLargeFileSelected(id: file.id, isSelected: true)
+        store.showLargeFileDeletionSheet = true
+        await store.confirmLargeFileDeletion()
+
+        let session = try #require(store.manualDeletionSession)
+        let landed = fixture.trash.appendingPathComponent(movie.lastPathComponent)
+        #expect(FileManager.default.fileExists(atPath: landed.path))
+        #expect(!session.offersPermanentDeletion && session.trashedCopies.isEmpty)
+
+        let offered = try #require(fixture.copy(at: landed, item: movie.path))
+        session.allowPermanentDeletion(historyEntryID: nil)
+        session.offerTrashedCopies([offered])
+        await store.deleteTrashedCopies(of: session)
+        #expect(FileManager.default.fileExists(atPath: landed.path))
+
+        // The switch, not the copy, is what stopped it.
+        store.defaults.set(true, forKey: PermanentDeletionOffer.userDefaultsKey)
+        await store.deleteTrashedCopies(of: session)
+        #expect(!FileManager.default.fileExists(atPath: landed.path))
+    }
+
     @Test func leftoversOfAnAppRemovedOutsidePurgeAreNotOffered() async throws {
         defer { fixture.cleanUp() }
         let scans = FakeScans()
         defer { scans.cleanUp() }
-        let store = scans.makeStore(fileDeleter: FileDeleter(trash: FakeTrash().trash), trashedCopyRemover: fixture.remover)
+        let store = scans.makeOfferingStore(fileDeleter: FileDeleter(trash: FakeTrash().trash), trashedCopyRemover: fixture.remover)
         let home = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
         let bundleID = "com.purge.test.gone-\(UUID().uuidString)"
         let item = UninstallItem(
@@ -526,11 +600,24 @@ struct TrashedCopyOfferTests {
     }
 }
 
+private extension FakeScans {
+    /// A store with Settings' switch on, which every offer needs (#368).
+    func makeOfferingStore(
+        fileDeleter: FileDeleter = FileDeleter(),
+        trashedCopyRemover: TrashedCopyRemover
+    ) -> PurgeStore {
+        let store = makeStore(fileDeleter: fileDeleter, trashedCopyRemover: trashedCopyRemover)
+        store.defaults.set(true, forKey: PermanentDeletionOffer.userDefaultsKey)
+        return store
+    }
+}
+
 /// A Trash folder of the test's own, and files moved into it the way a clean does.
 private struct TrashFixture {
     let root = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath()
         .appendingPathComponent("purge-trashed-copy-\(UUID().uuidString)", isDirectory: true)
     var trash: URL { root.appendingPathComponent(".Trash", isDirectory: true) }
+    /// Reads no open files, so a test doesn't depend on what else runs on the Mac.
     var remover: TrashedCopyRemover { TrashedCopyRemover(trashFolder: trash) }
 
     init() {

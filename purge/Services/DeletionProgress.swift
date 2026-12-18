@@ -193,8 +193,10 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// What this clean moved to the Trash and can still delete from there (#368).
     @Published private(set) var trashedCopies: [TrashedCopy] = []
     @Published private(set) var isDeletingTrashedCopies = false
-    /// Some items stayed in the Trash when the user asked to delete them.
-    @Published private(set) var someTrashedCopiesStayed = false
+    /// The items that stayed in the Trash when the user asked to delete them,
+    /// each with the reason, in the order they were found.
+    @Published private(set) var keptInTrash: [KeptInTrash] = []
+    var someTrashedCopiesStayed: Bool { !keptInTrash.isEmpty }
     /// Some items had left the Trash before the user asked to delete them.
     @Published private(set) var someTrashedCopiesWereGone = false
     /// Items found to have left the Trash whole, though this run put them there.
@@ -222,22 +224,33 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// Returns what to delete.
     func beginDeletingTrashedCopies() -> [TrashedCopy] {
         isDeletingTrashedCopies = true
-        someTrashedCopiesStayed = false
         someTrashedCopiesWereGone = false
         return trashedCopies
     }
 
     /// Counts an item as deleted for good when none of it is left in the Trash.
     /// One that had only left the Trash some other way keeps counting as moved.
-    /// What stayed isn't offered again: it changed or is locked, so a second try
-    /// would end the same way.
+    /// An item that stayed is listed with its reason. It is offered again only
+    /// when a second try can end differently, such as after its app quits: a
+    /// changed or locked one would end the same way.
     func noteDeletedTrashedCopies(_ result: TrashedCopyRemover.Result) {
         let handled = Set((result.deleted + result.remaining + result.noLongerThere).map(\.itemPath))
         let left = handled.subtracting(result.remaining.map(\.itemPath))
         let deleted = left.intersection(result.deleted.map(\.itemPath))
-        trashedCopies.removeAll { handled.contains($0.itemPath) }
-        if !result.remaining.isEmpty { someTrashedCopiesStayed = true }
         if !result.noLongerThere.isEmpty { someTrashedCopiesWereGone = true }
+
+        var kept: [KeptInTrash] = []
+        for (itemPath, copies) in Dictionary(grouping: result.remaining, by: \.itemPath) {
+            let reasons = copies.compactMap { result.reasons[$0.url] }
+            kept.append(KeptInTrash(itemPath: itemPath, reason: KeptInTrash.merged(reasons)))
+        }
+        kept.sort { $0.itemPath < $1.itemPath }
+        let retryable = Set(kept.filter(\.reason.canRetry).map(\.itemPath))
+        let stillOffered = result.remaining.filter { retryable.contains($0.itemPath) }
+        trashedCopies.removeAll { handled.contains($0.itemPath) }
+        trashedCopies += stillOffered
+        keptInTrash.removeAll { handled.contains($0.itemPath) }
+        keptInTrash += kept
 
         let deletedCount = min(deleted.count, movedToTrashCount)
         movedToTrashCount -= deletedCount

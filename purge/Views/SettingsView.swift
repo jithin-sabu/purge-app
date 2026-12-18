@@ -16,6 +16,8 @@ struct SettingsView: View {
     private var devToolsStalenessThresholdRaw = DevToolsStalenessOption.defaultOption.rawValue
     @AppStorage(GitHubPullRequests.userDefaultsKey)
     private var showsPullRequestsFromGitHub = false
+    @AppStorage(PermanentDeletionOffer.userDefaultsKey)
+    private var offersPermanentDeletion = false
     /// The flash on a row another tab sent the user to (#530).
     @State private var spotlightLevel = SpotlightLevel.off
     @AppStorage(AppearanceMode.userDefaultsKey)
@@ -317,6 +319,19 @@ struct SettingsView: View {
 
                 runScheduledCleanNowRow
             }
+
+            settingsSectionDivider
+
+            // Off by default (#368). Only the finished screen of a clean the
+            // user starts offers it. Scheduled cleans never do.
+            settingsToggleRow(
+                title: String(localized: "Offer to delete cleaned items permanently"),
+                caption: String(
+                    localized: "After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access."
+                ),
+                warning: offersPermanentDeletion ? String(localized: "Items deleted this way can't be put back.") : nil,
+                isOn: $offersPermanentDeletion
+            )
 
             settingsSectionDivider
 

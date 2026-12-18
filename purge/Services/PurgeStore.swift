@@ -1749,8 +1749,10 @@ final class PurgeStore: ObservableObject {
     }
 
     /// Lets the finished screen delete what the clean just moved to the Trash
-    /// (#368). Only for a clean the user started and confirmed in the app.
+    /// (#368). Only for a clean the user started and confirmed in the app, and
+    /// only while Settings' switch is on.
     private func offerTrashedCopies(_ copies: [TrashedCopy], entryID: UUID?, in session: DeletionSession) async {
+        guard PermanentDeletionOffer.isEnabled(userDefaults: defaults) else { return }
         session.allowPermanentDeletion(historyEntryID: entryID)
         session.offerTrashedCopies(await trashedCopyRemover.offered(copies))
     }
@@ -1762,7 +1764,8 @@ final class PurgeStore: ObservableObject {
     /// user confirmed it. Nothing else calls this (#368). History is saved along
     /// the way, so quitting partway leaves it close to what happened.
     func deleteTrashedCopies(of session: DeletionSession) async {
-        guard !session.isDeletingTrashedCopies, !session.trashedCopies.isEmpty,
+        guard PermanentDeletionOffer.isEnabled(userDefaults: defaults),
+              !session.isDeletingTrashedCopies, !session.trashedCopies.isEmpty,
               claimConfirmedCleanOrExplain() else { return }
         isDeleting = true
         defer { isDeleting = false }
