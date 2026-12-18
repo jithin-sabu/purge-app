@@ -62,6 +62,64 @@ struct OpenFileCheckTests {
         #expect(result == .inUse([OpenFileCheck.Holder(pid: tail.processIdentifier, command: "tail")]))
     }
 
+    /// `lsof` prints a byte outside ASCII as `\xHH`, a backslash as two and a
+    /// control character as `\t` or `^X`. Each is read back to the name on disk.
+    @Test
+    func listedNamesAreReadAsTheyAreOnDisk() {
+        #expect(OpenFileCheck.spellings(ofListed: "/t/plain") == ["/t/plain"])
+        #expect(OpenFileCheck.spellings(ofListed: #"/t/a\xe2\x80\xafPM"#) == ["/t/a\u{202f}PM"])
+        #expect(OpenFileCheck.spellings(ofListed: #"/t/back\\x41"#) == [#"/t/back\x41"#])
+        #expect(OpenFileCheck.spellings(ofListed: #"/t/tab\tname"#) == ["/t/tab\tname"])
+        // A caret before a letter is a real caret or a control character.
+        #expect(OpenFileCheck.spellings(ofListed: "/t/c^Ad") == ["/t/c^Ad", "/t/c\u{1}d"])
+        // Not UTF-8 once decoded: returned as given.
+        #expect(OpenFileCheck.spellings(ofListed: #"/t/bad\xff"#) == [#"/t/bad\xff"#])
+    }
+
+    @Test
+    func holderOfAnEscapedNameIsFound() {
+        let listing = "p7\nctail\nf3\n" + #"n/Users/a/caf\xc3\xa9/shot 6-59\xe2\x80\xafPM.png"#
+        let holder = [OpenFileCheck.Holder(pid: 7, command: "tail")]
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/caf\u{e9}"]) == holder)
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/caf\u{e9}/shot 6-59\u{202f}PM.png"]) == holder)
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/cafe"]).isEmpty)
+    }
+
+    /// Xcode build folders and finished worktrees read the listing with their
+    /// own lookup, which takes the same names.
+    @Test
+    func folderLookupReadsAnEscapedName() {
+        let listing = "p7\nctail\nf3\n" + #"n/Users/a/caf\xc3\xa9/build/x.o"#
+        let folders = ["/Users/a/caf\u{e9}/build": "/Users/a/caf\u{e9}/build", "/Users/a/cafe/build": "/Users/a/cafe/build"]
+        #expect(XcodeBuildFolderScanPolicy.foldersNamed(in: listing, folderBySpelling: folders) == ["/Users/a/caf\u{e9}/build"])
+    }
+
+    /// The real `lsof` against a file this process holds open (#576). Read as
+    /// printed, a file with an accent or macOS's narrow space in its name
+    /// matched no path and looked closed.
+    @Test(arguments: ["caf\u{e9}.zip", "shot 6-59\u{202f}PM.png", "back\\slash", "caret^Aname", "tab\tname", "ctl\u{1}name"])
+    func openFileWithAnUnusualNameIsInUse(name: String) async throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("OpenFileCheckTests-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(name)
+        try Data("x\n".utf8).write(to: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+
+        let ofFolder = await Task.detached { OpenFileCheck.check(folders: [folder]) }.value
+        let ofFile = await Task.detached { OpenFileCheck.check(folders: [file]) }.value
+
+        for result in [ofFolder, ofFile] {
+            guard case .inUse(let holders) = result else {
+                Issue.record("An open file named \(name.debugDescription) read as \(result)")
+                continue
+            }
+            #expect(holders.map(\.pid).contains(getpid()))
+        }
+    }
+
     // MARK: launchctl
 
     private func output(_ status: Int32, stderr: String = "") -> ProcessRunner.Output {

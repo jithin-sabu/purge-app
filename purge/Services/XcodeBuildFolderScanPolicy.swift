@@ -256,7 +256,10 @@ nonisolated enum XcodeBuildFolderScanPolicy {
     static func foldersNamed(in listing: String, folderBySpelling: [String: String]) -> Set<String> {
         var result: Set<String> = []
         for line in listing.split(separator: "\n", omittingEmptySubsequences: true) where line.first == "n" {
-            result.formUnion(foldersHolding(String(line.dropFirst()), folderBySpelling: folderBySpelling))
+            // `lsof` prints some names escaped (#576).
+            for name in OpenFileCheck.spellings(ofListed: String(line.dropFirst())) {
+                result.formUnion(foldersHolding(name, folderBySpelling: folderBySpelling))
+            }
         }
         return result
     }
