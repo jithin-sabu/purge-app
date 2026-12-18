@@ -214,8 +214,8 @@ nonisolated enum AppleIntelligenceOutcome: Equatable, Sendable {
     /// one, with the address that stalls macOS updates, is still in force (#570).
     case profileNotUpdated
     /// Update Profile installed the new profile. A macOS update that was
-    /// already stuck on the old address can stay stuck until a restart, so
-    /// the row says so (#570).
+    /// already stuck on the old address stays stuck for up to about 2 hours,
+    /// so the row says so (#570).
     case profileUpdated
     case notReady(String, details: String?)
     case downloadRequested

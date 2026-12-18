@@ -1566,13 +1566,13 @@
 "Update Profile" = "Atualizar Perfil";
 "This profile can make macOS updates get stuck" = "Este perfil pode fazer as atualizações do macOS travarem";
 "This profile can make a macOS update get stuck." = "Este perfil pode fazer uma atualização do macOS travar.";
-"Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile." = "Atualizar Perfil o substitui por um que o macOS não fica tentando de novo. Se uma atualização já estiver travada, reinicie o Mac depois de atualizar o perfil.";
+"Update Profile replaces it with one macOS doesn't keep retrying. Do it a few hours before you update macOS. An update that's already stuck goes on by itself after about 2 hours with your Mac awake. Removing the profile and restarting is faster, but the update downloads again." = "Atualizar Perfil o substitui por um que o macOS não fica tentando de novo. Faça isso algumas horas antes de atualizar o macOS. Uma atualização que já travou continua sozinha depois de cerca de 2 horas com o Mac ativo. Remover o perfil e reiniciar é mais rápido, mas a atualização é baixada de novo.";
 "If a macOS update gets stuck" = "Se uma atualização do macOS travar";
-"Remove this profile in System Settings > General > Device Management, then restart your Mac." = "Remova este perfil em Ajustes do Sistema > Geral > Gerenciamento de Dispositivos e reinicie o Mac.";
+"It goes on by itself after about 2 hours with your Mac awake. To go faster, remove this profile in System Settings > General > Device Management and restart your Mac." = "Ela continua sozinha depois de cerca de 2 horas com o Mac ativo. Para ir mais rápido, remova este perfil em Ajustes do Sistema > Geral > Gerenciamento de Dispositivos e reinicie o Mac.";
 "Replace the profile with one macOS doesn't keep retrying" = "Substituir o perfil por um que o macOS não fica tentando de novo";
 "The profile wasn't updated" = "O perfil não foi atualizado";
 "Purge couldn't read which downloads are blocked, so nothing was removed" = "O Purge não conseguiu ler quais downloads estão bloqueados, então nada foi removido";
-"Profile updated. Restart your Mac if a macOS update is stuck" = "Perfil atualizado. Se uma atualização do macOS estiver travada, reinicie o Mac";
+"Profile updated. A stuck macOS update goes on within about 2 hours" = "Perfil atualizado. Uma atualização do macOS travada continua em cerca de 2 horas";
 "Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "Loops que o Logic Pro e o GarageBand compartilham. O Logic Pro remove os pacotes que você não usa em Biblioteca de Sons > Abrir Gerenciador da Biblioteca de Sons. O GarageBand não tem opção para removê-los.";
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "Nenhum lockfile encontrado para %@, então reinstalar pode trazer versões um pouco diferentes.";
 "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "O gerenciador roda a própria desinstalação, com as próprias verificações. Nada vai para o Lixo.";

@@ -39,8 +39,8 @@ final class AppleIntelligenceModelStore: ObservableObject {
     /// Purge's block as last read, both lists from one read.
     @Published private(set) var blocks = AppleIntelligenceBlocks()
     /// Remove replaced an earlier version's profile on its way. A macOS update
-    /// already stuck on the old address can stay stuck until a restart, so
-    /// the row says so after the removal too (#570). Cleared by the next action.
+    /// already stuck on the old address stays stuck for up to about 2 hours,
+    /// so the row says so after the removal too (#570). Cleared by the next action.
     @Published private(set) var replacedOutdatedProfile = false
     /// The types of an outdated profile's replacement that Remove or Update
     /// Profile stopped waiting for, by timeout or a cancel. System Settings
@@ -1220,7 +1220,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
 
     /// Follows a replacement Purge stopped waiting for. Once one read shows
     /// every type it asked for at today's address, the failure goes and the
-    /// row says to restart if an update is stuck, as a finished one does. A
+    /// row says how long a stuck update takes, as a finished one does. A
     /// profile that blocks only some of them doesn't count. With no profile
     /// left, the user removed it: "wasn't updated" no longer applies.
     private func noteLateReplacement(_ latest: AppleIntelligenceBlocks) {

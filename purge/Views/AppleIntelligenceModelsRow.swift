@@ -26,13 +26,16 @@ struct OverviewAppleIntelligenceRow: View {
     private static let info = String(localized: "These are the on-device models Apple Intelligence uses. macOS counts them as System Data. Remove has you install a profile that stops them downloading again, then asks macOS to delete them. Download Again has you remove the profile, then asks macOS to download them again. The size is Apple's number. You'll usually get back less than that.")
 
     /// An earlier version's profile stalls a macOS update (#570). A download
-    /// already stuck on it keeps the old address until the Mac restarts.
+    /// already stuck on it keeps the old address, even across a restart, until
+    /// Software Update gives up after about 2 hours of the Mac being awake, as
+    /// RemoveMacAI's users found (its issue 109). Removing the profile and
+    /// restarting ends it at once, but the update downloads again.
     static let outdatedNoteLead = String(localized: "This profile can make a macOS update get stuck.")
-    static let outdatedNoteDetail = String(localized: "Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile.")
+    static let outdatedNoteDetail = String(localized: "Update Profile replaces it with one macOS doesn't keep retrying. Do it a few hours before you update macOS. An update that's already stuck goes on by itself after about 2 hours with your Mac awake. Removing the profile and restarting is faster, but the update downloads again.")
     /// For a current profile too: the new address is measured on downloads,
     /// not on a whole macOS update, so the way out stays in reach (#570).
     static let stuckUpdateLead = String(localized: "If a macOS update gets stuck")
-    static let stuckUpdateDetail = String(localized: "Remove this profile in System Settings > General > Device Management, then restart your Mac.")
+    static let stuckUpdateDetail = String(localized: "It goes on by itself after about 2 hours with your Mac awake. To go faster, remove this profile in System Settings > General > Device Management and restart your Mac.")
 
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
@@ -55,7 +58,7 @@ struct OverviewAppleIntelligenceRow: View {
                 // A Remove that replaced an outdated profile says what Update
                 // Profile says once it's done (#570).
                 if store.replacedOutdatedProfile, store.phase == .idle, store.lastOutcome != .profileUpdated {
-                    Text("Profile updated. Restart your Mac if a macOS update is stuck")
+                    Text("Profile updated. A stuck macOS update goes on within about 2 hours")
                         .font(AppStyle.Typography.metadata)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +282,7 @@ struct OverviewAppleIntelligenceRow: View {
         case .profileNotUpdated:
             return String(localized: "The profile wasn't updated")
         case .profileUpdated:
-            return String(localized: "Profile updated. Restart your Mac if a macOS update is stuck")
+            return String(localized: "Profile updated. A stuck macOS update goes on within about 2 hours")
         case .notReady(let reason, _):
             return reason
         case .downloadRequested:

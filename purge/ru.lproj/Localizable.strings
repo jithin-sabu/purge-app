@@ -1621,13 +1621,13 @@
 "Update Profile" = "Обновить профиль";
 "This profile can make macOS updates get stuck" = "Из-за этого профиля обновления macOS могут зависать";
 "This profile can make a macOS update get stuck." = "Из-за этого профиля обновление macOS может зависнуть.";
-"Update Profile replaces it with one macOS doesn't keep retrying. If an update is already stuck, restart your Mac after you update the profile." = "«Обновить профиль» заменит его профилем, который macOS не будет пытаться повторять. Если обновление уже зависло, перезагрузите Mac после обновления профиля.";
+"Update Profile replaces it with one macOS doesn't keep retrying. Do it a few hours before you update macOS. An update that's already stuck goes on by itself after about 2 hours with your Mac awake. Removing the profile and restarting is faster, but the update downloads again." = "«Обновить профиль» заменит его профилем, который macOS не будет пытаться повторять. Сделайте это за несколько часов до обновления macOS. Уже зависшее обновление продолжится само примерно через 2 часа, пока Mac не спит. Удалить профиль и перезагрузить Mac быстрее, но обновление скачается заново.";
 "If a macOS update gets stuck" = "Если обновление macOS зависло";
-"Remove this profile in System Settings > General > Device Management, then restart your Mac." = "Удалите этот профиль в «Системных настройках» > «Основные» > «Управление устройством», затем перезагрузите Mac.";
+"It goes on by itself after about 2 hours with your Mac awake. To go faster, remove this profile in System Settings > General > Device Management and restart your Mac." = "Оно продолжится само примерно через 2 часа, пока Mac не спит. Чтобы быстрее, удалите этот профиль в «Системных настройках» > «Основные» > «Управление устройством» и перезагрузите Mac.";
 "Replace the profile with one macOS doesn't keep retrying" = "Заменить профиль таким, который macOS не будет пытаться повторять";
 "The profile wasn't updated" = "Профиль не обновлён";
 "Purge couldn't read which downloads are blocked, so nothing was removed" = "Purge не удалось прочитать, какие загрузки заблокированы, поэтому ничего не удалено";
-"Profile updated. Restart your Mac if a macOS update is stuck" = "Профиль обновлён. Если обновление macOS зависло, перезагрузите Mac";
+"Profile updated. A stuck macOS update goes on within about 2 hours" = "Профиль обновлён. Зависшее обновление macOS продолжится примерно в течение 2 часов";
 "macOS deletes the models permanently. They don't go to the Trash." = "macOS удаляет модели безвозвратно. В Корзину они не попадают.";
 "No lockfile" = "Нет lock-файла";
 "No lockfile found for %@, so reinstalling may get slightly different versions." = "Для %@ не найден lock-файл, поэтому при переустановке могут скачаться немного другие версии.";
