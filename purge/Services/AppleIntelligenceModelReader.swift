@@ -314,14 +314,23 @@ nonisolated enum KeyedArchiveReader {
 
 /// The configuration profile that keeps removed models from downloading again.
 /// It forces `DownloadServerBaseURLOverride-<assetType>` in `com.apple.MobileAsset`
-/// to a dead loopback URL, which `mobileassetd` reads from
+/// to an address that refuses the download, which `mobileassetd` reads from
 /// `/Library/Managed Preferences` (technique from pared). It holds nothing
 /// else; removing it is the whole undo, and only the user can do that.
 nonisolated enum AppleIntelligenceDownloadBlock {
     static let profileIdentifier = "io.getpurge.app.apple-intelligence-models"
     static let domain = "com.apple.MobileAsset"
     static let keyPrefix = "DownloadServerBaseURLOverride-"
-    static let blockedURL = "https://127.0.0.1:9/purge-blocked/"
+    /// Apple's download server, at a path it has nothing under. It answers 403
+    /// at once, which the download service takes as a final failure, so a
+    /// blocked download ends in about two seconds (#570). It has to be a valid
+    /// URL: `mobileassetd` drops one it can't parse and downloads from Apple.
+    static let blockedURL = "https://updates.cdn-apple.com/purge-blocked/"
+    /// What earlier versions put in the profile. A refused connection or a name
+    /// that never resolves is retried with backoff for up to an hour per asset,
+    /// and a macOS update waits on those downloads, so it stalled (#570). Still
+    /// read as Purge's block, but a profile with one of these needs replacing.
+    static let earlierBlockedURLs = ["https://127.0.0.1:9/purge-blocked/"]
     static let managedPreferences = "/Library/Managed Preferences/com.apple.MobileAsset.plist"
 
     /// The name System Settings lists the profile under. The steps that send the
@@ -386,15 +395,52 @@ nonisolated enum AppleIntelligenceDownloadBlock {
         return uuid.uuidString
     }
 
-    /// The asset types the installed managed preferences block with Purge's URL.
-    /// Empty when no profile is in force. Read from the file `mobileassetd`
-    /// itself reads, so it says what the daemon sees.
+    /// The asset types the installed managed preferences block with Purge's
+    /// URLs, from one read of the file `mobileassetd` itself reads, so it says
+    /// what the daemon sees. Empty when no profile is in force or the file
+    /// can't be read. One read, so the two lists always describe the same
+    /// profile: a profile that goes between two reads could otherwise look
+    /// current (#570).
+    static func blocks(path: String = managedPreferences, fileManager: FileManager = .default) -> AppleIntelligenceBlocks {
+        // Only "no such file" is no profile in force. Any other failure, such
+        // as a folder on the way that can't be searched, says nothing either
+        // way, so it is marked unreadable rather than taken for no profile.
+        // `fileExists` can't tell those apart: it answers false for both.
+        let data: Data
+        do {
+            data = try Data(contentsOf: URL(fileURLWithPath: path))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return AppleIntelligenceBlocks()
+        } catch {
+            return AppleIntelligenceBlocks(isReadable: false)
+        }
+        guard let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else {
+            return AppleIntelligenceBlocks(isReadable: false)
+        }
+        var blocks = AppleIntelligenceBlocks()
+        for (key, value) in plist {
+            guard key.hasPrefix(keyPrefix), let url = value as? String else { continue }
+            let type = String(key.dropFirst(keyPrefix.count))
+            if url == blockedURL {
+                blocks.current.append(type)
+            } else if earlierBlockedURLs.contains(url) {
+                blocks.outdated.append(type)
+            }
+        }
+        blocks.current.sort()
+        blocks.outdated.sort()
+        return blocks
+    }
+
+    /// Every type Purge's block covers, with today's address or an earlier one.
     static func installedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
-        guard let plist = readPlistDictionary(atPath: path, fileManager: fileManager) else { return [] }
-        return plist.compactMap { key, value -> String? in
-            guard key.hasPrefix(keyPrefix), value as? String == blockedURL else { return nil }
-            return String(key.dropFirst(keyPrefix.count))
-        }.sorted()
+        blocks(path: path, fileManager: fileManager).installed
+    }
+
+    /// The types an earlier version's profile blocks with an address that
+    /// stalls macOS updates (#570).
+    static func outdatedBlocks(path: String = managedPreferences, fileManager: FileManager = .default) -> [String] {
+        blocks(path: path, fileManager: fileManager).outdated
     }
 
     /// Where the profile is written for System Settings to pick up: a folder of
@@ -709,4 +755,25 @@ nonisolated enum VolumeRawCapacityReader {
 private nonisolated func readPlistDictionary(atPath path: String, fileManager: FileManager) -> [String: Any]? {
     guard let data = fileManager.contents(atPath: path) else { return nil }
     return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+}
+
+/// Purge's download block as one read of the managed preferences found it.
+nonisolated struct AppleIntelligenceBlocks: Equatable, Sendable {
+    /// Types blocked with today's address.
+    var current: [String] = []
+    /// Types blocked with an earlier version's address, which stalls macOS
+    /// updates (#570).
+    var outdated: [String] = []
+    /// False when the preferences file is there but couldn't be read, so the
+    /// empty lists prove nothing: not that no profile is in force.
+    var isReadable = true
+
+    init(current: [String] = [], outdated: [String] = [], isReadable: Bool = true) {
+        self.current = current
+        self.outdated = outdated
+        self.isReadable = isReadable
+    }
+
+    /// Every type the block covers, at either address.
+    var installed: [String] { (current + outdated).sorted() }
 }

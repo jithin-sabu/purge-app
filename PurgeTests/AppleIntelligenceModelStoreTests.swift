@@ -56,12 +56,49 @@ struct AppleIntelligenceModelStoreTests {
         #expect(!unread.remove && !unread.downloadAgain)
     }
 
-    /// The profile stalls macOS updates (#570), so the row says so for as long
-    /// as it is installed, and stays out of the way while Purge works.
-    @Test func updateNoteShowsOnlyWhileTheProfileIsInstalled() {
-        #expect(AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: true, isIdle: true))
-        #expect(!AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: true, isIdle: false))
-        #expect(!AppleIntelligenceModelStore.showsUpdateNote(isProfileInstalled: false, isIdle: true))
+    /// An earlier version's profile stalls macOS updates (#570), so the row
+    /// offers Update Profile for it, and stays out of the way while Purge works.
+    @Test func updateProfileShowsOnlyForAnOutdatedProfile() {
+        #expect(AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: true, isIdle: true))
+        #expect(!AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: true, isIdle: false))
+        #expect(!AppleIntelligenceModelStore.showsProfileUpdate(isProfileOutdated: false, isIdle: true))
+    }
+
+    /// Remove installs a profile until one read shows every type blocked at
+    /// today's address, so removing more sets also replaces an outdated
+    /// profile, and Update Profile waits for the same thing (#570). An old
+    /// address never counts, and neither does no block at all, which is what
+    /// a read finds once the old profile is gone and before the new one is in.
+    @Test func aProfileIsCurrentOnlyWithEveryTypeAtTodaysAddress() {
+        let a = catalog[0].assetType
+        let b = catalog[1].assetType
+        #expect(Store.profileIsCurrent(blocking: [a], in: AppleIntelligenceBlocks(current: [a, b])))
+        #expect(Store.profileIsCurrent(blocking: [a, b], in: AppleIntelligenceBlocks(current: [a, b])))
+        #expect(!Store.profileIsCurrent(blocking: [a, b], in: AppleIntelligenceBlocks(current: [a])))
+        #expect(!Store.profileIsCurrent(blocking: [a], in: AppleIntelligenceBlocks(outdated: [a])))
+        #expect(!Store.profileIsCurrent(blocking: [a, b], in: AppleIntelligenceBlocks(current: [a], outdated: [b])))
+        #expect(!Store.profileIsCurrent(blocking: [a], in: AppleIntelligenceBlocks()))
+    }
+
+    /// A refresh reads which blocks are outdated, and the row offers the update
+    /// only then. Update Profile does nothing for a current profile.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func refreshMarksAnOutdatedProfile() async {
+        let mac = FakeMac(reading: reading(present: 0), blocks: [catalog[0].assetType])
+        mac.outdated = [catalog[0].assetType]
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+        #expect(store.isProfileInstalled)
+        #expect(store.isProfileOutdated)
+        #expect(store.showsProfileUpdate)
+
+        let current = FakeMac(reading: reading(present: 0), blocks: [catalog[0].assetType])
+        let currentStore = Store(defaults: defaults.defaults, services: current.services)
+        await currentStore.refresh()
+        #expect(!currentStore.isProfileOutdated)
+        await currentStore.updateProfile()
+        #expect(currentStore.phase == .idle)
+        #expect(currentStore.lastOutcome == nil)
     }
 
     /// One set can start minutes after the one before it, so the watch does not
@@ -336,6 +373,8 @@ struct AppleIntelligenceModelStoreTests {
     @MainActor
     private final class FakeMac {
         var blocks: [String]
+        /// Blocks an earlier version's profile installed, with the old address.
+        var outdated: [String] = []
         var siriLanguage: String? = "zh-TW"
         var resets: [String] = []
         /// Each release request as sent, so a test can see how many sets one named.
@@ -372,6 +411,43 @@ struct AppleIntelligenceModelStoreTests {
         var osBuild: String? = "26A428"
         /// Each validate request's subscriptions, as sent.
         var validated: [[[String: Any]]] = []
+        /// The types of each profile Purge offered for install. No profile is
+        /// written or opened, and System Settings stays shut.
+        var offeredProfiles: [[String]] = []
+        /// Whether the user installs an offered profile, so its types read as
+        /// blocked at today's address from then on.
+        var installsOfferedProfile = false
+        /// Whether the old profile goes once a profile is offered, and the new
+        /// one never arrives, so every later read finds no block at all.
+        var dropsOldProfileOnOffer = false
+        /// Runs once a profile is offered, as a click on Cancel would.
+        var afterOffer: (() -> Void)?
+        /// How long the store waits in System Settings before it gives up.
+        var settingsWait: TimeInterval = 0.3
+        /// The blocks each reading sees, which an install changes.
+        final class ProfileBox: @unchecked Sendable {
+            private let lock = NSLock()
+            private var state: AppleIntelligenceBlocks
+            init(blocks: [String], outdated: [String]) {
+                state = AppleIntelligenceBlocks(current: blocks.filter { !outdated.contains($0) }, outdated: outdated)
+            }
+            var snapshot: AppleIntelligenceBlocks { lock.withLock { state } }
+            func install(_ types: [String]) { lock.withLock { state = AppleIntelligenceBlocks(current: types) } }
+            func makeUnreadable() { lock.withLock { state = AppleIntelligenceBlocks(isReadable: false) } }
+            func set(blocks: [String], outdated: [String]) {
+                lock.withLock {
+                    state = AppleIntelligenceBlocks(current: blocks.filter { !outdated.contains($0) }, outdated: outdated)
+                }
+            }
+        }
+        private var profileBox: ProfileBox?
+
+        /// Changes what the profile reads as from now on, as an install in
+        /// System Settings while Purge is not looking would.
+        func setProfile(blocks: [String], outdated: [String]) { profileBox?.set(blocks: blocks, outdated: outdated) }
+        /// Makes every read from now on fail, as a preferences file that is
+        /// there but can't be read would.
+        func makeProfileUnreadable() { profileBox?.makeUnreadable() }
 
         func paused() { duringPause?() }
 
@@ -412,7 +488,19 @@ struct AppleIntelligenceModelStoreTests {
             var services = Store.Services()
             let current = current
             services.read = { current.get() }
-            services.installedBlocks = { [blocks] in blocks }
+            let profile = ProfileBox(blocks: blocks, outdated: outdated)
+            profileBox = profile
+            services.blocks = { profile.snapshot }
+            services.offerProfile = { [self] types in
+                self.offeredProfiles.append(types)
+                if self.installsOfferedProfile { profile.install(types) }
+                if self.dropsOldProfileOnOffer { profile.install([]) }
+                self.afterOffer?()
+                return URL(fileURLWithPath: "/nonexistent/purge-test-profile.mobileconfig")
+            }
+            services.opensSettings = false
+            services.settingsWait = settingsWait
+            services.settingsPoll = .milliseconds(10)
             services.siriLanguage = { [siriLanguage] in siriLanguage }
             services.recordRemoval = { [self] sets, _, _ in self.recorded.append(sets) }
             services.pause = { [self] _ in await self.paused() }
@@ -486,9 +574,232 @@ struct AppleIntelligenceModelStoreTests {
 
         #expect(mac.resets == [catalog[1].name])
         #expect(store.phase == .idle)
+        #expect(!store.replacedOutdatedProfile)
         // The fake Mac still lists set 1 afterwards, so nothing was recorded as gone.
         #expect(mac.recorded.isEmpty)
         #expect(Store.loadRemovedSetNames(from: defaults.defaults).isEmpty)
+    }
+
+    /// Run whole: every type is blocked, but by an earlier version's profile,
+    /// whose address stalls macOS updates (#570). Remove offers the new
+    /// profile and releases nothing while the old one is in force: not when
+    /// the wait runs out, and not when the user cancels.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func removeReleasesNothingWhileTheOldProfileIsInForce() async throws {
+        let types = catalog.map(\.assetType)
+        let mac = FakeMac(reading: reading(present: 2), blocks: types)
+        mac.outdated = types
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+
+        await store.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(mac.offeredProfiles.map(Set.init) == [Set(types)])
+        #expect(mac.resets.isEmpty)
+        #expect(store.lastOutcome == .profileNotInstalled)
+        #expect(store.phase == .idle)
+        #expect(store.isProfileOutdated)
+
+        let cancelled = FakeMac(reading: reading(present: 2), blocks: types)
+        cancelled.outdated = types
+        cancelled.settingsWait = 60
+        let cancelling = Store(defaults: defaults.defaults, services: cancelled.services)
+        cancelled.afterOffer = { Task { @MainActor in cancelling.cancelWaiting() } }
+
+        await cancelling.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(cancelled.offeredProfiles.map(Set.init) == [Set(types)])
+        #expect(cancelled.resets.isEmpty)
+        #expect(cancelling.lastOutcome == nil)
+        #expect(cancelling.phase == .idle)
+
+        // The old profile goes and the new one never arrives: no read shows
+        // today's address, so nothing is released with no block in force.
+        let dropped = FakeMac(reading: reading(present: 2), blocks: types)
+        dropped.outdated = types
+        dropped.dropsOldProfileOnOffer = true
+        let dropping = Store(defaults: defaults.defaults, services: dropped.services)
+
+        await dropping.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(dropped.resets.isEmpty)
+        #expect(dropping.lastOutcome == .profileNotInstalled)
+        #expect(!dropping.isProfileInstalled)
+    }
+
+    /// Run whole: Update Profile reads the profile when it is clicked, not
+    /// from the last refresh. One installed since then may block more types,
+    /// and the new profile replaces it whole, so it keeps them all. Once it
+    /// is in, the row says to restart if an update is stuck. A profile that
+    /// became current meanwhile is left alone (#570).
+    @Test(.enabled(if: Store.isSupported, "the profile update is gated to macOS 27 on Apple silicon"))
+    @MainActor func updateProfileReplacesWhatIsInstalledNow() async {
+        let a = catalog[0].assetType
+        let b = catalog[1].assetType
+        let mac = FakeMac(reading: reading(present: 0), blocks: [a])
+        mac.outdated = [a]
+        mac.installsOfferedProfile = true
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+        #expect(store.installedBlocks == [a])
+
+        mac.setProfile(blocks: [a, b], outdated: [a, b])
+        await store.updateProfile()
+
+        #expect(mac.offeredProfiles.map(Set.init) == [Set([a, b])])
+        #expect(store.lastOutcome == .profileUpdated)
+        #expect(!store.isProfileOutdated)
+        #expect(mac.resets.isEmpty)
+
+        let current = FakeMac(reading: reading(present: 0), blocks: [a])
+        current.outdated = [a]
+        let idle = Store(defaults: defaults.defaults, services: current.services)
+        await idle.refresh()
+        #expect(idle.isProfileOutdated)
+
+        current.setProfile(blocks: [a], outdated: [])
+        await idle.updateProfile()
+
+        #expect(current.offeredProfiles.isEmpty)
+        #expect(idle.lastOutcome == nil)
+        #expect(!idle.isProfileOutdated)
+    }
+
+    /// Run whole: Update Profile gave up, then the profile was replaced after
+    /// all. The next refresh drops "wasn't updated" and the row says to
+    /// restart if an update is stuck. A profile that blocks only some of the
+    /// types doesn't count, and with no profile left the failure just goes
+    /// (#570). Nothing is released either way.
+    @Test(.enabled(if: Store.isSupported, "the profile update is gated to macOS 27 on Apple silicon"))
+    @MainActor func aRefreshFollowsAReplacementPurgeStoppedWaitingFor() async {
+        let a = catalog[0].assetType
+        let b = catalog[1].assetType
+        let mac = FakeMac(reading: reading(present: 0), blocks: [a, b])
+        mac.outdated = [a, b]
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        await store.refresh()
+        await store.updateProfile()
+        #expect(store.lastOutcome == .profileNotUpdated)
+
+        await store.refresh()
+        #expect(store.lastOutcome == .profileNotUpdated)
+
+        mac.makeProfileUnreadable()
+        await store.refresh()
+        #expect(store.lastOutcome == .profileNotUpdated)
+
+        // An older profile of today's that blocks only A.
+        mac.setProfile(blocks: [a], outdated: [])
+        await store.refresh()
+        #expect(store.lastOutcome == .profileNotUpdated)
+        #expect(!store.replacedOutdatedProfile)
+
+        mac.setProfile(blocks: [a, b], outdated: [])
+        await store.refresh()
+        #expect(store.lastOutcome == nil)
+        #expect(store.replacedOutdatedProfile)
+        #expect(mac.resets.isEmpty)
+
+        let gone = FakeMac(reading: reading(present: 0), blocks: [a])
+        gone.outdated = [a]
+        let goneStore = Store(defaults: defaults.defaults, services: gone.services)
+        await goneStore.refresh()
+        await goneStore.updateProfile()
+        gone.setProfile(blocks: [], outdated: [])
+        await goneStore.refresh()
+        #expect(goneStore.lastOutcome == nil)
+        #expect(!goneStore.replacedOutdatedProfile)
+    }
+
+    /// Run whole: Remove stopped waiting for an outdated profile's
+    /// replacement, by timeout or a cancel, and System Settings installed it
+    /// later. The refresh says to restart if an update is stuck, and still
+    /// releases nothing: the user clicks Remove again for that (#570).
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func aReplacementRemoveStoppedWaitingForIsFollowed() async {
+        let types = catalog.map(\.assetType)
+        for cancels in [false, true] {
+            let mac = FakeMac(reading: reading(present: 2), blocks: types)
+            mac.outdated = types
+            if cancels { mac.settingsWait = 60 }
+            let store = Store(defaults: defaults.defaults, services: mac.services)
+            if cancels { mac.afterOffer = { Task { @MainActor in store.cancelWaiting() } } }
+
+            await store.remove(sets: [catalog[0], catalog[1]])
+            #expect(store.lastOutcome == (cancels ? nil : .profileNotInstalled))
+
+            // A read that fails in between proves nothing and keeps the tracking.
+            mac.makeProfileUnreadable()
+            await store.refresh()
+            #expect(store.lastOutcome == (cancels ? nil : .profileNotInstalled))
+
+            mac.setProfile(blocks: types, outdated: [])
+            await store.refresh()
+
+            #expect(store.lastOutcome == nil)
+            #expect(store.replacedOutdatedProfile)
+            #expect(mac.resets.isEmpty)
+        }
+    }
+
+    /// Run whole: a profile that blocks more types is installed while Remove
+    /// looks the sets up. The replacement Remove offers keeps them all, since
+    /// it replaces that profile whole (#570).
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func removeOffersEveryTypeBlockedWhenItGetsThere() async {
+        let a = catalog[0].assetType
+        let b = catalog[2].assetType
+        let mac = FakeMac(reading: reading(present: 2), blocks: [a])
+        mac.outdated = [a]
+        mac.installsOfferedProfile = true
+        mac.afterLookup = { mac.setProfile(blocks: [a, b], outdated: [a, b]) }
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+
+        await store.remove(sets: [catalog[0], catalog[1]])
+
+        let offered = Set(mac.offeredProfiles.first ?? [])
+        #expect(offered.isSuperset(of: [a, b, catalog[1].assetType]))
+        #expect(mac.resets == [catalog[0].name, catalog[1].name])
+    }
+
+    /// Run whole: the read right before the profile step fails. A profile
+    /// built from it could leave out a type blocked now, so Remove offers
+    /// none and releases nothing.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func removeStopsWhenTheBlockCantBeRead() async {
+        let a = catalog[0].assetType
+        let b = catalog[2].assetType
+        let mac = FakeMac(reading: reading(present: 2), blocks: [a, b])
+        mac.afterLookup = { mac.makeProfileUnreadable() }
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+
+        await store.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(mac.offeredProfiles.isEmpty)
+        #expect(mac.resets.isEmpty)
+        #expect(store.phase == .idle)
+        if case .notReady = store.lastOutcome {} else { Issue.record("expected notReady, got \(String(describing: store.lastOutcome))") }
+    }
+
+    /// Run whole: once the user installs the new profile, Remove goes on and
+    /// releases the sets, and the row no longer offers Update Profile.
+    @Test(.enabled(if: Store.isSupported, "the removal is gated to macOS 27 on Apple silicon"))
+    @MainActor func removeReleasesOnceTheProfileIsUpdated() async throws {
+        let types = catalog.map(\.assetType)
+        let mac = FakeMac(reading: reading(present: 2), blocks: types)
+        mac.outdated = types
+        mac.installsOfferedProfile = true
+        var outdatedAtRelease: [Bool] = []
+        let store = Store(defaults: defaults.defaults, services: mac.services)
+        mac.afterReset = { _ in outdatedAtRelease.append(store.isProfileOutdated) }
+
+        await store.remove(sets: [catalog[0], catalog[1]])
+
+        #expect(mac.offeredProfiles.map(Set.init) == [Set(types)])
+        #expect(mac.resets == [catalog[0].name, catalog[1].name])
+        #expect(outdatedAtRelease == [false, false])
+        #expect(!store.isProfileOutdated)
+        // The row says to restart if an update is stuck, as Update Profile does.
+        #expect(store.replacedOutdatedProfile)
     }
 
     /// Run whole: with no profile to lift, Download Again subscribes to the
@@ -989,6 +1300,8 @@ struct AppleIntelligenceModelStoreTests {
         #expect(AppleIntelligenceOutcome.notReady("r", details: nil).details == nil)
         #expect(AppleIntelligenceOutcome.removed(sets: 1, freedShownBytes: nil, freedRawBytes: nil).details == nil)
         #expect(AppleIntelligenceOutcome.profileNotInstalled.details == nil)
+        #expect(AppleIntelligenceOutcome.profileNotUpdated.details == nil)
+        #expect(AppleIntelligenceOutcome.profileUpdated.details == nil)
         #expect(AppleIntelligenceOutcome.downloadRequested.details == nil)
         #expect(AppleIntelligenceOutcome.downloadNotStarted.details == nil)
         #expect(AppleIntelligenceOutcome.profileStillInstalled.details == nil)
