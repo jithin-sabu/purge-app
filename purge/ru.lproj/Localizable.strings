@@ -1857,3 +1857,15 @@
 "Spotlight didn’t answer for this folder." = "Spotlight не ответил для этой папки.";
 "Open Search Privacy" = "Открыть Конфиденциальность Поиска";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Показывает %@ в Finder и открывает Spotlight в Системных настройках.";
+"Delete Now…" = "Удалить сейчас…";
+"Offer to delete cleaned items permanently" = "Предлагать удалить очищенные объекты навсегда";
+"After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "После очистки, которую вы запустили, экран завершения может удалить только то, что эта очистка переместила в Корзину. Нужен «Полный доступ к диску».";
+"Items deleted this way can't be put back." = "Объекты, удалённые так, вернуть нельзя.";
+"Delete these items permanently?" = "Удалить эти объекты навсегда?";
+"Delete Permanently" = "Удалить навсегда";
+"This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back." = "Будут удалены %lld элемента (%@), которые эта очистка переместила в Корзину. Вернуть их будет нельзя.";
+"Kept in the Trash" = "Осталось в Корзине";
+"Locked or protected, so it can't be deleted here." = "Заблокировано или защищено, здесь удалить нельзя.";
+"Couldn't be deleted. Try again." = "Не удалось удалить. Повторите попытку.";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "Не удалось удалить. Объект находится в папке «%@» в Корзине.";
+"Some items were no longer in the Trash, so Purge left them alone." = "Некоторых объектов уже не было в Корзине, поэтому Purge их не тронул.";

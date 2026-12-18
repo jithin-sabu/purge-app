@@ -1497,5 +1497,25 @@
 			<string>%lld папки сборки вне резервных копий.</string>
 		</dict>
 	</dict>
+	<key>This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Будет удалён %1$lld элемент (%2$@), который эта очистка переместила в Корзину. Вернуть его будет нельзя.</string>
+			<key>few</key>
+			<string>Будут удалены %1$lld элемента (%2$@), которые эта очистка переместила в Корзину. Вернуть их будет нельзя.</string>
+			<key>many</key>
+			<string>Будут удалены %1$lld элементов (%2$@), которые эта очистка переместила в Корзину. Вернуть их будет нельзя.</string>
+			<key>other</key>
+			<string>Будут удалены %1$lld элемента (%2$@), которые эта очистка переместила в Корзину. Вернуть их будет нельзя.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

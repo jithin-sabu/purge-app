@@ -56,7 +56,8 @@ enum TrashAccess: Equatable {
 ///
 /// Purge deliberately cannot empty the trash. Emptying it is the user's decision, in
 /// Finder, which owns the trash on every volume and puts its own warning in front of
-/// it. This store only counts the Trash. It does not cover the removals that never
+/// it. Only a clean's own items can be deleted from its finished screen, by
+/// `TrashedCopyRemover` (#368). This store only counts the Trash. It does not cover the removals that never
 /// enter it: simulators and simulator runtimes (`simctl`), Time Machine local
 /// snapshots (`diskutil`), and the Apple Intelligence models.
 ///

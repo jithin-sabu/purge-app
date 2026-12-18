@@ -1360,5 +1360,23 @@
 			<string>%lld pastas de build fora dos backups.</string>
 		</dict>
 	</dict>
+	<key>This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>Isto apaga os %1$lld itens (%2$@) que esta limpeza moveu para o Lixo. Você não poderá colocá-los de volta.</string>
+			<key>one</key>
+			<string>Isto apaga o %1$lld item (%2$@) que esta limpeza moveu para o Lixo. Você não poderá colocá-lo de volta.</string>
+			<key>other</key>
+			<string>Isto apaga os %1$lld itens (%2$@) que esta limpeza moveu para o Lixo. Você não poderá colocá-los de volta.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

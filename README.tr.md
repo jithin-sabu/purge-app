@@ -172,6 +172,8 @@ Dosya ve klasörler Çöp Sepeti'ne gider ve Purge Çöp Sepeti'ni asla boşaltm
 - macOS 27'de Purge'ün yeniden indirebildiği Apple Intelligence modelleri
 - Paket yöneticisiyle kaldırmayı seçtiğinizde komut satırı araçları ve Homebrew uygulamaları
 
+Ayarlar'da **Temizlenen öğeleri kalıcı olarak silmeyi öner** seçeneğini açarsanız, sizin başlattığınız bir temizlikten sonra bitiş ekranı Bitti düğmesinin altında **Şimdi Sil…** düğmesini sunar. Siz açana kadar kapalıdır. Onayladığınızda yalnızca o temizliğin Çöp Sepeti'ne taşıdıklarını siler, oradaki diğer her şeye dokunmaz. Bir klasör, o anda içinde ne varsa onunla birlikte silinir. Tam Disk Erişimi gerekir.
+
 Docker Desktop'ın klasörü Çöp Sepeti'ne gider. Purge `docker system prune` çalıştırmaz.
 
 ## Güvenlik

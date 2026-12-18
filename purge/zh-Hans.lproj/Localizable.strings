@@ -1898,3 +1898,15 @@
 "Spotlight didn’t answer for this folder." = "聚焦没有返回这个文件夹的结果。";
 "Open Search Privacy" = "打开搜索隐私";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "在访达中显示 %@ 并打开系统设置中的聚焦。";
+"Delete Now…" = "立即删除…";
+"Offer to delete cleaned items permanently" = "要永久删除清理过的项目时询问";
+"After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "你开始的清理完成后，完成界面可以只删除那次清理移到废纸篓的项目。需要完全磁盘访问权限。";
+"Items deleted this way can't be put back." = "以这种方式删除的项目无法放回原处。";
+"Delete these items permanently?" = "要永久删除这些项目吗？";
+"Delete Permanently" = "永久删除";
+"This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back." = "这会删除本次清理移到废纸篓的 %lld 个项目（%@）。删除后无法放回原处。";
+"Kept in the Trash" = "仍留在废纸篓中";
+"Locked or protected, so it can't be deleted here." = "已锁定或受保护，无法在此删除。";
+"Couldn't be deleted. Try again." = "无法删除。请重试。";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "无法删除。它在废纸篓的“%@”文件夹中。";
+"Some items were no longer in the Trash, so Purge left them alone." = "部分项目已不在废纸篓中，Purge 未对其进行任何操作。";

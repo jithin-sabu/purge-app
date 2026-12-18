@@ -79,7 +79,8 @@ struct CleanupHistorySummaryRow: View {
         case nil:
             break
         }
-        let removed = String(localized: "\(entry.trashedItems.count + entry.permanentlyDeletedItems.count) items")
+        let count = Set((entry.trashedItems + entry.permanentlyDeletedItems).map(\.path)).count
+        let removed = String(localized: "\(count) items")
         guard let failures = failureCount else { return removed }
         // A clean where everything failed doesn't read "0 items" (#303).
         if entry.trashedItems.isEmpty && entry.permanentlyDeletedItems.isEmpty { return failures }

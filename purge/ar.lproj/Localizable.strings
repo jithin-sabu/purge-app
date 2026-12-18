@@ -1832,3 +1832,15 @@
 "Spotlight didn’t answer for this folder." = "لم يستجب الباحث لهذا المجلد.";
 "Open Search Privacy" = "فتح خصوصية البحث";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "يعرض %@ في Finder ويفتح الباحث في إعدادات النظام.";
+"Delete Now…" = "حذف الآن…";
+"Offer to delete cleaned items permanently" = "اعرض حذف العناصر المنظّفة نهائيًا";
+"After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "بعد تنظيف تبدأه أنت، يمكن لشاشة الانتهاء حذف ما نقله ذلك التنظيف إلى سلة المهملات فقط. يتطلب الوصول الكامل إلى القرص.";
+"Items deleted this way can't be put back." = "لا يمكن استعادة العناصر المحذوفة بهذه الطريقة.";
+"Delete these items permanently?" = "هل تريد حذف هذه العناصر نهائيًا؟";
+"Delete Permanently" = "حذف نهائي";
+"This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back." = "سيُحذف %lld عنصر (%@) نقلتها عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادتها.";
+"Kept in the Trash" = "بقي في سلة المهملات";
+"Locked or protected, so it can't be deleted here." = "مقفل أو محمي، ولا يمكن حذفه من هنا.";
+"Couldn't be deleted. Try again." = "تعذّر حذفه. أعد المحاولة.";
+"Couldn't be deleted. It's in the folder %@ in your Trash." = "تعذّر حذفه. إنه في المجلد «%@» في سلة المهملات.";
+"Some items were no longer in the Trash, so Purge left them alone." = "لم تعد بعض العناصر في سلة المهملات، لذا لم يمسّها Purge.";

@@ -824,6 +824,7 @@ final class PurgeStore: ObservableObject {
     private let orphanScanner = OrphanLeftoverScanner()
     private let duplicateDetector = DuplicateFileDetector()
     private let fileDeleter: FileDeleter
+    private let trashedCopyRemover: TrashedCopyRemover
     let defaults: UserDefaults
     private let gitChecker: GitStatusChecker
 
@@ -919,6 +920,7 @@ final class PurgeStore: ObservableObject {
         scanSources: ScanSources? = nil,
         gitChecker: GitStatusChecker = GitStatusChecker(),
         fileDeleter: FileDeleter = FileDeleter(),
+        trashedCopyRemover: TrashedCopyRemover = TrashedCopyRemover(),
         lastScanStore: LastScanStore? = TestHost.isActive() ? nil : LastScanStore(),
         scanRecordStore: ScanRecordStore? = nil
     ) {
@@ -928,6 +930,7 @@ final class PurgeStore: ObservableObject {
         self.devScanner = devScanner
         self.gitChecker = gitChecker
         self.fileDeleter = fileDeleter
+        self.trashedCopyRemover = trashedCopyRemover
         self.scanSources = scanSources
             ?? .live(
                 cacheScanner: cacheScanner,
@@ -1733,7 +1736,8 @@ final class PurgeStore: ObservableObject {
             for kept in report.keptRuntimeDownloads {
                 session?.addNote(kept.note)
             }
-            recordCleanup(report, trigger: trigger, source: .clean)
+            let entryID = recordCleanup(report, trigger: trigger, source: .clean)
+            if let session { await offerTrashedCopies(report.trashedCopies, entryID: entryID, in: session) }
         } catch {
             if session != nil {
                 manualDeletionSession = nil
@@ -1741,6 +1745,48 @@ final class PurgeStore: ObservableObject {
             errorMessage = trigger == .scheduled
                 ? String(localized: "Scheduled cleaning couldn’t finish. Open the app to try manually.")
                 : String(localized: "Unable to clean selected items. Please try again.")
+        }
+    }
+
+    /// Lets the finished screen delete what the clean just moved to the Trash
+    /// (#368). Only for a clean the user started and confirmed in the app, and
+    /// only while Settings' switch is on.
+    private func offerTrashedCopies(_ copies: [TrashedCopy], entryID: UUID?, in session: DeletionSession) async {
+        guard PermanentDeletionOffer.isEnabled(userDefaults: defaults) else { return }
+        session.allowPermanentDeletion(historyEntryID: entryID)
+        session.offerTrashedCopies(await trashedCopyRemover.offered(copies))
+    }
+
+    /// How many items are deleted between two saves of Cleanup History.
+    private static let trashedItemsPerHistorySave = 20
+
+    /// Deletes for good only what `session`'s clean moved to the Trash, after the
+    /// user confirmed it. Nothing else calls this (#368). History is saved along
+    /// the way, so quitting partway leaves it close to what happened.
+    ///
+    /// `confirmed` is where the copies were that the alert counted. A copy a
+    /// retry added to the session while the alert was open is not among them,
+    /// so it stays in the Trash and stays offered. Nil, which only tests pass,
+    /// means everything offered.
+    func deleteTrashedCopies(of session: DeletionSession, confirmed: Set<URL>? = nil) async {
+        guard PermanentDeletionOffer.isEnabled(userDefaults: defaults),
+              !session.isDeletingTrashedCopies, !session.trashedCopies.isEmpty,
+              claimConfirmedCleanOrExplain() else { return }
+        isDeleting = true
+        defer { isDeleting = false }
+        let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
+        defer { session.endDeletingTrashedCopies() }
+        let copiesByItem = Dictionary(grouping: copies, by: \.itemPath)
+        var waiting = copiesByItem.keys.sorted()[...]
+        while !waiting.isEmpty {
+            let batch = waiting.prefix(Self.trashedItemsPerHistorySave)
+            waiting = waiting.dropFirst(batch.count)
+            let result = await trashedCopyRemover.remove(batch.flatMap { copiesByItem[$0] ?? [] })
+            session.noteDeletedTrashedCopies(result)
+            if let entryID = session.historyEntryID {
+                CleanupHistoryStore.shared.markDeletedFromTrash(
+                    entryID: entryID, result, stillFailing: session.failedItems.map(\.path))
+            }
         }
     }
 
@@ -1753,6 +1799,7 @@ final class PurgeStore: ObservableObject {
     /// decides again and a retry never reaches further than the clean did. Returns
     /// the bytes that went, or `nil` when the row is still there or was already gone.
     func retryCleanFailure(_ item: CleanFailureItem, session: DeletionSession) async -> Int64? {
+        guard !session.isDeletingTrashedCopies else { return nil }
         let url = URL(fileURLWithPath: item.path)
         let key = url.standardizedFileURL.path
 
@@ -1819,7 +1866,10 @@ final class PurgeStore: ObservableObject {
             xcodeComponent: xcodeComponentsByPath()[key]
         )
         switch outcome {
-        case .deleted(let bytes, let movedToTrash, let remaining, let keptRuntimeDownloads, let worktreeEntryKept):
+        case .deleted(
+            let bytes, let movedToTrash, let remaining, let keptRuntimeDownloads, let worktreeEntryKept,
+            let trashedCopies
+        ):
             resolveRetriedFailure(
                 item: item,
                 bytes: bytes,
@@ -1834,6 +1884,14 @@ final class PurgeStore: ObservableObject {
             // shows this as a skipped item; a retry has only its notes.
             if worktreeEntryKept {
                 session.addNote(String(localized: "Git still lists this worktree. Run git worktree prune in its repository to remove it."))
+            }
+            if session.offersPermanentDeletion {
+                let retried = trashedCopies.map { copy in
+                    var copy = copy
+                    copy.movedByRetry = true
+                    return copy
+                }
+                session.offerTrashedCopies(await trashedCopyRemover.offered(retried))
             }
             return bytes
         case .alreadyGone:
@@ -1875,7 +1933,7 @@ final class PurgeStore: ObservableObject {
     /// and the helper refuses the rest of the folder after that. If the helper is not
     /// on yet, this tap is the setup step, as it is for a locked app.
     func retryInstallLeftoverFailures(_ items: [CleanFailureItem], session: DeletionSession) async -> Int64? {
-        guard !items.isEmpty else { return nil }
+        guard !items.isEmpty, !session.isDeletingTrashedCopies else { return nil }
         guard helperIsEnabled() else {
             enableHelper()
             return nil
@@ -3002,6 +3060,7 @@ final class PurgeStore: ObservableObject {
             aiModelPaths: aiModelPaths,
             totalBytes: targets.reduce(Int64(0)) { $0 + $1.sizeBytes },
             source: .largeFiles,
+            offersPermanentDeletion: true,
             removeRows: { deletedPaths in
                 // A row is gone only when every path it stood for is gone. Matching
                 // on `id` alone would drop a model as soon as its manifest trashed,
@@ -3021,7 +3080,8 @@ final class PurgeStore: ObservableObject {
     /// `deleteUserSelectedFiles`, with the live overlay, the Trash total and a
     /// History entry. `removeRows` gets the standardized paths that went.
     /// When the engine throws, `beforeFailureCloses` runs, the overlay closes and
-    /// `failureMessage` shows.
+    /// `failureMessage` shows. `offersPermanentDeletion` lets the finished screen
+    /// delete from the Trash what this moved (#368).
     private func runUserSelectedDeletion(
         urls: [URL],
         pathToDisplayName: [String: String],
@@ -3031,6 +3091,7 @@ final class PurgeStore: ObservableObject {
         scriptsFoldersApprovedWithFiles: Set<String> = [],
         totalBytes: Int64,
         source: CleanupSource,
+        offersPermanentDeletion: Bool,
         removeRows: (Set<String>) -> Void,
         failureMessage: String,
         beforeFailureCloses: () -> Void = {},
@@ -3078,7 +3139,10 @@ final class PurgeStore: ObservableObject {
                 movedToTrashCount: report.movedToTrashCount
             )
             if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
-            recordCleanup(report, trigger: .manual, source: source)
+            let entryID = recordCleanup(report, trigger: .manual, source: source)
+            if offersPermanentDeletion {
+                await offerTrashedCopies(report.trashedCopies, entryID: entryID, in: liveSession)
+            }
         } catch {
             beforeFailureCloses()
             manualDeletionSession = nil
@@ -3488,7 +3552,10 @@ final class PurgeStore: ObservableObject {
             )
         }
         let keptIDs = Set(kept.map(\.id))
-        await performLeftoverCleanup(items: selected.filter { !keptIDs.contains($0.id) })
+        await performLeftoverCleanup(
+            items: selected.filter { !keptIDs.contains($0.id) },
+            offersPermanentDeletion: true
+        )
         // After the clean, which clears the message before it starts, and only
         // when the clean itself had nothing to say: its own errors come first.
         if !kept.isEmpty, errorMessage == nil {
@@ -3560,7 +3627,7 @@ final class PurgeStore: ObservableObject {
             errorMessage = String(localized: "\(plan.app.name) is on this Mac again, so its files were kept.")
             return
         }
-        await performLeftoverCleanup(items: checked.selectedItems)
+        await performLeftoverCleanup(items: checked.selectedItems, offersPermanentDeletion: false)
     }
 
     /// Drops an app that left the app roots outside Purge, so the picker never
@@ -3588,8 +3655,10 @@ final class PurgeStore: ObservableObject {
     /// same class of app data, and without it a root-owned launch daemon left by a
     /// removed app could never be cleared. Only items the user ticked reach here,
     /// and the removed-app review never pre-ticks anything outside the home folder
-    /// (`RemovedAppReviewFiltering`).
-    private func performLeftoverCleanup(items: [UninstallItem]) async {
+    /// (`RemovedAppReviewFiltering`). That review opens by itself, often while the
+    /// app is still in the Trash and can be put back, so it never offers to delete
+    /// the files for good (#368).
+    private func performLeftoverCleanup(items: [UninstallItem], offersPermanentDeletion: Bool) async {
         // A scripts folder that was empty when it was listed and holds files now
         // stays where it is (#352).
         let items = items.filter { !AppUninstallScanPolicy.scriptsFolderGainedFiles($0) }
@@ -3625,6 +3694,7 @@ final class PurgeStore: ObservableObject {
             scriptsFoldersApprovedWithFiles: scriptsFoldersApprovedWithFiles,
             totalBytes: items.reduce(Int64(0)) { $0 + $1.sizeBytes },
             source: .leftovers,
+            offersPermanentDeletion: offersPermanentDeletion,
             removeRows: { deletedPaths in
                 movedPaths = deletedPaths
                 removeTrashedRowsEverywhere(deletedPaths: deletedPaths)
@@ -5404,6 +5474,9 @@ final class PurgeStore: ObservableObject {
         /// True when nothing moved and a build cache stayed because it was in use, or
         /// Purge couldn't check it. It counts as done, like a clean that found nothing.
         var movedNothingWithCacheInUse = false
+        /// Where the items landed in the Trash, and the clean's History entry (#368).
+        var trashedCopies: [TrashedCopy] = []
+        var historyEntryID: UUID?
 
         var failedCount: Int { failedItems.count }
     }
@@ -5687,11 +5760,14 @@ final class PurgeStore: ObservableObject {
     /// Returns the running clean, so the Clean Safe Junk action can report what
     /// it moved, or nil when nothing started. That action passes `inUseCheck`,
     /// because a Shortcuts automation can run it with nobody at the Mac; the
-    /// button doesn't.
+    /// button doesn't. `offersPermanentDeletion` is the button's alone, for the
+    /// same reason: the summary then offers to delete from the Trash what it moved
+    /// (#368).
     @discardableResult
     func cleanSafeItemsFromOverview(
         reduceMotion: Bool,
-        inUseCheck: FileDeleter.InUseCheck? = nil
+        inUseCheck: FileDeleter.InUseCheck? = nil,
+        offersPermanentDeletion: Bool = false
     ) -> Task<ScheduledCleaningSummary, Never>? {
         let candidates = manualSafeCleanupCandidates()
         // A pending onboarding celebration owns the post-clean screen; presenting
@@ -5707,6 +5783,9 @@ final class PurgeStore: ObservableObject {
             let summary = await performManualSafeCleanNow(pinnedCandidates: candidates, inUseCheck: inUseCheck)
             if errorMessage == nil {
                 completeInteractiveSafeCleanup(summary: summary)
+                if offersPermanentDeletion, !pendingCelebration, let session = interactiveSafeCleanupSession {
+                    await offerTrashedCopies(summary.trashedCopies, entryID: summary.historyEntryID, in: session)
+                }
             } else {
                 cancelInteractiveSafeCleanup()
             }
@@ -5790,7 +5869,7 @@ final class PurgeStore: ObservableObject {
             let movedBytes = report.bytesMovedToTrash
             incrementMovedToTrashTotal(by: movedBytes)
             reflectDeletionReportInScanState(report)
-            recordCleanup(report, trigger: historyTrigger, source: .clean)
+            let entryID = recordCleanup(report, trigger: historyTrigger, source: .clean)
             if clearSelectionsAfterCleanup {
                 clearAllSelections()
             }
@@ -5817,7 +5896,9 @@ final class PurgeStore: ObservableObject {
                 movedToTrashCount: report.movedToTrashCount,
                 failedItems: report.userVisibleFailures,
                 failed: failed,
-                movedNothingWithCacheInUse: movedNothingWithCacheInUse
+                movedNothingWithCacheInUse: movedNothingWithCacheInUse,
+                trashedCopies: report.trashedCopies,
+                historyEntryID: entryID
             )
         } catch {
             if scheduledNotifications {
@@ -6658,17 +6739,19 @@ final class PurgeStore: ObservableObject {
     /// two share an id, so importing history into the ledger never counts it twice.
     /// Retries and finished locked uninstalls skip History, as they always have,
     /// but still belong in the year's totals.
+    @discardableResult
     private func recordCleanup(
         _ report: DeletionReport,
         trigger: CleanupTrigger,
         source: CleanupSource,
         addToHistory: Bool = true
-    ) {
+    ) -> UUID? {
         let id = UUID()
         if addToHistory {
             CleanupHistoryStore.shared.append(id: id, trigger: trigger, report: report)
         }
         CleanupLedgerStore.shared.record(report, id: id, trigger: trigger, source: source)
+        return addToHistory ? id : nil
     }
 
     private func incrementMovedToTrashTotal(by bytes: Int64) {

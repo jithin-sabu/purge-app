@@ -172,6 +172,8 @@ Files and folders go to the Trash, and Purge never empties it. A few things can'
 - The Apple Intelligence models on macOS 27, which Purge can download again
 - Command-line tools and Homebrew apps, when you choose to remove them with their package manager
 
+If you turn on **Offer to delete cleaned items permanently** in Settings, the finished screen of a clean you start offers **Delete Now…** under the Done button. It's off until you turn it on. Once you confirm, it deletes only what that clean moved to the Trash and leaves everything else there alone. A folder is deleted with whatever is inside it by then. It needs Full Disk Access.
+
 Docker Desktop's folder goes to the Trash. Purge doesn't run `docker system prune`.
 
 ## Security

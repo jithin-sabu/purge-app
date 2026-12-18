@@ -218,12 +218,31 @@ final class CleanupLedgerStore {
             id = entry.id
             date = entry.date
             trigger = entry.trigger
-            bytesMovedToTrash = entry.bytesMovedToTrash
+            bytesMovedToTrash = entry.bytesMovedToTrashByClean
             bytesReclaimedOnVolume = entry.bytesReclaimedOnVolume
             skippedForSafetyCount = entry.skippedItems.filter(\.isUserVisible).count
             failedCount = entry.failedItems.count
-            items = entry.deletedItems.map { ($0.path, $0.sizeBytes) }
+            items = Self.itemsOfClean(entry.deletedItems)
             belongsInLedger = Self.importsIntoLedger(entry.kind)
+        }
+
+        /// One item per path. History lists an item twice when only part of it was
+        /// deleted from the Trash (#368). What a retry moved is left out, because
+        /// the retry has its own line in the ledger.
+        private static func itemsOfClean(_ deletedItems: [CleanupHistoryDeletedItemDTO]) -> [(path: String, bytes: Int64)] {
+            var items: [(path: String, bytes: Int64)] = []
+            var indexByPath: [String: Int] = [:]
+            for item in deletedItems {
+                let bytes = item.sizeBytes - (item.retriedBytes ?? 0)
+                if item.retriedBytes != nil, bytes <= 0 { continue }
+                if let index = indexByPath[item.path] {
+                    items[index].bytes += bytes
+                } else {
+                    indexByPath[item.path] = items.count
+                    items.append((item.path, bytes))
+                }
+            }
+            return items
         }
 
         /// An Apple Intelligence removal lists model sets by name, each with

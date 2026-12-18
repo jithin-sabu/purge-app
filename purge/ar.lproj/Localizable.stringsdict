@@ -1797,5 +1797,29 @@
 			<string>%lld مجلد بناء خارج النسخ الاحتياطية.</string>
 		</dict>
 	</dict>
+	<key>This deletes the %lld items (%@) this clean moved to the Trash. You can't put them back.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>سيُحذف %1$lld عنصر (%2$@) نقلته عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادته.</string>
+			<key>one</key>
+			<string>سيُحذف %1$lld عنصر (%2$@) نقلته عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادته.</string>
+			<key>two</key>
+			<string>سيُحذف %1$lld عنصران (%2$@) نقلتهما عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادتهما.</string>
+			<key>few</key>
+			<string>ستُحذف %1$lld عناصر (%2$@) نقلتها عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادتها.</string>
+			<key>many</key>
+			<string>سيُحذف %1$lld عنصرًا (%2$@) نقلتها عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادتها.</string>
+			<key>other</key>
+			<string>سيُحذف %1$lld عنصر (%2$@) نقلتها عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادتها.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -22,7 +22,18 @@ patient, but safety reports get priority over everything else.
 
 - **Trash by default.** Files and folders are moved to the macOS Trash, so
   you can put them back until you empty it yourself. Purge has no button that
-  empties the Trash. Some removals are for good. iOS simulators
+  empties the Trash. If you turn on a switch in Settings, which is off until
+  you do, the finished screen of a clean you start can delete for good what
+  that clean moved to your Trash, once you confirm. Purge
+  remembers each item's identity on disk, not only its name, and leaves alone
+  anything you put back or replaced. Past that it works like Empty Trash: an
+  item is deleted even when an app still has it open, or when something was
+  written or added to it after the clean. A file or folder with a locked or
+  protected part stays whole, and the screen lists it with the reason. A
+  folder that Purge empties entry by entry is judged entry by entry, so its
+  other entries can be deleted while a locked one stays. This needs Full
+  Disk Access.
+  Some removals are for good from the start. iOS simulators
   and simulator runtimes go through Xcode's `simctl`. Xcode's optional Metal
   Toolchain goes through `xcodebuild -deleteComponent`, and Xcode downloads it
   again when a project needs it. Time Machine local
