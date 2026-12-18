@@ -408,6 +408,44 @@ struct TrashedCopyAccountingTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == ["late"])
     }
 
+    /// One folder, three outcomes: an entry deleted, one whose delete failed
+    /// and one that is locked. The failed entry can be tried again on its own,
+    /// and the row keeps saying why the folder isn't gone.
+    @Test func aCopyThatWentBackIsTriedAgainBesideALockedOne() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let gone = try fixture.trashFile("gone", item: "/368/logs", size: 1)
+        let failed = try fixture.trashFile("failed", item: "/368/logs", size: 2)
+        let locked = try fixture.trashFile("locked", item: "/368/logs", size: 3)
+        chflags(locked.url.path, UInt32(UF_IMMUTABLE))
+        defer { chflags(locked.url.path, 0) }
+        let session = session([gone, failed, locked], moved: 1)
+        let failingOnOne = TrashedCopyRemover(trashFolder: fixture.trash, delete: { url in
+            guard url.lastPathComponent != "failed" else { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.removeItem(at: url)
+        })
+
+        await scans.makeOfferingStore(trashedCopyRemover: failingOnOne).deleteTrashedCopies(of: session)
+
+        #expect(session.keptInTrash == [KeptInTrash(itemPath: "/368/logs", reason: .locked)])
+        #expect(session.trashedCopies == [failed])
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+
+        #expect(session.keptInTrash == [KeptInTrash(itemPath: "/368/logs", reason: .locked)])
+        #expect(session.trashedCopies.isEmpty)
+        #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 0)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == ["locked"])
+    }
+
+    @Test func aStrandedCopyNamesItsFolderAheadOfOtherReasons() {
+        let stranded = TrashedCopyRemover.KeptReason.stranded(folder: "Purge 1")
+        #expect(KeptInTrash.merged([.failed, .locked, stranded]) == stranded)
+        #expect(KeptInTrash.merged([.failed, .locked]) == .locked)
+        #expect(KeptInTrash.merged([.failed]) == .failed)
+    }
+
     @Test func deletedItemsMoveToDeletedPermanently() async throws {
         defer { fixture.cleanUp() }
         let scans = FakeScans()

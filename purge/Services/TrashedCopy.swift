@@ -87,10 +87,18 @@ nonisolated struct KeptInTrash: Identifiable, Equatable, Sendable {
     var id: String { itemPath }
     var displayName: String { URL(fileURLWithPath: itemPath).lastPathComponent }
 
-    /// One reason for an item with several copies. A locked part comes first,
-    /// since a retry can't change it and the item can't go whole either way.
+    /// One reason for an item with several copies. A stranded copy comes
+    /// first, because its row is the only place that names the folder it is in.
+    /// Then a locked one, which a retry can't change either.
     static func merged(_ reasons: [TrashedCopyRemover.KeptReason]) -> TrashedCopyRemover.KeptReason {
-        reasons.first { !$0.canRetry } ?? reasons.first ?? .failed
+        func rank(_ reason: TrashedCopyRemover.KeptReason) -> Int {
+            switch reason {
+            case .stranded: 0
+            case .locked: 1
+            case .failed: 2
+            }
+        }
+        return reasons.min { rank($0) < rank($1) } ?? .failed
     }
 }
 

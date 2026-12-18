@@ -239,20 +239,29 @@ final class DeletionSession: ObservableObject, Identifiable {
         let deleted = left.intersection(result.deleted.map(\.itemPath))
         if !result.noLongerThere.isEmpty { someTrashedCopiesWereGone = true }
 
-        var kept: [KeptInTrash] = []
-        for (itemPath, copies) in Dictionary(grouping: result.remaining, by: \.itemPath) {
-            let reasons = copies.compactMap { result.reasons[$0.url] }
-            kept.append(KeptInTrash(itemPath: itemPath, reason: KeptInTrash.merged(reasons)))
+        // A row a second try can't change stays through later tries: only the
+        // copies that can be tried again are in them, and they say nothing
+        // about the part of the item that is stuck.
+        let settled = keptInTrash.filter { handled.contains($0.itemPath) && !$0.reason.canRetry }
+        var reasons = Dictionary(uniqueKeysWithValues: settled.map { ($0.itemPath, [$0.reason]) })
+        for copy in result.remaining {
+            reasons[copy.itemPath, default: []].append(result.reasons[copy.url] ?? .failed)
         }
-        kept.sort { $0.itemPath < $1.itemPath }
-        let retryable = Set(kept.filter(\.reason.canRetry).map(\.itemPath))
-        let stillOffered = result.remaining.filter { retryable.contains($0.itemPath) }
+        let kept = reasons
+            .map { KeptInTrash(itemPath: $0.key, reason: KeptInTrash.merged($0.value)) }
+            .sorted { $0.itemPath < $1.itemPath }
+        // Offered again copy by copy: one that went back can be tried again
+        // even when another copy of the same item is locked or stranded.
+        let stillOffered = result.remaining.filter { result.reasons[$0.url]?.canRetry ?? false }
         trashedCopies.removeAll { handled.contains($0.itemPath) }
         trashedCopies += stillOffered
         keptInTrash.removeAll { handled.contains($0.itemPath) }
         keptInTrash += kept
 
-        let deletedCount = min(deleted.count, movedToTrashCount)
+        // An item with a part still in the Trash is not deleted permanently,
+        // whatever a later try did with its other copies.
+        let whole = deleted.subtracting(kept.map(\.itemPath))
+        let deletedCount = min(whole.count, movedToTrashCount)
         movedToTrashCount -= deletedCount
         removedPermanentlyCount += deletedCount
         goneFromTrashCount += left.subtracting(deleted).count
