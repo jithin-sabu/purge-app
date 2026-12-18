@@ -62,6 +62,103 @@ struct OpenFileCheckTests {
         #expect(result == .inUse([OpenFileCheck.Holder(pid: tail.processIdentifier, command: "tail")]))
     }
 
+    /// `lsof` prints a byte outside ASCII as `\xHH`, a backslash as two and a
+    /// control character as `\t` or `^X`. Each is read back to the name on disk.
+    @Test
+    func listedNamesAreReadAsTheyAreOnDisk() {
+        #expect(OpenFileCheck.comparable(listed: "/t/plain") == "/t/plain")
+        #expect(OpenFileCheck.comparable(listed: #"/t/a\xe2\x80\xafPM"#) == "/t/a\u{202f}PM")
+        // A doubled backslash is one real backslash, and what follows it is text.
+        #expect(OpenFileCheck.comparable(listed: #"/t/back\\x41"#) == #"/t/back\x41"#)
+        #expect(OpenFileCheck.comparable(listed: #"/t/back\\tab"#) == #"/t/back\tab"#)
+        // Not UTF-8 once read back: the folders above it stay as they are.
+        #expect(OpenFileCheck.comparable(listed: #"/t/caf\xc3\xa9/bad\xff"#) == "/t/caf\u{e9}/bad\u{fffd}")
+        // Control characters take one spelling on both sides.
+        #expect(OpenFileCheck.comparable(listed: #"/t/tab\tname"#) == "/t/tab^Iname")
+        #expect(OpenFileCheck.comparable(path: "/t/tab\tname") == "/t/tab^Iname")
+        #expect(OpenFileCheck.comparable(path: "/t/c\u{1}d") == "/t/c^Ad")
+    }
+
+    /// `^A` is a real caret before an A or the control character, and nothing
+    /// in the listing tells which. Each pair fits either way, on its own.
+    @Test
+    func caretPairFitsEitherReading() {
+        func inUse(_ printed: String, _ path: String) -> Bool {
+            OpenFileCheck.listed(printed, isSameOrInsideAnyOf: [path])
+        }
+        #expect(inUse("/t/c^Ad", "/t/c^Ad"))
+        #expect(inUse("/t/c^Ad", "/t/c\u{1}d"))
+        #expect(inUse("/t/x^A^B/f", "/t/x^A\u{2}"))
+        #expect(inUse("/t/x^A^B/f", "/t/x\u{1}^B"))
+        #expect(!inUse("/t/c^Ad", "/t/c^Bd"))
+        #expect(!inUse("/t/c^Ad-2/f", "/t/c\u{1}d"))
+    }
+
+    /// Swift joins a `/` and a combining mark after it into one character, so
+    /// the folder's end is found as a byte.
+    @Test
+    func nameStartingWithACombiningMarkIsInsideItsFolder() {
+        let listing = "p7\nctail\nf3\n" + #"n/Users/a/build/\xcc\x81x.o"#
+        let holder = [OpenFileCheck.Holder(pid: 7, command: "tail")]
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/build"]) == holder)
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/build/\u{301}x.o"]) == holder)
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/buil"]).isEmpty)
+        let folders = ["/Users/a/build": "/Users/a/build"]
+        #expect(XcodeBuildFolderScanPolicy.foldersNamed(in: listing, folderBySpelling: folders) == ["/Users/a/build"])
+    }
+
+    @Test
+    func holderOfAnEscapedNameIsFound() {
+        let listing = "p7\nctail\nf3\n" + #"n/Users/a/caf\xc3\xa9/shot 6-59\xe2\x80\xafPM.png"#
+        let holder = [OpenFileCheck.Holder(pid: 7, command: "tail")]
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/caf\u{e9}"]) == holder)
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/caf\u{e9}/shot 6-59\u{202f}PM.png"]) == holder)
+        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/cafe"]).isEmpty)
+    }
+
+    /// Xcode build folders and finished worktrees read the listing with their
+    /// own lookup, which takes the same names.
+    @Test
+    func folderLookupReadsAnEscapedName() {
+        let listing = "p7\nctail\nf3\n" + #"n/Users/a/caf\xc3\xa9/build/x.o"#
+        let folders = ["/Users/a/caf\u{e9}/build": "/Users/a/caf\u{e9}/build", "/Users/a/cafe/build": "/Users/a/cafe/build"]
+        #expect(XcodeBuildFolderScanPolicy.foldersNamed(in: listing, folderBySpelling: folders) == ["/Users/a/caf\u{e9}/build"])
+        let mixed = "p7\nctail\nf3\nn/Users/a/x^A^B/build/x.o"
+        let caret = ["/Users/a/x^A\u{2}/build": "/Users/a/x^A\u{2}/build"]
+        #expect(XcodeBuildFolderScanPolicy.foldersNamed(in: mixed, folderBySpelling: caret) == ["/Users/a/x^A\u{2}/build"])
+    }
+
+    /// The real `lsof` against a file this process holds open (#576). Read as
+    /// printed, a file with an accent or macOS's narrow space in its name
+    /// matched no path and looked closed.
+    /// `lit\x41name` holds a real backslash before `x41`: it reads back right
+    /// only because `lsof` doubles a real backslash.
+    @Test(arguments: [
+        "caf\u{e9}.zip", "shot 6-59\u{202f}PM.png", "back\\slash", "lit\\x41name", "back\\tab", "caret^Aname",
+        "tab\tname", "ctl\u{1}name", "mix^A\u{2}name", "\u{301}mark.o",
+    ])
+    func openFileWithAnUnusualNameIsInUse(name: String) async throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("OpenFileCheckTests-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(name)
+        try Data("x\n".utf8).write(to: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+
+        let ofFolder = await Task.detached { OpenFileCheck.check(folders: [folder]) }.value
+        let ofFile = await Task.detached { OpenFileCheck.check(folders: [file]) }.value
+
+        for result in [ofFolder, ofFile] {
+            guard case .inUse(let holders) = result else {
+                Issue.record("An open file named \(name.debugDescription) read as \(result)")
+                continue
+            }
+            #expect(holders.map(\.pid).contains(getpid()))
+        }
+    }
+
     // MARK: launchctl
 
     private func output(_ status: Int32, stderr: String = "") -> ProcessRunner.Output {

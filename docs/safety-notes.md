@@ -11,6 +11,71 @@ that belongs here, [SECURITY.md](../SECURITY.md) says how to report it.
 
 Newest first.
 
+## 2026-12-18: An open file read as closed when its name had an accent or a narrow space
+
+**Found internally** in a live run for [#368](https://github.com/jithin-sabu/purge-app/issues/368), no report ([#576](https://github.com/jithin-sabu/purge-app/issues/576)). **Fixed:** [#576](https://github.com/jithin-sabu/purge-app/issues/576), not yet shipped. **Affected:** v1.13.0 to v1.21.1.
+
+### What happened
+
+Before Purge moves, evicts or removes some things, it asks `lsof` whether a
+process has them open, and leaves them alone when one does. `OpenFileCheck`
+compared each name `lsof` listed to the path as printed. `lsof` does not print
+every name as it is on disk. A byte its locale can't print becomes `\xHH`, a
+backslash becomes two, and a control character becomes `\t`, `\n` or `^X`.
+launchd starts Purge in the C locale, so every byte outside ASCII was escaped:
+`café.zip` was listed as `caf\xc3\xa9.zip`. That matched no path, and the
+check answered that nothing had the file open.
+
+So an open file read as closed when its path had an accent, CJK or other
+non-ASCII text, a backslash, a tab, or the narrow no-break space (U+202F) that
+macOS puts in names like `Screenshot 2026-12-18 at 6.59.48 PM.png`. A folder
+above the file with such a name did the same for everything in it.
+
+The check has been there since command-line tools shipped in v1.13.0, and
+every caller added since took the same answer: Move to… and VM folders in
+Large Files, Keep Only in iCloud, AI models, old tool versions, finished
+worktrees, Xcode build folders, the Cowork VM image, and the build cache check
+in scheduled cleans.
+
+It was found in a live run of the Delete Now card for #368, which is not
+released. The card deleted a file with U+202F in its name while a process
+held it open.
+
+### Who was affected
+
+Nobody reported it. It took one of those removals on a file or folder a
+process had open, with such a character in its path. In the shipped versions
+the file went to the Trash and could be put back, or stayed in iCloud. The
+process that held it open kept its handle, so it could go on writing to a
+file that was now in the Trash.
+
+### What changed
+
+`OpenFileCheck.comparable(listed:)` reads each listed name back to the name on
+disk before it is compared. `^A` is also how `lsof` prints a real caret before
+an A, and nothing in the listing tells the two apart. So a control character
+is written `^X` on both sides, and a path is in use when each caret pair fits
+either way. The folder's end is found as a byte, because Swift joins a `/`
+and a combining mark after it into one character. The name as printed is
+still compared too, so nothing that matched before is lost. Purge now runs
+`lsof` with `LC_ALL=C`, so the spelling does not depend on how Purge was
+started. Xcode build folders and finished worktrees read the listing with
+their own lookup, `XcodeBuildFolderScanPolicy.foldersNamed`, which now reads
+names the same way. Every other caller goes through `OpenFileCheck.holders`.
+
+### What would have caught it earlier
+
+`PurgeTests/OpenFileCheckTests.swift` (`openFileWithAnUnusualNameIsInUse`)
+holds ten files open, runs the real `lsof`, and expects each one to read as in
+use. Their names have an accent, U+202F, a backslash, a backslash before
+`x41`, a caret, a tab, a control character, a caret beside a control
+character, and a combining mark at the start. All but the plain caret fail
+without the fix. `listedNamesAreReadAsTheyAreOnDisk`, `caretPairFitsEitherReading`
+and `nameStartingWithACombiningMarkIsInsideItsFolder` check the reading
+alone, and `folderLookupReadsAnEscapedName` checks the second lookup. The
+older test of the real `lsof` used a file named `log.txt`, which `lsof` prints
+as it is.
+
 ## 2026-12-02: Uninstalling GarageBand offered the instruments Logic Pro uses
 
 **Found internally** while building [#476](https://github.com/jithin-sabu/purge-app/issues/476), no report. **Fixed:** [#521](https://github.com/jithin-sabu/purge-app/pull/521), shipped in v1.20.0 (2026-12-04). **Affected:** v1.5.0 to v1.19.0.
