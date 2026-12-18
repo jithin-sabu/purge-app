@@ -112,6 +112,22 @@ final class AppleIntelligenceModelStore: ObservableObject {
         var osBuild: () -> String? = { AppleIntelligenceRecoveryPlanner.currentBuild() }
         var recordKeys: @Sendable () -> [String] = { AppleIntelligenceModelReader.descriptorKeys() }
         var osVersion: () -> OperatingSystemVersion = { ProcessInfo.processInfo.operatingSystemVersion }
+        /// Writes the block profile for these types and opens it, so macOS
+        /// asks the user to install it. Returns the file, which goes once the
+        /// wait ends. Tests record the call instead.
+        var offerProfile: ([String]) throws -> URL = { types in
+            let url = try AppleIntelligenceDownloadBlock.writeProfile(
+                AppleIntelligenceDownloadBlock.profileData(blocking: types))
+            NSWorkspace.shared.open(url)
+            return url
+        }
+        /// Whether a profile install opens the Profiles pane and the guide
+        /// beside it. Tests turn it off, so nothing shows on the Mac.
+        var opensSettings = true
+        /// How long the user gets to act in System Settings, and how often
+        /// Purge looks. Tests shorten both.
+        var settingsWait: TimeInterval = AppleIntelligenceModelStore.settingsWait
+        var settingsPoll: Duration = .seconds(1)
 
         init() {}
     }
@@ -1115,9 +1131,7 @@ final class AppleIntelligenceModelStore: ObservableObject {
     private func installProfile(blocking blockTypes: [String]) async -> ProfileInstall {
         let profileURL: URL
         do {
-            profileURL = try AppleIntelligenceDownloadBlock.writeProfile(
-                AppleIntelligenceDownloadBlock.profileData(blocking: blockTypes))
-            NSWorkspace.shared.open(profileURL)
+            profileURL = try services.offerProfile(blockTypes)
         } catch {
             return .writeFailed(error.localizedDescription)
         }
@@ -1125,18 +1139,22 @@ final class AppleIntelligenceModelStore: ObservableObject {
         // before it, not in the wait: a click during the pause was lost (#179).
         waitCancelled = false
         phase = .waitingForProfileInstall
-        try? await Task.sleep(for: .seconds(1))
-        openProfilesPane()
-        SettingsGuidePanel.shared.show(.installProfile, owner: self) { [weak self] in self?.cancelWaiting() }
+        if services.opensSettings {
+            try? await Task.sleep(for: .seconds(1))
+            openProfilesPane()
+            SettingsGuidePanel.shared.show(.installProfile, owner: self) { [weak self] in self?.cancelWaiting() }
+        }
         let readBlocks = services.installedBlocks
         let readOutdated = services.outdatedBlocks
         let installed = await waitUntil {
             Self.profileIsCurrent(blocking: blockTypes, installed: readBlocks(), outdated: readOutdated())
         }
-        if installed {
-            SettingsGuidePanel.shared.finish(.installProfile, owner: self)
-        } else {
-            SettingsGuidePanel.shared.hide(.installProfile, owner: self)
+        if services.opensSettings {
+            if installed {
+                SettingsGuidePanel.shared.finish(.installProfile, owner: self)
+            } else {
+                SettingsGuidePanel.shared.hide(.installProfile, owner: self)
+            }
         }
         // System Settings keeps its own copy once opened; the file would only
         // linger. Only Purge's own regular file goes, nothing that replaced it.
@@ -1172,15 +1190,15 @@ final class AppleIntelligenceModelStore: ObservableObject {
         }
     }
 
-    /// Polls once a second until `condition` holds, the user cancels, or the
+    /// Polls (once a second outside tests) until `condition` holds, the user cancels, or the
     /// settings wait runs out. It does not clear `waitCancelled` itself: the
     /// caller does that before it shows the Cancel button, so a click between
     /// the button and this wait is kept (#179).
-    func waitUntil(_ condition: @escaping @Sendable () -> Bool, limit: TimeInterval = settingsWait) async -> Bool {
-        let deadline = Date().addingTimeInterval(limit)
+    func waitUntil(_ condition: @escaping @Sendable () -> Bool, limit: TimeInterval? = nil) async -> Bool {
+        let deadline = Date().addingTimeInterval(limit ?? services.settingsWait)
         while Date() < deadline, !waitCancelled {
             if condition() { return true }
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: services.settingsPoll)
         }
         return false
     }
