@@ -14,16 +14,17 @@ nonisolated enum InUseOwner: Hashable, Sendable {
 
 extension InUseOwner {
     /// What the sheet tracks a Quit or Stop under while it waits: the app's
-    /// bundle path, or the tool's name and processes. Nil when the owner has
-    /// no button.
-    var actionKey: String? {
+    /// bundle path, or one key for each process a tool's Stop ends. Empty when
+    /// the owner has no button.
+    ///
+    /// A tool's state is kept per process, not per button. When one of two
+    /// node servers ends, the button's list changes, and the one still running
+    /// must keep its "still running" line and not be asked twice.
+    var actionKeys: [String] {
         switch self {
-        case .app(_, _, let bundlePath): bundlePath
-        case .build: nil
-        case .tool(let name, let stops):
-            // With the process ids: the same tool on two picks is two owners,
-            // and a Stop on one must not mark the other as waiting.
-            stops.isEmpty ? nil : "tool:\(name):" + stops.map { String($0.pid) }.joined(separator: ",")
+        case .app(_, _, let bundlePath): [bundlePath]
+        case .build: []
+        case .tool(_, let stops): stops.map(\.actionKey)
         }
     }
 }
@@ -35,6 +36,9 @@ nonisolated struct ToolProcess: Hashable, Sendable {
     let pid: pid_t
     let path: String
     let startedAt: UInt64
+
+    /// With the start time, so a later process with the same id is another key.
+    var actionKey: String { "pid:\(pid):\(startedAt)" }
 }
 
 /// Turns the processes `BuildCacheInUseCheck` found into what the confirm sheet
@@ -135,8 +139,11 @@ nonisolated enum BuildCacheInUseOwners {
                 let name = user.tool ?? (path as NSString).lastPathComponent
                 // Stop needs the kernel's path too: it is what the click checks.
                 // An interactive shell ignores the request, so it is only named.
-                if !shells.contains(name.lowercased()), let kernelPath, let started = startTime(user.pid),
-                   canBeStopped(user.pid, at: kernelPath) {
+                // The shell is told by its real program, not only by the label:
+                // `bash -c 'npm exec serve'` is labelled npm and is still bash.
+                if !shells.contains(name.lowercased()), let kernelPath,
+                   !shells.contains((kernelPath as NSString).lastPathComponent.lowercased()),
+                   let started = startTime(user.pid), canBeStopped(user.pid, at: kernelPath) {
                     what = .tool(name, ToolProcess(pid: user.pid, path: kernelPath, startedAt: started))
                 } else {
                     what = .tool(name, nil)
@@ -197,9 +204,9 @@ nonisolated enum BuildCacheInUseOwners {
     static let shells: Set<String> = ["zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh", "login", "tmux", "screen"]
 
     /// What to call the processes holding files open, for a message that has
-    /// no buttons: the app that started each, or the tool's own name. Every
-    /// holder gets a name, a build by its program, so the message never comes
-    /// out with nothing to quit.
+    /// no buttons: the app that started each, or the tool's own name and
+    /// process id. Every holder gets a name, a build by its program, so the
+    /// message never comes out with nothing to quit.
     static func names(
         ofHolders holders: [OpenFileCheck.Holder],
         apps: [RunningApp],
@@ -211,10 +218,13 @@ nonisolated enum BuildCacheInUseOwners {
             let user = BuildCacheInUseCheck.User(pid: holder.pid, program: holder.command, tool: nil)
             let owner = owners(of: [user], apps: apps, executablePath: executablePath, parent: parent, startTime: { _ in nil }).first
             let name: String
+            // An app is known by its name. A tool or a build keeps its process
+            // id, which is what tells two of one name apart and what the user
+            // needs to end it by hand.
             switch owner {
             case .app(let app, _, _): name = app
-            case .tool(let tool, _): name = tool
-            case .build, nil: name = (holder.command as NSString).lastPathComponent
+            case .tool(let tool, _): name = "\(tool) (\(holder.pid))"
+            case .build, nil: name = "\((holder.command as NSString).lastPathComponent) (\(holder.pid))"
             }
             if !names.contains(name) { names.append(name) }
         }

@@ -204,11 +204,11 @@ struct BuildCacheInUseSheetTests {
         #expect(line.text == "In use by node.")
         #expect(line.quitTitle == "Stop node")
         #expect(line.quits == tool)
-        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [tool], quittingApps: ["tool:node:101"]).first)
+        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [tool], quittingApps: ["pid:101:6"]).first)
         #expect(waiting.isQuitting)
-        let stayed = try #require(DeletionConfirmSheet.inUseLines(for: [tool], stillOpenApps: ["tool:node:101"]).first)
+        let stayed = try #require(DeletionConfirmSheet.inUseLines(for: [tool], stillOpenApps: ["pid:101:6"]).first)
         #expect(stayed.text == "node is still running.")
-        let note = try #require(DeletionConfirmSheet.inUseNote([("npx Package Cache", [tool])], stillOpenApps: ["tool:node:101"]))
+        let note = try #require(DeletionConfirmSheet.inUseNote([("npx Package Cache", [tool])], stillOpenApps: ["pid:101:6"]))
         #expect(note.lead == "node is still running, so npx Package Cache stays.")
         #expect(DeletionConfirmSheet.stopWarning == "Stop ends a tool at once. Work it hasn't saved may be lost.")
         // A tool with nothing to stop has no button.
@@ -220,12 +220,36 @@ struct BuildCacheInUseSheetTests {
     @Test func theSameToolOnTwoPicksKeepsItsOwnState() throws {
         let first = InUseOwner.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])
         let second = InUseOwner.tool(name: "node", stops: [.init(pid: 102, path: "/opt/homebrew/bin/node", startedAt: 7)])
-        #expect(first.actionKey == "tool:node:101")
-        #expect(second.actionKey == "tool:node:102")
-        let lines = DeletionConfirmSheet.inUseLines(for: [first, second], quittingApps: ["tool:node:101"], stillOpenApps: [])
+        #expect(first.actionKeys == ["pid:101:6"])
+        #expect(second.actionKeys == ["pid:102:7"])
+        let lines = DeletionConfirmSheet.inUseLines(for: [first, second], quittingApps: ["pid:101:6"], stillOpenApps: [])
         #expect(lines.map(\.isQuitting) == [true, false])
-        let stayed = DeletionConfirmSheet.inUseLines(for: [first, second], stillOpenApps: ["tool:node:101"])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [first, second], stillOpenApps: ["pid:101:6"])
         #expect(stayed.map(\.text) == ["node is still running.", "In use by node."])
+    }
+
+    /// Stop state is kept per process. When one of two node servers ends, the
+    /// button's list shrinks, and the one that stayed keeps its line.
+    @Test func aProcessThatStayedKeepsItsLineWhenItsGroupShrinks() throws {
+        let stayed = ToolProcess(pid: 102, path: "/opt/homebrew/bin/node", startedAt: 7)
+        let after = InUseOwner.tool(name: "node", stops: [stayed])
+        let line = try #require(DeletionConfirmSheet.inUseLines(for: [after], stillOpenApps: [stayed.actionKey]).first)
+        #expect(line.text == "node is still running.")
+        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [after], quittingApps: [stayed.actionKey]).first)
+        #expect(waiting.isQuitting)
+        // A later process with the same id is not that process.
+        let reused = InUseOwner.tool(name: "node", stops: [.init(pid: 102, path: stayed.path, startedAt: 99)])
+        #expect(DeletionConfirmSheet.inUseLines(for: [reused], stillOpenApps: [stayed.actionKey]).first?.text == "In use by node.")
+    }
+
+    /// A shell is told by its real program. `bash -c 'npm exec serve'` is
+    /// labelled npm and is still a shell, so it gets no Stop.
+    @Test func aShellLabelledAsAToolGetsNoStop() {
+        let wrapper = BuildCacheInUseCheck.User(pid: 530, program: "/bin/bash", tool: "npm")
+        #expect(owners([wrapper], apps: [], paths: [530: "/bin/bash"], starts: [530: 5]) == [.tool(name: "npm")])
+        // The same label on a real npm process gets it.
+        #expect(owners([wrapper], apps: [], paths: [530: "/opt/homebrew/bin/node"], starts: [530: 5])
+            == [.tool(name: "npm", stops: [.init(pid: 530, path: "/opt/homebrew/bin/node", startedAt: 5)])])
     }
 
     /// One button can end several processes of one name. It says how many.
@@ -237,7 +261,7 @@ struct BuildCacheInUseSheetTests {
         let line = try #require(DeletionConfirmSheet.inUseLines(for: two).first)
         #expect(two.count == 1)
         #expect(line.quitTitle == "Stop node (2)")
-        #expect(two.first?.actionKey == "tool:node:101,102")
+        #expect(two.first?.actionKeys == ["pid:101:6", "pid:102:7"])
     }
 
     /// A tool is folded into what started it only when the sheet offers
@@ -274,7 +298,7 @@ struct BuildCacheInUseSheetTests {
             executablePath: { [500: "/Users/a/.cargo/bin/cargo", 501: "/Users/a/.rustup/toolchains/stable/bin/rustc"][$0] },
             parent: { [500: 1, 501: 500][$0] }
         )
-        #expect(names == ["cargo", "rustc"])
+        #expect(names == ["cargo (500)", "rustc (501)"])
     }
 
     /// The command-line tool removal message uses the same names.
@@ -285,7 +309,7 @@ struct BuildCacheInUseSheetTests {
             executablePath: { [101: "/opt/homebrew/bin/node", 700: "/Users/a/.hermes/bin/hermes"][$0] },
             parent: { [101: 200, 700: 1][$0] }
         )
-        #expect(names == ["Claude", "hermes"])
+        #expect(names == ["Claude", "hermes (700)"])
     }
 
     /// Stop against real processes this test starts: one that ends on SIGTERM
@@ -313,8 +337,8 @@ struct BuildCacheInUseSheetTests {
             #expect(await eventually { !store.deletionSheetInUse.isEmpty })
 
             store.askToFreeBuildCache(tool)
-            let key = try #require(tool.actionKey)
-            #expect(key == "tool:\(name):\(pid)")
+            let key = try #require(tool.actionKeys.first)
+            #expect(key == "pid:\(pid):\(started)")
             #expect(store.deletionSheetQuittingApps == [key])
             #expect(await eventually { store.deletionSheetQuittingApps.isEmpty })
             #expect(child.isRunning == !endsOnTerm)

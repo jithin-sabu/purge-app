@@ -9,7 +9,7 @@ struct DeletionConfirmSheet: View {
     /// unless the user quits the app or chooses Clean Anyway.
     var inUse: [String: [InUseOwner]] = [:]
     /// The apps and tools asked to quit or stop and not yet gone, by
-    /// `InUseOwner.actionKey`.
+    /// `InUseOwner.actionKeys`.
     var quittingApps: Set<String> = []
     /// The apps and tools that stayed after they were asked, by the same key.
     var stillOpenApps: Set<String> = []
@@ -70,14 +70,14 @@ struct DeletionConfirmSheet: View {
                 // A tool with no processes to stop has no key and no button.
                 // One button can end several processes of one name, such as
                 // two node servers. The count says so before the click.
-                if let key = owner.actionKey {
+                if !stops.isEmpty {
                     InUseLine(
-                        text: stillOpenApps.contains(key)
+                        text: owner.actionKeys.contains(where: stillOpenApps.contains)
                             ? String(localized: "\(name) is still running.")
                             : String(localized: "In use by \(name)."),
                         quits: owner,
                         quitTitle: stops.count > 1 ? String(localized: "Stop \(name) (\(stops.count))") : String(localized: "Stop \(name)"),
-                        isQuitting: quittingApps.contains(key)
+                        isQuitting: owner.actionKeys.contains(where: quittingApps.contains)
                     )
                 } else {
                     InUseLine(text: String(localized: "In use by \(name)."))
@@ -456,7 +456,7 @@ struct DeletionConfirmSheet: View {
             case .build:
                 return (String(localized: "A build is using \(item), so it stays. Try again when it finishes."), [])
             case .tool(let name, _):
-                let stayed = owner.actionKey.map(stillOpenApps.contains) ?? false
+                let stayed = owner.actionKeys.contains(where: stillOpenApps.contains)
                 return (stayed
                     ? String(localized: "\(name) is still running, so \(item) stays.")
                     : String(localized: "\(name) is using \(item), so it stays."), [])

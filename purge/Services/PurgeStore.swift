@@ -574,7 +574,7 @@ final class PurgeStore: ObservableObject {
     /// (#567). A row nothing is using has no entry.
     @Published private(set) var deletionSheetInUse: [String: [InUseOwner]] = [:]
     /// The apps and tools the sheet asked to quit or stop and is waiting on,
-    /// by `InUseOwner.actionKey`.
+    /// by `InUseOwner.actionKeys`.
     @Published private(set) var deletionSheetQuittingApps: Set<String> = []
     /// The apps and tools that stayed after the sheet asked, by the same key.
     @Published private(set) var deletionSheetStillOpenApps: Set<String> = []
@@ -1552,7 +1552,7 @@ final class PurgeStore: ObservableObject {
                     if let id = idsByFolder[folder] { inUse[id] = owners }
                 }
                 if self.deletionSheetInUse != inUse { self.deletionSheetInUse = inUse }
-                let open = Set(inUse.values.joined().compactMap(\.actionKey))
+                let open = Set(inUse.values.joined().flatMap(\.actionKeys))
                 let stillOpen = self.deletionSheetStillOpenApps.intersection(open)
                 if stillOpen != self.deletionSheetStillOpenApps { self.deletionSheetStillOpenApps = stillOpen }
                 if inUse.isEmpty { return }
@@ -1617,29 +1617,33 @@ final class PurgeStore: ObservableObject {
     /// program, same start time. A tool that ignores it is reported as still
     /// running.
     func stopToolUsingBuildCache(_ owner: InUseOwner) {
-        guard showDeletionSheet, case .tool(_, let stops) = owner, let key = owner.actionKey,
-              deletionSheetInUse.values.contains(where: { $0.contains(owner) }),
-              !deletionSheetQuittingApps.contains(key) else { return }
-        let running = stops.filter { BuildCacheInUseOwners.isStillRunning($0) }
+        guard showDeletionSheet, case .tool(_, let stops) = owner,
+              deletionSheetInUse.values.contains(where: { $0.contains(owner) }) else { return }
+        // Each process once: one already asked and still settling is left out.
+        let running = stops.filter {
+            !deletionSheetQuittingApps.contains($0.actionKey) && BuildCacheInUseOwners.isStillRunning($0)
+        }
         guard !running.isEmpty else {
-            watchDeletionSheetInUse()
+            if !stops.contains(where: { deletionSheetQuittingApps.contains($0.actionKey) }) { watchDeletionSheetInUse() }
             return
         }
-        deletionSheetQuittingApps.insert(key)
-        deletionSheetStillOpenApps.remove(key)
+        let keys = Set(running.map(\.actionKey))
+        deletionSheetQuittingApps.formUnion(keys)
+        deletionSheetStillOpenApps.subtract(keys)
         for process in running {
             kill(process.pid, SIGTERM)
         }
         let generation = deletionSheetInUseGeneration
         Task { [weak self] in
-            func anyLeft() -> Bool { running.contains { BuildCacheInUseOwners.isStillRunning($0) } }
-            for _ in 0..<20 where anyLeft() {
+            func left() -> [ToolProcess] { running.filter { BuildCacheInUseOwners.isStillRunning($0) } }
+            for _ in 0..<20 where !left().isEmpty {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
-                  self.deletionSheetQuittingApps.contains(key) else { return }
-            self.deletionSheetQuittingApps.remove(key)
-            if anyLeft() { self.deletionSheetStillOpenApps.insert(key) }
+            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation else { return }
+            self.deletionSheetQuittingApps.subtract(keys)
+            // Kept by process, so one that stayed keeps its line when another
+            // in its group has gone and the button's list has changed.
+            self.deletionSheetStillOpenApps.formUnion(left().map(\.actionKey))
             self.watchDeletionSheetInUse()
         }
     }
