@@ -140,6 +140,15 @@ struct BuildCacheInUseSheetTests {
         #expect(both == [Self.xcodeOwner, .build])
     }
 
+    /// A compiler that started after the process list was read is seen only
+    /// in the open files, with no tool. Its program's name still marks it.
+    @Test func aBuilderSeenOnlyInTheOpenFilesIsStillABuild() {
+        let clang = BuildCacheInUseCheck.User(pid: 75, program: "clang", tool: nil)
+        let path: [pid_t: String] = [75: "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"]
+        #expect(owners([clang], paths: path, parents: [75: 60]) == [.build])
+        #expect(owners([clang], paths: path, parents: [75: 10]) == [Self.xcodeOwner])
+    }
+
     /// macOS starts an app's XPC services itself, so their parent is launchd.
     /// One that is no builder is still the app's.
     @Test func aHelperStartedByLaunchdIsStillTheApps() {
@@ -246,9 +255,9 @@ struct BuildCacheInUseSheetTests {
     @Test func eachOwnerHasItsLine() {
         let lines = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner, .build, .tool(name: "node")])
         #expect(lines.map(\.text) == [
-            "Xcode is using this.",
+            "In use by Xcode.",
             "A build is running. Try again when it finishes.",
-            "node is using this.",
+            "In use by node.",
         ])
         #expect(lines.map(\.quitTitle) == ["Quit Xcode", nil, nil])
         #expect(lines.map(\.quits) == [Self.xcodeOwner, nil, nil])
@@ -285,9 +294,19 @@ struct BuildCacheInUseSheetTests {
         #expect(note.lead == "Left alone while in use")
         #expect(note.points.map(\.names) == ["Xcode Build Files", "npx Package Cache"])
         #expect(note.points.map(\.outcome) == [
-            "Xcode is using this. A build is running. Try again when it finishes.",
-            "node is using this.",
+            "In use by Xcode. A build is running. Try again when it finishes.",
+            "In use by node.",
         ])
+    }
+
+    /// With Xcode open, several of its caches are in use at once. They share
+    /// one row, so the note stays short however many there are.
+    @Test func picksTheSameThingsUseShareOneRow() throws {
+        let titles = ["Xcode Build Files", "Swift Package Cache", "Xcode Documentation Cache", "Simulator Caches"]
+        let busy = titles.map { (title: $0, owners: [Self.xcodeOwner]) } + [(title: "npx Package Cache", owners: [InUseOwner.tool(name: "node")])]
+        let note = try #require(DeletionConfirmSheet.inUseNote(busy))
+        #expect(note.points.map(\.names) == ["Xcode Build Files, Swift Package Cache and 2 more", "npx Package Cache"])
+        #expect(note.points.map(\.outcome) == ["In use by Xcode.", "In use by node."])
     }
 
     /// An app using two picks gets one Quit button, and a build or tool none.

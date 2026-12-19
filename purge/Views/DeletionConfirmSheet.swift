@@ -58,7 +58,7 @@ struct DeletionConfirmSheet: View {
                 InUseLine(
                     text: stillOpenApps.contains(bundlePath)
                         ? String(localized: "\(name) is still open.")
-                        : String(localized: "\(name) is using this."),
+                        : String(localized: "In use by \(name)."),
                     quits: owner,
                     quitTitle: String(localized: "Quit \(name)"),
                     isQuitting: quittingApps.contains(bundlePath)
@@ -66,7 +66,7 @@ struct DeletionConfirmSheet: View {
             case .build:
                 InUseLine(text: String(localized: "A build is running. Try again when it finishes."))
             case .tool(let name):
-                InUseLine(text: String(localized: "\(name) is using this."))
+                InUseLine(text: String(localized: "In use by \(name)."))
             }
         }
     }
@@ -420,7 +420,8 @@ struct DeletionConfirmSheet: View {
     }
 
     /// What the in-use note says. One pick with one user is one sentence. More
-    /// are a heading over a row per pick: its name, then everything using it.
+    /// are a heading over a row for each set of users: the picks they are
+    /// using, then the users.
     static func inUseNote(
         _ busy: [(title: String, owners: [InUseOwner])],
         quittingApps: Set<String> = [],
@@ -440,10 +441,21 @@ struct DeletionConfirmSheet: View {
                 return (String(localized: "\(name) is using \(item), so it stays."), [])
             }
         }
-        let points = busy.map { pick in
-            let outcome = inUseLines(for: pick.owners, quittingApps: quittingApps, stillOpenApps: stillOpenApps)
+        // One row for all the picks the same things are using. With Xcode
+        // open, five of its caches are one row, not five, so the note can't
+        // push the list and the buttons off a small screen.
+        var groups: [(owners: [InUseOwner], titles: [String])] = []
+        for pick in busy {
+            if let index = groups.firstIndex(where: { $0.owners == pick.owners }) {
+                groups[index].titles.append(pick.title)
+            } else {
+                groups.append((pick.owners, [pick.title]))
+            }
+        }
+        let points = groups.map { group in
+            let outcome = inUseLines(for: group.owners, quittingApps: quittingApps, stillOpenApps: stillOpenApps)
                 .map(\.text).joined(separator: " ")
-            return RemovalNotePoint(names: pick.title, outcome: outcome, sentence: outcome)
+            return RemovalNotePoint(names: RemovalNoteNames.list(group.titles), outcome: outcome, sentence: outcome)
         }
         return (String(localized: "Left alone while in use"), points)
     }

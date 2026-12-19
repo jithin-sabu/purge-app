@@ -60,7 +60,10 @@ nonisolated enum BuildCacheInUseOwners {
         var found = Set<InUseOwner>()
         for user in users {
             let path = executablePath(user.pid) ?? user.program
-            let isBuilder = user.tool.map(builders.contains) ?? false
+            // By its program's name too: a compiler seen only in the open files
+            // has no tool, and would pass for a helper of the app it sits in.
+            let isBuilder = (user.tool.map(builders.contains) ?? false)
+                || builders.contains((path as NSString).lastPathComponent.lowercased())
             if let app = app(owning: user.pid, at: path, isBuilder: isBuilder, among: apps, parent: parent) {
                 found.insert(app.canBeAskedToQuit
                     ? .app(name: app.name, pid: app.pid, bundlePath: app.bundlePath)
