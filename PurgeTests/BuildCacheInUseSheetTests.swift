@@ -388,31 +388,46 @@ struct BuildCacheInUseSheetTests {
 
     /// One read of each list serves every folder on the sheet, and a folder
     /// that is no build cache is never looked at.
-    @Test func theListsAreReadOnceForTheWholeSheet() {
-        let reads = OSAllocatedUnfairLock(initialState: 0)
+    @Test func theListsAreReadOnceForTheWholeSheet() async {
+        // Each read is noted in order, to show the apps are read last.
+        let reads = OSAllocatedUnfairLock(initialState: [String]())
         let running = [command("/Applications/Xcode.app/Contents/MacOS/Xcode", pid: 10)]
-        let found = BuildCacheInUseOwners.owners(
+        let found = await BuildCacheInUseOwners.owners(
             ofFolders: [Self.derivedData, Self.npx, URL(fileURLWithPath: "/Users/a/Library/Caches/com.google.Chrome")],
-            apps: [Self.xcode],
+            apps: {
+                reads.withLock { $0.append("apps") }
+                return [Self.xcode]
+            },
             home: Self.home,
             openFiles: {
-                reads.withLock { $0 += 1 }
+                reads.withLock { $0.append("files") }
                 return "p1\ncNotes\nfcwd\nn/"
             },
             commands: {
-                reads.withLock { $0 += 1 }
+                reads.withLock { $0.append("commands") }
                 return running
             },
             executablePath: { _ in nil }
         )
         #expect(found == [Self.derivedData.path: [Self.xcodeOwner]])
-        #expect(reads.withLock { $0 } == 2)
+        // A copy of an app that starts while the lists are read is in the
+        // answer only when the apps are read after them.
+        #expect(reads.withLock { $0 } == ["commands", "files", "apps"])
 
-        let none = BuildCacheInUseOwners.owners(
+        let none = await BuildCacheInUseOwners.owners(
             ofFolders: [URL(fileURLWithPath: "/Users/a/Library/Caches/com.google.Chrome")],
-            apps: [], home: Self.home, openFiles: { nil }, commands: { nil }
+            apps: { [] }, home: Self.home, openFiles: { nil }, commands: { nil }
         )
         #expect(none.isEmpty)
+    }
+
+    /// The program a process reports is its own first argument. When the
+    /// kernel can't give its real path, as for a process that has ended, that
+    /// name may label it but never ties it to an app, so it earns no Quit.
+    @Test func aReportedPathNeverEarnsAQuitButton() {
+        let claimed = BuildCacheInUseCheck.User(pid: 85, program: "/Applications/Xcode.app/Contents/MacOS/helper", tool: nil)
+        #expect(owners([claimed]) == [.tool(name: "helper")])
+        #expect(owners([claimed], paths: [85: "/Applications/Xcode.app/Contents/MacOS/helper"]) == [Self.xcodeOwner])
     }
 
     // MARK: The sheet's wording
@@ -553,7 +568,7 @@ struct BuildCacheInUseSheetTests {
     ) -> PurgeStore {
         let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
         let busyPath = busy.path.standardizedFileURL.path
-        store.deletionSheetInUseReader = { folders, _ in
+        store.deletionSheetInUseReader = { folders in
             let found = owners.withLock { $0 }
             guard !found.isEmpty, folders.contains(where: { $0.standardizedFileURL.path == busyPath }) else { return [:] }
             return [busyPath: found]

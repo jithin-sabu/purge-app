@@ -109,12 +109,16 @@ nonisolated enum BuildCacheInUseOwners {
         var stops: [String: Set<ToolProcess>] = [:]
         let userPids = Set(users.map(\.pid).filter { $0 > 0 })
         for user in users {
-            let path = executablePath(user.pid) ?? user.program
+            // Only the kernel's path may tie a process to an app's bundle. The
+            // program a process reports is its first argument, which it sets
+            // itself, so it can name the process but never earn a Quit button.
+            let resolved = executablePath(user.pid)
+            let path = resolved ?? user.program
             // By its program's name too: a compiler seen only in the open files
             // has no tool, and would pass for a helper of the app it sits in.
             let isBuilder = (user.tool.map(builders.contains) ?? false)
                 || builders.contains((path as NSString).lastPathComponent.lowercased())
-            if let app = app(owning: user.pid, at: path, isBuilder: isBuilder, among: apps, parent: parent) {
+            if let app = app(owning: user.pid, at: resolved, isBuilder: isBuilder, among: apps, parent: parent) {
                 found.insert(app.canBeAskedToQuit
                     ? .app(name: app.name, pid: app.pid, bundlePath: app.bundlePath)
                     : .tool(name: app.name))
@@ -135,8 +139,9 @@ nonisolated enum BuildCacheInUseOwners {
             if above.contains(where: userPids.contains) { continue }
             let name = user.tool ?? (path as NSString).lastPathComponent
             var set = stops[name] ?? []
-            if let started = startTime(user.pid), canBeStopped(user.pid, at: path) {
-                set.insert(ToolProcess(pid: user.pid, path: path, startedAt: started))
+            // Stop needs the kernel's path too: it is what the click checks.
+            if let resolved, let started = startTime(user.pid), canBeStopped(user.pid, at: resolved) {
+                set.insert(ToolProcess(pid: user.pid, path: resolved, startedAt: started))
             }
             stops[name] = set
         }
@@ -214,12 +219,13 @@ nonisolated enum BuildCacheInUseOwners {
     /// starts an app's XPC services itself, so their parent is launchd.
     private static func app(
         owning pid: pid_t,
-        at path: String,
+        at path: String?,
         isBuilder: Bool,
         among apps: [RunningApp],
         parent: ParentProcess
     ) -> RunningApp? {
         if let own = apps.first(where: { $0.pid == pid }) { return own }
+        guard let path else { return nil }
         let holder = apps
             .filter { !$0.bundlePath.isEmpty && PathContainment.isInside(path, $0.bundlePath) }
             .max { $0.bundlePath.count < $1.bundlePath.count }
@@ -296,30 +302,37 @@ nonisolated enum BuildCacheInUseOwners {
     /// What is using each folder, by its standardized path. Folders nothing is
     /// using, and folders that could not be checked, have no entry: the sheet
     /// has nothing to name for them. Both lists are read once for all folders.
+    ///
+    /// The running apps are read after the two lists, not before. A second copy
+    /// of an app that started while the lists were read is then in the answer,
+    /// so a helper is never tied to the one copy an older answer happened to hold.
     static func owners(
         ofFolders folders: [URL],
-        apps: [RunningApp],
+        apps: @Sendable () async -> [RunningApp],
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
         openFiles: OpenFileCheck.Lister = OpenFileCheck.liveListing,
         commands: BuildCacheInUseCheck.CommandLister = BuildCacheInUseCheck.liveCommands,
         executablePath: ExecutablePath = liveExecutablePath,
         parent: ParentProcess = liveParent,
         startTime: StartTime = liveStartTime
-    ) -> [String: [InUseOwner]] {
+    ) async -> [String: [InUseOwner]] {
         let checked = folders.filter {
             !BuildCacheInUseCheck.toolsKeepingACache(at: $0.standardizedFileURL.path, home: home).isEmpty
         }
         guard !checked.isEmpty else { return [:] }
         let running = commands()
         let listing = openFiles()
-        var result: [String: [InUseOwner]] = [:]
+        var users: [String: [BuildCacheInUseCheck.User]] = [:]
         for folder in checked {
             let usage = BuildCacheInUseCheck.usage(
                 of: folder, home: home, openFiles: { listing }, commands: { running }
             )
-            guard case .inUse(let users) = usage else { continue }
-            result[folder.standardizedFileURL.path] = owners(of: users, apps: apps, executablePath: executablePath, parent: parent, startTime: startTime)
+            if case .inUse(let found) = usage { users[folder.standardizedFileURL.path] = found }
         }
-        return result
+        guard !users.isEmpty else { return [:] }
+        let apps = await apps()
+        return users.mapValues {
+            owners(of: $0, apps: apps, executablePath: executablePath, parent: parent, startTime: startTime)
+        }
     }
 }
