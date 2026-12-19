@@ -297,11 +297,77 @@ struct GoInstalledToolScanPolicyTests {
         let report = try await Policy.$testContext.withValue(context(prefix: prefix) { files in
             files.map { $0.path == mine.path ? self.builtLocally($0) : self.installed($0) }.joined()
         }) {
-            try await FileDeleter(home: home, trash: trash.trash).deleteUserSelectedFiles(at: [gopls, mine, bin])
+            try await FileDeleter(home: home, trash: trash.trash).deleteUserSelectedFiles(
+                at: [gopls, mine, bin],
+                goInstalledToolPaths: [gopls.path, mine.path, bin.path]
+            )
         }
         #expect(trash.trashedPaths == [gopls.path])
         #expect(Set(report.skippedItems.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
             == [mine.path, bin.path])
+    }
+
+    /// The Go gate is reached only for a path the caller marked as a Go tool.
+    @MainActor
+    @Test
+    func aPathNotMarkedAsAGoToolNeverPassesByTheGoGate() async throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        let trash = FakeTrash()
+        let calls = Calls()
+        let report = try await Policy.$testContext.withValue(context(prefix: prefix, calls: calls) { files in
+            files.map { self.installed($0) }.joined()
+        }) {
+            try await FileDeleter(home: home, trash: trash.trash).deleteUserSelectedFiles(at: [gopls])
+        }
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(report.skippedItems.count == 1)
+        #expect(calls.all.isEmpty)
+    }
+
+    /// A marked Go tool has no other gate. With `GOBIN` under Application
+    /// Support the uninstaller's leftover gate would accept the path, so a
+    /// file Go no longer vouches for must still be refused.
+    @MainActor
+    @Test
+    func aGoToolGoRefusesIsNotTakenByAnotherGate() async throws {
+        let (home, _, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let bin = home.appendingPathComponent("Library/Application Support/go-tools", isDirectory: true)
+        let tool = bin.appendingPathComponent("gopls")
+        try makeProgram(tool)
+        #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(tool, home: home))
+        let trash = FakeTrash()
+        let report = try await Policy.$testContext.withValue(
+            context(prefix: prefix, environment: ["GOBIN": bin.path]) { files in
+                files.map { self.builtLocally($0) }.joined()
+            }
+        ) {
+            try await FileDeleter(home: home, trash: trash.trash)
+                .deleteUserSelectedFiles(at: [tool], goInstalledToolPaths: [tool.path])
+        }
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(report.skippedItems.count == 1)
+    }
+
+    /// `GOENV` can name a file in Documents. It is not opened, so `GOBIN`
+    /// written there is not seen and Go's default folder is used.
+    @Test
+    func goEnvFileInAProtectedFolderIsNotRead() throws {
+        let (home, _, _) = try makeHome()
+        defer { cleanUp(home) }
+        let protected = home.appendingPathComponent("Documents/goenv")
+        try fm.createDirectory(at: protected.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("GOBIN=\(home.path)/elsewhere\n".utf8).write(to: protected)
+        #expect(Policy.binFolder(environment: ["GOENV": protected.path], home: home)?.path
+            == home.appendingPathComponent("go/bin").path)
+        let allowed = home.appendingPathComponent("config/goenv")
+        try fm.createDirectory(at: allowed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("GOBIN=\(home.path)/elsewhere\n".utf8).write(to: allowed)
+        #expect(Policy.binFolder(environment: ["GOENV": allowed.path], home: home)?.path
+            == home.appendingPathComponent("elsewhere").path)
     }
 
     /// Clean Safe Items and scheduled cleans go through `evaluate`, which

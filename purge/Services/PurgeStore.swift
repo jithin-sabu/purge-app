@@ -522,6 +522,9 @@ final class PurgeStore: ObservableObject {
     }
     @Published var isScanningCommandLineTools = false
     @Published private(set) var hasCompletedCommandLineToolScan = false
+    /// Counts removals that took a tool off the list, so a scan that was
+    /// running meanwhile knows its result is out of date.
+    private var commandLineToolRemovalCount = 0
     /// Rows the user has ticked, both kinds, keyed by `id`.
     @Published var commandLineToolSelectedIDs: Set<String> = []
     /// The ticked tools, both kinds, from review to done. Drives one sheet.
@@ -3775,8 +3778,15 @@ final class PurgeStore: ObservableObject {
         defer {
             if commandLineToolScanGeneration == generation { isScanningCommandLineTools = false }
         }
+        let removalsBefore = commandLineToolRemovalCount
         let result = await scanSources.commandLineTools()
         guard commandLineToolScanGeneration == generation, !Task.isCancelled else { return }
+        // A removal that finished while this scan ran is not in its result,
+        // which may still list the removed tool: scan again instead (#578).
+        guard commandLineToolRemovalCount == removalsBefore else {
+            await scanCommandLineTools()
+            return
+        }
         commandLineTools = result
         commandLineToolSelectedIDs.formIntersection(result.standalone.map(\.id) + result.managed.map(\.id))
         hasCompletedCommandLineToolScan = true
@@ -3932,7 +3942,8 @@ final class PurgeStore: ObservableObject {
                 let report = try await fileDeleter.deleteUserSelectedFiles(
                     at: urls,
                     pathToDisplayName: pathToDisplayName,
-                    pathToExpectedSizeBytes: pathToExpectedSizeBytes
+                    pathToExpectedSizeBytes: pathToExpectedSizeBytes,
+                    goInstalledToolPaths: Set(plan.tools.filter(\.install.isGoInstall).map(\.folder.standardizedFileURL.path))
                 )
                 deletedItems += report.deletedItems
                 failedItems += report.failedItems
@@ -4012,6 +4023,7 @@ final class PurgeStore: ObservableObject {
         let clearedPaths = Set(clearedURLs.flatMap { [$0.path, $0.standardizedFileURL.path] })
         removeLastScanRows { clearedPaths.contains($0.path) }
         forgetInLastScanFile(paths: clearedPaths)
+        if !cleared.isEmpty { commandLineToolRemovalCount += 1 }
         withAnimation(.easeInOut(duration: 0.2)) {
             commandLineTools.standalone.removeAll { cleared.contains($0.id) }
             commandLineTools.managed.removeAll { cleared.contains($0.id) }

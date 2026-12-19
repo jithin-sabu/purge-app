@@ -174,7 +174,11 @@ struct PackageManagerToolScannerTests {
         try Data(#"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0"}}"#.utf8)
             .write(to: target.appendingPathComponent("package.json"))
         #expect(!PackageManagerToolScanner.pnpmStillOwnsAlone(tool))
-        #expect(await PackageManagerUninstaller.uninstall(tool, runner: runner) == .gone)
+        // Nothing ran and the package is still there: a failure, so the row stays.
+        guard case .failed = await PackageManagerUninstaller.uninstall(tool, runner: runner) else {
+            Issue.record("a refused pnpm removal must read as failed")
+            return
+        }
         #expect(ran.count == 0)
 
         // Back to one package: the manager runs, and the folder is still there after.
@@ -205,6 +209,74 @@ struct PackageManagerToolScannerTests {
         #expect(tools.map(\.name) == ["eslint", "prettier"])
         // No pnpm found: the row offers the command to copy only.
         #expect(tools.allSatisfy { !$0.canRun })
+    }
+
+    /// The older layout's rows pass the check before the command, and pnpm runs.
+    @Test
+    func olderPnpmRowsStillRunTheirCommand() async throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try makeExecutable(pnpmHome.appendingPathComponent("pnpm"))
+        let shared = pnpmHome.appendingPathComponent("global/5", isDirectory: true)
+        try makeFolder(shared.appendingPathComponent("node_modules/eslint"))
+        try makeFolder(shared.appendingPathComponent("node_modules/@scope/tool"))
+        try Data(#"{"dependencies":{"eslint":"9.0.0","@scope/tool":"1.0.0"}}"#.utf8)
+            .write(to: shared.appendingPathComponent("package.json"))
+
+        let tools = PackageManagerToolScanner.pnpmGlobals(roots: roots)
+        #expect(tools.map(\.name) == ["@scope/tool", "eslint"])
+        #expect(tools.allSatisfy { $0.executable?.path == pnpmHome.appendingPathComponent("pnpm").path })
+        #expect(tools.allSatisfy(PackageManagerToolScanner.pnpmStillOwnsAlone))
+        let ran = RunCount()
+        let runner: PackageManagerUninstaller.Runner = { _, _, _ in
+            ran.increment()
+            return ProcessRunner.Output(status: 0, stdout: Data(), stderr: Data(), timedOut: false)
+        }
+        #expect(await PackageManagerUninstaller.uninstall(tools[1], runner: runner) == .stillPresent)
+        #expect(ran.count == 1)
+    }
+
+    /// `pnpm remove -g` goes by name, so a name two places hold is never offered:
+    /// the removal could take the install the row did not show.
+    @Test
+    func pnpmNeverOffersANameHeldTwice() throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try makeExecutable(pnpmHome.appendingPathComponent("bin/pnpm"))
+        // Alone in one install, and with another package in a second.
+        try pnpmInstall("aaa", packageJSON: #"{"dependencies":{"eslint":"9.0.0"}}"#, packages: ["eslint"], in: pnpmHome)
+        try pnpmInstall("bbb", packageJSON: #"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0"}}"#,
+                        packages: ["eslint", "prettier"], in: pnpmHome)
+        // Alone in one install, and a publisher's tool of the same name in another.
+        try pnpmInstall("ccc", packageJSON: #"{"dependencies":{"just":"1.0.0"}}"#, packages: ["just"], in: pnpmHome)
+        try pnpmInstall("ddd", packageJSON: #"{"devDependencies":{"just":"aqua:casey/just"}}"#, packages: ["just"], in: pnpmHome)
+        try pnpmInstall("eee", packageJSON: #"{"dependencies":{"typescript":"5.4.0"}}"#, packages: ["typescript"], in: pnpmHome)
+        #expect(PackageManagerToolScanner.pnpmGlobals(roots: roots).map(\.name) == ["typescript"])
+
+        // The older layout holds the name too: a removal by name could act on either.
+        let shared = pnpmHome.appendingPathComponent("global/5", isDirectory: true)
+        try makeFolder(shared.appendingPathComponent("node_modules/typescript"))
+        try makeFolder(shared.appendingPathComponent("node_modules/left-behind"))
+        try Data(#"{"dependencies":{"typescript":"5.0.0","left-behind":"1.0.0"}}"#.utf8)
+            .write(to: shared.appendingPathComponent("package.json"))
+        // And with pnpm 11's folder there, nothing from the older one is offered.
+        #expect(PackageManagerToolScanner.pnpmGlobals(roots: roots).isEmpty)
+    }
+
+    /// A row offered at the scan is refused once another install holds its name.
+    @Test
+    func pnpmRowIsRefusedOnceAnotherInstallHoldsItsName() throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try pnpmInstall("aaa", packageJSON: #"{"dependencies":{"eslint":"9.0.0"}}"#, packages: ["eslint"], in: pnpmHome)
+        let tool = try #require(PackageManagerToolScanner.pnpmGlobals(roots: roots).first)
+        #expect(PackageManagerToolScanner.pnpmStillOwnsAlone(tool))
+        try pnpmInstall("bbb", packageJSON: #"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0"}}"#,
+                        packages: ["eslint", "prettier"], in: pnpmHome)
+        #expect(!PackageManagerToolScanner.pnpmStillOwnsAlone(tool))
     }
 
     @Test

@@ -274,7 +274,7 @@ struct UninstallView: View {
                         emptyState(
                             symbol: UninstallSection.commandLineTools.symbolName,
                             title: String(localized: "No command-line tools found"),
-                            detail: String(localized: "Purge looks for tools a script installed in your home folder, and tools installed with Homebrew, npm, pipx, uv, or Cargo.")
+                            detail: String(localized: "Purge looks for tools a script installed in your home folder, tools installed with Homebrew, npm, pnpm, pipx, uv, or Cargo, and programs go install left.")
                         )
                     } else {
                         // A scan that was stopped: opening the section asks again.

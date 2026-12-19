@@ -43,6 +43,10 @@ nonisolated enum GoInstalledToolScanPolicy {
         var inspector: Inspector
     }
 
+    /// `/usr/local/go`, where Go's own installer puts it. A test looks only
+    /// where it says, so it never finds the Go on the Mac it runs on.
+    static let systemGoRoot = URL(fileURLWithPath: "/usr/local/go", isDirectory: true)
+
     @TaskLocal static var testContext: TestContext?
 
     static let timeout: TimeInterval = 20
@@ -54,8 +58,13 @@ nonisolated enum GoInstalledToolScanPolicy {
     /// Go's bin folder, or nil when the value Go would use is not an
     /// absolute path. Tidied as text only.
     static func binFolder(environment: [String: String], home: URL) -> URL? {
-        let fileValues = GoModuleCacheScanPolicy.goEnvFileValues(environment: environment, home: home) {
-            try? String(contentsOf: $0, encoding: .utf8)
+        // Go's env file is opened only inside home and only where a limited
+        // scan may read: `GOENV` can name a file in Documents, or on a share.
+        let homePath = home.standardizedFileURL.path
+        let fileValues = GoModuleCacheScanPolicy.goEnvFileValues(environment: environment, home: home) { file in
+            guard PathContainment.isInside(file.path, homePath),
+                  ProtectedLocations.isReadable(file, access: .limited, home: home) else { return nil }
+            return try? String(contentsOf: file, encoding: .utf8)
         }
         func value(_ name: String) -> String? {
             if let set = environment[name], !set.isEmpty { return set }
@@ -92,7 +101,6 @@ nonisolated enum GoInstalledToolScanPolicy {
             candidates.append(URL(fileURLWithPath: goRoot).appendingPathComponent("bin/go"))
         }
         candidates += prefixes.map { $0.appendingPathComponent("bin/go") }
-        candidates.append(URL(fileURLWithPath: "/usr/local/go/bin/go"))
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
@@ -102,7 +110,7 @@ nonisolated enum GoInstalledToolScanPolicy {
         if let testContext { return (testContext.environment, testContext.prefixes, testContext.inspector) }
         return (
             GoModuleCacheScanPolicy.liveEnvironment,
-            PackageManagerToolScanner.Roots.live().homebrewPrefixes,
+            PackageManagerToolScanner.Roots.live().homebrewPrefixes + [systemGoRoot],
             liveInspector
         )
     }
@@ -207,9 +215,9 @@ nonisolated enum GoInstalledToolScanPolicy {
     // MARK: Gate
 
     /// The paths among `urls` a removal may move to the Trash: a tool's own
-    /// file, read from disk and checked with Go again. Go is asked only about
-    /// files that sit directly in its bin folder, so a batch with none of
-    /// them starts no process.
+    /// file, read from disk and checked with Go again. `FileDeleter` hands
+    /// over only the paths its caller marked as Go tools, and Go is asked
+    /// only about files that sit directly in its bin folder.
     static func eligiblePaths(
         among urls: [URL],
         home: URL

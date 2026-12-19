@@ -18,10 +18,11 @@ nonisolated enum LaunchdEnvironment {
     /// The names read: Ollama's store, where Go keeps its module cache
     /// (#397), the toolchain rustup is told to use (#406), the Python pyenv
     /// is told to use (#404), where VirtualBox keeps its list of VMs
-    /// (#475), and where Cargo builds and keeps its config.
+    /// (#475), where Cargo builds and keeps its config, and where Go puts
+    /// the tools it installs and where Go itself is (#578).
     static let names = [
         "OLLAMA_MODELS", "GOMODCACHE", "GOPATH", "GOENV", "RUSTUP_TOOLCHAIN", "PYENV_VERSION", "VBOX_USER_HOME",
-        "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_HOME"
+        "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_HOME", "GOBIN", "GOROOT"
     ]
 
     static let launchctlPath = "/bin/launchctl"

@@ -35,7 +35,11 @@ nonisolated enum PackageManagerUninstaller {
               tool.locations.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return .gone }
         // pnpm removes every package of an install together, so the install
         // is read again: it must still hold this one package alone (#578).
-        if tool.manager == .pnpm, !PackageManagerToolScanner.pnpmStillOwnsAlone(tool) { return .gone }
+        // Nothing ran and the package is still there, so this is a failure
+        // the row keeps, not a removal.
+        if tool.manager == .pnpm, !PackageManagerToolScanner.pnpmStillOwnsAlone(tool) {
+            return .failed(String(localized: "pnpm's global packages changed since the scan, so Purge removed nothing. Scan again."))
+        }
         guard let output = await runner(executable.path, tool.arguments, tool.environment) else {
             return .failed(String(localized: "Purge couldn't start \(tool.manager.displayName)."))
         }

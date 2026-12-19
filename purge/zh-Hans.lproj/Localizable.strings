@@ -482,7 +482,8 @@
 "Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "Purge 会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。若要连这些也删除，请在磁盘工具中选择“显示 > 显示 APFS 快照”。";
 "Purge left this one alone to stay on the safe side." = "出于安全考虑，Purge 保留了此内容。";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge 会检查系统和个人主文件夹中的“应用程序”文件夹、每个外接磁盘上的“应用程序”文件夹，以及你在设置中添加的文件夹。";
-"Purge looks for tools a script installed in your home folder, and tools installed with Homebrew, npm, pipx, uv, or Cargo." = "Purge 会查找由安装脚本安装在个人文件夹中的工具，以及通过 Homebrew、npm、pipx、uv 或 Cargo 安装的工具。";
+"Purge looks for tools a script installed in your home folder, tools installed with Homebrew, npm, pnpm, pipx, uv, or Cargo, and programs go install left." = "Purge 会查找由安装脚本安装在个人文件夹中的工具、通过 Homebrew、npm、pnpm、pipx、uv 或 Cargo 安装的工具，以及 go install 留下的程序。";
+"pnpm's global packages changed since the scan, so Purge removed nothing. Scan again." = "自上次扫描后，pnpm 的全局软件包已发生变化，因此 Purge 未移除任何内容。请重新扫描。";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge 会将各应用及仍被勾选的项目移到废纸篓，不会永久删除。改变主意时可将它们恢复。";
 "Purge needs Full Disk Access to remove this." = "Purge 需要完全磁盘访问权限才能移除此内容。";
 "Purge opens when you need it and quits when you close the window." = "需要时打开 Purge，关闭窗口时退出。";

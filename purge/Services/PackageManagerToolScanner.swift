@@ -193,15 +193,21 @@ nonisolated enum PackageManagerToolScanner {
     /// pnpm 10 and earlier keep every global package in one project,
     /// `global/5`, where removing one leaves the others.
     ///
+    /// `pnpm remove -g` takes a name, not a folder, so a name is offered
+    /// only when exactly one place holds it (`pnpmOfferedInstalls`).
+    ///
     /// A row's location goes through the `<hash>` link, because pnpm drops
     /// the link at once and the folder behind it only later.
     static func pnpmGlobals(roots: Roots) -> [PackageManagerTool] {
         let pnpmHome = roots.pnpmHome ?? roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
-        let pnpm = firstExecutable([
-            pnpmHome.appendingPathComponent("pnpm"),
-            pnpmHome.appendingPathComponent("bin/pnpm"),
-            roots.home.appendingPathComponent(".local/bin/pnpm")
-        ] + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin/pnpm") })
+        let offered = pnpmOfferedInstalls(pnpmHome: pnpmHome)
+        guard !offered.isEmpty else { return [] }
+        // pnpm 11 keeps its program in `bin`; earlier ones in the home folder.
+        let isolated = offered.contains { $0.project.deletingLastPathComponent().lastPathComponent == "v11" }
+        let own = [pnpmHome.appendingPathComponent("bin/pnpm"), pnpmHome.appendingPathComponent("pnpm")]
+        let pnpm = firstExecutable((isolated ? own : own.reversed())
+            + [roots.home.appendingPathComponent(".local/bin/pnpm")]
+            + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin/pnpm") })
         // pnpm refuses to work unless its global bin folder is on `PATH`:
         // `bin` since pnpm 11, the home folder itself before. A pnpm that
         // Corepack starts needs `node`, which Homebrew's `bin` supplies.
@@ -209,51 +215,93 @@ nonisolated enum PackageManagerToolScanner {
             + (pnpm.map { [$0.deletingLastPathComponent().path] } ?? [])
             + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin").path }
         let environment = environment(roots: roots, path: path, extra: ["PNPM_HOME": pnpmHome.path])
-        func make(_ name: String, in project: URL) -> PackageManagerTool? {
-            guard PackageManager.pnpm.isValidPackageName(name) else { return nil }
-            let location = project.appendingPathComponent("node_modules", isDirectory: true)
-                .appendingPathComponent(name, isDirectory: true)
-            guard FileManager.default.fileExists(atPath: location.path) else { return nil }
-            return tool(.pnpm, name: name, locations: [location], context: nil, executable: pnpm, environment: environment)
-        }
-
-        var tools: [PackageManagerTool] = []
-        let isolated = pnpmHome.appendingPathComponent("global/v11", isDirectory: true)
-        for hash in pnpmInstallLinks(in: isolated) {
-            let project = isolated.appendingPathComponent(hash, isDirectory: true)
-            guard let names = pnpmPackageNames(in: project, onlyPlainPackages: true), names.count == 1,
-                  let tool = make(names[0], in: project) else { continue }
-            tools.append(tool)
-        }
-        let shared = pnpmHome.appendingPathComponent("global/5", isDirectory: true)
-        for name in pnpmPackageNames(in: shared, onlyPlainPackages: false) ?? [] {
-            if let tool = make(name, in: shared) { tools.append(tool) }
-        }
-        return tools.sorted { $0.name < $1.name }
+        return offered.map { install in
+            tool(.pnpm, name: install.name, locations: [pnpmLocation(of: install.name, in: install.project)],
+                 context: nil, executable: pnpm, environment: environment)
+        }.sorted { $0.name < $1.name }
     }
 
-    /// Whether a pnpm row still names an install of that one package, read
-    /// from disk right before `pnpm remove -g` runs. In `global/v11` the
-    /// install must still list exactly this package, because pnpm removes
-    /// every package of an install together. A row from `global/5`, where
-    /// packages are removed one by one, only has to be there.
+    /// One pnpm global package Purge may offer, and the project that holds it.
+    nonisolated struct PnpmInstall: Equatable, Sendable {
+        let name: String
+        let project: URL
+    }
+
+    private static func pnpmLocation(of name: String, in project: URL) -> URL {
+        project.appendingPathComponent("node_modules", isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+    }
+
+    /// The pnpm global packages a removal by name can only mean one way.
+    ///
+    /// `pnpm remove -g <name>` finds the install by name, so a name that two
+    /// installs hold, or both layouts, could take an install the row never
+    /// showed, with every package in it. Such a name is not offered at all.
+    /// Once pnpm 11's `global/v11` exists, nothing from `global/5` is
+    /// offered: a pnpm 11 program does not read it, and Purge can't tell
+    /// which pnpm would run.
+    static func pnpmOfferedInstalls(pnpmHome: URL) -> [PnpmInstall] {
+        let isolated = pnpmHome.appendingPathComponent("global/v11", isDirectory: true)
+        let shared = pnpmHome.appendingPathComponent("global/5", isDirectory: true)
+        let links = pnpmInstallLinks(in: isolated)
+        let sharedNames = pnpmPackageNames(in: shared, onlyPlainPackages: false) ?? []
+
+        // How many installs, of either layout, list each name in any group.
+        var holders: [String: Int] = [:]
+        for hash in links {
+            for name in pnpmEveryName(in: isolated.appendingPathComponent(hash, isDirectory: true)) {
+                holders[name, default: 0] += 1
+            }
+        }
+        for name in pnpmEveryName(in: shared) { holders[name, default: 0] += 1 }
+
+        func isOffered(_ name: String, in project: URL) -> Bool {
+            PackageManager.pnpm.isValidPackageName(name)
+                && holders[name] == 1
+                && FileManager.default.fileExists(atPath: pnpmLocation(of: name, in: project).path)
+        }
+        guard !FileManager.default.fileExists(atPath: isolated.path) else {
+            return links.compactMap { hash in
+                let project = isolated.appendingPathComponent(hash, isDirectory: true)
+                guard let names = pnpmPackageNames(in: project, onlyPlainPackages: true), names.count == 1,
+                      isOffered(names[0], in: project) else { return nil }
+                return PnpmInstall(name: names[0], project: project)
+            }
+        }
+        return sharedNames.filter { isOffered($0, in: shared) }.map { PnpmInstall(name: $0, project: shared) }
+    }
+
+    /// Whether a pnpm row is still one Purge would offer, read from disk
+    /// right before `pnpm remove -g` runs: the same package in the same
+    /// project, still alone in its install and held nowhere else.
     static func pnpmStillOwnsAlone(_ tool: PackageManagerTool) -> Bool {
         guard tool.manager == .pnpm, tool.locations.count == 1 else { return false }
         var project = tool.locations[0]
         for _ in tool.name.split(separator: "/") { project.deleteLastPathComponent() }
         guard project.lastPathComponent == "node_modules" else { return false }
         project.deleteLastPathComponent()
-        let layout = project.deletingLastPathComponent()
-        guard layout.deletingLastPathComponent().lastPathComponent == "global" else { return false }
-        switch layout.lastPathComponent {
-        case "v11":
-            return pnpmInstallLinks(in: layout).contains(project.lastPathComponent)
-                && pnpmPackageNames(in: project, onlyPlainPackages: true) == [tool.name]
-        case "5":
-            return pnpmPackageNames(in: project, onlyPlainPackages: false)?.contains(tool.name) == true
-        default:
-            return false
+        // `<home>/global/5`, or `<home>/global/v11/<hash>`.
+        var global = project.deletingLastPathComponent()
+        if project.lastPathComponent != "5" {
+            guard global.lastPathComponent == "v11" else { return false }
+            global.deleteLastPathComponent()
         }
+        guard global.lastPathComponent == "global" else { return false }
+        let pnpmHome = global.deletingLastPathComponent()
+        return pnpmOfferedInstalls(pnpmHome: pnpmHome).contains {
+            $0.name == tool.name && $0.project.standardizedFileURL.path == project.standardizedFileURL.path
+        }
+    }
+
+    /// Every name a pnpm global project lists, under any group.
+    static func pnpmEveryName(in project: URL) -> Set<String> {
+        guard let data = try? Data(contentsOf: project.appendingPathComponent("package.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        var names: Set<String> = []
+        for group in ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] {
+            names.formUnion(((json[group] as? [String: Any]) ?? [:]).keys)
+        }
+        return names
     }
 
     /// The `<hash>` links in pnpm's `global/v11`: visible entries that are
