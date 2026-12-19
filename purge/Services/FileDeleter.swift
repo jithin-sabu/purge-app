@@ -622,8 +622,10 @@ nonisolated final class FileDeleter: Sendable {
                     continue
                 }
 
-                // Asked after every other check, so it is the last read before the
-                // move. A safe clean hands in each size, so nothing slow follows.
+                // Asked once per item, after the checks above. The path and
+                // project checks below still run before the move, and the read
+                // itself takes 0.1 to 0.3 s, so a tool that starts in that time
+                // is not seen. The item goes to the Trash and can be put back.
                 if let reason = inUseCheck?(url).skipReason {
                     skippedItems.append(SkippedDeletionItem(
                         path: url.path,
@@ -1677,7 +1679,7 @@ nonisolated final class FileDeleter: Sendable {
     /// Whether something is still at `url`, the link itself for a symlink. Only a
     /// clear "no such file" counts as gone: a path that cannot be read at all is
     /// still a failure to show, not a row to drop.
-    private static func stillOnDisk(_ url: URL) -> Bool {
+    static func stillOnDisk(_ url: URL) -> Bool {
         var info = stat()
         if lstat(url.path, &info) == 0 { return true }
         return !(errno == ENOENT || errno == ENOTDIR)

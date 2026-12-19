@@ -1911,3 +1911,12 @@
 "Couldn't be deleted. Try again." = "Silinemedi. Tekrar deneyin.";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "Silinemedi. Çöp Sepeti'ndeki %@ klasöründe duruyor.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Bazı öğeler artık Çöp Sepeti'nde değildi, bu yüzden Purge onlara dokunmadı.";
+"In use by %@." = "%@ tarafından kullanılıyor.";
+"%@ is still open." = "%@ hâlâ açık.";
+"Quit %@" = "%@ uygulamasından çık";
+"A build is running. Try again when it finishes." = "Bir derleme sürüyor. Bittiğinde tekrar deneyin.";
+"Clean Anyway" = "Yine de Temizle";
+"%@ is using %@, so it stays." = "%1$@, %2$@ öğesini kullanıyor, bu yüzden yerinde kalacak.";
+"%@ is still open, so %@ stays." = "%1$@ hâlâ açık, bu yüzden %2$@ yerinde kalacak.";
+"A build is using %@, so it stays. Try again when it finishes." = "Bir derleme %@ öğesini kullanıyor, bu yüzden yerinde kalacak. Bittiğinde tekrar deneyin.";
+"Left alone while in use" = "Kullanımda olduğu için yerinde kalacaklar";

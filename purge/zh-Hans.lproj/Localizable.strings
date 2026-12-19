@@ -1911,3 +1911,12 @@
 "Couldn't be deleted. Try again." = "无法删除。请重试。";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "无法删除。它在废纸篓的“%@”文件夹中。";
 "Some items were no longer in the Trash, so Purge left them alone." = "部分项目已不在废纸篓中，Purge 未对其进行任何操作。";
+"In use by %@." = "正被 %@ 使用。";
+"%@ is still open." = "%@ 仍处于打开状态。";
+"Quit %@" = "退出 %@";
+"A build is running. Try again when it finishes." = "正在进行构建。请在构建完成后重试。";
+"Clean Anyway" = "仍然清理";
+"%@ is using %@, so it stays." = "%1$@ 正在使用“%2$@”，因此该项目会保留。";
+"%@ is still open, so %@ stays." = "%1$@ 仍处于打开状态，因此“%2$@”会保留。";
+"A build is using %@, so it stays. Try again when it finishes." = "有构建正在使用“%@”，因此该项目会保留。请在构建完成后重试。";
+"Left alone while in use" = "使用中的项目会保留";

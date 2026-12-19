@@ -1837,3 +1837,12 @@
 "Couldn't be deleted. Try again." = "Não foi possível apagar. Tente de novo.";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "Não foi possível apagar. Está na pasta %@ no Lixo.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Alguns itens não estavam mais no Lixo, então o Purge não mexeu neles.";
+"In use by %@." = "Em uso por %@.";
+"%@ is still open." = "%@ ainda está aberto.";
+"Quit %@" = "Encerrar %@";
+"A build is running. Try again when it finishes." = "Uma compilação está em andamento. Tente de novo quando ela terminar.";
+"Clean Anyway" = "Limpar Mesmo Assim";
+"%@ is using %@, so it stays." = "%1$@ está usando %2$@, então esse item fica.";
+"%@ is still open, so %@ stays." = "%1$@ ainda está aberto, então %2$@ fica.";
+"A build is using %@, so it stays. Try again when it finishes." = "Uma compilação está usando %@, então esse item fica. Tente de novo quando ela terminar.";
+"Left alone while in use" = "Ficam enquanto estão em uso";

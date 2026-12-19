@@ -561,11 +561,37 @@ final class PurgeStore: ObservableObject {
     /// the list of a later Clean Selected (#96).
     @Published var showDeletionSheet = false {
         didSet {
-            guard !showDeletionSheet else { return }
+            guard !showDeletionSheet else {
+                if !oldValue { watchDeletionSheetInUse() }
+                return
+            }
             deletionSheetCandidates = nil
             deletionSheetKeepsOtherSelections = false
+            stopWatchingDeletionSheetInUse()
         }
     }
+    /// What is using each build cache on the open confirm sheet, by candidate id
+    /// (#567). A row nothing is using has no entry.
+    @Published private(set) var deletionSheetInUse: [String: [InUseOwner]] = [:]
+    /// Bundle paths of the apps the sheet asked to quit and is waiting on.
+    @Published private(set) var deletionSheetQuittingApps: Set<String> = []
+    /// Bundle paths of the apps that stayed open after the sheet asked.
+    @Published private(set) var deletionSheetStillOpenApps: Set<String> = []
+    private var deletionSheetInUseTask: Task<Void, Never>?
+    /// Goes up each time the sheet closes, so a Quit still waiting from an
+    /// earlier sheet can't touch the state of the one open now.
+    private var deletionSheetInUseGeneration = 0
+    /// Reads what is using the sheet's folders. The hosted tests share this Mac's
+    /// real processes, so there it finds nothing unless a test sets one.
+    var deletionSheetInUseReader: @Sendable (_ folders: [URL]) async -> [String: [InUseOwner]] =
+        { folders in
+            guard !TestHost.isActive() else { return [:] }
+            return await Task.detached(priority: .userInitiated) {
+                await BuildCacheInUseOwners.owners(ofFolders: folders, apps: { await BuildCacheInUseOwners.runningApps() })
+            }.value
+        }
+    /// How long the sheet waits between two looks while something is in use.
+    var deletionSheetInUseInterval: Duration = .seconds(2)
     /// When set (e.g. tab-scoped cleanup), the confirmation sheet lists these instead of `deletionCandidates`.
     @Published var deletionSheetCandidates: [DeletionCandidate]?
     /// True while the sheet shows one row opened with ⌘⌫. Its clean then unticks
@@ -899,6 +925,8 @@ final class PurgeStore: ObservableObject {
     private var stagedDeletionCandidates: [DeletionCandidate]?
     /// Set when the staged clean came from a ⌘⌫ sheet for one row (#96).
     private var stagedDeletionKeepsOtherSelections = false
+    /// False after Clean Anyway: the staged clean moves a build cache in use (#567).
+    private var stagedDeletionChecksInUse = true
     /// Holds candidates between the primary sheet and the second high-risk alert.
     private var highRiskDeletionStagingCandidates: [DeletionCandidate]?
 
@@ -1481,6 +1509,100 @@ final class PurgeStore: ObservableObject {
         deletionSheetCandidates ?? deletionCandidates
     }
 
+    // MARK: - Build caches in use on the confirm sheet (#567)
+
+    /// Asked about each pick of a confirmed clean right before it moves, unless
+    /// the user chose Clean Anyway. A tool can start again between the sheet and
+    /// the move. When the lists can't be read the pick moves, as it did before
+    /// the sheet looked: the user is here and confirmed it, and only a clean
+    /// nobody is watching leaves it for that.
+    var confirmedCleanInUseCheck: FileDeleter.InUseCheck = { url in
+        guard !TestHost.isActive() else { return .free }
+        let result = BuildCacheInUseCheck.check(url)
+        return result == .unavailable ? .free : result
+    }
+
+    /// The picks on the open sheet that nothing is using, which its main button moves.
+    var deletionSheetFreeCandidates: [DeletionCandidate] {
+        deletionCandidatesForSheet.filter { deletionSheetInUse[$0.id] == nil }
+    }
+
+    /// Looks once when the sheet opens, off the main actor, so the sheet never
+    /// waits for `lsof`. While something is in use it looks again every couple
+    /// of seconds, so a line goes away when its app has closed. With nothing in
+    /// use it stops: the move checks again.
+    private func watchDeletionSheetInUse() {
+        deletionSheetInUseTask?.cancel()
+        let permanent = permanentlyDeletedCandidateIDs(in: deletionCandidatesForSheet)
+        let idsByFolder = Dictionary(
+            deletionCandidatesForSheet.filter { !permanent.contains($0.id) }.map { ($0.path.standardizedFileURL.path, $0.id) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        guard !idsByFolder.isEmpty else { return }
+        let folders = idsByFolder.keys.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        let reader = deletionSheetInUseReader
+        let interval = deletionSheetInUseInterval
+        deletionSheetInUseTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let found = await reader(folders)
+                guard let self, !Task.isCancelled, self.showDeletionSheet else { return }
+                var inUse: [String: [InUseOwner]] = [:]
+                for (folder, owners) in found where !owners.isEmpty {
+                    if let id = idsByFolder[folder] { inUse[id] = owners }
+                }
+                if self.deletionSheetInUse != inUse { self.deletionSheetInUse = inUse }
+                let open = Set(inUse.values.joined().compactMap { owner -> String? in
+                    if case .app(_, _, let bundlePath) = owner { return bundlePath }
+                    return nil
+                })
+                let stillOpen = self.deletionSheetStillOpenApps.intersection(open)
+                if stillOpen != self.deletionSheetStillOpenApps { self.deletionSheetStillOpenApps = stillOpen }
+                if inUse.isEmpty { return }
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    private func stopWatchingDeletionSheetInUse() {
+        deletionSheetInUseTask?.cancel()
+        deletionSheetInUseTask = nil
+        deletionSheetInUseGeneration += 1
+        deletionSheetInUse = [:]
+        deletionSheetQuittingApps = []
+        deletionSheetStillOpenApps = []
+    }
+
+    /// The sheet's Quit button: the same request as choosing Quit in the app, so
+    /// the app can still ask about unsaved work. Never a force quit. It acts
+    /// only on a click, on an app the sheet lists, and only when that process is
+    /// still the same normal app.
+    func quitAppUsingBuildCache(_ owner: InUseOwner) {
+        guard showDeletionSheet, case .app(_, let pid, let bundlePath) = owner,
+              deletionSheetInUse.values.contains(where: { $0.contains(owner) }),
+              !deletionSheetQuittingApps.contains(bundlePath) else { return }
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              BuildCacheInUseOwners.canBeAskedToQuit(app),
+              app.bundleURL?.standardizedFileURL.path == bundlePath else {
+            // It closed, or the process is another app now. Look again.
+            watchDeletionSheetInUse()
+            return
+        }
+        deletionSheetQuittingApps.insert(bundlePath)
+        deletionSheetStillOpenApps.remove(bundlePath)
+        app.terminate()
+        let generation = deletionSheetInUseGeneration
+        Task { [weak self] in
+            for _ in 0..<20 where !app.isTerminated {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
+                  self.deletionSheetQuittingApps.contains(bundlePath) else { return }
+            self.deletionSheetQuittingApps.remove(bundlePath)
+            if !app.isTerminated { self.deletionSheetStillOpenApps.insert(bundlePath) }
+            self.watchDeletionSheetInUse()
+        }
+    }
+
     func presentDeletionSheet(candidates: [DeletionCandidate]) {
         deletionSheetCandidates = candidates
         showDeletionSheet = true
@@ -1576,12 +1698,18 @@ final class PurgeStore: ObservableObject {
         return resolved
     }
 
-    func userConfirmedDeletionFromPrimarySheet() {
+    /// - Parameter cleaningAnyway: The sheet's Clean Anyway button (#567). It
+    ///   moves every pick, as the sheet did before it named what is using a
+    ///   build cache. Without it, a pick the sheet shows as in use stays, and
+    ///   the rest are checked once more right before they move.
+    func userConfirmedDeletionFromPrimarySheet(cleaningAnyway: Bool = false) {
         // Only the open sheet's confirm counts. A second confirm (a double
         // click, Return during the close) would otherwise find the ⌘⌫ row's
         // override already cleared and stage every ticked row instead (#96).
         guard showDeletionSheet else { return }
-        let picks = deletionSheetCandidates ?? deletionCandidates
+        let listed = deletionSheetCandidates ?? deletionCandidates
+        let inUse = deletionSheetInUse
+        let picks = cleaningAnyway ? listed : listed.filter { inUse[$0.id] == nil }
         let keepsOtherSelections = deletionSheetKeepsOtherSelections
         guard !picks.isEmpty else {
             dismissDeletionSheet()
@@ -1589,6 +1717,7 @@ final class PurgeStore: ObservableObject {
         }
         dismissDeletionSheet()
         stagedDeletionKeepsOtherSelections = keepsOtherSelections
+        stagedDeletionChecksInUse = !cleaningAnyway
         if picks.contains(where: { $0.safetyInfo.level == .unknown }) {
             highRiskDeletionStagingCandidates = picks
             showHighRiskDeletionSecondConfirm = true
@@ -1611,6 +1740,7 @@ final class PurgeStore: ObservableObject {
         showHighRiskDeletionSecondConfirm = false
         highRiskDeletionStagingCandidates = nil
         stagedDeletionKeepsOtherSelections = false
+        stagedDeletionChecksInUse = true
     }
 
     /// The Not Sure alert. It is about the Not Sure folders, and those always go
@@ -1648,6 +1778,8 @@ final class PurgeStore: ObservableObject {
         stagedDeletionCandidates = nil
         let keepsOtherSelections = stagedDeletionKeepsOtherSelections
         stagedDeletionKeepsOtherSelections = false
+        let checksInUse = stagedDeletionChecksInUse
+        stagedDeletionChecksInUse = true
         guard claimConfirmedCleanOrExplain() else { return }
         // Same rule as safe cleanup: a row from a full scan whose access has since
         // been turned off stays where it is. Moving it would prompt.
@@ -1679,6 +1811,7 @@ final class PurgeStore: ObservableObject {
         if presentsSession {
             let totalBytes = candidates.reduce(Int64(0)) { $0 + $1.sizeBytes }
             let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+            liveSession.checksBuildCachesInUse = checksInUse
             manualDeletionSession = liveSession
             session = liveSession
             progressPoller = liveSession.pollProgress(from: progressBuffer)
@@ -1702,6 +1835,7 @@ final class PurgeStore: ObservableObject {
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
                 simulatorRuntimeIDsByPath: simulatorRuntimeIDsByPath,
                 xcodeComponentsByPath: xcodeComponentsByPath,
+                inUseCheck: checksInUse ? confirmedCleanInUseCheck : nil,
                 onProgress: onProgress
             )
             let elapsedSeconds = Date().timeIntervalSince(engineStart)
@@ -1818,6 +1952,19 @@ final class PurgeStore: ObservableObject {
                 session.replaceFailure(id: item.id, with: [item.replacingReason(.safetySkipped)])
             }
             return nil
+        }
+        // The clean asked whether each build cache was in use, unless the user
+        // chose Clean Anyway. A tool can start between a failed move and its
+        // retry, so the retry asks again (#567). A cache in use has no Retry.
+        // Only for a folder that is still there. The check counts a running
+        // build tool whether or not its cache exists, and a row whose folder
+        // has gone must reach the engine, which clears it as already gone.
+        if case .cache = item.route, session.checksBuildCachesInUse, FileDeleter.stillOnDisk(url) {
+            let check = confirmedCleanInUseCheck
+            if await Task.detached(priority: .userInitiated, operation: { check(url) }).value == .inUse {
+                session.replaceFailure(id: item.id, with: [item.replacingReason(.cacheInUse)])
+                return nil
+            }
         }
         // A leftover's owner can come back between the clean and the retry, or
         // another app that shares its files can be installed. The clean checked

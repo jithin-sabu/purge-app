@@ -170,6 +170,11 @@ struct ContentView: View {
                 DeletionConfirmSheet(
                     candidates: store.deletionCandidatesForSheet,
                     permanentIDs: store.permanentlyDeletedCandidateIDs(in: store.deletionCandidatesForSheet),
+                    inUse: store.deletionSheetInUse,
+                    quittingApps: store.deletionSheetQuittingApps,
+                    stillOpenApps: store.deletionSheetStillOpenApps,
+                    onQuit: { store.quitAppUsingBuildCache($0) },
+                    onCleanAnyway: { store.userConfirmedDeletionFromPrimarySheet(cleaningAnyway: true) },
                     onCancel: { store.dismissDeletionSheet() },
                     onConfirm: {
                         store.userConfirmedDeletionFromPrimarySheet()

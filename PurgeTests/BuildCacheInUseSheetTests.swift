@@ -1,0 +1,527 @@
+import Foundation
+import os
+import Testing
+@testable import Purge
+
+/// The confirm sheet names what is using a build cache and offers to quit a
+/// normal app (#567). Every process list here is made up, and cleans go through
+/// a fake Trash that moves nothing. No test asks a real app to quit.
+@MainActor
+@Suite("Build cache in use on the confirm sheet")
+struct BuildCacheInUseSheetTests {
+    private static let home = "/Users/a"
+    private static let derivedData = URL(fileURLWithPath: "/Users/a/Library/Developer/Xcode/DerivedData", isDirectory: true)
+    private static let npx = URL(fileURLWithPath: "/Users/a/.npm/_npx", isDirectory: true)
+
+    private static let xcode = BuildCacheInUseOwners.RunningApp(
+        pid: 10, name: "Xcode", bundlePath: "/Applications/Xcode.app", canBeAskedToQuit: true
+    )
+    private static let xcodeOwner = InUseOwner.app(name: "Xcode", pid: 10, bundlePath: "/Applications/Xcode.app")
+
+    private func command(_ line: String, pid: pid_t, program: String? = nil) -> BuildCacheInUseCheck.RunningCommand {
+        .init(line: line, program: program ?? String(line.split(separator: " ")[0]), pid: pid)
+    }
+
+    private func usage(
+        of folder: URL,
+        commands: [BuildCacheInUseCheck.RunningCommand]?,
+        openFiles: String? = "p1\ncNotes\nfcwd\nn/"
+    ) -> BuildCacheInUseCheck.Usage {
+        BuildCacheInUseCheck.usage(of: folder, home: Self.home, openFiles: { openFiles }, commands: { commands })
+    }
+
+    // MARK: The processes behind the answer
+
+    @Test func everySignNamesItsProcess() {
+        let found = usage(
+            of: Self.derivedData,
+            commands: [
+                command("/sbin/launchd", pid: 1),
+                command("/Applications/Xcode.app/Contents/MacOS/Xcode", pid: 10),
+                command("/usr/bin/du -sh /Users/a/Library/Developer/Xcode/DerivedData", pid: 11),
+            ],
+            openFiles: "p12\ncSourceKitService\nf3\nn/Users/a/Library/Developer/Xcode/DerivedData/App/index.db"
+        )
+        #expect(found == .inUse([
+            .init(pid: 10, program: "/Applications/Xcode.app/Contents/MacOS/Xcode", tool: "xcode"),
+            .init(pid: 11, program: "/usr/bin/du", tool: nil),
+            .init(pid: 12, program: "SourceKitService", tool: nil),
+        ]))
+    }
+
+    /// A process both lists show is named once, by the path it was started from.
+    @Test func aProcessInBothListsIsNamedOnce() {
+        let server = command("node /Users/a/.npm/_npx/5f/bin/serve", pid: 20, program: "node")
+        let found = usage(
+            of: Self.npx,
+            commands: [server],
+            openFiles: "p20\ncnode\nfcwd\nn/Users/a/.npm/_npx/5f"
+        )
+        #expect(found == .inUse([.init(pid: 20, program: "node", tool: nil)]))
+    }
+
+    /// An interpreter whose arguments can't be read must not hide a process
+    /// the open files do show. A confirmed clean goes ahead when the answer
+    /// is "can't tell", so proof from either list has to win.
+    @Test func openFilesStillCountWhenArgumentsCantBeRead() {
+        let hidden = BuildCacheInUseCheck.RunningCommand(line: "/usr/bin/python3", program: "/usr/bin/python3", argumentsAreMissing: true, pid: 6)
+        let holder = "p7\ncclang\nf3\nn/Users/a/Library/Developer/Xcode/DerivedData/x"
+        #expect(usage(of: Self.derivedData, commands: [hidden], openFiles: holder) == .inUse([.init(pid: 7, program: "clang", tool: nil)]))
+        #expect(BuildCacheInUseCheck.check(Self.derivedData, home: Self.home, openFiles: { holder }, commands: { [hidden] }) == .inUse)
+        // With nothing open there it still can't be ruled out.
+        #expect(usage(of: Self.derivedData, commands: [hidden]) == .unavailable)
+        #expect(usage(of: Self.derivedData, commands: [hidden], openFiles: nil) == .unavailable)
+    }
+
+    /// `check` and `usage` must never disagree: one feeds the sheet, the other
+    /// decides at the move.
+    @Test func theSheetAndTheMoveGiveTheSameAnswer() {
+        let openInside = "p7\ncclang\nf3\nn/Users/a/Library/Developer/Xcode/DerivedData/x"
+        let cases: [([BuildCacheInUseCheck.RunningCommand]?, String?)] = [
+            (nil, nil),
+            ([], "p1\ncNotes\nfcwd\nn/"),
+            ([command("/sbin/launchd", pid: 1)], "p1\ncNotes\nfcwd\nn/"),
+            ([command("/sbin/launchd", pid: 1)], nil),
+            ([command("/sbin/launchd", pid: 1)], openInside),
+            ([command("/usr/bin/xcodebuild build", pid: 5)], nil),
+            ([command("/usr/bin/xcodebuild build", pid: 5)], openInside),
+            ([.init(line: "/usr/bin/python3", program: "/usr/bin/python3", argumentsAreMissing: true, pid: 6)], openInside),
+        ]
+        for (commands, openFiles) in cases {
+            let named = usage(of: Self.derivedData, commands: commands, openFiles: openFiles)
+            let answer = BuildCacheInUseCheck.check(
+                Self.derivedData, home: Self.home, openFiles: { openFiles }, commands: { commands }
+            )
+            switch named {
+            case .free: #expect(answer == .free)
+            case .inUse(let users):
+                #expect(answer == .inUse)
+                #expect(!users.isEmpty)
+            case .unavailable: #expect(answer == .unavailable)
+            }
+        }
+    }
+
+    // MARK: Who the sheet names
+
+    private func owners(
+        _ users: [BuildCacheInUseCheck.User],
+        apps: [BuildCacheInUseOwners.RunningApp] = [xcode],
+        paths: [pid_t: String] = [:],
+        parents: [pid_t: pid_t] = [:]
+    ) -> [InUseOwner] {
+        BuildCacheInUseOwners.owners(of: users, apps: apps, executablePath: { paths[$0] }, parent: { parents[$0] })
+    }
+
+    @Test func anAppsOwnProcessAndItsHelpersAreTheApp() {
+        let found = owners(
+            [
+                .init(pid: 10, program: "/Applications/Xcode.app/Contents/MacOS/Xcode", tool: "xcode"),
+                .init(pid: 30, program: "SWBBuildService", tool: "swbbuildservice"),
+            ],
+            paths: [30: "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/SWBBuildService"],
+            parents: [30: 10]
+        )
+        #expect(found == [Self.xcodeOwner])
+    }
+
+    /// `xcodebuild` and `swift build` in a terminal run from inside Xcode.app.
+    /// Quitting Xcode would not stop them, so with Xcode open they are still a
+    /// build, and so is the build service and compiler they start.
+    @Test func aTerminalBuildIsABuildEvenWithXcodeOpen() {
+        let developer = "/Applications/Xcode.app/Contents/Developer"
+        let users: [BuildCacheInUseCheck.User] = [
+            .init(pid: 70, program: "xcodebuild", tool: "xcodebuild"),
+            .init(pid: 71, program: "SWBBuildService", tool: "swbbuildservice"),
+            .init(pid: 72, program: "clang", tool: "clang"),
+        ]
+        let paths: [pid_t: String] = [
+            70: "\(developer)/usr/bin/xcodebuild",
+            71: "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/SWBBuildService",
+            72: "\(developer)/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+        ]
+        // zsh (60) started xcodebuild, which started the service and the compiler.
+        #expect(owners(users, paths: paths, parents: [70: 60, 71: 70, 72: 71, 60: 1]) == [.build])
+        // A parent that can't be read proves nothing, so it is a build too.
+        #expect(owners(users, paths: paths) == [.build])
+        // The same compiler under Xcode's own build service is Xcode's.
+        #expect(owners([users[2]], paths: paths, parents: [72: 71, 71: 10]) == [Self.xcodeOwner])
+        // Xcode open as well: the sheet names both.
+        let both = owners(
+            users + [.init(pid: 10, program: "Xcode", tool: "xcode")], paths: paths, parents: [70: 60, 71: 70, 72: 71]
+        )
+        #expect(both == [Self.xcodeOwner, .build])
+    }
+
+    /// A compiler that started after the process list was read is seen only
+    /// in the open files, with no tool. Its program's name still marks it.
+    @Test func aBuilderSeenOnlyInTheOpenFilesIsStillABuild() {
+        let clang = BuildCacheInUseCheck.User(pid: 75, program: "clang", tool: nil)
+        let path: [pid_t: String] = [75: "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"]
+        #expect(owners([clang], paths: path, parents: [75: 60]) == [.build])
+        #expect(owners([clang], paths: path, parents: [75: 10]) == [Self.xcodeOwner])
+    }
+
+    /// Two copies of one app open at once share a bundle. A helper is the
+    /// copy's that started it. With no copy above it, the app is named and
+    /// Quit is withheld, so it never goes to the wrong copy.
+    @Test func twoCopiesOfAnAppNeverGetAGuessedQuit() {
+        let second = BuildCacheInUseOwners.RunningApp(pid: 12, name: "Xcode", bundlePath: "/Applications/Xcode.app", canBeAskedToQuit: true)
+        let helper = BuildCacheInUseCheck.User(pid: 80, program: "SourceKitService", tool: nil)
+        let path: [pid_t: String] = [80: "/Applications/Xcode.app/Contents/SharedFrameworks/SourceKit.framework/XPCServices/SourceKitService"]
+        #expect(owners([helper], apps: [Self.xcode, second], paths: path, parents: [80: 1]) == [.tool(name: "Xcode")])
+        #expect(owners([helper], apps: [Self.xcode, second], paths: path, parents: [80: 12])
+            == [.app(name: "Xcode", pid: 12, bundlePath: "/Applications/Xcode.app")])
+        // Each copy's own process is still that copy.
+        let own = BuildCacheInUseCheck.User(pid: 12, program: "Xcode", tool: "xcode")
+        #expect(owners([own], apps: [Self.xcode, second]) == [.app(name: "Xcode", pid: 12, bundlePath: "/Applications/Xcode.app")])
+    }
+
+    /// macOS starts an app's XPC services itself, so their parent is launchd.
+    /// One that is no builder is still the app's.
+    @Test func aHelperStartedByLaunchdIsStillTheApps() {
+        let found = owners(
+            [.init(pid: 80, program: "SourceKitService", tool: nil)],
+            paths: [80: "/Applications/Xcode.app/Contents/SharedFrameworks/SourceKit.framework/XPCServices/SourceKitService"],
+            parents: [80: 1]
+        )
+        #expect(found == [Self.xcodeOwner])
+    }
+
+    /// A process tree read while it changes can point back at itself.
+    @Test func aLoopInTheProcessTreeEnds() {
+        let build = BuildCacheInUseCheck.User(pid: 90, program: "clang", tool: "clang")
+        let path: [pid_t: String] = [90: "/Applications/Xcode.app/Contents/Developer/usr/bin/clang"]
+        #expect(owners([build], paths: path, parents: [90: 91, 91: 90]) == [.build])
+    }
+
+    /// `xcodebuild` in a terminal lives inside Xcode.app. With Xcode closed there
+    /// is no app to quit, so it is a build.
+    @Test func aBuildToolWithNoAppOpenIsABuild() {
+        let build = BuildCacheInUseCheck.User(
+            pid: 31, program: "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild", tool: "xcodebuild"
+        )
+        #expect(owners([build], apps: []) == [.build])
+        #expect(owners([.init(pid: 32, program: "/Users/a/.cargo/bin/cargo", tool: "cargo")]) == [.build])
+    }
+
+    /// A package runner can serve all day, so it is named, not called a build.
+    /// Step 2 of #567 will show it as the app that started it.
+    @Test func aRunnerOrAnyOtherProcessIsNamedWithNoButton() {
+        let found = owners([
+            .init(pid: 40, program: "npm exec serve", tool: "npm"),
+            .init(pid: 41, program: "node", tool: nil),
+            .init(pid: 42, program: "/usr/bin/du", tool: nil),
+        ], paths: [41: "/opt/homebrew/bin/node"])
+        #expect(found == [.tool(name: "du"), .tool(name: "node"), .tool(name: "npm")])
+    }
+
+    /// Purge, macOS's own apps and apps with no Dock icon never get a button.
+    @Test func anAppThatCantBeAskedToQuitIsOnlyNamed() {
+        let finder = BuildCacheInUseOwners.RunningApp(
+            pid: 50, name: "Finder", bundlePath: "/System/Library/CoreServices/Finder.app", canBeAskedToQuit: false
+        )
+        #expect(owners([.init(pid: 50, program: "Finder", tool: nil)], apps: [finder]) == [.tool(name: "Finder")])
+    }
+
+    /// Simulator sits inside Xcode's bundle. Its own processes are Simulator's.
+    @Test func theDeepestBundleWins() {
+        let simulatorPath = "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"
+        let simulator = BuildCacheInUseOwners.RunningApp(pid: 60, name: "Simulator", bundlePath: simulatorPath, canBeAskedToQuit: true)
+        let found = owners(
+            [.init(pid: 61, program: "helper", tool: nil)],
+            apps: [Self.xcode, simulator],
+            paths: [61: "\(simulatorPath)/Contents/XPCServices/helper"]
+        )
+        #expect(found == [.app(name: "Simulator", pid: 60, bundlePath: simulatorPath)])
+    }
+
+    /// One read of each list serves every folder on the sheet, and a folder
+    /// that is no build cache is never looked at.
+    @Test func theListsAreReadOnceForTheWholeSheet() async {
+        // Each read is noted in order, to show the apps are read last.
+        let reads = OSAllocatedUnfairLock(initialState: [String]())
+        let running = [command("/Applications/Xcode.app/Contents/MacOS/Xcode", pid: 10)]
+        let found = await BuildCacheInUseOwners.owners(
+            ofFolders: [Self.derivedData, Self.npx, URL(fileURLWithPath: "/Users/a/Library/Caches/com.google.Chrome")],
+            apps: {
+                reads.withLock { $0.append("apps") }
+                return [Self.xcode]
+            },
+            home: Self.home,
+            openFiles: {
+                reads.withLock { $0.append("files") }
+                return "p1\ncNotes\nfcwd\nn/"
+            },
+            commands: {
+                reads.withLock { $0.append("commands") }
+                return running
+            },
+            executablePath: { _ in nil }
+        )
+        #expect(found == [Self.derivedData.path: [Self.xcodeOwner]])
+        // A copy of an app that starts while the lists are read is in the
+        // answer only when the apps are read after them.
+        #expect(reads.withLock { $0 } == ["commands", "files", "apps"])
+
+        let none = await BuildCacheInUseOwners.owners(
+            ofFolders: [URL(fileURLWithPath: "/Users/a/Library/Caches/com.google.Chrome")],
+            apps: { [] }, home: Self.home, openFiles: { nil }, commands: { nil }
+        )
+        #expect(none.isEmpty)
+    }
+
+    /// The program a process reports is its own first argument. When the
+    /// kernel can't give its real path, as for a process that has ended, that
+    /// name may label it but never ties it to an app, so it earns no Quit.
+    @Test func aReportedPathNeverEarnsAQuitButton() {
+        let claimed = BuildCacheInUseCheck.User(pid: 85, program: "/Applications/Xcode.app/Contents/MacOS/helper", tool: nil)
+        #expect(owners([claimed]) == [.tool(name: "helper")])
+        #expect(owners([claimed], paths: [85: "/Applications/Xcode.app/Contents/MacOS/helper"]) == [Self.xcodeOwner])
+    }
+
+    // MARK: The sheet's wording
+
+    private func candidate(_ url: URL, level: SafetyLevel = .safe) -> PurgeStore.DeletionCandidate {
+        PurgeStore.DeletionCandidate(
+            title: url.lastPathComponent,
+            path: url,
+            sizeBytes: 1_000,
+            safetyInfo: SafetyInfo(level: level, headline: url.lastPathComponent, explanation: "", recoverySteps: "", reinstallCommand: nil),
+            reinstallCommand: nil,
+            subtitle: nil,
+            reinstallSafety: .notApplicable,
+            gitStatus: .clean
+        )
+    }
+
+    @Test func eachOwnerHasItsLine() {
+        let lines = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner, .build, .tool(name: "node")])
+        #expect(lines.map(\.text) == [
+            "In use by Xcode.",
+            "A build is running. Try again when it finishes.",
+            "In use by node.",
+        ])
+        #expect(lines.map(\.quitTitle) == ["Quit Xcode", nil, nil])
+        #expect(lines.map(\.quits) == [Self.xcodeOwner, nil, nil])
+    }
+
+    @Test func anAppThatStayedOpenSaysSo() {
+        let waiting = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], quittingApps: ["/Applications/Xcode.app"])
+        #expect(waiting.first?.isQuitting == true)
+        let stayed = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], stillOpenApps: ["/Applications/Xcode.app"])
+        #expect(stayed.map(\.text) == ["Xcode is still open."])
+        #expect(stayed.first?.quitTitle == "Quit Xcode")
+    }
+
+    /// The note sits above the list, so it names the pick. One pick with one
+    /// user is one sentence.
+    @Test func oneUserOfOnePickIsOneSentence() throws {
+        func lead(_ owner: InUseOwner, stillOpen: Set<String> = []) throws -> String {
+            let note = try #require(DeletionConfirmSheet.inUseNote([("Xcode Build Files", [owner])], stillOpenApps: stillOpen))
+            #expect(note.points.isEmpty)
+            return note.lead
+        }
+        #expect(try lead(Self.xcodeOwner) == "Xcode is using Xcode Build Files, so it stays.")
+        #expect(try lead(Self.xcodeOwner, stillOpen: ["/Applications/Xcode.app"]) == "Xcode is still open, so Xcode Build Files stays.")
+        #expect(try lead(.build) == "A build is using Xcode Build Files, so it stays. Try again when it finishes.")
+        #expect(try lead(.tool(name: "node")) == "node is using Xcode Build Files, so it stays.")
+        #expect(DeletionConfirmSheet.inUseNote([]) == nil)
+    }
+
+    @Test func moreUsersOrPicksAreAHeadingOverARowEach() throws {
+        let note = try #require(DeletionConfirmSheet.inUseNote([
+            ("Xcode Build Files", [Self.xcodeOwner, .build]),
+            ("npx Package Cache", [.tool(name: "node")]),
+        ]))
+        #expect(note.lead == "Left alone while in use")
+        #expect(note.points.map(\.names) == ["Xcode Build Files", "npx Package Cache"])
+        #expect(note.points.map(\.outcome) == [
+            "In use by Xcode. A build is running. Try again when it finishes.",
+            "In use by node.",
+        ])
+    }
+
+    /// With Xcode open, several of its caches are in use at once. They share
+    /// one row, so the note stays short however many there are.
+    @Test func picksTheSameThingsUseShareOneRow() throws {
+        let titles = ["Xcode Build Files", "Swift Package Cache", "Xcode Documentation Cache", "Simulator Caches"]
+        let busy = titles.map { (title: $0, owners: [Self.xcodeOwner]) } + [(title: "npx Package Cache", owners: [InUseOwner.tool(name: "node")])]
+        let note = try #require(DeletionConfirmSheet.inUseNote(busy))
+        #expect(note.points.map(\.names) == ["Xcode Build Files, Swift Package Cache and 2 more", "npx Package Cache"])
+        #expect(note.points.map(\.outcome) == ["In use by Xcode.", "In use by node."])
+    }
+
+    /// An app using two picks gets one Quit button, and a build or tool none.
+    @Test func eachAppHasOneQuitButton() {
+        let first = candidate(Self.derivedData)
+        let second = candidate(Self.npx)
+        let sheet = DeletionConfirmSheet(
+            candidates: [first, second], permanentIDs: [],
+            inUse: [first.id: [Self.xcodeOwner, .build], second.id: [Self.xcodeOwner, .tool(name: "node")]],
+            onCancel: {}, onConfirm: {}
+        )
+        #expect(sheet.quitLines.map(\.quitTitle) == ["Quit Xcode"])
+    }
+
+    /// The main button counts only what it moves.
+    @Test func theMainButtonLeavesOutWhatIsInUse() {
+        let busy = candidate(Self.derivedData)
+        let free = candidate(Self.npx)
+        let sheet = DeletionConfirmSheet(
+            candidates: [busy, free], permanentIDs: [], inUse: [busy.id: [Self.xcodeOwner]], onCancel: {}, onConfirm: {}
+        )
+        #expect(sheet.freeCandidates == [free])
+        #expect(sheet.primaryButtonTitle == "Move 1 to Trash")
+
+        let plain = DeletionConfirmSheet(candidates: [busy, free], permanentIDs: [], onCancel: {}, onConfirm: {})
+        #expect(plain.primaryButtonTitle == "Move 2 to Trash")
+        #expect(sheet.sizeLine != plain.sizeLine)
+
+        // With every pick in use only Clean Anyway is left, which moves them all.
+        let allBusy = DeletionConfirmSheet(
+            candidates: [busy, free], permanentIDs: [],
+            inUse: [busy.id: [Self.xcodeOwner], free.id: [.build]], onCancel: {}, onConfirm: {}
+        )
+        #expect(allBusy.freeCandidates.isEmpty)
+        #expect(allBusy.sizeLine == plain.sizeLine)
+    }
+
+    // MARK: The store
+
+    private static let safeInfo = SafetyInfo(level: .safe, headline: "Cache", explanation: "", recoverySteps: "", reinstallCommand: nil)
+
+    /// Folders under `~/Library/Caches` that are never made, with `.ShipIt`
+    /// names the tier list rates, as in `KeyboardDeletionStoreTests`.
+    private func cacheRows() -> (busy: CacheItem, free: CacheItem) {
+        let caches = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath).appendingPathComponent("Library/Caches", isDirectory: true)
+        func row(_ name: String) -> CacheItem {
+            let path = caches.appendingPathComponent("com.purge.test.\(name)-\(UUID().uuidString).ShipIt", isDirectory: true)
+            return CacheItem(
+                definitionKey: nil,
+                location: CacheLocation(path: path, sizeBytes: 1_000, lastModified: .distantPast, folderName: path.lastPathComponent),
+                appName: path.lastPathComponent,
+                safetyInfo: Self.safeInfo,
+                gitStatus: .clean
+            )
+        }
+        return (row("busy"), row("free"))
+    }
+
+    /// A store whose sheet finds `busy` in use by Xcode until `owners` is emptied.
+    private func makeStore(
+        _ scans: FakeScans,
+        trash: FakeTrash,
+        busy: CacheItem,
+        free: CacheItem,
+        owners: OSAllocatedUnfairLock<[InUseOwner]>
+    ) -> PurgeStore {
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let busyPath = busy.path.standardizedFileURL.path
+        store.deletionSheetInUseReader = { folders in
+            let found = owners.withLock { $0 }
+            guard !found.isEmpty, folders.contains(where: { $0.standardizedFileURL.path == busyPath }) else { return [:] }
+            return [busyPath: found]
+        }
+        store.deletionSheetInUseInterval = .milliseconds(10)
+        store.cacheItems = [busy, free]
+        store.setCacheSelected(id: busy.id, isSelected: true)
+        store.setCacheSelected(id: free.id, isSelected: true)
+        return store
+    }
+
+    @Test func aPickInUseStaysAndTheRestMove() async throws {
+        let (busy, free) = cacheRows()
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash, busy: busy, free: free, owners: .init(initialState: [Self.xcodeOwner]))
+
+        store.presentSelectedDeletionSheet()
+        #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+        #expect(store.deletionSheetInUse.values.map { $0 } == [[Self.xcodeOwner]])
+        #expect(store.deletionSheetFreeCandidates.map(\.path) == [free.path])
+
+        store.userConfirmedDeletionFromPrimarySheet()
+        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        #expect(trash.trashedPaths == [free.path.standardizedFileURL.path])
+        #expect(store.deletionSheetInUse.isEmpty)
+    }
+
+    @Test func cleanAnywayMovesEveryPickWithNoSecondLook() async throws {
+        let (busy, free) = cacheRows()
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash, busy: busy, free: free, owners: .init(initialState: [Self.xcodeOwner]))
+        store.confirmedCleanInUseCheck = { _ in .inUse }
+
+        store.presentSelectedDeletionSheet()
+        #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+        store.userConfirmedDeletionFromPrimarySheet(cleaningAnyway: true)
+        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        #expect(Set(trash.trashedPaths) == [busy.path.standardizedFileURL.path, free.path.standardizedFileURL.path])
+    }
+
+    /// Some tools start again by themselves. A pick the sheet showed as free is
+    /// asked about once more right before it moves, and stays when it is in use.
+    @Test func aPickThatIsInUseAtTheMoveStays() async throws {
+        let (busy, free) = cacheRows()
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash, busy: busy, free: free, owners: .init(initialState: []))
+        let busyPath = busy.path.standardizedFileURL.path
+        store.confirmedCleanInUseCheck = { $0.standardizedFileURL.path == busyPath ? .inUse : .free }
+
+        store.presentSelectedDeletionSheet()
+        store.userConfirmedDeletionFromPrimarySheet()
+        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        #expect(trash.trashedPaths == [free.path.standardizedFileURL.path])
+        let skipped = try #require(store.lastDeletionReport?.skippedItems)
+        #expect(skipped.map(\.reason) == [BuildCacheInUseCheck.inUseReasonKey])
+    }
+
+    /// The line goes away once the app has closed, and closing the sheet
+    /// forgets everything it found.
+    @Test func theLineGoesAwayWhenTheAppHasClosed() async throws {
+        let (busy, free) = cacheRows()
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let owners = OSAllocatedUnfairLock<[InUseOwner]>(initialState: [Self.xcodeOwner])
+        let store = makeStore(scans, trash: FakeTrash(), busy: busy, free: free, owners: owners)
+
+        store.presentSelectedDeletionSheet()
+        #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+        owners.withLock { $0 = [] }
+        #expect(await eventually { store.deletionSheetInUse.isEmpty })
+
+        owners.withLock { $0 = [Self.xcodeOwner] }
+        store.dismissDeletionSheet()
+        store.presentSelectedDeletionSheet()
+        #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+        store.showDeletionSheet = false
+        #expect(store.deletionSheetInUse.isEmpty)
+    }
+
+    /// Quit acts only on an app the open sheet lists, never on a build or a tool.
+    @Test func quitIgnoresAnOwnerTheSheetDoesNotList() async throws {
+        let (busy, free) = cacheRows()
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let store = makeStore(scans, trash: FakeTrash(), busy: busy, free: free, owners: .init(initialState: [.build]))
+
+        store.quitAppUsingBuildCache(Self.xcodeOwner)
+        store.presentSelectedDeletionSheet()
+        #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+        store.quitAppUsingBuildCache(Self.xcodeOwner)
+        store.quitAppUsingBuildCache(.build)
+        #expect(store.deletionSheetQuittingApps.isEmpty)
+        #expect(store.deletionSheetStillOpenApps.isEmpty)
+    }
+}

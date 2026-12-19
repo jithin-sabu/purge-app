@@ -5,16 +5,70 @@ struct DeletionConfirmSheet: View {
     /// Ids of the picks the engine deletes permanently instead of moving to the
     /// Trash, from `PurgeStore.permanentlyDeletedCandidateIDs(in:)`.
     let permanentIDs: Set<String>
+    /// What is using each build cache, by candidate id (#567). Those picks stay
+    /// unless the user quits the app or chooses Clean Anyway.
+    var inUse: [String: [InUseOwner]] = [:]
+    /// Bundle paths of the apps asked to quit and not yet closed.
+    var quittingApps: Set<String> = []
+    /// Bundle paths of the apps that stayed open after they were asked.
+    var stillOpenApps: Set<String> = []
+    var onQuit: (InUseOwner) -> Void = { _ in }
+    var onCleanAnyway: () -> Void = {}
     let onCancel: () -> Void
     let onConfirm: () -> Void
 
+    /// What the main button moves: every pick nothing is using.
+    var freeCandidates: [PurgeStore.DeletionCandidate] {
+        candidates.filter { inUse[$0.id] == nil }
+    }
+
     /// Only the simulators and runtimes are freed straight away. The rest waits
     /// in the Trash until it is emptied (#191).
+    ///
+    /// It counts what the main button moves. When every pick is in use that
+    /// button is gone and Clean Anyway leads, so it counts every pick (#567).
     var sizeLine: String {
-        RemovalSizeLine.text(
-            toTrash: RemovalSizeLine.total(trashCandidates, \.sizeBytes),
-            permanently: RemovalSizeLine.total(permanentCandidates, \.sizeBytes)
+        let moving = freeCandidates.isEmpty ? candidates : freeCandidates
+        return RemovalSizeLine.text(
+            toTrash: RemovalSizeLine.total(moving.filter { !permanentIDs.contains($0.id) }, \.sizeBytes),
+            permanently: RemovalSizeLine.total(moving.filter { permanentIDs.contains($0.id) }, \.sizeBytes)
         )
+    }
+
+    // MARK: - In use (#567)
+
+    /// One thing using a pick, as the in-use note words it.
+    struct InUseLine: Equatable {
+        let text: String
+        /// The app the line's Quit button asks to quit, when there is one.
+        var quits: InUseOwner? = nil
+        var quitTitle: String? = nil
+        /// True while Purge waits for the app to close.
+        var isQuitting = false
+    }
+
+    static func inUseLines(
+        for owners: [InUseOwner],
+        quittingApps: Set<String> = [],
+        stillOpenApps: Set<String> = []
+    ) -> [InUseLine] {
+        owners.map { owner in
+            switch owner {
+            case .app(let name, _, let bundlePath):
+                InUseLine(
+                    text: stillOpenApps.contains(bundlePath)
+                        ? String(localized: "\(name) is still open.")
+                        : String(localized: "In use by \(name)."),
+                    quits: owner,
+                    quitTitle: String(localized: "Quit \(name)"),
+                    isQuitting: quittingApps.contains(bundlePath)
+                )
+            case .build:
+                InUseLine(text: String(localized: "A build is running. Try again when it finishes."))
+            case .tool(let name):
+                InUseLine(text: String(localized: "In use by \(name)."))
+            }
+        }
     }
 
     /// Simulators and runtimes. `simctl` deletes them, so they never reach the
@@ -163,10 +217,13 @@ struct DeletionConfirmSheet: View {
         }
     }
 
+    /// Counts what the button moves. A pick in use stays, so it is not counted.
     var primaryButtonTitle: String {
-        if permanentCandidates.isEmpty { return String(localized: "Move \(candidates.count) to Trash") }
-        if trashCandidates.isEmpty { return String(localized: "Delete \(candidates.count) Permanently") }
-        return String(localized: "Clean \(candidates.count) Items")
+        let moving = freeCandidates
+        let permanent = moving.filter { permanentIDs.contains($0.id) }
+        if permanent.isEmpty { return String(localized: "Move \(moving.count) to Trash") }
+        if permanent.count == moving.count { return String(localized: "Delete \(moving.count) Permanently") }
+        return String(localized: "Clean \(moving.count) Items")
     }
 
     /// Check First leads, so a pick the user may not have meant is the first thing read.
@@ -204,6 +261,7 @@ struct DeletionConfirmSheet: View {
             RemovalSheetHeader(title: title, intro: message)
             permanentNotice
             cautionNotice(includesCheckFirst: true)
+            inUseNotice
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
@@ -245,6 +303,7 @@ struct DeletionConfirmSheet: View {
             )
             permanentNotice
             cautionNotice(includesCheckFirst: false)
+            inUseNotice
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
@@ -346,6 +405,85 @@ struct DeletionConfirmSheet: View {
         )
     }
 
+    /// The Quit button of each app on the sheet, once, in the order the cards
+    /// name them.
+    var quitLines: [InUseLine] {
+        var seen = Set<InUseOwner>()
+        return busyCandidates
+            .flatMap { Self.inUseLines(for: inUse[$0.id] ?? [], quittingApps: quittingApps, stillOpenApps: stillOpenApps) }
+            .filter { line in line.quits.map { seen.insert($0).inserted } ?? false }
+    }
+
+    /// The picks something is using, largest first, as the list shows them.
+    private var busyCandidates: [PurgeStore.DeletionCandidate] {
+        candidates.filter { inUse[$0.id] != nil }.sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    /// What the in-use note says. One pick with one user is one sentence. More
+    /// are a heading over a row for each set of users: the picks they are
+    /// using, then the users.
+    static func inUseNote(
+        _ busy: [(title: String, owners: [InUseOwner])],
+        quittingApps: Set<String> = [],
+        stillOpenApps: Set<String> = []
+    ) -> (lead: String, points: [RemovalNotePoint])? {
+        guard let first = busy.first, let owner = first.owners.first else { return nil }
+        if busy.count == 1, first.owners.count == 1 {
+            let item = first.title
+            switch owner {
+            case .app(let name, _, let bundlePath):
+                return (stillOpenApps.contains(bundlePath)
+                    ? String(localized: "\(name) is still open, so \(item) stays.")
+                    : String(localized: "\(name) is using \(item), so it stays."), [])
+            case .build:
+                return (String(localized: "A build is using \(item), so it stays. Try again when it finishes."), [])
+            case .tool(let name):
+                return (String(localized: "\(name) is using \(item), so it stays."), [])
+            }
+        }
+        // One row for all the picks the same things are using. With Xcode
+        // open, five of its caches are one row, not five, so the note can't
+        // push the list and the buttons off a small screen.
+        var groups: [(owners: [InUseOwner], titles: [String])] = []
+        for pick in busy {
+            if let index = groups.firstIndex(where: { $0.owners == pick.owners }) {
+                groups[index].titles.append(pick.title)
+            } else {
+                groups.append((pick.owners, [pick.title]))
+            }
+        }
+        let points = groups.map { group in
+            let outcome = inUseLines(for: group.owners, quittingApps: quittingApps, stillOpenApps: stillOpenApps)
+                .map(\.text).joined(separator: " ")
+            return RemovalNotePoint(names: RemovalNoteNames.list(group.titles), outcome: outcome, sentence: outcome)
+        }
+        return (String(localized: "Left alone while in use"), points)
+    }
+
+    /// Sits under the caution note, above the list, so the cards stay plain.
+    /// It names each pick in use and holds the Quit button of each normal app.
+    @ViewBuilder
+    private var inUseNotice: some View {
+        let busy = busyCandidates.map { (title: $0.title, owners: inUse[$0.id] ?? []) }
+        if let note = Self.inUseNote(busy, quittingApps: quittingApps, stillOpenApps: stillOpenApps) {
+            let quits = quitLines
+            RemovalNotice(tone: .info, lead: note.lead, points: note.points) {
+                if !quits.isEmpty {
+                    HStack(spacing: AppStyle.Spacing.xSmall) {
+                        ForEach(quits, id: \.quits) { line in
+                            Button(line.quitTitle ?? "") {
+                                if let owner = line.quits { onQuit(owner) }
+                            }
+                            .buttonStyle(.purge(.secondary, size: .small))
+                            .disabled(line.isQuitting)
+                        }
+                    }
+                    .padding(.top, AppStyle.Spacing.xxxSmall)
+                }
+            }
+        }
+    }
+
     /// The facts about one card, on the card: a worktree's .git entry, changes
     /// not committed to git, no lockfile.
     static func rowNotes(for item: PurgeStore.DeletionCandidate) -> [String] {
@@ -368,8 +506,10 @@ struct DeletionConfirmSheet: View {
         RemovalSheetFooter(
             sizeLine: sizeLine,
             confirmTitle: primaryTitle,
-            itemCount: candidates.count,
+            itemCount: freeCandidates.count,
             returnConfirms: Self.returnConfirms(permanent: permanentCandidates, trash: trashCandidates),
+            alternateTitle: inUse.isEmpty ? nil : String(localized: "Clean Anyway"),
+            onAlternate: onCleanAnyway,
             onCancel: onCancel,
             onConfirm: onConfirm
         )
