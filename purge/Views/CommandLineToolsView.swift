@@ -167,13 +167,12 @@ struct CommandLineToolsSection: View {
         if !filterRaw.isEmpty, !groups.contains(where: { $0.id == filterRaw }) { filterRaw = "" }
     }
 
-    /// Picks a chip. Tools the list no longer shows are unticked, so nothing
-    /// out of sight is ever ticked for removal.
-    private func pick(_ filter: String?, in groups: [ToolGroup]) {
+    /// Picks a chip. Ticks stay as they are, so tools can be ticked under one
+    /// chip after another and removed together: the chips only choose what
+    /// the list shows. The header counts every ticked tool, and the review
+    /// sheet lists each one before anything is removed.
+    private func pick(_ filter: String?) {
         filterRaw = filter ?? ""
-        guard let filter else { return }
-        let hidden = groups.filter { $0.id != filter }.flatMap(\.rows).filter { !$0.isFromLastScan }.map(\.id)
-        store.setAllCommandLineToolsSelected(false, ids: hidden)
     }
 
     var body: some View {
@@ -213,8 +212,7 @@ struct CommandLineToolsSection: View {
             .background(AppColors.surfaceBase)
         }
         // A saved chip whose group has gone is forgotten, so a later scan that
-        // finds the group again can't switch the list to it and hide tools
-        // that were ticked while everything was shown.
+        // finds the group again can't switch the list to it on its own.
         .onAppear { forgetMissingFilter(groups) }
         .onChange(of: groups.map(\.id)) { _ in forgetMissingFilter(groups) }
         // The keys walk the rows that are drawn.
@@ -232,11 +230,11 @@ struct CommandLineToolsSection: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: AppStyle.Spacing.xxSmall) {
                 chip(String(localized: "All"), count: groups.reduce(0) { $0 + $1.rows.count }, isOn: filter == nil) {
-                    pick(nil, in: groups)
+                    pick(nil)
                 }
                 ForEach(groups) { group in
                     chip(group.name, count: group.rows.count, isOn: filter == group.id) {
-                        pick(group.id, in: groups)
+                        pick(group.id)
                     }
                 }
             }
@@ -321,7 +319,8 @@ struct CommandLineToolsSection: View {
         return .mixed
     }
 
-    /// Select All ticks the tools the list shows.
+    /// Select All ticks, or unticks, the tools the list shows. Ticks under
+    /// other chips are left alone.
     private func toolbar(tickable: [String]) -> some View {
         let state = selectAllState(tickable)
         return HStack(alignment: .bottom) {
