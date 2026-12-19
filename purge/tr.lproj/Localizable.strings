@@ -1203,8 +1203,7 @@
 "Command-Line Tools" = "Komut Satırı Araçları";
 "command-line tools" = "komut satırı araçları";
 "Copy Command" = "Komutu Kopyala";
-"Installed by a script" = "Bir betik tarafından yüklendi";
-"Installed with %@" = "%@ ile yüklendi";
+"Script" = "Betik";
 "Node %@" = "Node %@";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "Purge bu araçların kullanımda olup olmadığını denetleyemedi, bu yüzden onlara dokunmadı. Biraz sonra tekrar deneyin.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "Purge bu Mac'te %@ öğesini bulamadı. Komutu kopyalayıp Terminal'de çalıştırın.";

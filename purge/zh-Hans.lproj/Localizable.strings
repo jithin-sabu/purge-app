@@ -1224,8 +1224,7 @@
 "Command-Line Tools" = "命令行工具";
 "command-line tools" = "命令行工具";
 "Copy Command" = "复制命令";
-"Installed by a script" = "由安装脚本安装";
-"Installed with %@" = "通过 %@ 安装";
+"Script" = "脚本";
 "Node %@" = "Node %@";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "Purge 无法确认这些工具是否正在使用，因此没有移除它们。请稍后重试。";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "Purge 在这台 Mac 上找不到 %@。请复制命令并在“终端”中运行。";

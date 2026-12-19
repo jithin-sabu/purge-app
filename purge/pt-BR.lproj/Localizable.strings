@@ -518,8 +518,7 @@
 "Installed Apps" = "Apps Instalados";
 "Installed apps" = "Apps instalados";
 "Installed by Homebrew" = "Instalado pelo Homebrew";
-"Installed by a script" = "Instalado por um script";
-"Installed with %@" = "Instalado com %@";
+"Script" = "Script";
 "It links to %@, which Large Files doesn't scan." = "Ele aponta para %@, que Arquivos Grandes não analisa.";
 "It stays in its folder and downloads again when you open it." = "Ele continua na pasta e é baixado de novo quando você o abre.";
 "Items found, %lld" = "Itens encontrados, %lld";

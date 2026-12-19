@@ -3,12 +3,11 @@ import SwiftUI
 // MARK: - Section
 
 /// The uninstaller's Command-line tools section (#225). Every row is the same
-/// two-line card with a checkbox, in one group per way of installing (#578):
-/// a script, each package manager, and `go install`. A group folds from its
-/// header, so a long Homebrew list doesn't bury the ones under it. Tools a
-/// script or Go installed move to the Trash; tools a package manager
-/// installed are removed by that manager. One Remove covers them all, through
-/// `CommandLineToolReviewSheet`.
+/// two-line card with a checkbox, in one list sorted by size. A row of chips
+/// above it filters the list to one way of installing (#578): a script, each
+/// package manager, or `go install`. Tools a script or Go installed move to
+/// the Trash; tools a package manager installed are removed by that manager.
+/// One Remove covers them all, through `CommandLineToolReviewSheet`.
 struct CommandLineToolsSection: View {
     @EnvironmentObject private var store: PurgeStore
 
@@ -16,8 +15,8 @@ struct CommandLineToolsSection: View {
     /// view never observes the highlight; only the rows do.
     @State private var keyboard = ScanListKeyboardController()
 
-    /// The folded groups, by key, joined with commas. Kept across launches.
-    @AppStorage("uninstaller.foldedToolGroups") private var foldedGroupsRaw = ""
+    /// The chip that is on, by group id. Empty is All. Kept across launches.
+    @AppStorage("uninstaller.toolFilter") private var filterRaw = ""
 
     private var standalone: [StandaloneCommandLineTool] { store.commandLineTools.standalone }
     private var managed: [PackageManagerTool] { store.commandLineTools.managed }
@@ -46,14 +45,11 @@ struct CommandLineToolsSection: View {
         let isFromLastScan: Bool
     }
 
-    /// The tools installed one way: this scan's, then the last scan's.
+    /// The tools installed one way, and the name its chip and rows show.
     private struct ToolGroup: Identifiable {
         let id: String
-        let title: String
+        let name: String
         let rows: [ToolRow]
-
-        var liveIDs: [String] { rows.filter { !$0.isFromLastScan }.map(\.id) }
-        var sizeBytes: Int64 { rows.reduce(Int64(0)) { $0 + $1.sizeBytes } }
     }
 
     private static let scriptGroupID = "script"
@@ -61,34 +57,30 @@ struct CommandLineToolsSection: View {
     /// A name, like a package manager's, so it is not translated.
     private static let goName = "Go"
 
-    private var foldedGroups: Set<String> {
-        Set(foldedGroupsRaw.split(separator: ",").map(String.init))
-    }
-
     /// The groups that have a tool to show, in a fixed order: scripts, each
-    /// package manager, then Go. Rows keep the order the scan sorted them in.
+    /// package manager, then Go.
     private func groups(saved: [SavedCommandLineTool]) -> [ToolGroup] {
         var result: [ToolGroup] = []
-        func add(_ id: String, _ title: String, _ rows: [ToolRow]) {
-            if !rows.isEmpty { result.append(ToolGroup(id: id, title: title, rows: rows)) }
+        func add(_ id: String, _ name: String, _ rows: [ToolRow]) {
+            if !rows.isEmpty { result.append(ToolGroup(id: id, name: name, rows: rows)) }
         }
         add(
             Self.scriptGroupID,
-            String(localized: "Installed by a script"),
+            String(localized: "Script"),
             standalone.filter { !$0.install.isGoInstall }.map(row)
                 + saved.filter { $0.manager == nil && $0.goInstall != true }.map(row)
         )
         for manager in PackageManager.allCases {
             add(
                 manager.rawValue,
-                String(localized: "Installed with \(manager.displayName)"),
+                manager.displayName,
                 managed.filter { $0.manager == manager }.map(row)
                     + saved.filter { $0.packageManager == manager }.map(row)
             )
         }
         add(
             Self.goGroupID,
-            String(localized: "Installed with \(Self.goName)"),
+            Self.goName,
             standalone.filter(\.install.isGoInstall).map(row)
                 + saved.filter { $0.goInstall == true }.map(row)
         )
@@ -146,53 +138,67 @@ struct CommandLineToolsSection: View {
         )
     }
 
-    /// Folds or opens a group. Folding unticks its tools, so nothing out of
-    /// sight is ever ticked for removal.
-    private func toggleFold(_ group: ToolGroup) {
-        var folded = foldedGroups
-        if folded.contains(group.id) {
-            folded.remove(group.id)
-        } else {
-            folded.insert(group.id)
-            store.setAllCommandLineToolsSelected(false, ids: group.liveIDs)
+    /// One row of the list with the name of its group, which its detail line
+    /// leads with while every group is shown.
+    private struct ListedRow: Identifiable {
+        let row: ToolRow
+        let groupName: String?
+        var id: String { row.id }
+        var detail: String { groupName.map { "\($0) · \(row.detail)" } ?? row.detail }
+    }
+
+    /// The rows the list shows: every group's, or the picked one's, biggest
+    /// first. A filter whose group has gone shows everything.
+    private func listedRows(_ groups: [ToolGroup], filter: String?) -> [ListedRow] {
+        var listed: [ListedRow] = []
+        for group in groups where filter == nil || group.id == filter {
+            let groupName: String? = filter == nil ? group.name : nil
+            for row in group.rows {
+                listed.append(ListedRow(row: row, groupName: groupName))
+            }
         }
-        foldedGroupsRaw = folded.sorted().joined(separator: ",")
+        return listed.sorted { first, second in
+            if first.row.sizeBytes != second.row.sizeBytes { return first.row.sizeBytes > second.row.sizeBytes }
+            return first.row.name.localizedCaseInsensitiveCompare(second.row.name) == .orderedAscending
+        }
+    }
+
+    /// Picks a chip. Tools the list no longer shows are unticked, so nothing
+    /// out of sight is ever ticked for removal.
+    private func pick(_ filter: String?, in groups: [ToolGroup]) {
+        filterRaw = filter ?? ""
+        guard let filter else { return }
+        let hidden = groups.filter { $0.id != filter }.flatMap(\.rows).filter { !$0.isFromLastScan }.map(\.id)
+        store.setAllCommandLineToolsSelected(false, ids: hidden)
     }
 
     var body: some View {
         let groups = groups(saved: savedTools)
-        let folded = foldedGroups
-        let open = groups.filter { !folded.contains($0.id) }
-        let tickable = open.flatMap(\.liveIDs)
+        let filter = groups.contains { $0.id == filterRaw } ? filterRaw : nil
+        let rows = listedRows(groups, filter: filter)
+        let tickable = rows.filter { !$0.row.isFromLastScan }.map(\.id)
         VStack(spacing: 0) {
+            // One group needs no filter.
+            if groups.count > 1 {
+                chips(groups, filter: filter)
+            }
             toolbar(tickable: tickable)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmallPlus) {
-                    ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
-                        let isFolded = folded.contains(group.id)
-                        CommandLineToolGroupHeader(
-                            title: group.title,
-                            count: group.rows.count,
-                            sizeBytes: group.sizeBytes,
-                            isFolded: isFolded
-                        ) { toggleFold(group) }
-                        .padding(.top, index == 0 ? 0 : AppStyle.Spacing.small)
-                        if !isFolded {
-                            ForEach(group.rows) { row in
-                                CommandLineToolRow(
-                                    name: row.name,
-                                    detail: row.detail,
-                                    symbolName: row.symbolName,
-                                    sizeBytes: row.sizeBytes,
-                                    runsInBackground: row.runsInBackground,
-                                    locations: row.locations,
-                                    isSelected: row.isFromLastScan ? .constant(false) : selection(row.id),
-                                    isFromLastScan: row.isFromLastScan,
-                                    onHighlight: { [keyboard] in keyboard.highlight(row.id) }
-                                )
-                                .scanListRow(row.id, in: keyboard)
-                            }
-                        }
+                    ForEach(rows) { listed in
+                        let row = listed.row
+                        CommandLineToolRow(
+                            name: row.name,
+                            detail: listed.detail,
+                            symbolName: row.symbolName,
+                            sizeBytes: row.sizeBytes,
+                            runsInBackground: row.runsInBackground,
+                            locations: row.locations,
+                            isSelected: row.isFromLastScan ? .constant(false) : selection(row.id),
+                            isFromLastScan: row.isFromLastScan,
+                            onHighlight: { [keyboard] in keyboard.highlight(row.id) }
+                        )
+                        .scanListRow(row.id, in: keyboard)
                     }
                 }
                 .padding(.horizontal, AppDetailPageLayout.horizontalInset)
@@ -202,17 +208,44 @@ struct CommandLineToolsSection: View {
             .scrollContentBackground(.hidden)
             .background(AppColors.surfaceBase)
         }
-        // The keys walk the rows that are drawn, so not a folded group's.
+        // The keys walk the rows that are drawn.
         .scanListKeyboard(
             keyboard,
-            rows: open.flatMap(\.rows).map { [$0.id] },
+            rows: rows.map { [$0.id] },
             actions: keyboardActions,
             isBlocked: { [store] in store.isShowingReviewOrCleaning || store.isAnotherSheetOpen }
         )
     }
 
+    /// All, then one chip per group, each with its count. They scroll sideways
+    /// when a Mac has more kinds of tool than the window is wide.
+    private func chips(_ groups: [ToolGroup], filter: String?) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: AppStyle.Spacing.xxSmall) {
+                chip(String(localized: "All"), count: groups.reduce(0) { $0 + $1.rows.count }, isOn: filter == nil) {
+                    pick(nil, in: groups)
+                }
+                ForEach(groups) { group in
+                    chip(group.name, count: group.rows.count, isOn: filter == group.id) {
+                        pick(group.id, in: groups)
+                    }
+                }
+            }
+            .padding(.horizontal, AppDetailPageLayout.horizontalInset)
+        }
+        .padding(.top, AppStyle.Spacing.xSmall)
+    }
+
+    private func chip(_ label: String, count: Int, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            FilterChip(style: .tab, label: label, isSelected: isOn, count: count)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "\(label), \(count) items"))
+    }
+
     /// Which install of the manager owns the tool, when it says, then where
-    /// the tool is. The group's header names the manager.
+    /// the tool is.
     private func managedDetail(context: String?, locations: [URL]) -> String {
         ([context] + [locations.first.map { displayDirectoryPath(for: $0) }])
             .compactMap { $0 }
@@ -279,7 +312,7 @@ struct CommandLineToolsSection: View {
         return .mixed
     }
 
-    /// Select All ticks the tools in open groups only.
+    /// Select All ticks the tools the list shows.
     private func toolbar(tickable: [String]) -> some View {
         let state = selectAllState(tickable)
         return HStack(alignment: .bottom) {
@@ -287,61 +320,11 @@ struct CommandLineToolsSection: View {
                 store.setAllCommandLineToolsSelected(state != .all, ids: tickable)
             }
             .fixedSize()
-            // Nothing to tick while the open groups hold only the last scan's
-            // rows (#578), or every group is folded.
+            // Nothing to tick while the list holds only the last scan's rows (#578).
             .disabled(tickable.isEmpty)
             Spacer()
         }
         .scanTabSelectAllRowLayout()
-    }
-}
-
-// MARK: - Group header
-
-/// A group's header: a chevron, the title, how many tools, and their size.
-/// The whole header folds or opens the group.
-private struct CommandLineToolGroupHeader: View {
-    let title: String
-    let count: Int
-    let sizeBytes: Int64
-    let isFolded: Bool
-    let toggle: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: AppStyle.Spacing.xxSmallPlus) {
-                Image(systemName: "chevron.right")
-                    .font(AppStyle.Typography.metadata.weight(.semibold))
-                    .foregroundStyle(AppColors.textSecondary)
-                    .rotationEffect(.degrees(isFolded ? 0 : 90))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isFolded)
-                    .frame(width: 14)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(AppStyle.Typography.headline)
-                    .foregroundStyle(AppColors.textPrimary)
-                    .lineLimit(1)
-                Text("\(count)")
-                    .font(AppStyle.Typography.metadata.numbers)
-                    .monospacedDigit()
-                    .foregroundStyle(AppColors.textTertiary)
-                Spacer(minLength: AppStyle.Spacing.xSmall)
-                Text(formatBytes(sizeBytes))
-                    .font(AppStyle.Typography.metadataEmphasis.numbers)
-                    .monospacedDigit()
-                    .foregroundStyle(AppColors.textSecondary)
-            }
-            .padding(.horizontal, AppStyle.Spacing.xxSmall)
-            .padding(.bottom, AppStyle.Spacing.xxSmall)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityValue(isFolded ? String(localized: "Collapsed") : String(localized: "Expanded"))
-        .accessibilityAddTraits(.isHeader)
     }
 }
 

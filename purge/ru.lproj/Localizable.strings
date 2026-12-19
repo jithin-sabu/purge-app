@@ -521,8 +521,7 @@
 "Installed Apps" = "Установленные приложения";
 "Installed apps" = "Установленные приложения";
 "Installed by Homebrew" = "Установлено через Homebrew";
-"Installed by a script" = "Установлено скриптом";
-"Installed with %@" = "Установлено через %@";
+"Script" = "Скрипт";
 "It links to %@, which Large Files doesn't scan." = "Он ссылается на %@, а «Большие файлы» это место не сканируют.";
 "It stays in its folder and downloads again when you open it." = "Он остаётся в своей папке и скачается снова при открытии.";
 "Items found, %lld" = "Найдено элементов: %lld";
