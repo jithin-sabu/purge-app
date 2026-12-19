@@ -1997,7 +1997,10 @@ final class PurgeStore: ObservableObject {
         // The clean asked whether each build cache was in use, unless the user
         // chose Clean Anyway. A tool can start between a failed move and its
         // retry, so the retry asks again (#567). A cache in use has no Retry.
-        if case .cache = item.route, session.checksBuildCachesInUse {
+        // Only for a folder that is still there. The check counts a running
+        // build tool whether or not its cache exists, and a row whose folder
+        // has gone must reach the engine, which clears it as already gone.
+        if case .cache = item.route, session.checksBuildCachesInUse, FileDeleter.stillOnDisk(url) {
             let check = confirmedCleanInUseCheck
             if await Task.detached(priority: .userInitiated, operation: { check(url) }).value == .inUse {
                 session.replaceFailure(id: item.id, with: [item.replacingReason(.cacheInUse)])

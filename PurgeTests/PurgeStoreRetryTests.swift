@@ -98,6 +98,14 @@ struct PurgeStoreRetryTests {
         let anyway = Self.finishedRun(with: failure)
         _ = await store.retryCleanFailure(failure, session: anyway)
         #expect(anyway.failedItems.allSatisfy { $0.reason != .cacheInUse })
+
+        // A folder that has gone is not "in use", even with its tool running.
+        // The row goes on to the engine, which clears it as already gone.
+        let missing = Self.failure(for: home.url.appendingPathComponent("gone-\(UUID().uuidString)"), route: .cache)
+        let gone = Self.finishedRun(with: missing)
+        gone.checksBuildCachesInUse = true
+        _ = await store.retryCleanFailure(missing, session: gone)
+        #expect(gone.failedItems.allSatisfy { $0.reason != .cacheInUse })
     }
 
     /// The same row with the cache route is what every retry used to be. The gate
