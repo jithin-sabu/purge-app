@@ -1870,3 +1870,12 @@
 "Couldn't be deleted. Try again." = "Не удалось удалить. Повторите попытку.";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "Не удалось удалить. Объект находится в папке «%@» в Корзине.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Некоторых объектов уже не было в Корзине, поэтому Purge их не тронул.";
+"%@ is using this." = "%@ использует этот объект.";
+"%@ is still open." = "%@ всё ещё открыт.";
+"Quit %@" = "Завершить %@";
+"A build is running. Try again when it finishes." = "Идёт сборка. Повторите попытку, когда она завершится.";
+"Clean Anyway" = "Всё равно очистить";
+"%@ is using %@, so it stays." = "%1$@ использует «%2$@», поэтому этот объект останется.";
+"%@ is still open, so %@ stays." = "%1$@ всё ещё открыт, поэтому «%2$@» останется.";
+"A build is using %@, so it stays. Try again when it finishes." = "Сборка использует «%@», поэтому этот объект останется. Повторите попытку, когда она завершится.";
+"Left alone while in use" = "Используются, поэтому останутся";

@@ -25,6 +25,11 @@ import Foundation
 ///
 /// Both lists hold only the user's own processes, so another account's tool using
 /// the cache is not seen.
+///
+/// The confirm sheet of a clean the user starts asks `usage(of:)` for the same
+/// answer with the processes behind it, to name what is using a build cache and
+/// offer to quit it (#567). That clean asks `check` again before each move too,
+/// unless the user chose Clean Anyway.
 nonisolated enum BuildCacheInUseCheck {
     enum Result: Equatable, Sendable {
         case free
@@ -53,6 +58,8 @@ nonisolated enum BuildCacheInUseCheck {
         /// True when only the program could be read. For an interpreter that hides
         /// the script it runs, so nothing can be ruled out.
         var argumentsAreMissing = false
+        /// Zero in a list a test makes up.
+        var pid: pid_t = 0
     }
 
     /// Returns each of the user's processes, or nil when they could not be read.
@@ -64,23 +71,68 @@ nonisolated enum BuildCacheInUseCheck {
         openFiles: OpenFileCheck.Lister = OpenFileCheck.liveListing,
         commands: CommandLister = liveCommands
     ) -> Result {
+        switch usage(of: folder, home: home, openFiles: openFiles, commands: commands, namingEveryUser: false) {
+        case .free: return .free
+        case .inUse: return .inUse
+        case .unavailable: return .unavailable
+        }
+    }
+
+    // MARK: Who is using it
+
+    /// One process that is using a build cache, for a sheet that names it (#567).
+    struct User: Equatable, Sendable {
+        let pid: pid_t
+        /// The path it was started from, or the short name `lsof` gives when
+        /// only that list has it.
+        let program: String
+        /// The build tool it runs, from the cache's row in `toolsByCacheFolder`,
+        /// or nil when it only has a file open there or names the folder.
+        let tool: String?
+    }
+
+    /// `Result`, with the processes behind `.inUse`.
+    enum Usage: Equatable, Sendable {
+        case free
+        case inUse([User])
+        case unavailable
+    }
+
+    /// The same answer as `check`, with every process that counts. `check` stops
+    /// at the first sign, so it reads the open files only when the command lines
+    /// show nothing. A sheet that names the processes passes `namingEveryUser`
+    /// and reads both lists.
+    static func usage(
+        of folder: URL,
+        home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
+        openFiles: OpenFileCheck.Lister = OpenFileCheck.liveListing,
+        commands: CommandLister = liveCommands,
+        namingEveryUser: Bool = true
+    ) -> Usage {
         let tools = toolsKeepingACache(at: folder.standardizedFileURL.path, home: home)
         guard !tools.isEmpty else { return .free }
 
         // An empty list is a failed read: this process is always in it.
         guard let running = commands(), !running.isEmpty else { return .unavailable }
         let spellings = OpenFileCheck.spellings(of: folder)
-        if running.contains(where: { names($0.line, anyOf: spellings) }) { return .inUse }
-        if running.contains(where: { !tools.isDisjoint(with: programNames(of: $0)) }) { return .inUse }
-        if running.contains(where: { $0.argumentsAreMissing && isInterpreter(lastName(of: $0.program[...])) }) {
+        var users: [User] = running.compactMap { command in
+            let tool = tools.intersection(programNames(of: command)).min()
+            guard tool != nil || names(command.line, anyOf: spellings) else { return nil }
+            return User(pid: command.pid, program: command.program, tool: tool)
+        }
+        if !users.isEmpty, !namingEveryUser { return .inUse(users) }
+        if users.isEmpty,
+           running.contains(where: { $0.argumentsAreMissing && isInterpreter(lastName(of: $0.program[...])) }) {
             return .unavailable
         }
 
-        switch OpenFileCheck.check(folders: [folder], lister: openFiles) {
-        case .free: return .free
-        case .inUse: return .inUse
-        case .unavailable: return .unavailable
+        guard let listing = openFiles() else { return users.isEmpty ? .unavailable : .inUse(users) }
+        let known = Set(users.map(\.pid))
+        for holder in OpenFileCheck.holders(in: listing, folders: Set(spellings)) where !known.contains(holder.pid) {
+            let program = running.first { $0.pid == holder.pid }?.program ?? holder.command
+            users.append(User(pid: holder.pid, program: program, tool: nil))
         }
+        return users.isEmpty ? .free : .inUse(users)
     }
 
     // MARK: Command lines
@@ -302,7 +354,8 @@ nonisolated enum BuildCacheInUseCheck {
         return pids.compactMap { pid in
             var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
             var size = buffer.count
-            if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, let command = command(fromArguments: buffer[..<size]) {
+            if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, var command = command(fromArguments: buffer[..<size]) {
+                command.pid = pid
                 return command
             }
             // Its arguments can't be read, but its program may be. A process that
@@ -310,7 +363,7 @@ nonisolated enum BuildCacheInUseCheck {
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
             let program = String(cString: path)
-            return RunningCommand(line: program, program: program, argumentsAreMissing: true)
+            return RunningCommand(line: program, program: program, argumentsAreMissing: true, pid: pid)
         }
     }
 

@@ -1845,3 +1845,12 @@
 "Couldn't be deleted. Try again." = "تعذّر حذفه. أعد المحاولة.";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "تعذّر حذفه. إنه في المجلد «%@» في سلة المهملات.";
 "Some items were no longer in the Trash, so Purge left them alone." = "لم تعد بعض العناصر في سلة المهملات، لذا لم يمسّها Purge.";
+"%@ is using this." = "يستخدم %@ هذا العنصر.";
+"%@ is still open." = "لا يزال %@ مفتوحًا.";
+"Quit %@" = "إنهاء %@";
+"A build is running. Try again when it finishes." = "هناك عملية بناء جارية. حاول مرة أخرى عند انتهائها.";
+"Clean Anyway" = "التنظيف على أي حال";
+"%@ is using %@, so it stays." = "يستخدم %1$@ العنصر «%2$@»، لذا سيبقى في مكانه.";
+"%@ is still open, so %@ stays." = "لا يزال %1$@ مفتوحًا، لذا سيبقى «%2$@» في مكانه.";
+"A build is using %@, so it stays. Try again when it finishes." = "هناك عملية بناء تستخدم «%@»، لذا سيبقى في مكانه. حاول مرة أخرى عند انتهائها.";
+"Left alone while in use" = "عناصر ستبقى لأنها قيد الاستخدام";
