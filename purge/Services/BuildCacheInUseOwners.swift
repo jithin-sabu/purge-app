@@ -20,6 +20,10 @@ nonisolated enum InUseOwner: Hashable, Sendable {
 /// build service does. A tool an app started from somewhere else, such as an
 /// `npx` server, is still named as itself.
 ///
+/// A compiler or build driver inside the bundle is the app's only when the app
+/// started it. `xcodebuild` and `swift build` in a terminal run from inside
+/// Xcode.app too, and quitting Xcode would not stop them, so they are a build.
+///
 /// Only a normal app gets a Quit button. Purge, anything in `/System`, and an
 /// app with no Dock icon are named like a tool, so nothing here can quit a
 /// system process.
@@ -34,6 +38,8 @@ nonisolated enum BuildCacheInUseOwners {
 
     /// The path a process was started from, or nil when it has ended.
     typealias ExecutablePath = @Sendable (pid_t) -> String?
+    /// The process that started one, or nil when it has ended.
+    typealias ParentProcess = @Sendable (pid_t) -> pid_t?
 
     /// Compilers and build drivers. Their work ends by itself, so the sheet says
     /// to try again, where a package runner such as `npx` can serve all day.
@@ -48,16 +54,18 @@ nonisolated enum BuildCacheInUseOwners {
     static func owners(
         of users: [BuildCacheInUseCheck.User],
         apps: [RunningApp],
-        executablePath: ExecutablePath = liveExecutablePath
+        executablePath: ExecutablePath = liveExecutablePath,
+        parent: ParentProcess = liveParent
     ) -> [InUseOwner] {
         var found = Set<InUseOwner>()
         for user in users {
             let path = executablePath(user.pid) ?? user.program
-            if let app = app(owning: user.pid, at: path, among: apps) {
+            let isBuilder = user.tool.map(builders.contains) ?? false
+            if let app = app(owning: user.pid, at: path, isBuilder: isBuilder, among: apps, parent: parent) {
                 found.insert(app.canBeAskedToQuit
                     ? .app(name: app.name, pid: app.pid, bundlePath: app.bundlePath)
                     : .tool(name: app.name))
-            } else if let tool = user.tool, builders.contains(tool) {
+            } else if isBuilder {
                 found.insert(.build)
             } else {
                 found.insert(.tool(name: user.tool ?? (path as NSString).lastPathComponent))
@@ -69,11 +77,35 @@ nonisolated enum BuildCacheInUseOwners {
     /// The running app a process is, or whose bundle holds its program. The
     /// deepest bundle wins, so a process in Simulator, which sits inside Xcode,
     /// is Simulator's while Simulator is open.
-    private static func app(owning pid: pid_t, at path: String, among apps: [RunningApp]) -> RunningApp? {
+    ///
+    /// A builder in the bundle counts only when the app is above it in the
+    /// process tree. A helper that is no builder needs no such proof: macOS
+    /// starts an app's XPC services itself, so their parent is launchd.
+    private static func app(
+        owning pid: pid_t,
+        at path: String,
+        isBuilder: Bool,
+        among apps: [RunningApp],
+        parent: ParentProcess
+    ) -> RunningApp? {
         if let own = apps.first(where: { $0.pid == pid }) { return own }
-        return apps
+        let holder = apps
             .filter { !$0.bundlePath.isEmpty && PathContainment.isInside(path, $0.bundlePath) }
             .max { $0.bundlePath.count < $1.bundlePath.count }
+        guard let holder, isBuilder else { return holder }
+        return isStarted(pid, by: holder.pid, parent: parent) ? holder : nil
+    }
+
+    /// Whether `ancestor` is above `pid` in the process tree. The walk is
+    /// capped, so a tree read while it changes can't loop.
+    private static func isStarted(_ pid: pid_t, by ancestor: pid_t, parent: ParentProcess) -> Bool {
+        var current = pid
+        for _ in 0..<64 {
+            guard let above = parent(current), above > 1, above != current else { return false }
+            if above == ancestor { return true }
+            current = above
+        }
+        return false
     }
 
     private static func rank(_ owner: InUseOwner) -> String {
@@ -89,6 +121,14 @@ nonisolated enum BuildCacheInUseOwners {
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
         return String(cString: path)
+    }
+
+    static let liveParent: ParentProcess = { pid in
+        guard pid > 0 else { return nil }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return pid_t(info.pbi_ppid)
     }
 
     /// Every app the workspace lists as running.
@@ -120,7 +160,8 @@ nonisolated enum BuildCacheInUseOwners {
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
         openFiles: OpenFileCheck.Lister = OpenFileCheck.liveListing,
         commands: BuildCacheInUseCheck.CommandLister = BuildCacheInUseCheck.liveCommands,
-        executablePath: ExecutablePath = liveExecutablePath
+        executablePath: ExecutablePath = liveExecutablePath,
+        parent: ParentProcess = liveParent
     ) -> [String: [InUseOwner]] {
         let checked = folders.filter {
             !BuildCacheInUseCheck.toolsKeepingACache(at: $0.standardizedFileURL.path, home: home).isEmpty
@@ -134,7 +175,7 @@ nonisolated enum BuildCacheInUseOwners {
                 of: folder, home: home, openFiles: { listing }, commands: { running }
             )
             guard case .inUse(let users) = usage else { continue }
-            result[folder.standardizedFileURL.path] = owners(of: users, apps: apps, executablePath: executablePath)
+            result[folder.standardizedFileURL.path] = owners(of: users, apps: apps, executablePath: executablePath, parent: parent)
         }
         return result
     }

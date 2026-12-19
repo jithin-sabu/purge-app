@@ -94,9 +94,10 @@ struct BuildCacheInUseSheetTests {
     private func owners(
         _ users: [BuildCacheInUseCheck.User],
         apps: [BuildCacheInUseOwners.RunningApp] = [xcode],
-        paths: [pid_t: String] = [:]
+        paths: [pid_t: String] = [:],
+        parents: [pid_t: pid_t] = [:]
     ) -> [InUseOwner] {
-        BuildCacheInUseOwners.owners(of: users, apps: apps, executablePath: { paths[$0] })
+        BuildCacheInUseOwners.owners(of: users, apps: apps, executablePath: { paths[$0] }, parent: { parents[$0] })
     }
 
     @Test func anAppsOwnProcessAndItsHelpersAreTheApp() {
@@ -105,9 +106,56 @@ struct BuildCacheInUseSheetTests {
                 .init(pid: 10, program: "/Applications/Xcode.app/Contents/MacOS/Xcode", tool: "xcode"),
                 .init(pid: 30, program: "SWBBuildService", tool: "swbbuildservice"),
             ],
-            paths: [30: "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/SWBBuildService"]
+            paths: [30: "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/SWBBuildService"],
+            parents: [30: 10]
         )
         #expect(found == [Self.xcodeOwner])
+    }
+
+    /// `xcodebuild` and `swift build` in a terminal run from inside Xcode.app.
+    /// Quitting Xcode would not stop them, so with Xcode open they are still a
+    /// build, and so is the build service and compiler they start.
+    @Test func aTerminalBuildIsABuildEvenWithXcodeOpen() {
+        let developer = "/Applications/Xcode.app/Contents/Developer"
+        let users: [BuildCacheInUseCheck.User] = [
+            .init(pid: 70, program: "xcodebuild", tool: "xcodebuild"),
+            .init(pid: 71, program: "SWBBuildService", tool: "swbbuildservice"),
+            .init(pid: 72, program: "clang", tool: "clang"),
+        ]
+        let paths: [pid_t: String] = [
+            70: "\(developer)/usr/bin/xcodebuild",
+            71: "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/SWBBuildService",
+            72: "\(developer)/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+        ]
+        // zsh (60) started xcodebuild, which started the service and the compiler.
+        #expect(owners(users, paths: paths, parents: [70: 60, 71: 70, 72: 71, 60: 1]) == [.build])
+        // A parent that can't be read proves nothing, so it is a build too.
+        #expect(owners(users, paths: paths) == [.build])
+        // The same compiler under Xcode's own build service is Xcode's.
+        #expect(owners([users[2]], paths: paths, parents: [72: 71, 71: 10]) == [Self.xcodeOwner])
+        // Xcode open as well: the sheet names both.
+        let both = owners(
+            users + [.init(pid: 10, program: "Xcode", tool: "xcode")], paths: paths, parents: [70: 60, 71: 70, 72: 71]
+        )
+        #expect(both == [Self.xcodeOwner, .build])
+    }
+
+    /// macOS starts an app's XPC services itself, so their parent is launchd.
+    /// One that is no builder is still the app's.
+    @Test func aHelperStartedByLaunchdIsStillTheApps() {
+        let found = owners(
+            [.init(pid: 80, program: "SourceKitService", tool: nil)],
+            paths: [80: "/Applications/Xcode.app/Contents/SharedFrameworks/SourceKit.framework/XPCServices/SourceKitService"],
+            parents: [80: 1]
+        )
+        #expect(found == [Self.xcodeOwner])
+    }
+
+    /// A process tree read while it changes can point back at itself.
+    @Test func aLoopInTheProcessTreeEnds() {
+        let build = BuildCacheInUseCheck.User(pid: 90, program: "clang", tool: "clang")
+        let path: [pid_t: String] = [90: "/Applications/Xcode.app/Contents/Developer/usr/bin/clang"]
+        #expect(owners([build], paths: path, parents: [90: 91, 91: 90]) == [.build])
     }
 
     /// `xcodebuild` in a terminal lives inside Xcode.app. With Xcode closed there
