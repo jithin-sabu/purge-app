@@ -98,10 +98,17 @@ nonisolated final class JSONPathStore<Entry: Codable & Sendable>: @unchecked Sen
     }
 
     /// The file's entries, empty when there is no file, nil when it exists but
-    /// can't be read or decoded.
+    /// can't be read or decoded, or when Purge can't tell whether it exists.
     private func readFromDisk() -> [String: Entry]? {
         ensureDirectory()
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return [:] }
+        // `lstat`, not `fileExists`, which also answers false for a file in a
+        // folder that can't be searched. Only a name that isn't there counts
+        // as no file (#579): a list that may still hold entries must never
+        // read as empty.
+        var info = stat()
+        if lstat(fileURL.path, &info) != 0 {
+            return errno == ENOENT || errno == ENOTDIR ? [:] : nil
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let data = try? Data(contentsOf: fileURL),

@@ -196,7 +196,7 @@ You can also browse past versions on the [releases page](https://github.com/jith
 
 ## Uninstalling
 
-Choose **Uninstall Purge…** in the Purge menu, or **Settings → Uninstall → Uninstall…**. Purge lists what it runs in the background on your Mac (the deleted-app watcher, the admin helper, the Finder right-click item, the cleanup reminder and launch at login), turns each one off and checks it really stopped, then moves itself to the Trash and quits. If **Skip build folders in Time Machine** marked any folders, Purge takes those marks away first, so the folders go back into your backups.
+Choose **Uninstall Purge…** in the Purge menu, or **Settings → Uninstall → Uninstall…**. Purge lists what it runs in the background on your Mac (the deleted-app watcher, the admin helper, the Finder right-click item, the cleanup reminder and launch at login), turns each one off and checks it really stopped, then moves itself to the Trash and quits. If **Skip build folders in Time Machine** is on or marked any folders, Purge turns it off and takes its marks away first, so those folders go back into your backups. If a mark can't be taken away, Purge stops and says so before anything moves; choosing **Uninstall Anyway** then leaves that folder out of backups. To check a folder yourself, run `tmutil isexcluded` on it.
 
 Your settings and cleaning history stay on your Mac, so a reinstall picks up where you left off. Tick **Also move settings and history to the Trash** to move them too. Nothing is deleted permanently; you empty the Trash when you're ready.
 

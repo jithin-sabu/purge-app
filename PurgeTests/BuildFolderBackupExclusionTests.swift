@@ -507,6 +507,45 @@ struct BuildFolderBackupExclusionTests {
         #expect(ledger.reload()?.isEmpty == true)
     }
 
+    @Test("A list in a folder that can't be searched reads as unreadable, not empty, and stops Uninstall Purge")
+    func uninstallStopsWhileTheListCannotBeReached() async throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let holder = "backup-list-\(UUID().uuidString)"
+        let holderURL = AppSupportFolder.url().appendingPathComponent(holder, isDirectory: true)
+        try FileManager.default.createDirectory(at: holderURL, withIntermediateDirectories: true)
+        defer {
+            chmod(holderURL.path, 0o755)
+            try? FileManager.default.removeItem(at: holderURL)
+        }
+        let ledger = BuildFolderBackupExclusion.ledger(fileName: "\(holder)/list.json")
+        let marking = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+        marking.setOn(true, artifacts: [artifact(.nodeModules, at: modules)])
+        await marking.waitForPasses()
+        #expect(ledger.reload()?.count == 1)
+
+        try #require(chmod(holderURL.path, 0o000) == 0)
+        #expect(ledger.reload() == nil)
+        #expect(!ledger.fileIsReadable)
+
+        // The switch reads off here, so only the list can say the part is on.
+        let other = ThrowawayDefaults()
+        let controller = BuildFolderBackupController(defaults: other.defaults, ledger: ledger)
+        let mover = RecordingMover()
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: mover)
+        await model.load()
+        #expect(model.partsOn == [.timeMachineMarks])
+        await model.start()
+        #expect(model.phase == .stepFailed)
+        #expect(mover.appMoves == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+
+        try #require(chmod(holderURL.path, 0o755) == 0)
+        await model.retry()
+        #expect(model.phase == .done)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+    }
+
     // MARK: - Spotlight
 
     @Test("mdfind's count is read from its one line")
