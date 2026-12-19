@@ -237,6 +237,8 @@ struct PackageManagerToolScannerTests {
         try makeFolder(settings.deletingLastPathComponent())
         try Data(text.utf8).write(to: settings)
         #expect(PackageManagerToolScanner.pnpmGlobals(roots: roots).isEmpty)
+        // A row from before the setting changed is refused at removal too.
+        #expect(!PackageManagerToolScanner.pnpmStillOwnsAlone(tool))
     }
 
     /// The older layout's rows pass the check before the command, and pnpm runs.

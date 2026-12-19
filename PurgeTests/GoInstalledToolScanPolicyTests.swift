@@ -179,6 +179,46 @@ struct GoInstalledToolScanPolicyTests {
         #expect(calls.all.isEmpty)
     }
 
+    /// The same, when the Go on the list is a link to one in that folder.
+    @Test
+    func aLinkToAGoInsideTheFolderBeingJudgedIsNeverAsked() throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        try makeProgram(bin.appendingPathComponent("go"))
+        let listed = prefix.appendingPathComponent("bin/go")
+        try fm.removeItem(at: listed)
+        try fm.createSymbolicLink(at: listed, withDestinationURL: bin.appendingPathComponent("go"))
+        let calls = Calls()
+        Policy.$testContext.withValue(context(prefix: prefix, calls: calls) { files in
+            files.map { self.installed($0) }.joined()
+        }) {
+            #expect(Policy.installs(home: home).isEmpty)
+            #expect(Policy.eligiblePaths(among: [gopls], home: home).isEmpty)
+        }
+        #expect(calls.all.isEmpty)
+    }
+
+    /// A file replaced while Go was reading it gets no row: what Go said
+    /// may be about the old file.
+    @Test
+    func aFileReplacedWhileGoReadItGetsNoRow() throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        let tools = Policy.$testContext.withValue(context(prefix: prefix) { files in
+            try? FileManager.default.removeItem(at: gopls)
+            try? Data("a newer program, longer than the first\n".utf8).write(to: gopls)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gopls.path)
+            return files.map { self.installed($0) }.joined()
+        }) {
+            Policy.installs(home: home)
+        }
+        #expect(tools.isEmpty)
+    }
+
     // MARK: What Go says
 
     @Test

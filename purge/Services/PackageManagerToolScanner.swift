@@ -314,6 +314,10 @@ nonisolated enum PackageManagerToolScanner {
     /// project, still alone in its install and held nowhere else.
     static func pnpmStillOwnsAlone(_ tool: PackageManagerTool) -> Bool {
         guard tool.manager == .pnpm, tool.locations.count == 1 else { return false }
+        // The settings are read again too: a global folder moved since the
+        // scan means the command would act somewhere else.
+        guard let home = tool.environment["HOME"], home.hasPrefix("/"),
+              !pnpmGlobalFolderIsConfigured(home: URL(fileURLWithPath: home, isDirectory: true)) else { return false }
         var project = tool.locations[0]
         for _ in tool.name.split(separator: "/") { project.deleteLastPathComponent() }
         guard project.lastPathComponent == "node_modules" else { return false }

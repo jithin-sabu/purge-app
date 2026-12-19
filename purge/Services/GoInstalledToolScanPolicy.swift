@@ -169,15 +169,25 @@ nonisolated enum GoInstalledToolScanPolicy {
         guard !files.isEmpty, let go = goProgram(environment: environment, prefixes: prefixes) else { return [] }
         // Go's word is evidence about these files, so the Go that gives it is
         // never a file from the folder being judged (`GOROOT` set to `~/go`).
-        let judged = Set(files.map { $0.deletingLastPathComponent().standardizedFileURL.path })
-        guard !judged.contains(go.deletingLastPathComponent().standardizedFileURL.path) else { return [] }
+        // Compared with links followed, so a link to a Go in that folder, or
+        // another spelling of the folder, is caught too.
+        func resolvedFolder(_ url: URL) -> String {
+            url.resolvingSymlinksInPath().deletingLastPathComponent().standardizedFileURL.path
+        }
+        let judged = Set(files.map(resolvedFolder))
+        guard !judged.contains(resolvedFolder(go)) else { return [] }
         var tools: [CommandLineToolInstall] = []
         for start in stride(from: 0, to: files.count, by: batchSize) {
             let batch = Array(files[start..<min(start + batchSize, files.count)])
+            // Stamped before Go reads the files and again after, so what Go
+            // said is about the file the row will stand for. A file replaced
+            // while Go ran gets no row.
+            let before = batch.map(stamp(of:))
             guard let output = inspector(go, batch, home) else { continue }
             let modules = parse(versionOutput: output)
-            for file in batch {
-                guard let module = modules[file.path] else { continue }
+            for (file, stampBefore) in zip(batch, before) {
+                guard let module = modules[file.path],
+                      let stampBefore, stamp(of: file) == stampBefore else { continue }
                 tools.append(CommandLineToolInstall(
                     name: file.lastPathComponent,
                     folder: file.standardizedFileURL,
@@ -186,7 +196,7 @@ nonisolated enum GoInstalledToolScanPolicy {
                     kept: [],
                     source: .goInstall,
                     note: "\(module.package) · \(module.version)",
-                    goStamp: stamp(of: file)
+                    goStamp: stampBefore
                 ))
             }
         }

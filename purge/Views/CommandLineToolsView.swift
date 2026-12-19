@@ -163,6 +163,10 @@ struct CommandLineToolsSection: View {
         }
     }
 
+    private func forgetMissingFilter(_ groups: [ToolGroup]) {
+        if !filterRaw.isEmpty, !groups.contains(where: { $0.id == filterRaw }) { filterRaw = "" }
+    }
+
     /// Picks a chip. Tools the list no longer shows are unticked, so nothing
     /// out of sight is ever ticked for removal.
     private func pick(_ filter: String?, in groups: [ToolGroup]) {
@@ -208,6 +212,11 @@ struct CommandLineToolsSection: View {
             .scrollContentBackground(.hidden)
             .background(AppColors.surfaceBase)
         }
+        // A saved chip whose group has gone is forgotten, so a later scan that
+        // finds the group again can't switch the list to it and hide tools
+        // that were ticked while everything was shown.
+        .onAppear { forgetMissingFilter(groups) }
+        .onChange(of: groups.map(\.id)) { _ in forgetMissingFilter(groups) }
         // The keys walk the rows that are drawn.
         .scanListKeyboard(
             keyboard,
