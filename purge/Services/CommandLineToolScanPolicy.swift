@@ -30,6 +30,8 @@ nonisolated struct CommandLineToolInstall: Equatable, Sendable, Identifiable {
     let source: Source
     /// What a Go tool was built from, for its row. Nil for the other kinds.
     var note: String? = nil
+    /// Which file a Go tool's row stood for at the scan. Nil for the other kinds.
+    var goStamp: GoInstalledToolScanPolicy.Stamp? = nil
 
     var id: String { folder.standardizedFileURL.path }
 

@@ -393,6 +393,55 @@ struct GoInstalledToolScanPolicyTests {
         #expect(report.skippedItems.count == 1)
     }
 
+    /// A program installed over the tool after the sheet opened is still one
+    /// Go vouches for, but it is not the file the user ticked, so it stays.
+    @MainActor
+    @Test
+    func aToolReplacedSinceTheSheetOpenedIsLeftAlone() async throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        let trash = FakeTrash()
+        let store = fake.makeStore(fileDeleter: FileDeleter(home: home, trash: trash.trash))
+        let context = context(prefix: prefix) { files in files.map { self.installed($0) }.joined() }
+
+        let tool = try #require(Policy.$testContext.withValue(context) { Policy.installs(home: home) }.first)
+        #expect(tool.goStamp == Policy.stamp(of: gopls))
+        store.commandLineTools = CommandLineToolScanResult(
+            standalone: [StandaloneCommandLineTool(install: tool, sizeBytes: 8, settingsFiles: [])], managed: []
+        )
+        store.toggleCommandLineToolSelected(id: tool.id)
+        store.requestCommandLineToolRemoval()
+        #expect(store.commandLineToolRemovalPlan != nil)
+
+        // `go install` writes a new file over the old name.
+        try fm.removeItem(at: gopls)
+        try Data("a newer program\n".utf8).write(to: gopls)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gopls.path)
+        await Policy.$testContext.withValue(context) { await store.confirmCommandLineToolRemoval() }
+
+        #expect(trash.trashedPaths.isEmpty)
+        #expect(fm.fileExists(atPath: gopls.path))
+        #expect(store.commandLineTools.standalone.map(\.id) == [tool.id])
+    }
+
+    /// Go's env file behind a link that leaves home is not read either.
+    @Test
+    func goEnvFileBehindALinkOutOfHomeIsNotRead() throws {
+        let (home, _, _) = try makeHome()
+        defer { cleanUp(home) }
+        let outside = home.deletingLastPathComponent().appendingPathComponent("outside-goenv")
+        try Data("GOBIN=\(home.path)/elsewhere\n".utf8).write(to: outside)
+        let link = home.appendingPathComponent("config/goenv")
+        try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+        #expect(Policy.binFolder(environment: ["GOENV": link.path], home: home)?.path
+            == home.appendingPathComponent("go/bin").path)
+    }
+
     /// `GOENV` can name a file in Documents. It is not opened, so `GOBIN`
     /// written there is not seen and Go's default folder is used.
     @Test

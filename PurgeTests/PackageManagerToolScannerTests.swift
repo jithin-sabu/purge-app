@@ -214,6 +214,31 @@ struct PackageManagerToolScannerTests {
         #expect(tools.allSatisfy { $0.canRun })
     }
 
+    /// With pnpm's global folder moved in its settings, `pnpm remove -g` would
+    /// act on that folder, not the one Purge read, so nothing is offered.
+    @Test(arguments: [
+        (".npmrc", "global-dir=/somewhere/else\n"),
+        ("Library/Preferences/pnpm/rc", "  global-dir = /somewhere/else\n"),
+        (".config/pnpm/config.yaml", "globalDir: /somewhere/else\n")
+    ])
+    func pnpmOffersNothingWhenItsGlobalFolderIsMoved(file: String, text: String) throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try makeExecutable(pnpmHome.appendingPathComponent("bin/pnpm"))
+        try pnpmInstall("aaa", packageJSON: #"{"dependencies":{"eslint":"9.0.0"}}"#, packages: ["eslint"], in: pnpmHome)
+        let tool = try #require(PackageManagerToolScanner.pnpmGlobals(roots: roots).first)
+        // The command names the folder that was read, in both spellings.
+        let global = pnpmHome.appendingPathComponent("global").path
+        #expect(tool.environment["npm_config_global_dir"] == global)
+        #expect(tool.environment["pnpm_config_global_dir"] == global)
+
+        let settings = roots.home.appendingPathComponent(file)
+        try makeFolder(settings.deletingLastPathComponent())
+        try Data(text.utf8).write(to: settings)
+        #expect(PackageManagerToolScanner.pnpmGlobals(roots: roots).isEmpty)
+    }
+
     /// The older layout's rows pass the check before the command, and pnpm runs.
     @Test
     func olderPnpmRowsStillRunTheirCommand() async throws {

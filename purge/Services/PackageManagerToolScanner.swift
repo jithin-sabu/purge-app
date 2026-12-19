@@ -200,6 +200,10 @@ nonisolated enum PackageManagerToolScanner {
     /// the link at once and the folder behind it only later.
     static func pnpmGlobals(roots: Roots) -> [PackageManagerTool] {
         let pnpmHome = roots.pnpmHome ?? roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        // pnpm can be told to keep global packages somewhere else. Then
+        // `pnpm remove -g` would act on that folder, not the one read here,
+        // so nothing is offered.
+        guard !pnpmGlobalFolderIsConfigured(home: roots.home) else { return [] }
         let offered = pnpmOfferedInstalls(pnpmHome: pnpmHome)
         guard !offered.isEmpty else { return [] }
         // pnpm 11 keeps its program in `bin`; earlier ones in the home folder.
@@ -217,11 +221,42 @@ nonisolated enum PackageManagerToolScanner {
         let path = [pnpmHome.appendingPathComponent("bin").path, pnpmHome.path]
             + [pnpm.deletingLastPathComponent().path]
             + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin").path }
-        let environment = environment(roots: roots, path: path, extra: ["PNPM_HOME": pnpmHome.path])
+        // The global folder is named outright as well, in the spelling each
+        // pnpm reads, so the command acts on the folder that was read.
+        let globalFolder = pnpmHome.appendingPathComponent("global", isDirectory: true).path
+        let environment = environment(roots: roots, path: path, extra: [
+            "PNPM_HOME": pnpmHome.path,
+            "npm_config_global_dir": globalFolder,
+            "pnpm_config_global_dir": globalFolder
+        ])
         return offered.map { install in
             tool(.pnpm, name: install.name, locations: [pnpmLocation(of: install.name, in: install.project)],
                  context: nil, executable: pnpm, environment: environment)
         }.sorted { $0.name < $1.name }
+    }
+
+    /// Where pnpm and npm keep the user's settings, any of which can move
+    /// pnpm's global folder.
+    static func pnpmSettingsFiles(home: URL) -> [URL] {
+        [
+            ".npmrc",
+            "Library/Preferences/pnpm/rc",
+            "Library/Preferences/pnpm/config.yaml",
+            ".config/pnpm/rc",
+            ".config/pnpm/config.yaml"
+        ].map { home.appendingPathComponent($0) }
+    }
+
+    /// Whether any of the user's settings files sets pnpm's global folder
+    /// (`global-dir`, or `globalDir` in pnpm's own file).
+    static func pnpmGlobalFolderIsConfigured(home: URL) -> Bool {
+        pnpmSettingsFiles(home: home).contains { file in
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { return false }
+            return text.split(whereSeparator: \.isNewline).contains { line in
+                let key = line.trimmingCharacters(in: .whitespaces).lowercased()
+                return key.hasPrefix("global-dir") || key.hasPrefix("globaldir")
+            }
+        }
     }
 
     /// One pnpm global package Purge may offer, and the project that holds it.

@@ -3931,6 +3931,11 @@ final class PurgeStore: ObservableObject {
             var urls: [URL] = []
             var pathToDisplayName: [String: String] = [:]
             var pathToExpectedSizeBytes: [String: Int64] = [:]
+            // A Go tool's path, with the file it stood for at the scan.
+            var goStamps: [String: GoInstalledToolScanPolicy.Stamp?] = [:]
+            for tool in plan.tools where tool.install.isGoInstall {
+                goStamps[tool.folder.standardizedFileURL.path] = tool.install.goStamp
+            }
             for tool in plan.tools {
                 for url in tool.install.removalPaths {
                     urls.append(url)
@@ -3943,7 +3948,14 @@ final class PurgeStore: ObservableObject {
                     at: urls,
                     pathToDisplayName: pathToDisplayName,
                     pathToExpectedSizeBytes: pathToExpectedSizeBytes,
-                    goInstalledToolPaths: Set(plan.tools.filter(\.install.isGoInstall).map(\.folder.standardizedFileURL.path))
+                    goInstalledToolPaths: Set(goStamps.keys),
+                    // The file must still be the one the sheet listed: a
+                    // program installed over it since is not what was ticked.
+                    beforeTrash: { url in
+                        let path = url.standardizedFileURL.path
+                        guard let reviewed = goStamps[path] else { return true }
+                        return reviewed != nil && GoInstalledToolScanPolicy.stamp(of: url) == reviewed
+                    }
                 )
                 deletedItems += report.deletedItems
                 failedItems += report.failedItems
@@ -4018,8 +4030,10 @@ final class PurgeStore: ObservableObject {
         })
         // A removed tool never comes back from the saved file at the next launch,
         // even when a rescan is running and the list is not being saved (#578).
-        let clearedURLs = commandLineTools.standalone.filter { cleared.contains($0.id) }.map(\.folder)
-            + commandLineTools.managed.filter { cleared.contains($0.id) }.flatMap(\.locations)
+        // From the plan, not the live list: a scan that finished meanwhile may
+        // have replaced the list without the removed tool.
+        let clearedURLs = plan.tools.filter { cleared.contains($0.id) }.map(\.folder)
+            + plan.managed.filter { cleared.contains($0.id) }.flatMap(\.locations)
         let clearedPaths = Set(clearedURLs.flatMap { [$0.path, $0.standardizedFileURL.path] })
         removeLastScanRows { clearedPaths.contains($0.path) }
         forgetInLastScanFile(paths: clearedPaths)

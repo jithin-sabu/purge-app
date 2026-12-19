@@ -31,6 +31,31 @@ nonisolated enum GoInstalledToolScanPolicy {
         let version: String
     }
 
+    /// Which file a row stood for at the scan: device, file number, size and
+    /// modified time. The removal moves the file only while it still matches,
+    /// so a program installed over it after the sheet opened is left alone.
+    nonisolated struct Stamp: Equatable, Sendable {
+        let device: Int32
+        let fileNumber: UInt64
+        let size: Int64
+        let modifiedSeconds: Int
+        let modifiedNanoseconds: Int
+    }
+
+    /// The stamp of the file at `url` now, without following a link, or nil
+    /// when nothing is there.
+    static func stamp(of url: URL) -> Stamp? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return nil }
+        return Stamp(
+            device: info.st_dev,
+            fileNumber: UInt64(info.st_ino),
+            size: Int64(info.st_size),
+            modifiedSeconds: info.st_mtimespec.tv_sec,
+            modifiedNanoseconds: info.st_mtimespec.tv_nsec
+        )
+    }
+
     /// Runs `go version -m` on the files and returns what it printed, or nil
     /// when it could not run or ran out of time.
     typealias Inspector = @Sendable (_ go: URL, _ files: [URL], _ home: URL) -> String?
@@ -62,8 +87,11 @@ nonisolated enum GoInstalledToolScanPolicy {
         // scan may read: `GOENV` can name a file in Documents, or on a share.
         let homePath = home.standardizedFileURL.path
         let fileValues = GoModuleCacheScanPolicy.goEnvFileValues(environment: environment, home: home) { file in
+            // A link in home can still point out of it, so the file is opened
+            // only where every link on the way stays inside home.
             guard PathContainment.isInside(file.path, homePath),
-                  ProtectedLocations.isReadable(file, access: .limited, home: home) else { return nil }
+                  ProtectedLocations.isReadable(file, access: .limited, home: home),
+                  ProtectedLocations.resolvedStayingInside(file.path, root: home) != nil else { return nil }
             return try? String(contentsOf: file, encoding: .utf8)
         }
         func value(_ name: String) -> String? {
@@ -157,7 +185,8 @@ nonisolated enum GoInstalledToolScanPolicy {
                     launchAgents: [],
                     kept: [],
                     source: .goInstall,
-                    note: "\(module.package) · \(module.version)"
+                    note: "\(module.package) · \(module.version)",
+                    goStamp: stamp(of: file)
                 ))
             }
         }
