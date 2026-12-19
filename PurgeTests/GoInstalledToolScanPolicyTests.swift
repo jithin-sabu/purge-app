@@ -219,6 +219,26 @@ struct GoInstalledToolScanPolicyTests {
         #expect(tools.isEmpty)
     }
 
+    /// A folder excluded in Settings offers no Go tool, and an exclusion made
+    /// after the scan stops the removal.
+    @Test
+    func anExcludedFolderOffersNoGoTool() throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        let context = context(prefix: prefix) { files in files.map { self.installed($0) }.joined() }
+        Policy.$testContext.withValue(context) {
+            #expect(Policy.installs(home: home).map(\.name) == ["gopls"])
+            #expect(Policy.eligiblePaths(among: [gopls], home: home) == [gopls.path])
+
+            ExcludedPathsStore.write(path: bin, displayName: "Go tools")
+            defer { ExcludedPathsStore.remove(path: bin) }
+            #expect(Policy.installs(home: home).isEmpty)
+            #expect(Policy.eligiblePaths(among: [gopls], home: home).isEmpty)
+        }
+    }
+
     // MARK: What Go says
 
     @Test

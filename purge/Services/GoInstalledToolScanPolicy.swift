@@ -204,9 +204,12 @@ nonisolated enum GoInstalledToolScanPolicy {
     }
 
     /// A visible regular file with one name that the user owns and can run.
-    /// Never a link, so nothing outside the folder is ever named.
+    /// Never a link, so nothing outside the folder is ever named. Never a
+    /// file the user excluded in Settings, alone or with a folder above it:
+    /// the scan and the gate both ask here, so an exclusion made after the
+    /// scan stops the removal too.
     static func isCandidateFile(_ url: URL) -> Bool {
-        guard !url.lastPathComponent.hasPrefix(".") else { return false }
+        guard !url.lastPathComponent.hasPrefix("."), !ExcludedPathsStore.isExcluded(url) else { return false }
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return false }
         return (info.st_mode & S_IFMT) == S_IFREG
