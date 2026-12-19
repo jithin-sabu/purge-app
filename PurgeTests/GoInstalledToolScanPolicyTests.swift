@@ -138,6 +138,47 @@ struct GoInstalledToolScanPolicyTests {
         #expect(calls.all.isEmpty)
     }
 
+    /// `GOBIN` set to the home folder, Desktop or Downloads offers nothing,
+    /// and Go is never asked about a file there.
+    @Test
+    func aBinFolderThatIsHomeDesktopOrDownloadsOffersNothing() throws {
+        let (home, _, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        for folder in [home, home.appendingPathComponent("Desktop"), home.appendingPathComponent("Downloads")] {
+            let tool = folder.appendingPathComponent("gopls")
+            try makeProgram(tool)
+            let calls = Calls()
+            Policy.$testContext.withValue(context(prefix: prefix, environment: ["GOBIN": folder.path], calls: calls) { _ in
+                self.installed(tool)
+            }) {
+                #expect(Policy.installs(home: home).isEmpty, "\(folder.lastPathComponent)")
+                #expect(Policy.eligiblePaths(among: [tool], home: home).isEmpty, "\(folder.lastPathComponent)")
+            }
+            #expect(calls.all.isEmpty, "\(folder.lastPathComponent)")
+        }
+    }
+
+    /// The Go that vouches for the files is never one of them: with `GOROOT`
+    /// set to `~/go`, Go's own `bin` is the folder being judged.
+    @Test
+    func aGoInsideTheFolderBeingJudgedIsNeverAsked() throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        try makeProgram(bin.appendingPathComponent("go"))
+        try fm.removeItem(at: prefix.appendingPathComponent("bin/go"))
+        let calls = Calls()
+        let goRoot = home.appendingPathComponent("go").path
+        Policy.$testContext.withValue(context(prefix: prefix, environment: ["GOROOT": goRoot], calls: calls) { files in
+            files.map { self.installed($0) }.joined()
+        }) {
+            #expect(Policy.installs(home: home).isEmpty)
+            #expect(Policy.eligiblePaths(among: [gopls], home: home).isEmpty)
+        }
+        #expect(calls.all.isEmpty)
+    }
+
     // MARK: What Go says
 
     @Test

@@ -205,10 +205,13 @@ struct PackageManagerToolScannerTests {
         try Data(#"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0","gone":"1.0.0","--force":"1.0.0"}}"#.utf8)
             .write(to: shared.appendingPathComponent("package.json"))
 
+        // No pnpm to run: no row, because the command run by hand would skip
+        // the check Purge makes right before it.
+        #expect(PackageManagerToolScanner.pnpmGlobals(roots: roots).isEmpty)
+        try makeExecutable(roots.homebrewPrefixes[0].appendingPathComponent("bin/pnpm"))
         let tools = PackageManagerToolScanner.pnpmGlobals(roots: roots)
         #expect(tools.map(\.name) == ["eslint", "prettier"])
-        // No pnpm found: the row offers the command to copy only.
-        #expect(tools.allSatisfy { !$0.canRun })
+        #expect(tools.allSatisfy { $0.canRun })
     }
 
     /// The older layout's rows pass the check before the command, and pnpm runs.
@@ -271,6 +274,7 @@ struct PackageManagerToolScannerTests {
         let (root, roots) = try makeRoot()
         defer { try? fm.removeItem(at: root) }
         let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try makeExecutable(pnpmHome.appendingPathComponent("bin/pnpm"))
         try pnpmInstall("aaa", packageJSON: #"{"dependencies":{"eslint":"9.0.0"}}"#, packages: ["eslint"], in: pnpmHome)
         let tool = try #require(PackageManagerToolScanner.pnpmGlobals(roots: roots).first)
         #expect(PackageManagerToolScanner.pnpmStillOwnsAlone(tool))

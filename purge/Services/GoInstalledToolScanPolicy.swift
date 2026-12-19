@@ -139,6 +139,10 @@ nonisolated enum GoInstalledToolScanPolicy {
         inspector: Inspector
     ) -> [CommandLineToolInstall] {
         guard !files.isEmpty, let go = goProgram(environment: environment, prefixes: prefixes) else { return [] }
+        // Go's word is evidence about these files, so the Go that gives it is
+        // never a file from the folder being judged (`GOROOT` set to `~/go`).
+        let judged = Set(files.map { $0.deletingLastPathComponent().standardizedFileURL.path })
+        guard !judged.contains(go.deletingLastPathComponent().standardizedFileURL.path) else { return [] }
         var tools: [CommandLineToolInstall] = []
         for start in stride(from: 0, to: files.count, by: batchSize) {
             let batch = Array(files[start..<min(start + batchSize, files.count)])

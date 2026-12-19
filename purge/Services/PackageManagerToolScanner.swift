@@ -205,14 +205,17 @@ nonisolated enum PackageManagerToolScanner {
         // pnpm 11 keeps its program in `bin`; earlier ones in the home folder.
         let isolated = offered.contains { $0.project.deletingLastPathComponent().lastPathComponent == "v11" }
         let own = [pnpmHome.appendingPathComponent("bin/pnpm"), pnpmHome.appendingPathComponent("pnpm")]
-        let pnpm = firstExecutable((isolated ? own : own.reversed())
+        // Without a pnpm to run, no row: the other managers offer the command
+        // to copy, but run by hand it would skip the check Purge makes right
+        // before it, and pnpm 11 removes an install's packages together.
+        guard let pnpm = firstExecutable((isolated ? own : own.reversed())
             + [roots.home.appendingPathComponent(".local/bin/pnpm")]
-            + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin/pnpm") })
+            + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin/pnpm") }) else { return [] }
         // pnpm refuses to work unless its global bin folder is on `PATH`:
         // `bin` since pnpm 11, the home folder itself before. A pnpm that
         // Corepack starts needs `node`, which Homebrew's `bin` supplies.
         let path = [pnpmHome.appendingPathComponent("bin").path, pnpmHome.path]
-            + (pnpm.map { [$0.deletingLastPathComponent().path] } ?? [])
+            + [pnpm.deletingLastPathComponent().path]
             + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin").path }
         let environment = environment(roots: roots, path: path, extra: ["PNPM_HOME": pnpmHome.path])
         return offered.map { install in
