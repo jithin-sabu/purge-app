@@ -121,10 +121,12 @@ nonisolated enum BuildCacheInUseCheck {
             return User(pid: command.pid, program: command.program, tool: tool)
         }
         if !users.isEmpty, !namingEveryUser { return .inUse(users) }
-        if users.isEmpty,
-           running.contains(where: { $0.argumentsAreMissing && isInterpreter(lastName(of: $0.program[...])) }) {
-            return .unavailable
-        }
+        // An interpreter whose arguments can't be read could be running
+        // anything, so the folder is never free. The open files are still
+        // read: a process they show is proof, and "in use" is the better
+        // answer for a clean that goes ahead when it can't tell (#567).
+        let cantRuleOut = users.isEmpty
+            && running.contains(where: { $0.argumentsAreMissing && isInterpreter(lastName(of: $0.program[...])) })
 
         guard let listing = openFiles() else { return users.isEmpty ? .unavailable : .inUse(users) }
         let known = Set(users.map(\.pid))
@@ -132,7 +134,8 @@ nonisolated enum BuildCacheInUseCheck {
             let program = running.first { $0.pid == holder.pid }?.program ?? holder.command
             users.append(User(pid: holder.pid, program: program, tool: nil))
         }
-        return users.isEmpty ? .free : .inUse(users)
+        if !users.isEmpty { return .inUse(users) }
+        return cantRuleOut ? .unavailable : .free
     }
 
     // MARK: Command lines

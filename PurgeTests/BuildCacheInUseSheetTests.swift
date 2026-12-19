@@ -60,6 +60,19 @@ struct BuildCacheInUseSheetTests {
         #expect(found == .inUse([.init(pid: 20, program: "node", tool: nil)]))
     }
 
+    /// An interpreter whose arguments can't be read must not hide a process
+    /// the open files do show. A confirmed clean goes ahead when the answer
+    /// is "can't tell", so proof from either list has to win.
+    @Test func openFilesStillCountWhenArgumentsCantBeRead() {
+        let hidden = BuildCacheInUseCheck.RunningCommand(line: "/usr/bin/python3", program: "/usr/bin/python3", argumentsAreMissing: true, pid: 6)
+        let holder = "p7\ncclang\nf3\nn/Users/a/Library/Developer/Xcode/DerivedData/x"
+        #expect(usage(of: Self.derivedData, commands: [hidden], openFiles: holder) == .inUse([.init(pid: 7, program: "clang", tool: nil)]))
+        #expect(BuildCacheInUseCheck.check(Self.derivedData, home: Self.home, openFiles: { holder }, commands: { [hidden] }) == .inUse)
+        // With nothing open there it still can't be ruled out.
+        #expect(usage(of: Self.derivedData, commands: [hidden]) == .unavailable)
+        #expect(usage(of: Self.derivedData, commands: [hidden], openFiles: nil) == .unavailable)
+    }
+
     /// `check` and `usage` must never disagree: one feeds the sheet, the other
     /// decides at the move.
     @Test func theSheetAndTheMoveGiveTheSameAnswer() {
@@ -147,6 +160,21 @@ struct BuildCacheInUseSheetTests {
         let path: [pid_t: String] = [75: "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"]
         #expect(owners([clang], paths: path, parents: [75: 60]) == [.build])
         #expect(owners([clang], paths: path, parents: [75: 10]) == [Self.xcodeOwner])
+    }
+
+    /// Two copies of one app open at once share a bundle. A helper is the
+    /// copy's that started it. With no copy above it, the app is named and
+    /// Quit is withheld, so it never goes to the wrong copy.
+    @Test func twoCopiesOfAnAppNeverGetAGuessedQuit() {
+        let second = BuildCacheInUseOwners.RunningApp(pid: 12, name: "Xcode", bundlePath: "/Applications/Xcode.app", canBeAskedToQuit: true)
+        let helper = BuildCacheInUseCheck.User(pid: 80, program: "SourceKitService", tool: nil)
+        let path: [pid_t: String] = [80: "/Applications/Xcode.app/Contents/SharedFrameworks/SourceKit.framework/XPCServices/SourceKitService"]
+        #expect(owners([helper], apps: [Self.xcode, second], paths: path, parents: [80: 1]) == [.tool(name: "Xcode")])
+        #expect(owners([helper], apps: [Self.xcode, second], paths: path, parents: [80: 12])
+            == [.app(name: "Xcode", pid: 12, bundlePath: "/Applications/Xcode.app")])
+        // Each copy's own process is still that copy.
+        let own = BuildCacheInUseCheck.User(pid: 12, program: "Xcode", tool: "xcode")
+        #expect(owners([own], apps: [Self.xcode, second]) == [.app(name: "Xcode", pid: 12, bundlePath: "/Applications/Xcode.app")])
     }
 
     /// macOS starts an app's XPC services itself, so their parent is launchd.
