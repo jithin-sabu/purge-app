@@ -230,11 +230,18 @@ nonisolated enum BuildCacheInUseOwners {
             // An app is known by its name. A tool or a build keeps its process
             // id, which is what tells two of one name apart and what the user
             // needs to end it by hand.
+            // An app that can't be asked to quit comes back from `owners` as a
+            // tool with no Stop. Whether the holder is an app is asked of the
+            // process itself, so a tool that shares a running app's name
+            // keeps its id.
+            let kernelPath = executablePath(holder.pid)
+            let isBuilder = builders.contains(((kernelPath ?? holder.command) as NSString).lastPathComponent.lowercased())
+            if let own = app(owning: holder.pid, at: kernelPath, isBuilder: isBuilder, among: apps, parent: parent) {
+                if !names.contains(own.name) { names.append(own.name) }
+                continue
+            }
             switch owner {
             case .app(let app, _, _): name = app
-            // An app that can't be asked to quit comes back as a tool with no
-            // Stop. It is still an app, and is named like one.
-            case .tool(let tool, _) where apps.contains(where: { $0.name == tool }): name = tool
             case .tool(let tool, _): name = "\(tool) (\(holder.pid))"
             case .build, nil: name = "\((holder.command as NSString).lastPathComponent) (\(holder.pid))"
             }

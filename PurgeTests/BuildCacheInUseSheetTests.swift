@@ -307,6 +307,17 @@ struct BuildCacheInUseSheetTests {
             parent: { _ in 1 }
         )
         #expect(names == ["Finder", "hermes (700)"])
+
+        // A tool that shares the name of an unrelated running app is still a
+        // tool, and keeps its id.
+        let namesake = BuildCacheInUseOwners.RunningApp(pid: 60, name: "hermes", bundlePath: "/Applications/hermes.app", canBeAskedToQuit: true)
+        let withNamesake = BuildCacheInUseOwners.names(
+            ofHolders: [OpenFileCheck.Holder(pid: 700, command: "hermes")],
+            apps: [finder, namesake],
+            executablePath: { [700: "/Users/a/.hermes/bin/hermes"][$0] },
+            parent: { _ in 1 }
+        )
+        #expect(withNamesake == ["hermes (700)"])
     }
 
     /// Stop state is kept per process. When one of two node servers ends, the
