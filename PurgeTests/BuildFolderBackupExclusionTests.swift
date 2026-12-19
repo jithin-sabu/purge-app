@@ -374,6 +374,38 @@ struct BuildFolderBackupExclusionTests {
         #expect(ledger.reload()?.isEmpty == true)
     }
 
+    @Test("With the switch on and nothing listed, the part is still on, and a mark that lands after the sheet opens is cleared")
+    func uninstallCoversAScanThatEndsWhileTheSheetIsOpen() async throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let ledger = ledger()
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+        controller.setOn(true, artifacts: [])
+        await controller.waitForPasses()
+        #expect(ledger.reload()?.isEmpty == true)
+
+        let mover = RecordingMover(watching: modules)
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: mover)
+        await model.load()
+        #expect(model.partsOn == [.timeMachineMarks])
+
+        // A project scan ends while the sheet is open.
+        controller.markIfOn([artifact(.nodeModules, at: modules)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+
+        model.movesData = true
+        await model.start()
+        #expect(model.phase == .done)
+        #expect(mover.markedAtDataMove == .some(.some(false)))
+        #expect(ledger.reload()?.isEmpty == true)
+
+        // And one that ends after the part is off marks nothing.
+        controller.markIfOn([artifact(.nodeModules, at: modules)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+    }
+
     @Test("Uninstall Purge leaves a folder the user excluded as it was")
     func uninstallLeavesTheUsersOwnExclusion() async throws {
         let fixture = try Fixture()
@@ -400,7 +432,7 @@ struct BuildFolderBackupExclusionTests {
         let modules = try fixture.folder("app/node_modules")
         let ledger = ledger()
         let marking = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
-        #expect(await marking.hasMarksToClear() == false)
+        #expect(await marking.needsTurningOffForUninstall() == false)
         marking.setOn(true, artifacts: [artifact(.nodeModules, at: modules)])
         await marking.waitForPasses()
 
@@ -408,11 +440,11 @@ struct BuildFolderBackupExclusionTests {
         let other = ThrowawayDefaults()
         let controller = BuildFolderBackupController(defaults: other.defaults, ledger: ledger)
         #expect(!controller.isOn)
-        #expect(await controller.hasMarksToClear())
+        #expect(await controller.needsTurningOffForUninstall())
 
         await controller.turnOffForUninstall()
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
-        #expect(await controller.hasMarksToClear() == false)
+        #expect(await controller.needsTurningOffForUninstall() == false)
     }
 
     @Test("A list that can't be read stops Uninstall Purge before anything moves, and is left alone")

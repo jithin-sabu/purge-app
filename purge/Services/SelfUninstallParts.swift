@@ -100,18 +100,21 @@ struct LoginItemPart: SelfUninstallPartControl {
     }
 }
 
-/// On while Purge's list of marked build folders holds an entry or can't be
-/// read. Turning it off sets the Settings switch off and takes away only the
-/// marks on that list (`BuildFolderBackupExclusion.clearAll`). A mark that
-/// can't be taken away stays listed, so the part reads as still on and the run
-/// stops before the list can move to the Trash.
+/// On while the Settings switch is on, or Purge's list of marked build folders
+/// holds an entry or can't be read. Turning it off sets the switch off, so no
+/// later scan marks a folder, and takes away only the marks on that list
+/// (`BuildFolderBackupExclusion.clearAll`). A mark that can't be taken away
+/// stays listed, so the part reads as still on and the run stops before the
+/// list can move to the Trash. One mark is left on purpose: an entry whose
+/// write was never confirmed is dropped without touching its folder, because
+/// that mark can't be told apart from another app's.
 @MainActor
 struct TimeMachineMarksPart: SelfUninstallPartControl {
     let part = SelfUninstallPart.timeMachineMarks
     let controller: BuildFolderBackupController
 
     func isOn(thorough: Bool) async -> Bool {
-        await controller.hasMarksToClear()
+        await controller.needsTurningOffForUninstall()
     }
 
     func turnOff() async {

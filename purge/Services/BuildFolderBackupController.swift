@@ -67,12 +67,15 @@ final class BuildFolderBackupController: ObservableObject {
         }
     }
 
-    /// For Uninstall Purge (#579): whether a mark of Purge's may still be on a
-    /// folder. True while the list on disk holds an entry, and when it can't be
-    /// read, since its marks can't be ruled out then. Waits for the passes
-    /// asked for so far.
-    func hasMarksToClear() async -> Bool {
+    /// For Uninstall Purge (#579): whether the switch is on or a mark of
+    /// Purge's may still be on a folder. True while the switch is on, even
+    /// with nothing listed yet: a scan that ends while the sheet is open
+    /// would mark folders after the part was read as off. Also true while the
+    /// list on disk holds an entry, and when it can't be read, since its marks
+    /// can't be ruled out then. Waits for the passes asked for so far.
+    func needsTurningOffForUninstall() async -> Bool {
         await lastPass?.value
+        if isOn { return true }
         return await Task.detached(priority: .userInitiated) { [ledger] in
             guard let listed = ledger.reload() else { return true }
             return !listed.isEmpty
