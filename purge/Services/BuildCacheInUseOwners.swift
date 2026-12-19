@@ -223,7 +223,17 @@ nonisolated enum BuildCacheInUseOwners {
         let holder = apps
             .filter { !$0.bundlePath.isEmpty && PathContainment.isInside(path, $0.bundlePath) }
             .max { $0.bundlePath.count < $1.bundlePath.count }
-        guard let holder, isBuilder else { return holder }
+        guard let holder else { return nil }
+        // Two copies of one app can be open at once (`open -n`). The bundle
+        // then says which app but not which copy. The copy above the process
+        // in the tree is the one; with none there, the app is only named,
+        // so Quit never goes to a copy that isn't using the cache.
+        let copies = apps.filter { $0.bundlePath == holder.bundlePath }
+        if copies.count > 1 {
+            if let above = copies.first(where: { isStarted(pid, by: $0.pid, parent: parent) }) { return above }
+            return isBuilder ? nil : RunningApp(pid: holder.pid, name: holder.name, bundlePath: holder.bundlePath, canBeAskedToQuit: false)
+        }
+        guard isBuilder else { return holder }
         return isStarted(pid, by: holder.pid, parent: parent) ? holder : nil
     }
 
