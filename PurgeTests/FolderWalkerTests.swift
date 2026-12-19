@@ -196,6 +196,31 @@ struct FolderWalkerTests {
         #expect(FolderSizing.walkedSizes(at: [one, two]) == sizes)
     }
 
+    /// Kept apart, a hard-linked file is listed once per folder under one
+    /// identity, and with the rest it adds up to what `sizes` counts (#581).
+    @Test
+    func linkedFilesKeptApartAddUpToTheSameSize() throws {
+        let base = try makeTemporaryDirectory()
+        defer { try? fm.removeItem(at: base) }
+        let (one, two) = try makeTree(in: base)
+        let missing = base.appendingPathComponent("missing").path
+
+        let apart = FolderWalker.shared.sizesKeepingLinkedFilesApart(of: [one.path, two.path, missing])
+        try #require(apart.count == 3)
+        let first = try #require(apart[0])
+        let second = try #require(apart[1])
+        #expect(apart[2] == nil)
+
+        // `one` holds two names of the file and `two` a third.
+        #expect(first.linkedFiles.count == 1)
+        #expect(first.linkedFiles == second.linkedFiles)
+        for (folder, read) in [(one, first), (two, second)] {
+            let blocks = read.blocks + read.linkedFiles.values.reduce(0, +)
+            #expect(FolderWalker.kilobyteRounded(blocks: blocks) == du(folder.path))
+        }
+        #expect(FolderWalker.shared.sizesKeepingLinkedFilesApart(of: []).isEmpty)
+    }
+
     // MARK: walkedSize
 
     /// `walkedSize` as it was before it used the walker: every regular file's
