@@ -55,14 +55,14 @@ struct DeletionConfirmSheet: View {
     ) -> [InUseLine] {
         owners.map { owner in
             switch owner {
-            case .app(let name, _, let bundlePath):
+            case .app(let name, _, _):
                 InUseLine(
-                    text: stillOpenApps.contains(bundlePath)
+                    text: owner.actionKeys.contains(where: stillOpenApps.contains)
                         ? String(localized: "\(name) is still open.")
                         : String(localized: "In use by \(name)."),
                     quits: owner,
                     quitTitle: String(localized: "Quit \(name)"),
-                    isQuitting: quittingApps.contains(bundlePath)
+                    isQuitting: owner.actionKeys.contains(where: quittingApps.contains)
                 )
             case .build:
                 InUseLine(text: String(localized: "A build is running. Try again when it finishes."))
@@ -449,8 +449,8 @@ struct DeletionConfirmSheet: View {
         if busy.count == 1, first.owners.count == 1 {
             let item = first.title
             switch owner {
-            case .app(let name, _, let bundlePath):
-                return (stillOpenApps.contains(bundlePath)
+            case .app(let name, _, _):
+                return (owner.actionKeys.contains(where: stillOpenApps.contains)
                     ? String(localized: "\(name) is still open, so \(item) stays.")
                     : String(localized: "\(name) is using \(item), so it stays."), [])
             case .build:

@@ -14,15 +14,17 @@ nonisolated enum InUseOwner: Hashable, Sendable {
 
 extension InUseOwner {
     /// What the sheet tracks a Quit or Stop under while it waits: the app's
-    /// bundle path, or one key for each process a tool's Stop ends. Empty when
-    /// the owner has no button.
+    /// bundle path and process id, or one key for each process a tool's Stop
+    /// ends. Empty when the owner has no button.
     ///
     /// A tool's state is kept per process, not per button. When one of two
     /// node servers ends, the button's list changes, and the one still running
     /// must keep its "still running" line and not be asked twice.
     var actionKeys: [String] {
         switch self {
-        case .app(_, _, let bundlePath): [bundlePath]
+        // With the process id: two copies of one app can both be on the
+        // sheet, and asking one to quit must not mark the other.
+        case .app(_, let pid, let bundlePath): ["\(bundlePath)#\(pid)"]
         case .build: []
         case .tool(_, let stops): stops.map(\.actionKey)
         }
@@ -140,9 +142,17 @@ nonisolated enum BuildCacheInUseOwners {
                 // An interactive shell ignores the request, so it is only named.
                 // The shell is told by its real program, not only by the label:
                 // `bash -c 'npm exec serve'` is labelled npm and is still bash.
+                //
+                // The start time is the one read with the process list where
+                // there is one, and it must still be the start time now. The
+                // path above was read after the list, so without this an id
+                // handed to another process in between would describe, and
+                // stop, that other process.
+                let startedNow = startTime(user.pid)
                 if !shells.contains(name.lowercased()), let kernelPath,
                    !shells.contains((kernelPath as NSString).lastPathComponent.lowercased()),
-                   let started = startTime(user.pid), canBeStopped(user.pid, at: kernelPath) {
+                   let started = user.startedAt ?? startedNow, started == startedNow,
+                   canBeStopped(user.pid, at: kernelPath) {
                     what = .tool(name, ToolProcess(pid: user.pid, path: kernelPath, startedAt: started))
                 } else {
                     what = .tool(name, nil)
@@ -222,6 +232,9 @@ nonisolated enum BuildCacheInUseOwners {
             // needs to end it by hand.
             switch owner {
             case .app(let app, _, _): name = app
+            // An app that can't be asked to quit comes back as a tool with no
+            // Stop. It is still an app, and is named like one.
+            case .tool(let tool, _) where apps.contains(where: { $0.name == tool }): name = tool
             case .tool(let tool, _): name = "\(tool) (\(holder.pid))"
             case .build, nil: name = "\((holder.command as NSString).lastPathComponent) (\(holder.pid))"
             }
@@ -260,7 +273,9 @@ nonisolated enum BuildCacheInUseOwners {
                 if app.canBeAskedToQuit { return app }
                 continue
             }
-            if let path = executablePath(pid), (path as NSString).lastPathComponent == "login" { return nil }
+            // The system's own login only, by its full path. A helper that
+            // happens to be called login is no sign of a terminal.
+            if executablePath(pid) == "/usr/bin/login" { return nil }
         }
         return nil
     }
@@ -352,15 +367,7 @@ nonisolated enum BuildCacheInUseOwners {
         return pid_t(info.pbi_ppid)
     }
 
-    static let liveStartTime: StartTime = { pid in
-        guard pid > 0 else { return nil }
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-        // To the microsecond, so a process id reused within the same second
-        // still reads as another process.
-        return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
-    }
+    static let liveStartTime: StartTime = { BuildCacheInUseCheck.startTime(of: $0) }
 
     /// Every app the workspace lists as running.
     @MainActor static func runningApps() -> [RunningApp] {

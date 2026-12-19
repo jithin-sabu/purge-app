@@ -60,6 +60,9 @@ nonisolated enum BuildCacheInUseCheck {
         var argumentsAreMissing = false
         /// Zero in a list a test makes up.
         var pid: pid_t = 0
+        /// When it started, in microseconds since 1970, read with the list.
+        /// Nil when that could not be read.
+        var startedAt: UInt64?
     }
 
     /// Returns each of the user's processes, or nil when they could not be read.
@@ -89,6 +92,11 @@ nonisolated enum BuildCacheInUseCheck {
         /// The build tool it runs, from the cache's row in `toolsByCacheFolder`,
         /// or nil when it only has a file open there or names the folder.
         let tool: String?
+        /// When it started, as read with the process list. A Stop button is
+        /// offered only while the process at this id still started then, so
+        /// an id handed to another process after the list was read is never
+        /// signalled. Nil for a process seen only in the open files.
+        var startedAt: UInt64?
     }
 
     /// `Result`, with the processes behind `.inUse`.
@@ -118,7 +126,7 @@ nonisolated enum BuildCacheInUseCheck {
         var users: [User] = running.compactMap { command in
             let tool = tools.intersection(programNames(of: command)).min()
             guard tool != nil || names(command.line, anyOf: spellings) else { return nil }
-            return User(pid: command.pid, program: command.program, tool: tool)
+            return User(pid: command.pid, program: command.program, tool: tool, startedAt: command.startedAt)
         }
         if !users.isEmpty, !namingEveryUser { return .inUse(users) }
         // An interpreter whose arguments can't be read could be running
@@ -131,8 +139,8 @@ nonisolated enum BuildCacheInUseCheck {
         guard let listing = openFiles() else { return users.isEmpty ? .unavailable : .inUse(users) }
         let known = Set(users.map(\.pid))
         for holder in OpenFileCheck.holders(in: listing, folders: Set(spellings)) where !known.contains(holder.pid) {
-            let program = running.first { $0.pid == holder.pid }?.program ?? holder.command
-            users.append(User(pid: holder.pid, program: program, tool: nil))
+            let command = running.first { $0.pid == holder.pid }
+            users.append(User(pid: holder.pid, program: command?.program ?? holder.command, tool: nil, startedAt: command?.startedAt))
         }
         if !users.isEmpty { return .inUse(users) }
         return cantRuleOut ? .unavailable : .free
@@ -359,6 +367,7 @@ nonisolated enum BuildCacheInUseCheck {
             var size = buffer.count
             if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, var command = command(fromArguments: buffer[..<size]) {
                 command.pid = pid
+                command.startedAt = startTime(of: pid)
                 return command
             }
             // Its arguments can't be read, but its program may be. A process that
@@ -366,8 +375,19 @@ nonisolated enum BuildCacheInUseCheck {
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
             let program = String(cString: path)
-            return RunningCommand(line: program, program: program, argumentsAreMissing: true, pid: pid)
+            return RunningCommand(line: program, program: program, argumentsAreMissing: true, pid: pid, startedAt: startTime(of: pid))
         }
+    }
+
+    /// When a process started, in microseconds since 1970, or nil when it has
+    /// ended. To the microsecond, so a process id reused within the same
+    /// second still reads as another process.
+    static func startTime(of pid: pid_t) -> UInt64? {
+        guard pid > 0 else { return nil }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
     }
 
     /// The process ids of the user's own processes, or nil when they can't be listed.

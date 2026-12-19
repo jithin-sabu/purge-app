@@ -1575,9 +1575,9 @@ final class PurgeStore: ObservableObject {
     /// only on a click, on an app the sheet lists, and only when that process is
     /// still the same normal app.
     func quitAppUsingBuildCache(_ owner: InUseOwner) {
-        guard showDeletionSheet, case .app(_, let pid, let bundlePath) = owner,
+        guard showDeletionSheet, case .app(_, let pid, let bundlePath) = owner, let key = owner.actionKeys.first,
               deletionSheetInUse.values.contains(where: { $0.contains(owner) }),
-              !deletionSheetQuittingApps.contains(bundlePath) else { return }
+              !deletionSheetQuittingApps.contains(key) else { return }
         guard let app = NSRunningApplication(processIdentifier: pid),
               BuildCacheInUseOwners.canBeAskedToQuit(app),
               app.bundleURL?.standardizedFileURL.path == bundlePath else {
@@ -1585,8 +1585,8 @@ final class PurgeStore: ObservableObject {
             watchDeletionSheetInUse()
             return
         }
-        deletionSheetQuittingApps.insert(bundlePath)
-        deletionSheetStillOpenApps.remove(bundlePath)
+        deletionSheetQuittingApps.insert(key)
+        deletionSheetStillOpenApps.remove(key)
         app.terminate()
         let generation = deletionSheetInUseGeneration
         Task { [weak self] in
@@ -1594,9 +1594,9 @@ final class PurgeStore: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
-                  self.deletionSheetQuittingApps.contains(bundlePath) else { return }
-            self.deletionSheetQuittingApps.remove(bundlePath)
-            if !app.isTerminated { self.deletionSheetStillOpenApps.insert(bundlePath) }
+                  self.deletionSheetQuittingApps.contains(key) else { return }
+            self.deletionSheetQuittingApps.remove(key)
+            if !app.isTerminated { self.deletionSheetStillOpenApps.insert(key) }
             self.watchDeletionSheetInUse()
         }
     }

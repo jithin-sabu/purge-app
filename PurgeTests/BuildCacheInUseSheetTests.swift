@@ -258,6 +258,57 @@ struct BuildCacheInUseSheetTests {
         #expect(stayed.map(\.text) == ["node is still running.", "In use by node."])
     }
 
+    /// The start time read with the process list is the one that counts. If
+    /// the id belongs to another process by the time its path is read, the
+    /// tool is named with no Stop.
+    @Test func aProcessIDReusedDuringTheScanGetsNoStop() {
+        let seen = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil, startedAt: 6)
+        let path: [pid_t: String] = [101: "/opt/homebrew/bin/node"]
+        #expect(owners([seen], apps: [], paths: path, starts: [101: 6])
+            == [.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])])
+        #expect(owners([seen], apps: [], paths: path, starts: [101: 99]) == [.tool(name: "node")])
+        #expect(owners([seen], apps: [], paths: path) == [.tool(name: "node")])
+    }
+
+    /// Two copies of one app can both be on the sheet. Asking one to quit
+    /// marks only that one.
+    @Test func twoCopiesOfAnAppKeepTheirOwnQuitState() {
+        let first = InUseOwner.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")
+        let second = InUseOwner.app(name: "Claude", pid: 201, bundlePath: "/Applications/Claude.app")
+        #expect(first.actionKeys == ["/Applications/Claude.app#200"])
+        let lines = DeletionConfirmSheet.inUseLines(for: [first, second], quittingApps: Set(first.actionKeys))
+        #expect(lines.map(\.isQuitting) == [true, false])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [first, second], stillOpenApps: Set(first.actionKeys))
+        #expect(stayed.map(\.text) == ["Claude is still open.", "In use by Claude."])
+    }
+
+    /// Only the system's own login marks a terminal. A helper an app ships
+    /// under that name does not, so its tool is still the app's.
+    @Test func aHelperCalledLoginIsNotATerminal() {
+        var paths = Self.npxPaths
+        paths[150] = "/Applications/Claude.app/Contents/Helpers/login"
+        let found = owners(
+            Self.npxServer, apps: [Self.claude], paths: paths,
+            parents: [101: 100, 100: 150, 150: 200], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
+    }
+
+    /// An app that can't be asked to quit is still named like an app in the
+    /// tool-removal message, with no process id.
+    @Test func theToolRemovalMessageNamesAnAppThatCantQuitWithoutAnID() {
+        let finder = BuildCacheInUseOwners.RunningApp(
+            pid: 50, name: "Finder", bundlePath: "/System/Library/CoreServices/Finder.app", canBeAskedToQuit: false
+        )
+        let names = BuildCacheInUseOwners.names(
+            ofHolders: [OpenFileCheck.Holder(pid: 50, command: "Finder"), OpenFileCheck.Holder(pid: 700, command: "hermes")],
+            apps: [finder],
+            executablePath: { [50: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", 700: "/Users/a/.hermes/bin/hermes"][$0] },
+            parent: { _ in 1 }
+        )
+        #expect(names == ["Finder", "hermes (700)"])
+    }
+
     /// Stop state is kept per process. When one of two node servers ends, the
     /// button's list shrinks, and the one that stayed keeps its line.
     @Test func aProcessThatStayedKeepsItsLineWhenItsGroupShrinks() throws {
@@ -577,9 +628,9 @@ struct BuildCacheInUseSheetTests {
     }
 
     @Test func anAppThatStayedOpenSaysSo() {
-        let waiting = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], quittingApps: ["/Applications/Xcode.app"])
+        let waiting = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], quittingApps: ["/Applications/Xcode.app#10"])
         #expect(waiting.first?.isQuitting == true)
-        let stayed = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], stillOpenApps: ["/Applications/Xcode.app"])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], stillOpenApps: ["/Applications/Xcode.app#10"])
         #expect(stayed.map(\.text) == ["Xcode is still open."])
         #expect(stayed.first?.quitTitle == "Quit Xcode")
     }
@@ -593,7 +644,7 @@ struct BuildCacheInUseSheetTests {
             return note.lead
         }
         #expect(try lead(Self.xcodeOwner) == "Xcode is using Xcode Build Files, so it stays.")
-        #expect(try lead(Self.xcodeOwner, stillOpen: ["/Applications/Xcode.app"]) == "Xcode is still open, so Xcode Build Files stays.")
+        #expect(try lead(Self.xcodeOwner, stillOpen: ["/Applications/Xcode.app#10"]) == "Xcode is still open, so Xcode Build Files stays.")
         #expect(try lead(.build) == "A build is using Xcode Build Files, so it stays. Try again when it finishes.")
         #expect(try lead(.tool(name: "node")) == "node is using Xcode Build Files, so it stays.")
         #expect(DeletionConfirmSheet.inUseNote([]) == nil)
