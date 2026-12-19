@@ -73,6 +73,43 @@ struct BuildCacheInUseSheetTests {
         #expect(usage(of: Self.derivedData, commands: [hidden], openFiles: nil) == .unavailable)
     }
 
+    /// When a process id changes hands while its command is read, the command
+    /// is kept: it may be the new process's, and that process may be using a
+    /// cache. Dropping it once let a cache read as free. Only the start time
+    /// is left out when the reads never agree.
+    @Test func aCommandReadWhileTheIDChangedHandsIsKept() {
+        let server = BuildCacheInUseCheck.RunningCommand(line: "node /Users/a/.npm/_npx/5f/bin/serve", program: "node")
+        func record(times: [UInt64?], commands: [BuildCacheInUseCheck.RunningCommand?]) -> BuildCacheInUseCheck.RunningCommand? {
+            var times = times[...]
+            var commands = commands[...]
+            return BuildCacheInUseCheck.record(of: 101, startTime: { _ in times.popFirst() ?? nil }, read: { commands.popFirst() ?? nil })
+        }
+
+        // Nothing changed: the command carries its start time.
+        let steady = record(times: [6, 6], commands: [server])
+        #expect(steady?.startedAt == 6)
+        #expect(steady?.pid == 101)
+
+        // The id changed hands once. The second read agrees with the new
+        // process, whose command and start time are kept together.
+        let replaced = record(times: [6, 9, 9], commands: [server, server])
+        #expect(replaced?.startedAt == 9)
+
+        // The reads never agree: the command stays, with no start time.
+        let churning = record(times: [1, 2, 3, 4], commands: [server, server, server])
+        #expect(churning?.line == server.line)
+        #expect(churning?.startedAt == nil)
+
+        // A start time that can't be read keeps the command, with none.
+        #expect(record(times: [nil, nil], commands: [server]) == .init(line: server.line, program: "node", pid: 101))
+        // A process that has ended has no command, and uses nothing.
+        #expect(record(times: [6], commands: [nil]) == nil)
+
+        // The kept command still counts as using the cache.
+        let kept = try? #require(churning)
+        #expect(usage(of: Self.npx, commands: kept.map { [$0] }) == .inUse([.init(pid: 101, program: "node", tool: nil)]))
+    }
+
     /// `check` and `usage` must never disagree: one feeds the sheet, the other
     /// decides at the move.
     @Test func theSheetAndTheMoveGiveTheSameAnswer() {
@@ -108,9 +145,365 @@ struct BuildCacheInUseSheetTests {
         _ users: [BuildCacheInUseCheck.User],
         apps: [BuildCacheInUseOwners.RunningApp] = [xcode],
         paths: [pid_t: String] = [:],
-        parents: [pid_t: pid_t] = [:]
+        parents: [pid_t: pid_t] = [:],
+        starts: [pid_t: UInt64] = [:]
     ) -> [InUseOwner] {
-        BuildCacheInUseOwners.owners(of: users, apps: apps, executablePath: { paths[$0] }, parent: { parents[$0] })
+        // As the live list does: each process carries the start time read
+        // with it. A test that needs one with none calls `owners` itself.
+        let seen = users.map { user in
+            var user = user
+            if user.startedAt == nil { user.startedAt = starts[user.pid] }
+            return user
+        }
+        return BuildCacheInUseOwners.owners(
+            of: seen, apps: apps, executablePath: { paths[$0] }, parent: { parents[$0] }, startTime: { starts[$0] }
+        )
+    }
+
+    // MARK: Step 2: the app that started a tool, and Stop
+
+    private static let claude = BuildCacheInUseOwners.RunningApp(
+        pid: 200, name: "Claude", bundlePath: "/Applications/Claude.app", canBeAskedToQuit: true
+    )
+    private static let terminal = BuildCacheInUseOwners.RunningApp(
+        pid: 300, name: "Terminal", bundlePath: "/System/Applications/Utilities/Terminal.app", canBeAskedToQuit: true
+    )
+    private static let npxServer: [BuildCacheInUseCheck.User] = [
+        .init(pid: 100, program: "npm exec serve", tool: "npm"),
+        .init(pid: 101, program: "node", tool: nil),
+    ]
+    private static let npxPaths: [pid_t: String] = [100: "/opt/homebrew/bin/node", 101: "/opt/homebrew/bin/node"]
+
+    /// An `npx` server an app started is shown as that app. Stopping node
+    /// directly would break the app's tools with no explanation.
+    @Test func aToolAnAppStartedIsShownAsTheApp() {
+        let found = owners(
+            Self.npxServer, apps: [Self.claude], paths: Self.npxPaths,
+            parents: [101: 100, 100: 150, 150: 200], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
+    }
+
+    /// Quitting a terminal closes every tab, so a tool started in one is named
+    /// and offered Stop. The node that npm started is npm's: one button.
+    @Test func aToolStartedInATerminalGetsStop() {
+        let found = owners(
+            Self.npxServer, apps: [Self.terminal], paths: Self.npxPaths,
+            parents: [101: 100, 100: 310, 310: 300], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.tool(name: "npm", stops: [.init(pid: 100, path: "/opt/homebrew/bin/node", startedAt: 5)])])
+        #expect(BuildCacheInUseOwners.isTerminal(Self.terminal))
+        #expect(!BuildCacheInUseOwners.isTerminal(Self.claude))
+    }
+
+    /// A terminal that is not on the list still starts each tab with `login`.
+    /// A tool under it is named and offered Stop, not Quit for the whole app.
+    @Test func anUnlistedTerminalIsToldByItsLoginProcess() {
+        let other = BuildCacheInUseOwners.RunningApp(pid: 300, name: "NewTerm", bundlePath: "/Applications/NewTerm.app", canBeAskedToQuit: true)
+        var paths = Self.npxPaths
+        paths[320] = "/usr/bin/login"
+        paths[310] = "/bin/zsh"
+        let found = owners(
+            Self.npxServer, apps: [other], paths: paths,
+            parents: [101: 100, 100: 310, 310: 320, 320: 300], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.tool(name: "npm", stops: [.init(pid: 100, path: "/opt/homebrew/bin/node", startedAt: 5)])])
+        // With no login in between, the same app is an ordinary app.
+        #expect(owners(Self.npxServer, apps: [other], paths: paths, parents: [101: 100, 100: 310, 310: 300], starts: [100: 5, 101: 6])
+            == [.app(name: "NewTerm", pid: 300, bundlePath: "/Applications/NewTerm.app")])
+    }
+
+    /// The walk ends at a terminal even when it can't be asked to quit, as
+    /// Terminal in /System can't. An app further up never gets Quit for it.
+    @Test func aTerminalEndsTheWalkEvenWhenItCantBeQuit() {
+        let system = BuildCacheInUseOwners.RunningApp(
+            pid: 300, name: "Terminal", bundlePath: "/System/Applications/Utilities/Terminal.app", canBeAskedToQuit: false
+        )
+        let found = owners(
+            Self.npxServer, apps: [system, Self.claude], paths: Self.npxPaths,
+            parents: [101: 100, 100: 310, 310: 300, 300: 200], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.tool(name: "npm", stops: [.init(pid: 100, path: "/opt/homebrew/bin/node", startedAt: 5)])])
+    }
+
+    /// A tool whose parent has exited belongs to launchd. With no app to quit
+    /// it gets Stop.
+    @Test func aToolWithNoAppAboveItGetsStop() {
+        let orphan = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil)
+        let found = owners([orphan], apps: [Self.claude], paths: Self.npxPaths, parents: [101: 1], starts: [101: 6])
+        #expect(found == [.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])])
+    }
+
+    /// macOS's own background programs, Purge and a process that has ended
+    /// never get Stop.
+    @Test func aSystemProgramOrPurgeIsNeverStopped() {
+        func stops(_ pid: pid_t, _ path: String, started: UInt64? = 1) -> [ToolProcess] {
+            let found = owners(
+                [.init(pid: pid, program: path, tool: nil)], apps: [], paths: [pid: path],
+                starts: started.map { [pid: $0] } ?? [:]
+            )
+            guard case .tool(_, let stops)? = found.first else { return [] }
+            return stops
+        }
+        #expect(stops(400, "/usr/libexec/secd").isEmpty)
+        #expect(stops(401, "/System/Library/CoreServices/mdworker").isEmpty)
+        #expect(stops(getpid(), "/opt/homebrew/bin/node").isEmpty)
+        #expect(stops(402, Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/helper").path).isEmpty)
+        #expect(stops(403, "/opt/homebrew/bin/node", started: nil).isEmpty)
+        #expect(stops(404, "/opt/homebrew/bin/node").count == 1)
+        #expect(!BuildCacheInUseOwners.canBeStopped(1, at: "/sbin/launchd"))
+    }
+
+    /// A build ends by itself, so it never gets a button, whoever started it.
+    @Test func aBuildAnAppStartedIsStillABuild() {
+        let cargo = BuildCacheInUseCheck.User(pid: 500, program: "/Users/a/.cargo/bin/cargo", tool: "cargo")
+        #expect(owners([cargo], apps: [Self.claude], parents: [500: 200], starts: [500: 1]) == [.build])
+    }
+
+    /// The Stop button acts only while the process is the one the sheet found.
+    @Test func aReusedProcessIDIsNotTheSameProcess() {
+        let process = ToolProcess(pid: 600, path: "/opt/homebrew/bin/node", startedAt: 10)
+        func still(path: String?, started: UInt64?) -> Bool {
+            BuildCacheInUseOwners.isStillRunning(process, executablePath: { _ in path }, startTime: { _ in started })
+        }
+        #expect(still(path: "/opt/homebrew/bin/node", started: 10))
+        #expect(!still(path: "/opt/homebrew/bin/node", started: 11))
+        #expect(!still(path: "/usr/bin/ruby", started: 10))
+        #expect(!still(path: nil, started: nil))
+    }
+
+    @Test func aToolWithStopHasItsLineAndWarning() throws {
+        let tool = InUseOwner.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])
+        let line = try #require(DeletionConfirmSheet.inUseLines(for: [tool]).first)
+        #expect(line.text == "In use by node.")
+        #expect(line.quitTitle == "Stop node")
+        #expect(line.quits == tool)
+        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [tool], quittingApps: ["pid:101:6"]).first)
+        #expect(waiting.isQuitting)
+        let stayed = try #require(DeletionConfirmSheet.inUseLines(for: [tool], stillOpenApps: ["pid:101:6"]).first)
+        #expect(stayed.text == "node is still running.")
+        let note = try #require(DeletionConfirmSheet.inUseNote([("npx Package Cache", [tool])], stillOpenApps: ["pid:101:6"]))
+        #expect(note.lead == "node is still running, so npx Package Cache stays.")
+        #expect(DeletionConfirmSheet.stopWarning == "Stop ends a tool at once. Work it hasn't saved may be lost.")
+        // A tool with nothing to stop has no button.
+        #expect(DeletionConfirmSheet.inUseLines(for: [.tool(name: "node")]).first?.quits == nil)
+    }
+
+    /// The same tool on two picks is two owners. A Stop on one must not mark
+    /// the other as waiting or as still running.
+    @Test func theSameToolOnTwoPicksKeepsItsOwnState() throws {
+        let first = InUseOwner.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])
+        let second = InUseOwner.tool(name: "node", stops: [.init(pid: 102, path: "/opt/homebrew/bin/node", startedAt: 7)])
+        #expect(first.actionKeys == ["pid:101:6"])
+        #expect(second.actionKeys == ["pid:102:7"])
+        let lines = DeletionConfirmSheet.inUseLines(for: [first, second], quittingApps: ["pid:101:6"], stillOpenApps: [])
+        #expect(lines.map(\.isQuitting) == [true, false])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [first, second], stillOpenApps: ["pid:101:6"])
+        #expect(stayed.map(\.text) == ["node is still running.", "In use by node."])
+    }
+
+    /// The start time read with the process list is the one that counts. If
+    /// the id belongs to another process by the time its path is read, the
+    /// tool is named with no Stop.
+    @Test func aProcessIDReusedDuringTheScanGetsNoStop() {
+        let seen = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil, startedAt: 6)
+        let path: [pid_t: String] = [101: "/opt/homebrew/bin/node"]
+        #expect(owners([seen], apps: [], paths: path, starts: [101: 6])
+            == [.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])])
+        // Reused, or ended: the process that used the cache is gone, so
+        // nothing is said about it.
+        #expect(owners([seen], apps: [], paths: path, starts: [101: 99]).isEmpty)
+        #expect(owners([seen], apps: [], paths: path).isEmpty)
+        // A reused id under an app never puts Quit on that app.
+        #expect(owners([seen], apps: [Self.claude], paths: path, parents: [101: 200], starts: [101: 99]).isEmpty)
+        #expect(owners([seen], apps: [Self.claude], paths: path, parents: [101: 200], starts: [101: 6])
+            == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
+    }
+
+    /// A process whose start time was not read with the list is named, to
+    /// keep its cache, and never offered Stop: a start time read later could
+    /// be another process's.
+    @Test func aProcessWithNoStartTimeFromTheScanGetsNoStop() {
+        let unseen = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil)
+        let found = BuildCacheInUseOwners.owners(
+            of: [unseen], apps: [], executablePath: { _ in "/opt/homebrew/bin/node" }, parent: { _ in 1 }, startTime: { _ in 6 }
+        )
+        #expect(found == [.tool(name: "node")])
+    }
+
+    /// Two copies of one app can both be on the sheet. Asking one to quit
+    /// marks only that one.
+    @Test func twoCopiesOfAnAppKeepTheirOwnQuitState() {
+        let first = InUseOwner.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")
+        let second = InUseOwner.app(name: "Claude", pid: 201, bundlePath: "/Applications/Claude.app")
+        #expect(first.actionKeys == ["/Applications/Claude.app#200"])
+        let lines = DeletionConfirmSheet.inUseLines(for: [first, second], quittingApps: Set(first.actionKeys))
+        #expect(lines.map(\.isQuitting) == [true, false])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [first, second], stillOpenApps: Set(first.actionKeys))
+        #expect(stayed.map(\.text) == ["Claude is still open.", "In use by Claude."])
+    }
+
+    /// Only the system's own login marks a terminal. A helper an app ships
+    /// under that name does not, so its tool is still the app's.
+    @Test func aHelperCalledLoginIsNotATerminal() {
+        var paths = Self.npxPaths
+        paths[150] = "/Applications/Claude.app/Contents/Helpers/login"
+        let found = owners(
+            Self.npxServer, apps: [Self.claude], paths: paths,
+            parents: [101: 100, 100: 150, 150: 200], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
+    }
+
+    /// An app that can't be asked to quit is still named like an app in the
+    /// tool-removal message, with no process id.
+    @Test func theToolRemovalMessageNamesAnAppThatCantQuitWithoutAnID() {
+        let finder = BuildCacheInUseOwners.RunningApp(
+            pid: 50, name: "Finder", bundlePath: "/System/Library/CoreServices/Finder.app", canBeAskedToQuit: false
+        )
+        let names = BuildCacheInUseOwners.names(
+            ofHolders: [OpenFileCheck.Holder(pid: 50, command: "Finder"), OpenFileCheck.Holder(pid: 700, command: "hermes")],
+            apps: [finder],
+            executablePath: { [50: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", 700: "/Users/a/.hermes/bin/hermes"][$0] },
+            parent: { _ in 1 }
+        )
+        #expect(names == ["Finder", "hermes (700)"])
+
+        // A tool that shares the name of an unrelated running app is still a
+        // tool, and keeps its id.
+        let namesake = BuildCacheInUseOwners.RunningApp(pid: 60, name: "hermes", bundlePath: "/Applications/hermes.app", canBeAskedToQuit: true)
+        let withNamesake = BuildCacheInUseOwners.names(
+            ofHolders: [OpenFileCheck.Holder(pid: 700, command: "hermes")],
+            apps: [finder, namesake],
+            executablePath: { [700: "/Users/a/.hermes/bin/hermes"][$0] },
+            parent: { _ in 1 }
+        )
+        #expect(withNamesake == ["hermes (700)"])
+    }
+
+    /// Stop state is kept per process. When one of two node servers ends, the
+    /// button's list shrinks, and the one that stayed keeps its line.
+    @Test func aProcessThatStayedKeepsItsLineWhenItsGroupShrinks() throws {
+        let stayed = ToolProcess(pid: 102, path: "/opt/homebrew/bin/node", startedAt: 7)
+        let after = InUseOwner.tool(name: "node", stops: [stayed])
+        let line = try #require(DeletionConfirmSheet.inUseLines(for: [after], stillOpenApps: [stayed.actionKey]).first)
+        #expect(line.text == "node is still running.")
+        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [after], quittingApps: [stayed.actionKey]).first)
+        #expect(waiting.isQuitting)
+        // A later process with the same id is not that process.
+        let reused = InUseOwner.tool(name: "node", stops: [.init(pid: 102, path: stayed.path, startedAt: 99)])
+        #expect(DeletionConfirmSheet.inUseLines(for: [reused], stillOpenApps: [stayed.actionKey]).first?.text == "In use by node.")
+    }
+
+    /// A shell is told by its real program. `bash -c 'npm exec serve'` is
+    /// labelled npm and is still a shell, so it gets no Stop.
+    @Test func aShellLabelledAsAToolGetsNoStop() {
+        let wrapper = BuildCacheInUseCheck.User(pid: 530, program: "/bin/bash", tool: "npm")
+        #expect(owners([wrapper], apps: [], paths: [530: "/bin/bash"], starts: [530: 5]) == [.tool(name: "npm")])
+        // The same label on a real npm process gets it.
+        #expect(owners([wrapper], apps: [], paths: [530: "/opt/homebrew/bin/node"], starts: [530: 5])
+            == [.tool(name: "npm", stops: [.init(pid: 530, path: "/opt/homebrew/bin/node", startedAt: 5)])])
+    }
+
+    /// One button can end several processes of one name. It says how many.
+    @Test func stopSaysHowManyProcessesItEnds() throws {
+        let two = owners(
+            [.init(pid: 101, program: "node", tool: nil), .init(pid: 102, program: "node", tool: nil)],
+            apps: [], paths: [101: "/opt/homebrew/bin/node", 102: "/opt/homebrew/bin/node"], starts: [101: 6, 102: 7]
+        )
+        let line = try #require(DeletionConfirmSheet.inUseLines(for: two).first)
+        #expect(two.count == 1)
+        #expect(line.quitTitle == "Stop node (2)")
+        #expect(two.first?.actionKeys == ["pid:101:6", "pid:102:7"])
+    }
+
+    /// A tool is folded into what started it only when the sheet offers
+    /// something that ends that parent. Under a build, a shell or a parent
+    /// with no button it keeps its own Stop.
+    @Test func aToolUnderAParentWithNoButtonKeepsItsOwnStop() {
+        let server = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil)
+        let stop = ToolProcess(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)
+        let starts: [pid_t: UInt64] = [101: 6, 500: 5, 510: 5, 520: 5]
+
+        // Started by `cargo run`: the build line stays, and the server gets Stop.
+        let cargo = BuildCacheInUseCheck.User(pid: 500, program: "cargo", tool: "cargo")
+        #expect(owners([cargo, server], apps: [], paths: [101: stop.path, 500: "/Users/a/.cargo/bin/cargo"], parents: [101: 500], starts: starts)
+            == [.build, .tool(name: "node", stops: [stop])])
+
+        // Under an interactive shell whose folder is in the cache: the shell is
+        // only named, because it ignores the request.
+        let shell = BuildCacheInUseCheck.User(pid: 510, program: "-zsh", tool: nil)
+        #expect(owners([shell, server], apps: [], paths: [101: stop.path, 510: "/bin/zsh"], parents: [101: 510], starts: starts)
+            == [.tool(name: "node", stops: [stop]), .tool(name: "zsh")])
+
+        // Under one of macOS's own programs, which never gets Stop.
+        let system = BuildCacheInUseCheck.User(pid: 520, program: "helperd", tool: nil)
+        #expect(owners([system, server], apps: [], paths: [101: stop.path, 520: "/usr/libexec/helperd"], parents: [101: 520], starts: starts)
+            == [.tool(name: "helperd"), .tool(name: "node", stops: [stop])])
+    }
+
+    /// Every holder gets a name in the tool-removal message, a build by its
+    /// program, so it never reads "Quit  first." with nothing to quit.
+    @Test func theToolRemovalMessageNamesBuildsToo() {
+        let holders = [OpenFileCheck.Holder(pid: 500, command: "cargo"), OpenFileCheck.Holder(pid: 501, command: "rustc")]
+        let names = BuildCacheInUseOwners.names(
+            ofHolders: holders, apps: [Self.claude],
+            executablePath: { [500: "/Users/a/.cargo/bin/cargo", 501: "/Users/a/.rustup/toolchains/stable/bin/rustc"][$0] },
+            parent: { [500: 1, 501: 500][$0] }
+        )
+        #expect(names == ["cargo (500)", "rustc (501)"])
+    }
+
+    /// The command-line tool removal message uses the same names.
+    @Test func theToolRemovalMessageNamesTheAppThatStartedATool() {
+        let holders = [OpenFileCheck.Holder(pid: 101, command: "node"), OpenFileCheck.Holder(pid: 700, command: "hermes")]
+        let names = BuildCacheInUseOwners.names(
+            ofHolders: holders, apps: [Self.claude],
+            executablePath: { [101: "/opt/homebrew/bin/node", 700: "/Users/a/.hermes/bin/hermes"][$0] },
+            parent: { [101: 200, 700: 1][$0] }
+        )
+        #expect(names == ["Claude", "hermes (700)"])
+    }
+
+    /// Stop against real processes this test starts: one that ends on SIGTERM
+    /// and one that ignores it. Nothing else on the Mac is signalled.
+    @Test func stopEndsAToolThatListensAndReportsOneThatDoesNot() async throws {
+        func run(_ program: String, _ arguments: [String], endsOnTerm: Bool) async throws {
+            let name = (program as NSString).lastPathComponent
+            let child = Process()
+            child.executableURL = URL(fileURLWithPath: program)
+            child.arguments = arguments
+            try child.run()
+            let pid = child.processIdentifier
+            // Only while it is still this test's child: once it has ended, the
+            // id could belong to another process.
+            defer { if child.isRunning { kill(pid, SIGKILL) } }
+            #expect(await eventually { BuildCacheInUseOwners.liveStartTime(pid) != nil })
+            let path = try #require(BuildCacheInUseOwners.liveExecutablePath(pid))
+            let started = try #require(BuildCacheInUseOwners.liveStartTime(pid))
+            let tool = InUseOwner.tool(name: name, stops: [.init(pid: pid, path: path, startedAt: started)])
+
+            let (busy, free) = cacheRows()
+            let scans = FakeScans()
+            scans.hasAccess = true
+            defer { scans.cleanUp() }
+            let store = makeStore(scans, trash: FakeTrash(), busy: busy, free: free, owners: .init(initialState: [tool]))
+            store.presentSelectedDeletionSheet()
+            #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+
+            store.askToFreeBuildCache(tool)
+            let key = try #require(tool.actionKeys.first)
+            #expect(key == "pid:\(pid):\(started)")
+            #expect(store.deletionSheetQuittingApps == [key])
+            #expect(await eventually { store.deletionSheetQuittingApps.isEmpty })
+            #expect(child.isRunning == !endsOnTerm)
+            #expect(store.deletionSheetStillOpenApps.contains(key) == !endsOnTerm)
+            store.dismissDeletionSheet()
+        }
+        try await run("/bin/sleep", ["600"], endsOnTerm: true)
+        // Not /bin/sh: it starts another shell in its place, and Stop is right
+        // to leave a process whose program changed.
+        try await run("/bin/bash", ["-c", "trap '' TERM; while :; do /bin/sleep 1; done"], endsOnTerm: false)
     }
 
     @Test func anAppsOwnProcessAndItsHelpersAreTheApp() {
@@ -307,9 +700,9 @@ struct BuildCacheInUseSheetTests {
     }
 
     @Test func anAppThatStayedOpenSaysSo() {
-        let waiting = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], quittingApps: ["/Applications/Xcode.app"])
+        let waiting = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], quittingApps: ["/Applications/Xcode.app#10"])
         #expect(waiting.first?.isQuitting == true)
-        let stayed = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], stillOpenApps: ["/Applications/Xcode.app"])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [Self.xcodeOwner], stillOpenApps: ["/Applications/Xcode.app#10"])
         #expect(stayed.map(\.text) == ["Xcode is still open."])
         #expect(stayed.first?.quitTitle == "Quit Xcode")
     }
@@ -323,7 +716,7 @@ struct BuildCacheInUseSheetTests {
             return note.lead
         }
         #expect(try lead(Self.xcodeOwner) == "Xcode is using Xcode Build Files, so it stays.")
-        #expect(try lead(Self.xcodeOwner, stillOpen: ["/Applications/Xcode.app"]) == "Xcode is still open, so Xcode Build Files stays.")
+        #expect(try lead(Self.xcodeOwner, stillOpen: ["/Applications/Xcode.app#10"]) == "Xcode is still open, so Xcode Build Files stays.")
         #expect(try lead(.build) == "A build is using Xcode Build Files, so it stays. Try again when it finishes.")
         #expect(try lead(.tool(name: "node")) == "node is using Xcode Build Files, so it stays.")
         #expect(DeletionConfirmSheet.inUseNote([]) == nil)

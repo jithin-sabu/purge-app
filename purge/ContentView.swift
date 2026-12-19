@@ -173,7 +173,7 @@ struct ContentView: View {
                     inUse: store.deletionSheetInUse,
                     quittingApps: store.deletionSheetQuittingApps,
                     stillOpenApps: store.deletionSheetStillOpenApps,
-                    onQuit: { store.quitAppUsingBuildCache($0) },
+                    onQuit: { store.askToFreeBuildCache($0) },
                     onCleanAnyway: { store.userConfirmedDeletionFromPrimarySheet(cleaningAnyway: true) },
                     onCancel: { store.dismissDeletionSheet() },
                     onConfirm: {

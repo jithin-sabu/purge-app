@@ -578,9 +578,10 @@ final class PurgeStore: ObservableObject {
     /// What is using each build cache on the open confirm sheet, by candidate id
     /// (#567). A row nothing is using has no entry.
     @Published private(set) var deletionSheetInUse: [String: [InUseOwner]] = [:]
-    /// Bundle paths of the apps the sheet asked to quit and is waiting on.
+    /// The apps and tools the sheet asked to quit or stop and is waiting on,
+    /// by `InUseOwner.actionKeys`.
     @Published private(set) var deletionSheetQuittingApps: Set<String> = []
-    /// Bundle paths of the apps that stayed open after the sheet asked.
+    /// The apps and tools that stayed after the sheet asked, by the same key.
     @Published private(set) var deletionSheetStillOpenApps: Set<String> = []
     private var deletionSheetInUseTask: Task<Void, Never>?
     /// Goes up each time the sheet closes, so a Quit still waiting from an
@@ -1556,10 +1557,7 @@ final class PurgeStore: ObservableObject {
                     if let id = idsByFolder[folder] { inUse[id] = owners }
                 }
                 if self.deletionSheetInUse != inUse { self.deletionSheetInUse = inUse }
-                let open = Set(inUse.values.joined().compactMap { owner -> String? in
-                    if case .app(_, _, let bundlePath) = owner { return bundlePath }
-                    return nil
-                })
+                let open = Set(inUse.values.joined().flatMap(\.actionKeys))
                 let stillOpen = self.deletionSheetStillOpenApps.intersection(open)
                 if stillOpen != self.deletionSheetStillOpenApps { self.deletionSheetStillOpenApps = stillOpen }
                 if inUse.isEmpty { return }
@@ -1582,9 +1580,9 @@ final class PurgeStore: ObservableObject {
     /// only on a click, on an app the sheet lists, and only when that process is
     /// still the same normal app.
     func quitAppUsingBuildCache(_ owner: InUseOwner) {
-        guard showDeletionSheet, case .app(_, let pid, let bundlePath) = owner,
+        guard showDeletionSheet, case .app(_, let pid, let bundlePath) = owner, let key = owner.actionKeys.first,
               deletionSheetInUse.values.contains(where: { $0.contains(owner) }),
-              !deletionSheetQuittingApps.contains(bundlePath) else { return }
+              !deletionSheetQuittingApps.contains(key) else { return }
         guard let app = NSRunningApplication(processIdentifier: pid),
               BuildCacheInUseOwners.canBeAskedToQuit(app),
               app.bundleURL?.standardizedFileURL.path == bundlePath else {
@@ -1592,8 +1590,8 @@ final class PurgeStore: ObservableObject {
             watchDeletionSheetInUse()
             return
         }
-        deletionSheetQuittingApps.insert(bundlePath)
-        deletionSheetStillOpenApps.remove(bundlePath)
+        deletionSheetQuittingApps.insert(key)
+        deletionSheetStillOpenApps.remove(key)
         app.terminate()
         let generation = deletionSheetInUseGeneration
         Task { [weak self] in
@@ -1601,9 +1599,56 @@ final class PurgeStore: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
-                  self.deletionSheetQuittingApps.contains(bundlePath) else { return }
-            self.deletionSheetQuittingApps.remove(bundlePath)
-            if !app.isTerminated { self.deletionSheetStillOpenApps.insert(bundlePath) }
+                  self.deletionSheetQuittingApps.contains(key) else { return }
+            self.deletionSheetQuittingApps.remove(key)
+            if !app.isTerminated { self.deletionSheetStillOpenApps.insert(key) }
+            self.watchDeletionSheetInUse()
+        }
+    }
+
+    /// The sheet's Quit and Stop buttons.
+    func askToFreeBuildCache(_ owner: InUseOwner) {
+        switch owner {
+        case .app: quitAppUsingBuildCache(owner)
+        case .tool: stopToolUsingBuildCache(owner)
+        case .build: break
+        }
+    }
+
+    /// The sheet's Stop button, for a tool with no app to quit (#567 step 2).
+    /// It sends SIGTERM, the request a tool can catch to finish up, and never
+    /// SIGKILL. It acts only on a click, on a tool the open sheet lists, and
+    /// only on processes that are still the ones the sheet found: same
+    /// program, same start time. A tool that ignores it is reported as still
+    /// running.
+    func stopToolUsingBuildCache(_ owner: InUseOwner) {
+        guard showDeletionSheet, case .tool(_, let stops) = owner,
+              deletionSheetInUse.values.contains(where: { $0.contains(owner) }) else { return }
+        // Each process once: one already asked and still settling is left out.
+        let running = stops.filter {
+            !deletionSheetQuittingApps.contains($0.actionKey) && BuildCacheInUseOwners.isStillRunning($0)
+        }
+        guard !running.isEmpty else {
+            if !stops.contains(where: { deletionSheetQuittingApps.contains($0.actionKey) }) { watchDeletionSheetInUse() }
+            return
+        }
+        let keys = Set(running.map(\.actionKey))
+        deletionSheetQuittingApps.formUnion(keys)
+        deletionSheetStillOpenApps.subtract(keys)
+        for process in running {
+            kill(process.pid, SIGTERM)
+        }
+        let generation = deletionSheetInUseGeneration
+        Task { [weak self] in
+            func left() -> [ToolProcess] { running.filter { BuildCacheInUseOwners.isStillRunning($0) } }
+            for _ in 0..<20 where !left().isEmpty {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation else { return }
+            self.deletionSheetQuittingApps.subtract(keys)
+            // Kept by process, so one that stayed keeps its line when another
+            // in its group has gone and the button's list has changed.
+            self.deletionSheetStillOpenApps.formUnion(left().map(\.actionKey))
             self.watchDeletionSheetInUse()
         }
     }
@@ -4045,13 +4090,14 @@ final class PurgeStore: ObservableObject {
             let listedPlists = Set(plan.launchAgents.map(\.plist.standardizedFileURL.path))
             let folders = plan.tools.map(\.folder)
             let home = FileManager.default.homeDirectoryForCurrentUser
+            let apps = BuildCacheInUseOwners.runningApps()
             let refusal = await Task.detached(priority: .userInitiated) {
                 // Labels come from the plists as they are now, and only for the
                 // jobs the sheet listed.
                 let jobs = folders
                     .flatMap { CommandLineToolScanPolicy.launchAgents(startingFrom: $0, home: home) }
                     .filter { listedPlists.contains($0.plist.standardizedFileURL.path) }
-                return Self.commandLineToolRemovalRefusal(jobs: jobs, folders: folders)
+                return Self.commandLineToolRemovalRefusal(jobs: jobs, folders: folders, apps: apps)
             }.value
             if let refusal {
                 plan.phase = .review
@@ -4200,7 +4246,8 @@ final class PurgeStore: ObservableObject {
     /// started again, so nothing is left down for a removal that never ran.
     nonisolated private static func commandLineToolRemovalRefusal(
         jobs: [LaunchAgentJob],
-        folders: [URL]
+        folders: [URL],
+        apps: [BuildCacheInUseOwners.RunningApp]
     ) -> String? {
         var stopped: [LaunchAgentJob] = []
         for job in jobs {
@@ -4226,18 +4273,24 @@ final class PurgeStore: ObservableObject {
         case .free:
             return nil
         case .inUse(let holders):
-            let names = holders.prefix(3).map { "\($0.command) (\($0.pid))" }
-            let list = ListFormatter.localizedString(byJoining: names)
-            let message = holders.count == 1
-                ? String(localized: "Quit \(list) first. It is using files Purge is about to remove.")
-                : String(localized: "Quit \(list) first. They are using files Purge is about to remove.")
-            return restartingJobs(stopped, after: message)
+            let names = BuildCacheInUseOwners.names(ofHolders: holders, apps: apps)
+            return restartingJobs(stopped, after: commandLineToolInUseMessage(names))
         case .unavailable:
             return restartingJobs(
                 stopped,
                 after: String(localized: "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment.")
             )
         }
+    }
+
+    /// The refusal that names what is using a tool's folder. The names are the
+    /// ones the confirm sheet uses (#567): the app that started a tool, where
+    /// there is one, not "node (1234)".
+    nonisolated static func commandLineToolInUseMessage(_ names: [String]) -> String {
+        let list = ListFormatter.localizedString(byJoining: Array(names.prefix(3)))
+        return names.count == 1
+            ? String(localized: "Quit \(list) first. It is using files Purge is about to remove.")
+            : String(localized: "Quit \(list) first. They are using files Purge is about to remove.")
     }
 
     /// Starts the stopped jobs again and says so after `message`.

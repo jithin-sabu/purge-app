@@ -8,9 +8,10 @@ struct DeletionConfirmSheet: View {
     /// What is using each build cache, by candidate id (#567). Those picks stay
     /// unless the user quits the app or chooses Clean Anyway.
     var inUse: [String: [InUseOwner]] = [:]
-    /// Bundle paths of the apps asked to quit and not yet closed.
+    /// The apps and tools asked to quit or stop and not yet gone, by
+    /// `InUseOwner.actionKeys`.
     var quittingApps: Set<String> = []
-    /// Bundle paths of the apps that stayed open after they were asked.
+    /// The apps and tools that stayed after they were asked, by the same key.
     var stillOpenApps: Set<String> = []
     var onQuit: (InUseOwner) -> Void = { _ in }
     var onCleanAnyway: () -> Void = {}
@@ -54,22 +55,39 @@ struct DeletionConfirmSheet: View {
     ) -> [InUseLine] {
         owners.map { owner in
             switch owner {
-            case .app(let name, _, let bundlePath):
+            case .app(let name, _, _):
                 InUseLine(
-                    text: stillOpenApps.contains(bundlePath)
+                    text: owner.actionKeys.contains(where: stillOpenApps.contains)
                         ? String(localized: "\(name) is still open.")
                         : String(localized: "In use by \(name)."),
                     quits: owner,
                     quitTitle: String(localized: "Quit \(name)"),
-                    isQuitting: quittingApps.contains(bundlePath)
+                    isQuitting: owner.actionKeys.contains(where: quittingApps.contains)
                 )
             case .build:
                 InUseLine(text: String(localized: "A build is running. Try again when it finishes."))
-            case .tool(let name):
-                InUseLine(text: String(localized: "In use by \(name)."))
+            case .tool(let name, let stops):
+                // A tool with no processes to stop has no key and no button.
+                // One button can end several processes of one name, such as
+                // two node servers. The count says so before the click.
+                if !stops.isEmpty {
+                    InUseLine(
+                        text: owner.actionKeys.contains(where: stillOpenApps.contains)
+                            ? String(localized: "\(name) is still running.")
+                            : String(localized: "In use by \(name)."),
+                        quits: owner,
+                        quitTitle: stops.count > 1 ? String(localized: "Stop \(name) (\(stops.count))") : String(localized: "Stop \(name)"),
+                        isQuitting: owner.actionKeys.contains(where: quittingApps.contains)
+                    )
+                } else {
+                    InUseLine(text: String(localized: "In use by \(name)."))
+                }
             }
         }
     }
+
+    /// Shown under the note whenever it holds a Stop button.
+    static let stopWarning = String(localized: "Stop ends a tool at once. Work it hasn't saved may be lost.")
 
     /// Simulators and runtimes. `simctl` deletes them, so they never reach the
     /// Trash and are listed apart from everything that does (#170).
@@ -405,8 +423,8 @@ struct DeletionConfirmSheet: View {
         )
     }
 
-    /// The Quit button of each app on the sheet, once, in the order the cards
-    /// name them.
+    /// The Quit button of each app and the Stop button of each tool on the
+    /// sheet, once, in the order the cards name them.
     var quitLines: [InUseLine] {
         var seen = Set<InUseOwner>()
         return busyCandidates
@@ -431,14 +449,17 @@ struct DeletionConfirmSheet: View {
         if busy.count == 1, first.owners.count == 1 {
             let item = first.title
             switch owner {
-            case .app(let name, _, let bundlePath):
-                return (stillOpenApps.contains(bundlePath)
+            case .app(let name, _, _):
+                return (owner.actionKeys.contains(where: stillOpenApps.contains)
                     ? String(localized: "\(name) is still open, so \(item) stays.")
                     : String(localized: "\(name) is using \(item), so it stays."), [])
             case .build:
                 return (String(localized: "A build is using \(item), so it stays. Try again when it finishes."), [])
-            case .tool(let name):
-                return (String(localized: "\(name) is using \(item), so it stays."), [])
+            case .tool(let name, _):
+                let stayed = owner.actionKeys.contains(where: stillOpenApps.contains)
+                return (stayed
+                    ? String(localized: "\(name) is still running, so \(item) stays.")
+                    : String(localized: "\(name) is using \(item), so it stays."), [])
             }
         }
         // One row for all the picks the same things are using. With Xcode
@@ -467,7 +488,11 @@ struct DeletionConfirmSheet: View {
         let busy = busyCandidates.map { (title: $0.title, owners: inUse[$0.id] ?? []) }
         if let note = Self.inUseNote(busy, quittingApps: quittingApps, stillOpenApps: stillOpenApps) {
             let quits = quitLines
-            RemovalNotice(tone: .info, lead: note.lead, points: note.points) {
+            let stops = quits.contains { line in
+                if case .tool = line.quits { return true }
+                return false
+            }
+            RemovalNotice(tone: .info, lead: note.lead, points: note.points, detail: stops ? Self.stopWarning : nil) {
                 if !quits.isEmpty {
                     HStack(spacing: AppStyle.Spacing.xSmall) {
                         ForEach(quits, id: \.quits) { line in

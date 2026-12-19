@@ -1850,3 +1850,8 @@
 "%@ is still open, so %@ stays." = "%1$@ ainda está aberto, então %2$@ fica.";
 "A build is using %@, so it stays. Try again when it finishes." = "Uma compilação está usando %@, então esse item fica. Tente de novo quando ela terminar.";
 "Left alone while in use" = "Ficam enquanto estão em uso";
+"%@ is still running." = "%@ ainda está em execução.";
+"Stop %@" = "Parar %@";
+"%@ is still running, so %@ stays." = "%1$@ ainda está em execução, então %2$@ fica.";
+"Stop ends a tool at once. Work it hasn't saved may be lost." = "Parar encerra a ferramenta na hora. O trabalho que ela não salvou pode se perder.";
+"Stop %@ (%lld)" = "Parar %1$@ (%2$lld)";
