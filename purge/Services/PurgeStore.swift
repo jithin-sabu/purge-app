@@ -579,6 +579,9 @@ final class PurgeStore: ObservableObject {
     /// The apps and tools that stayed after the sheet asked, by the same key.
     @Published private(set) var deletionSheetStillOpenApps: Set<String> = []
     private var deletionSheetInUseTask: Task<Void, Never>?
+    /// Goes up each time the sheet closes, so a Quit still waiting from an
+    /// earlier sheet can't touch the state of the one open now.
+    private var deletionSheetInUseGeneration = 0
     /// Reads what is using the sheet's folders. The hosted tests share this Mac's
     /// real processes, so there it finds nothing unless a test sets one.
     var deletionSheetInUseReader: @Sendable (_ folders: [URL], _ apps: [BuildCacheInUseOwners.RunningApp]) async -> [String: [InUseOwner]] =
@@ -1561,6 +1564,7 @@ final class PurgeStore: ObservableObject {
     private func stopWatchingDeletionSheetInUse() {
         deletionSheetInUseTask?.cancel()
         deletionSheetInUseTask = nil
+        deletionSheetInUseGeneration += 1
         deletionSheetInUse = [:]
         deletionSheetQuittingApps = []
         deletionSheetStillOpenApps = []
@@ -1584,11 +1588,13 @@ final class PurgeStore: ObservableObject {
         deletionSheetQuittingApps.insert(bundlePath)
         deletionSheetStillOpenApps.remove(bundlePath)
         app.terminate()
+        let generation = deletionSheetInUseGeneration
         Task { [weak self] in
             for _ in 0..<20 where !app.isTerminated {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            guard let self, self.showDeletionSheet, self.deletionSheetQuittingApps.contains(bundlePath) else { return }
+            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
+                  self.deletionSheetQuittingApps.contains(bundlePath) else { return }
             self.deletionSheetQuittingApps.remove(bundlePath)
             if !app.isTerminated { self.deletionSheetStillOpenApps.insert(bundlePath) }
             self.watchDeletionSheetInUse()
@@ -1624,12 +1630,14 @@ final class PurgeStore: ObservableObject {
         for process in running {
             kill(process.pid, SIGTERM)
         }
+        let generation = deletionSheetInUseGeneration
         Task { [weak self] in
             func anyLeft() -> Bool { running.contains { BuildCacheInUseOwners.isStillRunning($0) } }
             for _ in 0..<20 where anyLeft() {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            guard let self, self.showDeletionSheet, self.deletionSheetQuittingApps.contains(key) else { return }
+            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
+                  self.deletionSheetQuittingApps.contains(key) else { return }
             self.deletionSheetQuittingApps.remove(key)
             if anyLeft() { self.deletionSheetStillOpenApps.insert(key) }
             self.watchDeletionSheetInUse()

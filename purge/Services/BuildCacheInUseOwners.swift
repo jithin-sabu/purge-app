@@ -110,7 +110,10 @@ nonisolated enum BuildCacheInUseOwners {
         let userPids = Set(users.map(\.pid).filter { $0 > 0 })
         for user in users {
             let path = executablePath(user.pid) ?? user.program
-            let isBuilder = user.tool.map(builders.contains) ?? false
+            // By its program's name too: a compiler seen only in the open files
+            // has no tool, and would pass for a helper of the app it sits in.
+            let isBuilder = (user.tool.map(builders.contains) ?? false)
+                || builders.contains((path as NSString).lastPathComponent.lowercased())
             if let app = app(owning: user.pid, at: path, isBuilder: isBuilder, among: apps, parent: parent) {
                 found.insert(app.canBeAskedToQuit
                     ? .app(name: app.name, pid: app.pid, bundlePath: app.bundlePath)
@@ -194,7 +197,11 @@ nonisolated enum BuildCacheInUseOwners {
     /// Never Purge, launchd or one of macOS's own background programs.
     static func canBeStopped(_ pid: pid_t, at path: String) -> Bool {
         guard pid > 1, pid != getpid(), path.hasPrefix("/") else { return false }
-        if PathContainment.isInside(path, Bundle.main.bundleURL.standardizedFileURL.path) { return false }
+        // The kernel gives the real path, `/private/var/…` where the bundle's
+        // own URL can say `/var/…`, so every spelling of the bundle is tried.
+        if OpenFileCheck.spellings(of: Bundle.main.bundleURL).contains(where: { PathContainment.isInside(path, $0) }) {
+            return false
+        }
         return !systemFolders.contains { PathContainment.isInside(path, $0) }
     }
 
