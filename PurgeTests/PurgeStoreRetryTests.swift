@@ -74,6 +74,32 @@ struct PurgeStoreRetryTests {
         #expect(store.largeFiles.isEmpty)
     }
 
+    /// A clean confirmed on the sheet asks whether each build cache is in use.
+    /// Its Retry asks again, so a tool that started after a failed move keeps
+    /// its cache. After Clean Anyway the retry doesn't ask, like the clean.
+    @Test("A retry asks again whether a build cache is in use, unless the clean was Clean Anyway")
+    func retryAsksAgainWhetherACacheIsInUse() async throws {
+        let home = try Home()
+        defer { home.remove() }
+        let trash = FakeTrash()
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore(fileDeleter: FileDeleter(home: home.url, trash: trash.trash))
+        store.confirmedCleanInUseCheck = { _ in .inUse }
+        let failure = Self.failure(for: home.payload, route: .cache)
+
+        let checked = Self.finishedRun(with: failure)
+        checked.checksBuildCachesInUse = true
+        #expect(await store.retryCleanFailure(failure, session: checked) == nil)
+        #expect(checked.failedItems.map(\.reason) == [.cacheInUse])
+        #expect(checked.failedItems.map(\.id) == [failure.id])
+        #expect(trash.trashedPaths.isEmpty)
+
+        let anyway = Self.finishedRun(with: failure)
+        _ = await store.retryCleanFailure(failure, session: anyway)
+        #expect(anyway.failedItems.allSatisfy { $0.reason != .cacheInUse })
+    }
+
     /// The same row with the cache route is what every retry used to be. The gate
     /// refuses it, and the row now says so instead of offering Retry for good.
     @Test("A row the gate refuses on retry becomes a safety skip and keeps its id")

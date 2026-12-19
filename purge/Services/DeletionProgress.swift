@@ -67,6 +67,10 @@ final class DeletionSession: ObservableObject, Identifiable {
     let isLiveRun: Bool
     /// Wall-clock anchor when the user started the cleanup (tap/confirm).
     let startedAt: Date?
+    /// True for a clean confirmed on the sheet without Clean Anyway (#567). Its
+    /// Retry then asks again whether a build cache is in use, so a retry never
+    /// moves what the clean itself would have left.
+    var checksBuildCachesInUse = false
 
     @Published private(set) var phase: Phase
     @Published private(set) var bytesMovedToTrash: Int64 = 0
