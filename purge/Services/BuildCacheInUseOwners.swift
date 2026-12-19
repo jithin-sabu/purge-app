@@ -119,6 +119,12 @@ nonisolated enum BuildCacheInUseOwners {
         // answer already covers.
         var resolved: [(pid: pid_t, above: [pid_t], what: Resolution)] = []
         for user in users {
+            // A start time read with the list that no longer matches means the
+            // id now belongs to another process. The one that used the cache
+            // has ended, so nothing is said about it, and nothing below is
+            // read from the process that took its id.
+            let startedNow = startTime(user.pid)
+            if let seen = user.startedAt, startedNow != seen { continue }
             // Only the kernel's path may tie a process to an app's bundle. The
             // program a process reports is its first argument, which it sets
             // itself, so it can name the process but never earn a Quit button.
@@ -143,16 +149,12 @@ nonisolated enum BuildCacheInUseOwners {
                 // The shell is told by its real program, not only by the label:
                 // `bash -c 'npm exec serve'` is labelled npm and is still bash.
                 //
-                // The start time is the one read with the process list where
-                // there is one, and it must still be the start time now. The
-                // path above was read after the list, so without this an id
-                // handed to another process in between would describe, and
-                // stop, that other process.
-                let startedNow = startTime(user.pid)
+                // The start time must be the one read with the process list.
+                // One read now could be another process's, if the id changed
+                // hands since, so a process with none is only named.
                 if !shells.contains(name.lowercased()), let kernelPath,
                    !shells.contains((kernelPath as NSString).lastPathComponent.lowercased()),
-                   let started = user.startedAt ?? startedNow, started == startedNow,
-                   canBeStopped(user.pid, at: kernelPath) {
+                   let started = user.startedAt, canBeStopped(user.pid, at: kernelPath) {
                     what = .tool(name, ToolProcess(pid: user.pid, path: kernelPath, startedAt: started))
                 } else {
                     what = .tool(name, nil)

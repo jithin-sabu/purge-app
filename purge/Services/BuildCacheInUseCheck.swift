@@ -92,10 +92,11 @@ nonisolated enum BuildCacheInUseCheck {
         /// The build tool it runs, from the cache's row in `toolsByCacheFolder`,
         /// or nil when it only has a file open there or names the folder.
         let tool: String?
-        /// When it started, as read with the process list. A Stop button is
-        /// offered only while the process at this id still started then, so
-        /// an id handed to another process after the list was read is never
-        /// signalled. Nil for a process seen only in the open files.
+        /// When it started, as read with the process list. A Stop or Quit
+        /// button is offered only while the process at this id still started
+        /// then, so an id handed to another process after the list was read
+        /// earns no button. Nil when it wasn't read: such a process is named,
+        /// to keep its cache, and never offered Stop.
         var startedAt: UInt64?
     }
 
@@ -363,11 +364,24 @@ nonisolated enum BuildCacheInUseCheck {
         guard sysctlbyname("kern.argmax", &limit, &limitSize, nil, 0) == 0, limit > 0 else { return nil }
         var buffer = [UInt8](repeating: 0, count: Int(limit))
         return pids.compactMap { pid in
+            // The start time is read before the command and again after. Only
+            // when both agree do the command and the start time belong to one
+            // process. If the id changed hands in between, the process that was
+            // listed has ended and uses nothing, so the record is dropped; the
+            // new one is in the next read. A start time that can't be read
+            // leaves the process listed, to keep its cache, with no identity.
+            let before = startTime(of: pid)
+            func identity() -> (keep: Bool, startedAt: UInt64?) {
+                guard let before else { return (true, nil) }
+                return (startTime(of: pid) == before, before)
+            }
             var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
             var size = buffer.count
             if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, var command = command(fromArguments: buffer[..<size]) {
+                let seen = identity()
+                guard seen.keep else { return nil }
                 command.pid = pid
-                command.startedAt = startTime(of: pid)
+                command.startedAt = seen.startedAt
                 return command
             }
             // Its arguments can't be read, but its program may be. A process that
@@ -375,7 +389,9 @@ nonisolated enum BuildCacheInUseCheck {
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
             let program = String(cString: path)
-            return RunningCommand(line: program, program: program, argumentsAreMissing: true, pid: pid, startedAt: startTime(of: pid))
+            let seen = identity()
+            guard seen.keep else { return nil }
+            return RunningCommand(line: program, program: program, argumentsAreMissing: true, pid: pid, startedAt: seen.startedAt)
         }
     }
 

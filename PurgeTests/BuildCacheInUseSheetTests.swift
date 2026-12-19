@@ -111,8 +111,15 @@ struct BuildCacheInUseSheetTests {
         parents: [pid_t: pid_t] = [:],
         starts: [pid_t: UInt64] = [:]
     ) -> [InUseOwner] {
-        BuildCacheInUseOwners.owners(
-            of: users, apps: apps, executablePath: { paths[$0] }, parent: { parents[$0] }, startTime: { starts[$0] }
+        // As the live list does: each process carries the start time read
+        // with it. A test that needs one with none calls `owners` itself.
+        let seen = users.map { user in
+            var user = user
+            if user.startedAt == nil { user.startedAt = starts[user.pid] }
+            return user
+        }
+        return BuildCacheInUseOwners.owners(
+            of: seen, apps: apps, executablePath: { paths[$0] }, parent: { parents[$0] }, startTime: { starts[$0] }
         )
     }
 
@@ -266,8 +273,25 @@ struct BuildCacheInUseSheetTests {
         let path: [pid_t: String] = [101: "/opt/homebrew/bin/node"]
         #expect(owners([seen], apps: [], paths: path, starts: [101: 6])
             == [.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])])
-        #expect(owners([seen], apps: [], paths: path, starts: [101: 99]) == [.tool(name: "node")])
-        #expect(owners([seen], apps: [], paths: path) == [.tool(name: "node")])
+        // Reused, or ended: the process that used the cache is gone, so
+        // nothing is said about it.
+        #expect(owners([seen], apps: [], paths: path, starts: [101: 99]).isEmpty)
+        #expect(owners([seen], apps: [], paths: path).isEmpty)
+        // A reused id under an app never puts Quit on that app.
+        #expect(owners([seen], apps: [Self.claude], paths: path, parents: [101: 200], starts: [101: 99]).isEmpty)
+        #expect(owners([seen], apps: [Self.claude], paths: path, parents: [101: 200], starts: [101: 6])
+            == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
+    }
+
+    /// A process whose start time was not read with the list is named, to
+    /// keep its cache, and never offered Stop: a start time read later could
+    /// be another process's.
+    @Test func aProcessWithNoStartTimeFromTheScanGetsNoStop() {
+        let unseen = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil)
+        let found = BuildCacheInUseOwners.owners(
+            of: [unseen], apps: [], executablePath: { _ in "/opt/homebrew/bin/node" }, parent: { _ in 1 }, startTime: { _ in 6 }
+        )
+        #expect(found == [.tool(name: "node")])
     }
 
     /// Two copies of one app can both be on the sheet. Asking one to quit
