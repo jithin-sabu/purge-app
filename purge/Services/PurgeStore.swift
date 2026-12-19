@@ -4205,20 +4205,24 @@ final class PurgeStore: ObservableObject {
         case .free:
             return nil
         case .inUse(let holders):
-            // The same names the confirm sheet uses (#567): the app that
-            // started a tool, where there is one, not "node (1234)".
             let names = BuildCacheInUseOwners.names(ofHolders: holders, apps: apps)
-            let list = ListFormatter.localizedString(byJoining: Array(names.prefix(3)))
-            let message = names.count == 1
-                ? String(localized: "Quit \(list) first. It is using files Purge is about to remove.")
-                : String(localized: "Quit \(list) first. They are using files Purge is about to remove.")
-            return restartingJobs(stopped, after: message)
+            return restartingJobs(stopped, after: commandLineToolInUseMessage(names))
         case .unavailable:
             return restartingJobs(
                 stopped,
                 after: String(localized: "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment.")
             )
         }
+    }
+
+    /// The refusal that names what is using a tool's folder. The names are the
+    /// ones the confirm sheet uses (#567): the app that started a tool, where
+    /// there is one, not "node (1234)".
+    nonisolated static func commandLineToolInUseMessage(_ names: [String]) -> String {
+        let list = ListFormatter.localizedString(byJoining: Array(names.prefix(3)))
+        return names.count == 1
+            ? String(localized: "Quit \(list) first. It is using files Purge is about to remove.")
+            : String(localized: "Quit \(list) first. They are using files Purge is about to remove.")
     }
 
     /// Starts the stopped jobs again and says so after `message`.

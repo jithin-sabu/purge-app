@@ -1924,3 +1924,4 @@
 "Stop %@" = "%@ aracını durdur";
 "%@ is still running, so %@ stays." = "%1$@ hâlâ çalışıyor, bu yüzden %2$@ yerinde kalacak.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "Durdur, aracı hemen sonlandırır. Kaydetmediği işler kaybolabilir.";
+"Stop %@ (%lld)" = "%1$@ aracını durdur (%2$lld)";

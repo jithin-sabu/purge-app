@@ -204,15 +204,77 @@ struct BuildCacheInUseSheetTests {
         #expect(line.text == "In use by node.")
         #expect(line.quitTitle == "Stop node")
         #expect(line.quits == tool)
-        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [tool], quittingApps: ["tool:node"]).first)
+        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [tool], quittingApps: ["tool:node:101"]).first)
         #expect(waiting.isQuitting)
-        let stayed = try #require(DeletionConfirmSheet.inUseLines(for: [tool], stillOpenApps: ["tool:node"]).first)
+        let stayed = try #require(DeletionConfirmSheet.inUseLines(for: [tool], stillOpenApps: ["tool:node:101"]).first)
         #expect(stayed.text == "node is still running.")
-        let note = try #require(DeletionConfirmSheet.inUseNote([("npx Package Cache", [tool])], stillOpenApps: ["tool:node"]))
+        let note = try #require(DeletionConfirmSheet.inUseNote([("npx Package Cache", [tool])], stillOpenApps: ["tool:node:101"]))
         #expect(note.lead == "node is still running, so npx Package Cache stays.")
         #expect(DeletionConfirmSheet.stopWarning == "Stop ends a tool at once. Work it hasn't saved may be lost.")
         // A tool with nothing to stop has no button.
         #expect(DeletionConfirmSheet.inUseLines(for: [.tool(name: "node")]).first?.quits == nil)
+    }
+
+    /// The same tool on two picks is two owners. A Stop on one must not mark
+    /// the other as waiting or as still running.
+    @Test func theSameToolOnTwoPicksKeepsItsOwnState() throws {
+        let first = InUseOwner.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])
+        let second = InUseOwner.tool(name: "node", stops: [.init(pid: 102, path: "/opt/homebrew/bin/node", startedAt: 7)])
+        #expect(first.actionKey == "tool:node:101")
+        #expect(second.actionKey == "tool:node:102")
+        let lines = DeletionConfirmSheet.inUseLines(for: [first, second], quittingApps: ["tool:node:101"], stillOpenApps: [])
+        #expect(lines.map(\.isQuitting) == [true, false])
+        let stayed = DeletionConfirmSheet.inUseLines(for: [first, second], stillOpenApps: ["tool:node:101"])
+        #expect(stayed.map(\.text) == ["node is still running.", "In use by node."])
+    }
+
+    /// One button can end several processes of one name. It says how many.
+    @Test func stopSaysHowManyProcessesItEnds() throws {
+        let two = owners(
+            [.init(pid: 101, program: "node", tool: nil), .init(pid: 102, program: "node", tool: nil)],
+            apps: [], paths: [101: "/opt/homebrew/bin/node", 102: "/opt/homebrew/bin/node"], starts: [101: 6, 102: 7]
+        )
+        let line = try #require(DeletionConfirmSheet.inUseLines(for: two).first)
+        #expect(two.count == 1)
+        #expect(line.quitTitle == "Stop node (2)")
+        #expect(two.first?.actionKey == "tool:node:101,102")
+    }
+
+    /// A tool is folded into what started it only when the sheet offers
+    /// something that ends that parent. Under a build, a shell or a parent
+    /// with no button it keeps its own Stop.
+    @Test func aToolUnderAParentWithNoButtonKeepsItsOwnStop() {
+        let server = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil)
+        let stop = ToolProcess(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)
+        let starts: [pid_t: UInt64] = [101: 6, 500: 5, 510: 5, 520: 5]
+
+        // Started by `cargo run`: the build line stays, and the server gets Stop.
+        let cargo = BuildCacheInUseCheck.User(pid: 500, program: "cargo", tool: "cargo")
+        #expect(owners([cargo, server], apps: [], paths: [101: stop.path, 500: "/Users/a/.cargo/bin/cargo"], parents: [101: 500], starts: starts)
+            == [.build, .tool(name: "node", stops: [stop])])
+
+        // Under an interactive shell whose folder is in the cache: the shell is
+        // only named, because it ignores the request.
+        let shell = BuildCacheInUseCheck.User(pid: 510, program: "-zsh", tool: nil)
+        #expect(owners([shell, server], apps: [], paths: [101: stop.path, 510: "/bin/zsh"], parents: [101: 510], starts: starts)
+            == [.tool(name: "node", stops: [stop]), .tool(name: "zsh")])
+
+        // Under one of macOS's own programs, which never gets Stop.
+        let system = BuildCacheInUseCheck.User(pid: 520, program: "helperd", tool: nil)
+        #expect(owners([system, server], apps: [], paths: [101: stop.path, 520: "/usr/libexec/helperd"], parents: [101: 520], starts: starts)
+            == [.tool(name: "helperd"), .tool(name: "node", stops: [stop])])
+    }
+
+    /// Every holder gets a name in the tool-removal message, a build by its
+    /// program, so it never reads "Quit  first." with nothing to quit.
+    @Test func theToolRemovalMessageNamesBuildsToo() {
+        let holders = [OpenFileCheck.Holder(pid: 500, command: "cargo"), OpenFileCheck.Holder(pid: 501, command: "rustc")]
+        let names = BuildCacheInUseOwners.names(
+            ofHolders: holders, apps: [Self.claude],
+            executablePath: { [500: "/Users/a/.cargo/bin/cargo", 501: "/Users/a/.rustup/toolchains/stable/bin/rustc"][$0] },
+            parent: { [500: 1, 501: 500][$0] }
+        )
+        #expect(names == ["cargo", "rustc"])
     }
 
     /// The command-line tool removal message uses the same names.
@@ -251,10 +313,12 @@ struct BuildCacheInUseSheetTests {
             #expect(await eventually { !store.deletionSheetInUse.isEmpty })
 
             store.askToFreeBuildCache(tool)
-            #expect(store.deletionSheetQuittingApps == ["tool:\(name)"])
+            let key = try #require(tool.actionKey)
+            #expect(key == "tool:\(name):\(pid)")
+            #expect(store.deletionSheetQuittingApps == [key])
             #expect(await eventually { store.deletionSheetQuittingApps.isEmpty })
             #expect(child.isRunning == !endsOnTerm)
-            #expect(store.deletionSheetStillOpenApps.contains("tool:\(name)") == !endsOnTerm)
+            #expect(store.deletionSheetStillOpenApps.contains(key) == !endsOnTerm)
             store.dismissDeletionSheet()
         }
         try await run("/bin/sleep", ["600"], endsOnTerm: true)

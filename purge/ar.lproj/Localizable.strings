@@ -1858,3 +1858,4 @@
 "Stop %@" = "إيقاف %@";
 "%@ is still running, so %@ stays." = "لا يزال %1$@ قيد التشغيل، لذا سيبقى «%2$@» في مكانه.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "«إيقاف» ينهي الأداة فورًا، وقد يضيع العمل الذي لم تحفظه.";
+"Stop %@ (%lld)" = "إيقاف %1$@ (%2$lld)";

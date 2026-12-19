@@ -1924,3 +1924,4 @@
 "Stop %@" = "停止 %@";
 "%@ is still running, so %@ stays." = "%1$@ 仍在运行，因此“%2$@”会保留。";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "“停止”会立即结束工具，尚未保存的工作可能会丢失。";
+"Stop %@ (%lld)" = "停止 %1$@（%2$lld）";

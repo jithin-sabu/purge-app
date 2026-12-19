@@ -14,12 +14,16 @@ nonisolated enum InUseOwner: Hashable, Sendable {
 
 extension InUseOwner {
     /// What the sheet tracks a Quit or Stop under while it waits: the app's
-    /// bundle path, or the tool's name. Nil when the owner has no button.
+    /// bundle path, or the tool's name and processes. Nil when the owner has
+    /// no button.
     var actionKey: String? {
         switch self {
         case .app(_, _, let bundlePath): bundlePath
         case .build: nil
-        case .tool(let name, let stops): stops.isEmpty ? nil : "tool:\(name)"
+        case .tool(let name, let stops):
+            // With the process ids: the same tool on two picks is two owners,
+            // and a Stop on one must not mark the other as waiting.
+            stops.isEmpty ? nil : "tool:\(name):" + stops.map { String($0.pid) }.joined(separator: ",")
         }
     }
 }
@@ -75,7 +79,7 @@ nonisolated enum BuildCacheInUseOwners {
     typealias ExecutablePath = @Sendable (pid_t) -> String?
     /// The process that started one, or nil when it has ended.
     typealias ParentProcess = @Sendable (pid_t) -> pid_t?
-    /// When a process started, in seconds since 1970, or nil when it has ended.
+    /// When a process started, in microseconds since 1970, or nil when it has ended.
     typealias StartTime = @Sendable (pid_t) -> UInt64?
 
     /// Terminal apps, by the name of their bundle. A tool started in one is the
@@ -105,45 +109,71 @@ nonisolated enum BuildCacheInUseOwners {
         parent: ParentProcess = liveParent,
         startTime: StartTime = liveStartTime
     ) -> [InUseOwner] {
-        var found = Set<InUseOwner>()
-        var stops: [String: Set<ToolProcess>] = [:]
-        let userPids = Set(users.map(\.pid).filter { $0 > 0 })
+        // First what each process is by itself, then which tools another
+        // answer already covers.
+        var resolved: [(pid: pid_t, above: [pid_t], what: Resolution)] = []
         for user in users {
             // Only the kernel's path may tie a process to an app's bundle. The
             // program a process reports is its first argument, which it sets
             // itself, so it can name the process but never earn a Quit button.
-            let resolved = executablePath(user.pid)
-            let path = resolved ?? user.program
+            let kernelPath = executablePath(user.pid)
+            let path = kernelPath ?? user.program
             // By its program's name too: a compiler seen only in the open files
             // has no tool, and would pass for a helper of the app it sits in.
             let isBuilder = (user.tool.map(builders.contains) ?? false)
                 || builders.contains((path as NSString).lastPathComponent.lowercased())
-            if let app = app(owning: user.pid, at: resolved, isBuilder: isBuilder, among: apps, parent: parent) {
-                found.insert(app.canBeAskedToQuit
-                    ? .app(name: app.name, pid: app.pid, bundlePath: app.bundlePath)
-                    : .tool(name: app.name))
-                continue
-            }
-            if isBuilder {
-                found.insert(.build)
-                continue
-            }
             let above = ancestors(of: user.pid, parent: parent)
-            let starter = above.lazy.compactMap { pid in apps.first { $0.pid == pid && $0.canBeAskedToQuit } }.first
-            if let starter, !isTerminal(starter) {
-                found.insert(.app(name: starter.name, pid: starter.pid, bundlePath: starter.bundlePath))
-                continue
+            let what: Resolution
+            if let app = app(owning: user.pid, at: kernelPath, isBuilder: isBuilder, among: apps, parent: parent) {
+                what = app.canBeAskedToQuit ? .app(app) : .named(app.name)
+            } else if isBuilder {
+                what = .build
+            } else if let starter = above.lazy.compactMap({ pid in apps.first { $0.pid == pid && $0.canBeAskedToQuit } }).first,
+                      !isTerminal(starter) {
+                what = .app(starter)
+            } else {
+                let name = user.tool ?? (path as NSString).lastPathComponent
+                // Stop needs the kernel's path too: it is what the click checks.
+                // An interactive shell ignores the request, so it is only named.
+                if !shells.contains(name.lowercased()), let kernelPath, let started = startTime(user.pid),
+                   canBeStopped(user.pid, at: kernelPath) {
+                    what = .tool(name, ToolProcess(pid: user.pid, path: kernelPath, startedAt: started))
+                } else {
+                    what = .tool(name, nil)
+                }
             }
-            // A tool another found tool started is that tool's: `npm exec`
-            // starts node, and stopping npm is what ends both.
-            if above.contains(where: userPids.contains) { continue }
-            let name = user.tool ?? (path as NSString).lastPathComponent
-            var set = stops[name] ?? []
-            // Stop needs the kernel's path too: it is what the click checks.
-            if let resolved, let started = startTime(user.pid), canBeStopped(user.pid, at: resolved) {
-                set.insert(ToolProcess(pid: user.pid, path: resolved, startedAt: started))
+            resolved.append((user.pid, above, what))
+        }
+
+        // A tool is left out only when the sheet already offers something that
+        // ends it: Stop on a tool above it (`npm exec` starts node, and
+        // stopping npm ends both) or Quit on an app above it. Under a build, a
+        // shell or anything else with no button it keeps its own line, or a
+        // server started by `cargo run` would never get Stop.
+        let actionable = Set(resolved.compactMap { entry -> pid_t? in
+            switch entry.what {
+            case .app: entry.pid
+            case .tool(_, let stop): stop == nil ? nil : entry.pid
+            case .named, .build: nil
             }
-            stops[name] = set
+        }.filter { $0 > 0 })
+
+        var found = Set<InUseOwner>()
+        var stops: [String: Set<ToolProcess>] = [:]
+        for entry in resolved {
+            switch entry.what {
+            case .app(let app):
+                found.insert(.app(name: app.name, pid: app.pid, bundlePath: app.bundlePath))
+            case .named(let name):
+                found.insert(.tool(name: name))
+            case .build:
+                found.insert(.build)
+            case .tool(let name, let stop):
+                if entry.above.contains(where: actionable.contains) { continue }
+                var set = stops[name] ?? []
+                if let stop { set.insert(stop) }
+                stops[name] = set
+            }
         }
         for (name, set) in stops {
             found.insert(.tool(name: name, stops: set.sorted { $0.pid < $1.pid }))
@@ -151,23 +181,44 @@ nonisolated enum BuildCacheInUseOwners {
         return found.sorted { rank($0) < rank($1) }
     }
 
+    /// What one process is, before tools are folded into what started them.
+    private enum Resolution {
+        /// A normal app the sheet can ask to quit.
+        case app(RunningApp)
+        /// Named only: an app that can't be asked to quit.
+        case named(String)
+        case build
+        /// A tool, with the process Stop would end when it may be stopped.
+        case tool(String, ToolProcess?)
+    }
+
+    /// Interactive shells and the programs that hold them. They ignore SIGTERM
+    /// or exist to outlive it, so Stop would only ever report "still running".
+    static let shells: Set<String> = ["zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh", "login", "tmux", "screen"]
+
     /// What to call the processes holding files open, for a message that has
-    /// no buttons: the app that started each, or the tool's own name.
+    /// no buttons: the app that started each, or the tool's own name. Every
+    /// holder gets a name, a build by its program, so the message never comes
+    /// out with nothing to quit.
     static func names(
         ofHolders holders: [OpenFileCheck.Holder],
         apps: [RunningApp],
         executablePath: ExecutablePath = liveExecutablePath,
         parent: ParentProcess = liveParent
     ) -> [String] {
-        let users = holders.map { BuildCacheInUseCheck.User(pid: $0.pid, program: $0.command, tool: nil) }
-        return owners(of: users, apps: apps, executablePath: executablePath, parent: parent, startTime: { _ in nil })
-            .compactMap { owner in
-                switch owner {
-                case .app(let name, _, _): name
-                case .tool(let name, _): name
-                case .build: nil
-                }
+        var names: [String] = []
+        for holder in holders {
+            let user = BuildCacheInUseCheck.User(pid: holder.pid, program: holder.command, tool: nil)
+            let owner = owners(of: [user], apps: apps, executablePath: executablePath, parent: parent, startTime: { _ in nil }).first
+            let name: String
+            switch owner {
+            case .app(let app, _, _): name = app
+            case .tool(let tool, _): name = tool
+            case .build, nil: name = (holder.command as NSString).lastPathComponent
             }
+            if !names.contains(name) { names.append(name) }
+        }
+        return names
     }
 
     /// The processes above one in the tree, nearest first, up to but not
@@ -276,7 +327,9 @@ nonisolated enum BuildCacheInUseOwners {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-        return info.pbi_start_tvsec
+        // To the microsecond, so a process id reused within the same second
+        // still reads as another process.
+        return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
     }
 
     /// Every app the workspace lists as running.

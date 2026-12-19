@@ -66,15 +66,17 @@ struct DeletionConfirmSheet: View {
                 )
             case .build:
                 InUseLine(text: String(localized: "A build is running. Try again when it finishes."))
-            case .tool(let name, _):
+            case .tool(let name, let stops):
                 // A tool with no processes to stop has no key and no button.
+                // One button can end several processes of one name, such as
+                // two node servers. The count says so before the click.
                 if let key = owner.actionKey {
                     InUseLine(
                         text: stillOpenApps.contains(key)
                             ? String(localized: "\(name) is still running.")
                             : String(localized: "In use by \(name)."),
                         quits: owner,
-                        quitTitle: String(localized: "Stop \(name)"),
+                        quitTitle: stops.count > 1 ? String(localized: "Stop \(name) (\(stops.count))") : String(localized: "Stop \(name)"),
                         isQuitting: quittingApps.contains(key)
                     )
                 } else {

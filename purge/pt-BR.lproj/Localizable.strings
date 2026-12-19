@@ -1850,3 +1850,4 @@
 "Stop %@" = "Parar %@";
 "%@ is still running, so %@ stays." = "%1$@ ainda está em execução, então %2$@ fica.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "Parar encerra a ferramenta na hora. O trabalho que ela não salvou pode se perder.";
+"Stop %@ (%lld)" = "Parar %1$@ (%2$lld)";
