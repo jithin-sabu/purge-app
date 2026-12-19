@@ -392,6 +392,7 @@
 "No Large Files Found" = "未发现大文件";
 "No ads, no subscription. " = "没有广告，也无需订阅。 ";
 "No apps found" = "未找到应用";
+"No command-line tools found" = "未找到命令行工具";
 "No cleans recorded yet. Automatic and manual cleans will show up here." = "尚无清理记录。自动和手动清理结果会显示在这里。";
 "No dev tool folders surfaced yet." = "尚未发现开发工具文件夹。";
 "No files match \"%@\"." = "没有符合“%@”的文件。";
@@ -481,6 +482,8 @@
 "Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "Purge 会保留最新的快照、每个备份留下的快照，以及正在使用或受 macOS 保护的快照。时间机器可能仍需要它们。若要连这些也删除，请在磁盘工具中选择“显示 > 显示 APFS 快照”。";
 "Purge left this one alone to stay on the safe side." = "出于安全考虑，Purge 保留了此内容。";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge 会检查系统和个人主文件夹中的“应用程序”文件夹、每个外接磁盘上的“应用程序”文件夹，以及你在设置中添加的文件夹。";
+"Purge looks for tools a script installed in your home folder, tools installed with Homebrew, npm, pnpm, pipx, uv, or Cargo, and programs go install left." = "Purge 会查找由安装脚本安装在个人文件夹中的工具、通过 Homebrew、npm、pnpm、pipx、uv 或 Cargo 安装的工具，以及 go install 留下的程序。";
+"pnpm's global packages changed since the scan, so Purge removed nothing. Scan again." = "自上次扫描后，pnpm 的全局软件包已发生变化，因此 Purge 未移除任何内容。请重新扫描。";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge 会将各应用及仍被勾选的项目移到废纸篓，不会永久删除。改变主意时可将它们恢复。";
 "Purge needs Full Disk Access to remove this." = "Purge 需要完全磁盘访问权限才能移除此内容。";
 "Purge opens when you need it and quits when you close the window." = "需要时打开 Purge，关闭窗口时退出。";
@@ -1221,8 +1224,7 @@
 "Command-Line Tools" = "命令行工具";
 "command-line tools" = "命令行工具";
 "Copy Command" = "复制命令";
-"Installed by a package manager" = "由软件包管理器安装";
-"Installed by a script" = "由安装脚本安装";
+"Script" = "脚本";
 "Node %@" = "Node %@";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "Purge 无法确认这些工具是否正在使用，因此没有移除它们。请稍后重试。";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "Purge 在这台 Mac 上找不到 %@。请复制命令并在“终端”中运行。";
@@ -1250,6 +1252,7 @@
 "Moves to the Trash" = "移到废纸篓";
 "Not removed" = "未移除";
 "Not run" = "未运行";
+"Purge couldn't move this file to the Trash." = "Purge 无法将此文件移到废纸篓。";
 "Purge couldn't move this folder to the Trash." = "Purge 无法将此文件夹移到废纸篓。";
 "Remove %lld" = "移除 %lld 项";
 "Removed by its package manager, permanently" = "由其软件包管理器永久移除";
@@ -1657,6 +1660,7 @@
 "Check these before you move them" = "移动前请检查以下内容";
 "Check these before you uninstall" = "卸载前请检查以下内容";
 "Download Again gets them back from Apple." = "点按“重新下载”即可从 Apple 取回。";
+"A tool Go installed is one program file, and only that file goes to the Trash. Purge checks nothing is using it first." = "Go 安装的工具只是一个程序文件，只有该文件会移到废纸篓。Purge 会先检查没有程序正在使用它。";
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "每个工具的文件夹及启动它的命令会移到废纸篓，其中的设置、密钥和历史记录一并移走。Purge 会先确认没有程序正在使用它们。";
 "Every account on this Mac shares them: %@." = "这台 Mac 上的所有账户共用它们：%@。";
 "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS 会请你安装一个阻止它们重新下载的描述文件。它位于“系统设置”>“通用”>“设备管理”中。";

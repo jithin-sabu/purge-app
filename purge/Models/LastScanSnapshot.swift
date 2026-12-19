@@ -23,6 +23,7 @@ nonisolated struct LastScanSnapshot: Codable, Equatable, Sendable {
     var projects: Section<SavedProjectGroup>?
     var apps: Section<SavedInstalledApp>?
     var leftovers: Section<SavedLeftover>?
+    var commandLineTools: Section<SavedCommandLineTool>?
     /// The last finished Everything else walk. Not a section: no live list
     /// replaces it row by row, and the page walks again whenever it opens.
     var everythingElse: SavedEverythingElse?
@@ -63,6 +64,7 @@ nonisolated struct LastScanSnapshot: Codable, Equatable, Sendable {
         case .projects: projects = other.projects
         case .apps: apps = other.apps
         case .leftovers: leftovers = other.leftovers
+        case .commandLineTools: commandLineTools = other.commandLineTools
         }
     }
 
@@ -92,6 +94,7 @@ nonisolated struct LastScanSnapshot: Codable, Equatable, Sendable {
         }
         apps?.rows.removeAll { isRemoved($0.bundleURL) }
         leftovers?.rows.removeAll { isRemoved($0.path) }
+        commandLineTools?.rows.removeAll { $0.locations.contains(where: isRemoved) }
         // The saved Everything else walk is not a list of rows: callers drop
         // or unname its folders themselves (`SavedEverythingElse`).
     }
@@ -107,12 +110,14 @@ nonisolated enum LastScanSection: String, CaseIterable, Sendable {
     case projects
     case apps
     case leftovers
+    case commandLineTools
 
     var step: ScanStep {
         switch self {
         case .appCaches, .devTools, .simulators, .runtimes, .xcodeComponents, .projects: return .cachesAndDevTools
         case .apps: return .apps
         case .leftovers: return .leftovers
+        case .commandLineTools: return .commandLineTools
         }
     }
 }
@@ -560,5 +565,62 @@ nonisolated struct SavedLeftover: Codable, Equatable, Sendable {
         case "ownerAppsGone": return .ownerAppsGone
         default: return nil
         }
+    }
+}
+
+/// A command-line tool as the last scan listed it (#578): what its row shows and
+/// nothing else. It keeps no shim, no LaunchAgent and no manager command, and the
+/// store never turns it back into a tool, so a saved row can't be ticked and
+/// nothing read from this file ever reaches a removal.
+nonisolated struct SavedCommandLineTool: Codable, Equatable, Sendable, Identifiable {
+    var id: String
+    var name: String
+    /// The package manager that owns it, by raw value. Nil for a script install.
+    var manager: String?
+    /// Which install of the manager, such as "Node 20.20.0".
+    var context: String?
+    /// The folder a script installed, or what the manager installed.
+    var locations: [URL]
+    var sizeBytes: Int64
+    /// How many commands start a script install.
+    var commandCount: Int
+    var runsInBackground: Bool
+    /// True for one program `go install` left; its row then shows `note`.
+    var goInstall: Bool?
+    /// What Go built the program from.
+    var note: String?
+
+    init(_ tool: StandaloneCommandLineTool) {
+        id = tool.id
+        name = tool.name
+        locations = [tool.folder]
+        sizeBytes = tool.sizeBytes
+        commandCount = tool.install.shims.count
+        runsInBackground = !tool.install.launchAgents.isEmpty
+        if tool.install.isGoInstall {
+            goInstall = true
+            note = tool.install.note
+        }
+    }
+
+    init(_ tool: PackageManagerTool) {
+        id = tool.id
+        name = tool.name
+        manager = tool.manager.rawValue
+        context = tool.context
+        locations = tool.locations
+        sizeBytes = tool.sizeBytes
+        commandCount = 0
+        runsInBackground = false
+    }
+
+    var urls: [URL] { locations }
+
+    var packageManager: PackageManager? { manager.flatMap(PackageManager.init(rawValue:)) }
+
+    /// Nil for a row with nowhere to point, or a manager this build doesn't know.
+    var restored: SavedCommandLineTool? {
+        guard !locations.isEmpty, manager == nil || packageManager != nil else { return nil }
+        return self
     }
 }

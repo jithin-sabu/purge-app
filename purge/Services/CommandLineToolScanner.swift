@@ -19,7 +19,10 @@ nonisolated struct CommandLineToolScanner: Sendable {
     static func run(home: URL, managerRoots: PackageManagerToolScanner.Roots) -> CommandLineToolScanResult {
         // The two kinds are found in different folders, so side by side.
         let (installs, found) = ConcurrentMap.both(
-            { CommandLineToolScanPolicy.pairedInstalls(home: home) },
+            {
+                CommandLineToolScanPolicy.pairedInstalls(home: home)
+                    + GoInstalledToolScanPolicy.installs(home: home)
+            },
             { PackageManagerToolScanner.tools(roots: managerRoots) }
         )
         var managed = found

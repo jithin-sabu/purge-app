@@ -3,9 +3,11 @@ import SwiftUI
 // MARK: - Section
 
 /// The uninstaller's Command-line tools section (#225). Every row is the same
-/// two-line card with a checkbox. Tools installed by a script move to the
-/// Trash; tools a package manager installed are removed by that manager. One
-/// Remove covers both, through `CommandLineToolReviewSheet`.
+/// two-line card with a checkbox, in one list sorted by size. A row of chips
+/// above it filters the list to one way of installing (#578): a script, each
+/// package manager, or `go install`. Tools a script or Go installed move to
+/// the Trash; tools a package manager installed are removed by that manager.
+/// One Remove covers them all, through `CommandLineToolReviewSheet`.
 struct CommandLineToolsSection: View {
     @EnvironmentObject private var store: PurgeStore
 
@@ -13,47 +15,193 @@ struct CommandLineToolsSection: View {
     /// view never observes the highlight; only the rows do.
     @State private var keyboard = ScanListKeyboardController()
 
+    /// The chip that is on, by group id. Empty is All. Kept across launches.
+    @AppStorage("uninstaller.toolFilter") private var filterRaw = ""
+
     private var standalone: [StandaloneCommandLineTool] { store.commandLineTools.standalone }
     private var managed: [PackageManagerTool] { store.commandLineTools.managed }
     private var allIDs: [String] { standalone.map(\.id) + managed.map(\.id) }
 
+    /// Tools from the last scan (#578) this scan has not listed yet. They can be
+    /// looked at, previewed and copied, nothing more.
+    private var savedTools: [SavedCommandLineTool] {
+        let saved = store.lastScanRows.commandLineTools
+        guard !saved.isEmpty else { return [] }
+        let live = Set(allIDs)
+        return saved.filter { !live.contains($0.id) }
+    }
+
+    // MARK: Groups
+
+    /// One row as it is drawn, whichever kind of tool it is.
+    private struct ToolRow: Identifiable {
+        let id: String
+        let name: String
+        let detail: String
+        let symbolName: String
+        let sizeBytes: Int64
+        let runsInBackground: Bool
+        let locations: [ScanRowLocation]
+        let isFromLastScan: Bool
+    }
+
+    /// The tools installed one way, and the name its chip and rows show.
+    private struct ToolGroup: Identifiable {
+        let id: String
+        let name: String
+        let rows: [ToolRow]
+    }
+
+    private static let scriptGroupID = "script"
+    private static let goGroupID = "go"
+    /// A name, like a package manager's, so it is not translated.
+    private static let goName = "Go"
+
+    /// The groups that have a tool to show, in a fixed order: scripts, each
+    /// package manager, then Go.
+    private func groups(saved: [SavedCommandLineTool]) -> [ToolGroup] {
+        var result: [ToolGroup] = []
+        func add(_ id: String, _ name: String, _ rows: [ToolRow]) {
+            if !rows.isEmpty { result.append(ToolGroup(id: id, name: name, rows: rows)) }
+        }
+        add(
+            Self.scriptGroupID,
+            String(localized: "Script"),
+            standalone.filter { !$0.install.isGoInstall }.map(row)
+                + saved.filter { $0.manager == nil && $0.goInstall != true }.map(row)
+        )
+        for manager in PackageManager.allCases {
+            add(
+                manager.rawValue,
+                manager.displayName,
+                managed.filter { $0.manager == manager }.map(row)
+                    + saved.filter { $0.packageManager == manager }.map(row)
+            )
+        }
+        add(
+            Self.goGroupID,
+            Self.goName,
+            standalone.filter(\.install.isGoInstall).map(row)
+                + saved.filter { $0.goInstall == true }.map(row)
+        )
+        return result
+    }
+
+    private func row(_ tool: StandaloneCommandLineTool) -> ToolRow {
+        ToolRow(
+            id: tool.id,
+            name: tool.name,
+            detail: tool.install.isGoInstall
+                ? goDetail(note: tool.install.note, file: tool.folder)
+                : standaloneDetail(folder: tool.folder, commandCount: tool.install.shims.count),
+            symbolName: "terminal",
+            sizeBytes: tool.sizeBytes,
+            runsInBackground: !tool.install.launchAgents.isEmpty,
+            locations: [ScanRowLocation(url: tool.folder, sizeBytes: tool.sizeBytes)],
+            isFromLastScan: false
+        )
+    }
+
+    private func row(_ tool: PackageManagerTool) -> ToolRow {
+        ToolRow(
+            id: tool.id,
+            name: tool.name,
+            detail: managedDetail(context: tool.context, locations: tool.locations),
+            symbolName: "shippingbox",
+            sizeBytes: tool.sizeBytes,
+            runsInBackground: false,
+            locations: tool.locations.map { ScanRowLocation(url: $0) },
+            isFromLastScan: false
+        )
+    }
+
+    /// A tool from the last scan (#578): dimmed, a clock for the checkbox, and
+    /// nothing to tick until the scan lists it again.
+    private func row(_ tool: SavedCommandLineTool) -> ToolRow {
+        let detail: String
+        if tool.manager != nil {
+            detail = managedDetail(context: tool.context, locations: tool.locations)
+        } else if tool.goInstall == true {
+            detail = goDetail(note: tool.note, file: tool.locations[0])
+        } else {
+            detail = standaloneDetail(folder: tool.locations[0], commandCount: tool.commandCount)
+        }
+        return ToolRow(
+            id: tool.id,
+            name: tool.name,
+            detail: detail,
+            symbolName: tool.manager == nil ? "terminal" : "shippingbox",
+            sizeBytes: tool.sizeBytes,
+            runsInBackground: tool.runsInBackground,
+            locations: tool.locations.map { ScanRowLocation(url: $0) },
+            isFromLastScan: true
+        )
+    }
+
+    /// One row of the list with the name of its group, which its detail line
+    /// leads with while every group is shown.
+    private struct ListedRow: Identifiable {
+        let row: ToolRow
+        let groupName: String?
+        var id: String { row.id }
+        var detail: String { groupName.map { "\($0) · \(row.detail)" } ?? row.detail }
+    }
+
+    /// The rows the list shows: every group's, or the picked one's, biggest
+    /// first. A filter whose group has gone shows everything.
+    private func listedRows(_ groups: [ToolGroup], filter: String?) -> [ListedRow] {
+        var listed: [ListedRow] = []
+        for group in groups where filter == nil || group.id == filter {
+            let groupName: String? = filter == nil ? group.name : nil
+            for row in group.rows {
+                listed.append(ListedRow(row: row, groupName: groupName))
+            }
+        }
+        return listed.sorted { first, second in
+            if first.row.sizeBytes != second.row.sizeBytes { return first.row.sizeBytes > second.row.sizeBytes }
+            return first.row.name.localizedCaseInsensitiveCompare(second.row.name) == .orderedAscending
+        }
+    }
+
+    private func forgetMissingFilter(_ groups: [ToolGroup]) {
+        if !filterRaw.isEmpty, !groups.contains(where: { $0.id == filterRaw }) { filterRaw = "" }
+    }
+
+    /// Picks a chip. Ticks stay as they are, so tools can be ticked under one
+    /// chip after another and removed together: the chips only choose what
+    /// the list shows. The header counts every ticked tool, and the review
+    /// sheet lists each one before anything is removed.
+    private func pick(_ filter: String?) {
+        filterRaw = filter ?? ""
+    }
+
     var body: some View {
+        let groups = groups(saved: savedTools)
+        let filter = groups.contains { $0.id == filterRaw } ? filterRaw : nil
+        let rows = listedRows(groups, filter: filter)
+        let tickable = rows.filter { !$0.row.isFromLastScan }.map(\.id)
         VStack(spacing: 0) {
-            toolbar
+            // One group needs no filter.
+            if groups.count > 1 {
+                chips(groups, filter: filter)
+            }
+            toolbar(tickable: tickable)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmallPlus) {
-                    if !standalone.isEmpty {
-                        UninstallSectionHeader(title: String(localized: "Installed by a script"))
-                        ForEach(standalone) { tool in
-                            CommandLineToolRow(
-                                name: tool.name,
-                                detail: standaloneDetail(tool),
-                                symbolName: "terminal",
-                                sizeBytes: tool.sizeBytes,
-                                runsInBackground: !tool.install.launchAgents.isEmpty,
-                                locations: [ScanRowLocation(url: tool.folder, sizeBytes: tool.sizeBytes)],
-                                isSelected: selection(tool.id),
-                                onHighlight: { [keyboard] in keyboard.highlight(tool.id) }
-                            )
-                            .scanListRow(tool.id, in: keyboard)
-                        }
-                    }
-                    if !managed.isEmpty {
-                        UninstallSectionHeader(title: String(localized: "Installed by a package manager"))
-                        .padding(.top, standalone.isEmpty ? 0 : AppStyle.Spacing.small)
-                        ForEach(managed) { tool in
-                            CommandLineToolRow(
-                                name: tool.name,
-                                detail: [tool.manager.displayName, tool.context].compactMap { $0 }.joined(separator: " · "),
-                                symbolName: "shippingbox",
-                                sizeBytes: tool.sizeBytes,
-                                runsInBackground: false,
-                                locations: tool.locations.map { ScanRowLocation(url: $0) },
-                                isSelected: selection(tool.id),
-                                onHighlight: { [keyboard] in keyboard.highlight(tool.id) }
-                            )
-                            .scanListRow(tool.id, in: keyboard)
-                        }
+                    ForEach(rows) { listed in
+                        let row = listed.row
+                        CommandLineToolRow(
+                            name: row.name,
+                            detail: listed.detail,
+                            symbolName: row.symbolName,
+                            sizeBytes: row.sizeBytes,
+                            runsInBackground: row.runsInBackground,
+                            locations: row.locations,
+                            isSelected: row.isFromLastScan ? .constant(false) : selection(row.id),
+                            isFromLastScan: row.isFromLastScan,
+                            onHighlight: { [keyboard] in keyboard.highlight(row.id) }
+                        )
+                        .scanListRow(row.id, in: keyboard)
                     }
                 }
                 .padding(.horizontal, AppDetailPageLayout.horizontalInset)
@@ -63,23 +211,73 @@ struct CommandLineToolsSection: View {
             .scrollContentBackground(.hidden)
             .background(AppColors.surfaceBase)
         }
-        .scanListKeyboard(keyboard, rows: allIDs.map { [$0] }, actions: keyboardActions, isBlocked: { [store] in
-            store.isShowingReviewOrCleaning || store.isAnotherSheetOpen
-        })
+        // A saved chip whose group has gone is forgotten, so a later scan that
+        // finds the group again can't switch the list to it on its own.
+        .onAppear { forgetMissingFilter(groups) }
+        .onChange(of: groups.map(\.id)) { _ in forgetMissingFilter(groups) }
+        // The keys walk the rows that are drawn.
+        .scanListKeyboard(
+            keyboard,
+            rows: rows.map { [$0.id] },
+            actions: keyboardActions,
+            isBlocked: { [store] in store.isShowingReviewOrCleaning || store.isAnotherSheetOpen }
+        )
+    }
+
+    /// All, then one chip per group, each with its count. They scroll sideways
+    /// when a Mac has more kinds of tool than the window is wide.
+    private func chips(_ groups: [ToolGroup], filter: String?) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: AppStyle.Spacing.xxSmall) {
+                chip(String(localized: "All"), count: groups.reduce(0) { $0 + $1.rows.count }, isOn: filter == nil) {
+                    pick(nil)
+                }
+                ForEach(groups) { group in
+                    chip(group.name, count: group.rows.count, isOn: filter == group.id) {
+                        pick(group.id)
+                    }
+                }
+            }
+            .padding(.horizontal, AppDetailPageLayout.horizontalInset)
+        }
+        .padding(.top, AppStyle.Spacing.xSmall)
+    }
+
+    private func chip(_ label: String, count: Int, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            FilterChip(style: .tab, label: label, isSelected: isOn, count: count)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "\(label), \(count) items"))
+    }
+
+    /// Which install of the manager owns the tool, when it says, then where
+    /// the tool is.
+    private func managedDetail(context: String?, locations: [URL]) -> String {
+        ([context] + [locations.first.map { displayDirectoryPath(for: $0) }])
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    /// What Go built the tool from, or where it is when that wasn't saved.
+    private func goDetail(note: String?, file: URL) -> String {
+        note ?? displayDirectoryPath(for: file)
     }
 
     /// What the keys do to a tool (#96). ⌘⌫ opens the review for one tool a
-    /// script installed. A tool a package manager owns beeps: its manager
+    /// script or Go installed. A tool a package manager owns beeps: its manager
     /// deletes it permanently, and ⌘⌫ only ever moves things to the Trash.
     private var keyboardActions: ScanListKeyActions<String> {
         let store = store
+        let saved = savedTools
         let exists: (String) -> Bool = { id in
             store.commandLineTools.standalone.contains { $0.id == id }
                 || store.commandLineTools.managed.contains { $0.id == id }
         }
         let locations: (String) -> [URL] = { id in
             if let tool = store.commandLineTools.standalone.first(where: { $0.id == id }) { return [tool.folder] }
-            return store.commandLineTools.managed.first { $0.id == id }?.locations ?? []
+            if let tool = store.commandLineTools.managed.first(where: { $0.id == id }) { return tool.locations }
+            return saved.first { $0.id == id }?.locations ?? []
         }
         return ScanListKeyActions(
             toggle: { id in
@@ -90,7 +288,7 @@ struct CommandLineToolsSection: View {
             trash: { id in store.requestCommandLineToolRemoval(forToolID: id) },
             previewURL: { id in locations(id).first },
             copyURLs: locations,
-            stillExists: exists
+            stillExists: { id in exists(id) || saved.contains { $0.id == id } }
         )
     }
 
@@ -102,9 +300,8 @@ struct CommandLineToolsSection: View {
     }
 
     /// The folder, then how many commands start the tool.
-    private func standaloneDetail(_ tool: StandaloneCommandLineTool) -> String {
-        let path = displayDirectoryPath(for: tool.folder)
-        let count = tool.install.shims.count
+    private func standaloneDetail(folder: URL, commandCount count: Int) -> String {
+        let path = displayDirectoryPath(for: folder)
         let commands: String
         switch count {
         case 0: commands = String(localized: "No commands")
@@ -114,8 +311,7 @@ struct CommandLineToolsSection: View {
         return "\(path) · \(commands)"
     }
 
-    private var selectAllState: SelectAllTriState {
-        let ids = allIDs
+    private func selectAllState(_ ids: [String]) -> SelectAllTriState {
         guard !ids.isEmpty else { return .none }
         let selected = ids.filter { store.commandLineToolSelectedIDs.contains($0) }.count
         if selected == 0 { return .none }
@@ -123,12 +319,17 @@ struct CommandLineToolsSection: View {
         return .mixed
     }
 
-    private var toolbar: some View {
-        HStack(alignment: .bottom) {
-            TriStateCheckbox(title: String(localized: "Select All"), state: selectAllState) {
-                store.setAllCommandLineToolsSelected(selectAllState != .all, ids: allIDs)
+    /// Select All ticks, or unticks, the tools the list shows. Ticks under
+    /// other chips are left alone.
+    private func toolbar(tickable: [String]) -> some View {
+        let state = selectAllState(tickable)
+        return HStack(alignment: .bottom) {
+            TriStateCheckbox(title: String(localized: "Select All"), state: state) {
+                store.setAllCommandLineToolsSelected(state != .all, ids: tickable)
             }
             .fixedSize()
+            // Nothing to tick while the list holds only the last scan's rows (#578).
+            .disabled(tickable.isEmpty)
             Spacer()
         }
         .scanTabSelectAllRowLayout()
@@ -147,6 +348,9 @@ private struct CommandLineToolRow: View {
     let runsInBackground: Bool
     let locations: [ScanRowLocation]
     @Binding var isSelected: Bool
+    /// A tool from the last scan (#578): dimmed, a clock for the checkbox, and
+    /// nothing to tick until the scan lists it again.
+    var isFromLastScan = false
     /// Makes the tool the keyboard's current row (#96), on any tap.
     var onHighlight: (() -> Void)?
 
@@ -154,11 +358,15 @@ private struct CommandLineToolRow: View {
 
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
-            Toggle("", isOn: $isSelected)
-                .labelsHidden()
-                .toggleStyle(.checkbox)
-                .tint(AppColors.actionPrimary)
-                .allowsHitTesting(false)
+            if isFromLastScan {
+                LastScanRowMarker()
+            } else {
+                Toggle("", isOn: $isSelected)
+                    .labelsHidden()
+                    .toggleStyle(.checkbox)
+                    .tint(AppColors.actionPrimary)
+                    .allowsHitTesting(false)
+            }
 
             Image(systemName: symbolName)
                 .foregroundStyle(AppColors.textSecondary)
@@ -207,14 +415,16 @@ private struct CommandLineToolRow: View {
             RoundedRectangle(cornerRadius: AppStyle.Radius.lg, style: .continuous)
                 .strokeBorder(AppColors.borderSubtle, lineWidth: 1)
         )
+        .opacity(isFromLastScan ? 0.55 : 1)
+        .help(isFromLastScan ? LastScanRowMarker.help : "")
         .contentShape(Rectangle())
         .onTapGesture {
             onHighlight?()
-            isSelected.toggle()
+            if !isFromLastScan { isSelected.toggle() }
         }
         .finderRevealMenu(isMenuActive: $isContextMenuActive) { locations }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isFromLastScan ? [] : isSelected ? [.isButton, .isSelected] : .isButton)
         .animation(.easeOut(duration: 0.12), value: isContextMenuActive)
     }
 }
@@ -331,9 +541,15 @@ struct CommandLineToolReviewSheet: View {
     /// What happens to the tools that go to the Trash. What a package manager
     /// removes is in the permanent note instead (#508).
     private var introText: String? {
-        plan.tools.isEmpty
-            ? nil
-            : String(localized: "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first.")
+        var lines: [String] = []
+        if plan.tools.contains(where: { !$0.install.isGoInstall }) {
+            lines.append(String(localized: "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first."))
+        }
+        // A tool Go installed is one program, with no folder of its own (#578).
+        if plan.tools.contains(where: \.install.isGoInstall) {
+            lines.append(String(localized: "A tool Go installed is one program file, and only that file goes to the Trash. Purge checks nothing is using it first."))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
 
     private func groupTitle(_ text: String) -> some View {
@@ -415,6 +631,9 @@ struct CommandLineToolReviewSheet: View {
                     .foregroundStyle(AppColors.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+            }
+            if let note = tool.install.note {
+                detailLine(note)
             }
             if !tool.settingsFiles.isEmpty {
                 RemovalRowNote(settingsLine(tool.settingsFiles))

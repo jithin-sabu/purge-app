@@ -129,7 +129,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 - Bir uygulamayı önbellekleri, tercihleri, kapsayıcıları, kayıtlı durumu, günlükleri ve oturum açma yardımcılarıyla birlikte kaldırır. Bir uygulamayı Çöp Sepeti'ne kendiniz sürüklerseniz bunların hepsi geride kalır.
 - Herhangi bir şey taşınmadan önce bir inceleme sayfası her öğeyi yolu ve boyutuyla listeler. Eşleştirme katıdır. Yüklü başka bir uygulamanın hâlâ kullandığı her şey yerinde bırakılır ve işaretlenir.
 - Purge çalışan bir uygulamadan kapanmasını ister ve onu asla zorla kapatmaz. Uygulama kapanmazsa yüklü kalır.
-- **Artıklar**, daha önce sildiğiniz uygulamalardan kalan dosyaları bulur. **Komut Satırı Araçları**, bir betikle ya da Homebrew, npm, pipx, uv veya Cargo ile yüklenen araçları kaldırır.
+- **Artıklar**, daha önce sildiğiniz uygulamalardan kalan dosyaları bulur. **Komut Satırı Araçları**, bir betikle Homebrew, npm, pnpm, pipx, uv veya Cargo ile ya da `go install` komutuyla yüklenen araçları kaldırır.
 - İsteğe bağlı: bir uygulamayı siler silmez artıklarını inceleyin ya da Finder'da bir uygulamaya sağ tıklayıp **Purge ile Kaldır** komutunu seçin.
 
 <p align="center">

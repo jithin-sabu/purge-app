@@ -392,6 +392,7 @@
 "No Large Files Found" = "Büyük Dosya Bulunamadı";
 "No ads, no subscription. " = "Reklam yok, abonelik yok. ";
 "No apps found" = "Uygulama bulunamadı";
+"No command-line tools found" = "Komut satırı aracı bulunamadı";
 "No cleans recorded yet. Automatic and manual cleans will show up here." = "Henüz kayıtlı temizlik yok. Otomatik ve elle yapılan temizlikler burada görünecek.";
 "No dev tool folders surfaced yet." = "Henüz geliştirici aracı klasörü ortaya çıkmadı.";
 "No files match \"%@\"." = "\"%@\" ile eşleşen dosya yok.";
@@ -481,6 +482,8 @@
 "Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "Purge; en yeni anlık görüntüyü, bir yedeklemeden saklananların hepsini ve kullanımda olan ya da macOS'un koruduğu görüntüleri saklar. Time Machine'in bunlara hâlâ ihtiyacı olabilir. Onları da silmek için Disk İzlencesi'nde Görünüm > APFS Anlık Görüntülerini Göster'i seçin.";
 "Purge left this one alone to stay on the safe side." = "Purge güvenli tarafta kalmak için bunu olduğu gibi bıraktı.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge; Uygulamalar'a, ana klasörünüzdeki Uygulamalar klasörüne, her sürücüdeki Uygulamalar klasörüne ve Ayarlar'da eklediğiniz klasörlere bakar.";
+"Purge looks for tools a script installed in your home folder, tools installed with Homebrew, npm, pnpm, pipx, uv, or Cargo, and programs go install left." = "Purge, ana klasörünüze bir betikle yüklenen araçları, Homebrew, npm, pnpm, pipx, uv veya Cargo ile yüklenen araçları ve go install komutunun bıraktığı programları arar.";
+"pnpm's global packages changed since the scan, so Purge removed nothing. Scan again." = "pnpm'in genel paketleri taramadan sonra değişti, bu yüzden Purge hiçbir şeyi kaldırmadı. Yeniden tarayın.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge her uygulamayı ve işaretli bıraktığınız öğeleri Çöp Sepeti'ne taşır. Hiçbir şey kalıcı olarak silinmez, fikrinizi değiştirirseniz her şeyi geri koyabilirsiniz.";
 "Purge needs Full Disk Access to remove this." = "Purge'ün bunu kaldırması için Tam Disk Erişimi gerekiyor.";
 "Purge opens when you need it and quits when you close the window." = "Purge ihtiyaç duyduğunuzda açılır ve pencereyi kapattığınızda çıkar.";
@@ -1200,8 +1203,7 @@
 "Command-Line Tools" = "Komut Satırı Araçları";
 "command-line tools" = "komut satırı araçları";
 "Copy Command" = "Komutu Kopyala";
-"Installed by a package manager" = "Bir paket yöneticisi tarafından yüklendi";
-"Installed by a script" = "Bir betik tarafından yüklendi";
+"Script" = "Betik";
 "Node %@" = "Node %@";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "Purge bu araçların kullanımda olup olmadığını denetleyemedi, bu yüzden onlara dokunmadı. Biraz sonra tekrar deneyin.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "Purge bu Mac'te %@ öğesini bulamadı. Komutu kopyalayıp Terminal'de çalıştırın.";
@@ -1229,6 +1231,7 @@
 "Moves to the Trash" = "Çöp Sepeti'ne taşınır";
 "Not removed" = "Kaldırılmadı";
 "Not run" = "Çalıştırılmadı";
+"Purge couldn't move this file to the Trash." = "Purge bu dosyayı Çöp Sepeti'ne taşıyamadı.";
 "Purge couldn't move this folder to the Trash." = "Purge bu klasörü Çöp Sepeti'ne taşıyamadı.";
 "Remove %lld" = "%lld Öğeyi Kaldır";
 "Removed by its package manager, permanently" = "Paket yöneticisi tarafından kalıcı olarak kaldırıldı";
@@ -1657,6 +1660,7 @@
 "Check these before you move them" = "Taşımadan önce bunları kontrol edin";
 "Check these before you uninstall" = "Kaldırmadan önce bunları kontrol edin";
 "Download Again gets them back from Apple." = "Yeniden İndir onları Apple'dan geri getirir.";
+"A tool Go installed is one program file, and only that file goes to the Trash. Purge checks nothing is using it first." = "Go'nun yüklediği araç tek bir program dosyasıdır ve Çöp Sepeti'ne yalnızca o dosya taşınır. Purge önce onu hiçbir şeyin kullanmadığını denetler.";
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "Her aracın klasörü ve onu başlatan komutlar, içindeki ayarlar, anahtarlar ve geçmişle birlikte Çöp Sepeti'ne gider. Purge önce bunları hiçbir şeyin kullanmadığını denetler.";
 "Every account on this Mac shares them: %@." = "Bu Mac'teki tüm hesaplar bunları paylaşır: %@.";
 "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS, bunların yeniden indirilmesini engelleyen bir profil yüklemenizi ister. Profil, Sistem Ayarları > Genel > Aygıt Yönetimi'ndedir.";

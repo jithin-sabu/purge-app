@@ -100,6 +100,23 @@ extension PurgeStore {
 
     /// A tab was opened: if it has nothing to show yet, scan it next.
     func requestScanIfNeeded(_ steps: ScanStep...) {
+        requestScansIfNeeded(steps)
+    }
+
+    /// The Uninstaller opened, or its section changed: scan what it has not got.
+    /// Command-line tools go first while that section is open (#578), so their
+    /// short scan doesn't wait behind every app being measured. A step that is
+    /// already running still finishes first.
+    func requestUninstallerScans() {
+        switch uninstallSection {
+        case .installedApps, .leftovers:
+            requestScansIfNeeded([.apps, .leftovers, .commandLineTools])
+        case .commandLineTools:
+            requestScansIfNeeded([.commandLineTools, .apps, .leftovers])
+        }
+    }
+
+    private func requestScansIfNeeded(_ steps: [ScanStep]) {
         refreshPermission()
         let needed = steps.filter { step in
             (!step.needsFullDiskAccess || hasFullDiskAccess)

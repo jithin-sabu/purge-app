@@ -9,6 +9,8 @@ nonisolated enum PackageManager: String, CaseIterable, Sendable {
     /// deletes the app permanently; Purge's own leftover review follows.
     case homebrewCask
     case npm
+    /// pnpm's global packages (#578), one isolated install each.
+    case pnpm
     case pipx
     case uv
     case cargo
@@ -17,6 +19,7 @@ nonisolated enum PackageManager: String, CaseIterable, Sendable {
         switch self {
         case .homebrew, .homebrewCask: return "Homebrew"
         case .npm: return "npm"
+        case .pnpm: return "pnpm"
         case .pipx: return "pipx"
         case .uv: return "uv"
         case .cargo: return "Cargo"
@@ -29,6 +32,7 @@ nonisolated enum PackageManager: String, CaseIterable, Sendable {
         case .homebrew: return ["brew", "uninstall", "--formula"]
         case .homebrewCask: return ["brew", "uninstall", "--cask"]
         case .npm: return ["npm", "uninstall", "-g"]
+        case .pnpm: return ["pnpm", "remove", "-g"]
         case .pipx: return ["pipx", "uninstall"]
         case .uv: return ["uv", "tool", "uninstall"]
         case .cargo: return ["cargo", "uninstall"]
@@ -42,7 +46,7 @@ nonisolated enum PackageManager: String, CaseIterable, Sendable {
         let pattern: String
         switch self {
         case .homebrew, .homebrewCask: pattern = #"^[a-z0-9][a-z0-9@+._-]*$"#
-        case .npm: pattern = #"^(@[A-Za-z0-9][A-Za-z0-9._~-]*/)?[A-Za-z0-9][A-Za-z0-9._~-]*$"#
+        case .npm, .pnpm: pattern = #"^(@[A-Za-z0-9][A-Za-z0-9._~-]*/)?[A-Za-z0-9][A-Za-z0-9._~-]*$"#
         case .pipx, .uv: pattern = #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#
         case .cargo: pattern = #"^[A-Za-z0-9][A-Za-z0-9_-]*$"#
         }

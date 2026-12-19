@@ -521,8 +521,7 @@
 "Installed Apps" = "Установленные приложения";
 "Installed apps" = "Установленные приложения";
 "Installed by Homebrew" = "Установлено через Homebrew";
-"Installed by a package manager" = "Установлено менеджером пакетов";
-"Installed by a script" = "Установлено скриптом";
+"Script" = "Скрипт";
 "It links to %@, which Large Files doesn't scan." = "Он ссылается на %@, а «Большие файлы» это место не сканируют.";
 "It stays in its folder and downloads again when you open it." = "Он остаётся в своей папке и скачается снова при открытии.";
 "Items found, %lld" = "Найдено элементов: %lld";
@@ -697,6 +696,7 @@
 "No app matches “%@”" = "Нет приложений по запросу «%@»";
 "No apps" = "Нет приложений";
 "No apps found" = "Приложения не найдены";
+"No command-line tools found" = "Инструменты командной строки не найдены";
 "No cleans recorded yet. Automatic and manual cleans will show up here." = "Очисток пока нет. Автоматические и ручные очистки появятся здесь.";
 "No commands" = "Нет команд";
 "No dev tool folders surfaced yet." = "Папки инструментов разработчика пока не найдены.";
@@ -857,6 +857,7 @@
 "Purge couldn't find Homebrew, so it moved %@ to the Trash instead." = "Purge не нашёл Homebrew и вместо этого переместил %@ в Корзину.";
 "Purge couldn't look up %@, so it left them alone: %@" = "Purge не удалось найти %@, поэтому он их не трогал: %@";
 "Purge couldn't move the junk to the Trash. Open Purge to see why." = "Purge не удалось переместить мусор в Корзину. Откройте Purge, чтобы узнать причину.";
+"Purge couldn't move this file to the Trash." = "Purge не удалось переместить этот файл в Корзину.";
 "Purge couldn't move this folder to the Trash." = "Purge не удалось переместить эту папку в Корзину.";
 "Purge couldn't run launchctl." = "Purge не смог запустить launchctl.";
 "Purge couldn't save your exclusions. This change lasts until Purge quits." = "Purge не удалось сохранить исключения. Изменение действует до закрытия Purge.";
@@ -895,6 +896,8 @@
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Add “%@” to uninstall %@ here, or drag it to the Trash yourself." = "Purge показывает приложения в папке «Программы», на подключённых дисках и в добавленных вами папках. Добавьте «%@», чтобы удалить %@ здесь, или перетащите его в Корзину сами.";
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Put %@ in a folder, then add that folder, or drag it to the Trash yourself." = "Purge показывает приложения в «Программах», на подключаемых дисках и в добавленных вами папках. Поместите %@ в папку и добавьте её либо перетащите его в Корзину самостоятельно.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "Purge ищет в папке «Программы», в папке «Программы» вашей домашней папки, в папке «Программы» на каждом диске и в папках, которые вы добавили в настройках.";
+"Purge looks for tools a script installed in your home folder, tools installed with Homebrew, npm, pnpm, pipx, uv, or Cargo, and programs go install left." = "Purge ищет инструменты, установленные скриптом в вашей домашней папке, инструменты, установленные через Homebrew, npm, pnpm, pipx, uv или Cargo, и программы, оставленные командой go install.";
+"pnpm's global packages changed since the scan, so Purge removed nothing. Scan again." = "Глобальные пакеты pnpm изменились после сканирования, поэтому Purge ничего не удалил. Выполните сканирование ещё раз.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "Purge перемещает каждое приложение и отмеченные элементы в Корзину. Ничего не удаляется безвозвратно, поэтому всё можно вернуть, если передумаете.";
 "Purge needs Full Disk Access to remove this." = "Чтобы удалить это, Purge нужен полный доступ к диску.";
 "Purge never removes Apple's built-in apps." = "Purge никогда не удаляет встроенные приложения Apple.";
@@ -1616,6 +1619,7 @@
 "Check these before you move them" = "Проверьте перед перемещением";
 "Check these before you uninstall" = "Проверьте перед удалением";
 "Download Again gets them back from Apple." = "«Скачать снова» вернёт их с серверов Apple.";
+"A tool Go installed is one program file, and only that file goes to the Trash. Purge checks nothing is using it first." = "Инструмент, установленный через Go, — это один файл программы, и в Корзину перемещается только он. Сначала Purge проверяет, что файл ничем не используется.";
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "Папка каждого инструмента и команды, которые его запускают, перемещаются в Корзину вместе с настройками, ключами и историей внутри. Сначала Purge проверит, что их никто не использует.";
 "Every account on this Mac shares them: %@." = "Их используют все учётные записи на этом Mac: %@.";
 "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "macOS предложит установить профиль, который не даст им скачиваться снова. Он находится в «Системных настройках» > «Основные» > «Управление устройством».";

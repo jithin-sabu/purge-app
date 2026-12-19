@@ -953,6 +953,7 @@ nonisolated final class FileDeleter: Sendable {
         pathToDisplayName: [String: String] = [:],
         pathToExpectedSizeBytes: [String: Int64] = [:],
         aiModelPaths: Set<String> = [],
+        goInstalledToolPaths: Set<String> = [],
         privilegedEligiblePaths: Set<String> = [],
         privilegedBundlePaths: Set<String> = [],
         largeFilesOnly: Bool = false,
@@ -976,6 +977,15 @@ nonisolated final class FileDeleter: Sendable {
         // a scan reads launchd again meanwhile (#318 review).
         let modelEnvironment = AIModelScanPolicy.modelEnvironment
         let commandLineToolPaths = CommandLineToolScanPolicy.eligiblePaths(home: home, environment: modelEnvironment)
+        // A tool `go install` left is one file in Go's bin folder, checked
+        // with Go again here (#578). Only a path the caller marked as one is
+        // asked about, and such a path has no other gate: a file Go no longer
+        // vouches for must not pass as something else, such as an app
+        // leftover when `GOBIN` sits under Application Support.
+        let markedGoTools = largeFilesOnly ? [] : urls.filter {
+            goInstalledToolPaths.contains($0.standardizedFileURL.path)
+        }
+        let goToolPaths = GoInstalledToolScanPolicy.eligiblePaths(among: markedGoTools, home: home)
         // The folders the user added for Large Files (#318), read once from
         // disk for the batch, so a folder removed in Settings is refused.
         let addedScanRoots = ScanFolders.roots(home: home)
@@ -990,8 +1000,12 @@ nonisolated final class FileDeleter: Sendable {
             // an app root, or a leftover inside a known Library location. The
             // fourth is a command-line tool's folder, shims and job plists.
             let isAIModel = aiModelPaths.contains(standardizedPath)
+            let isGoTool = goInstalledToolPaths.contains(standardizedPath)
             let isEligible = largeFilesOnly
-                ? !isAIModel && LargeFileScanPolicy.isEligibleForDeletion(url, home: home, addedRoots: addedScanRoots)
+                ? !isAIModel && !isGoTool
+                    && LargeFileScanPolicy.isEligibleForDeletion(url, home: home, addedRoots: addedScanRoots)
+                : isGoTool
+                ? goToolPaths.contains(standardizedPath)
                 : isAIModel
                 ? AIModelScanPolicy.isEligibleForDeletion(url, home: home, environment: modelEnvironment)
                 : LargeFileScanPolicy.isEligibleForDeletion(url, home: home, addedRoots: addedScanRoots)

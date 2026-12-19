@@ -753,7 +753,12 @@ struct ContentView: View {
             case .leftovers:
                 saved = lastScanSubtitle(showing: [.leftovers], step: .leftovers, isScanning: store.isScanningOrphans, now: now)
             case .commandLineTools:
-                saved = nil
+                saved = lastScanSubtitle(
+                    showing: [.commandLineTools],
+                    step: .commandLineTools,
+                    isScanning: store.isScanningCommandLineTools,
+                    now: now
+                )
             }
             return saved ?? uninstallerPageSubtitle
         case .settings:

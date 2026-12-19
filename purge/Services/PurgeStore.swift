@@ -517,9 +517,14 @@ final class PurgeStore: ObservableObject {
     /// Standalone installs and package-manager tools, shown as the uninstaller's
     /// third section. Every row is Check First and never preselected; a
     /// package-manager row is removed by its manager, not by Purge.
-    @Published var commandLineTools = CommandLineToolScanResult()
+    @Published var commandLineTools = CommandLineToolScanResult() {
+        didSet { lastScanListDidChange(.commandLineTools) }
+    }
     @Published var isScanningCommandLineTools = false
     @Published private(set) var hasCompletedCommandLineToolScan = false
+    /// Counts removals that took a tool off the list, so a scan that was
+    /// running meanwhile knows its result is out of date.
+    private var commandLineToolRemovalCount = 0
     /// Rows the user has ticked, both kinds, keyed by `id`.
     @Published var commandLineToolSelectedIDs: Set<String> = []
     /// The ticked tools, both kinds, from review to done. Drives one sheet.
@@ -3916,27 +3921,49 @@ final class PurgeStore: ObservableObject {
         let generation = commandLineToolScanGeneration
         isScanningCommandLineTools = true
         hasCompletedCommandLineToolScan = false
+        lastScanListsStarted([.commandLineTools])
         defer {
             if commandLineToolScanGeneration == generation { isScanningCommandLineTools = false }
         }
+        let removalsBefore = commandLineToolRemovalCount
         let result = await scanSources.commandLineTools()
         guard commandLineToolScanGeneration == generation, !Task.isCancelled else { return }
+        // A removal that finished while this scan ran is not in its result,
+        // which may still list the removed tool: scan again instead (#578).
+        guard commandLineToolRemovalCount == removalsBefore else {
+            await scanCommandLineTools()
+            return
+        }
         commandLineTools = result
         commandLineToolSelectedIDs.formIntersection(result.standalone.map(\.id) + result.managed.map(\.id))
         hasCompletedCommandLineToolScan = true
+        lastScanListsFinished([.commandLineTools])
+    }
+
+    /// A tool Go installed is one file, not a folder (#578).
+    private static func commandLineToolMoveFailure(_ tool: StandaloneCommandLineTool) -> String {
+        tool.install.isGoInstall
+            ? String(localized: "Purge couldn't move this file to the Trash.")
+            : String(localized: "Purge couldn't move this folder to the Trash.")
     }
 
     func toggleCommandLineToolSelected(id: String) {
         if commandLineToolSelectedIDs.contains(id) {
             commandLineToolSelectedIDs.remove(id)
-        } else {
+        } else if liveCommandLineToolIDs.contains(id) {
             commandLineToolSelectedIDs.insert(id)
         }
     }
 
+    /// The tools this session's scan listed. A row from the last scan is never
+    /// ticked, or its live twin would land already ticked (#578).
+    private var liveCommandLineToolIDs: Set<String> {
+        Set(commandLineTools.standalone.map(\.id)).union(commandLineTools.managed.map(\.id))
+    }
+
     func setAllCommandLineToolsSelected(_ selected: Bool, ids: [String]) {
         if selected {
-            commandLineToolSelectedIDs.formUnion(ids)
+            commandLineToolSelectedIDs.formUnion(liveCommandLineToolIDs.intersection(ids))
         } else {
             commandLineToolSelectedIDs.subtract(ids)
         }
@@ -4051,6 +4078,11 @@ final class PurgeStore: ObservableObject {
             var urls: [URL] = []
             var pathToDisplayName: [String: String] = [:]
             var pathToExpectedSizeBytes: [String: Int64] = [:]
+            // A Go tool's path, with the file it stood for at the scan.
+            var goStamps: [String: GoInstalledToolScanPolicy.Stamp?] = [:]
+            for tool in plan.tools where tool.install.isGoInstall {
+                goStamps[tool.folder.standardizedFileURL.path] = tool.install.goStamp
+            }
             for tool in plan.tools {
                 for url in tool.install.removalPaths {
                     urls.append(url)
@@ -4062,7 +4094,15 @@ final class PurgeStore: ObservableObject {
                 let report = try await fileDeleter.deleteUserSelectedFiles(
                     at: urls,
                     pathToDisplayName: pathToDisplayName,
-                    pathToExpectedSizeBytes: pathToExpectedSizeBytes
+                    pathToExpectedSizeBytes: pathToExpectedSizeBytes,
+                    goInstalledToolPaths: Set(goStamps.keys),
+                    // The file must still be the one the sheet listed: a
+                    // program installed over it since is not what was ticked.
+                    beforeTrash: { url in
+                        let path = url.standardizedFileURL.path
+                        guard let reviewed = goStamps[path] else { return true }
+                        return reviewed != nil && GoInstalledToolScanPolicy.stamp(of: url) == reviewed
+                    }
                 )
                 deletedItems += report.deletedItems
                 failedItems += report.failedItems
@@ -4073,11 +4113,11 @@ final class PurgeStore: ObservableObject {
                 for tool in plan.tools {
                     plan.states[tool.id] = moved.contains(tool.folder.standardizedFileURL.path)
                         ? .movedToTrash
-                        : .failed(String(localized: "Purge couldn't move this folder to the Trash."))
+                        : .failed(Self.commandLineToolMoveFailure(tool))
                 }
             } catch {
                 for tool in plan.tools {
-                    plan.states[tool.id] = .failed(String(localized: "Purge couldn't move this folder to the Trash."))
+                    plan.states[tool.id] = .failed(Self.commandLineToolMoveFailure(tool))
                 }
             }
             publish()
@@ -4135,6 +4175,16 @@ final class PurgeStore: ObservableObject {
             case .waiting, .running, .failed, .managerMissing: return nil
             }
         })
+        // A removed tool never comes back from the saved file at the next launch,
+        // even when a rescan is running and the list is not being saved (#578).
+        // From the plan, not the live list: a scan that finished meanwhile may
+        // have replaced the list without the removed tool.
+        let clearedURLs = plan.tools.filter { cleared.contains($0.id) }.map(\.folder)
+            + plan.managed.filter { cleared.contains($0.id) }.flatMap(\.locations)
+        let clearedPaths = Set(clearedURLs.flatMap { [$0.path, $0.standardizedFileURL.path] })
+        removeLastScanRows { clearedPaths.contains($0.path) }
+        forgetInLastScanFile(paths: clearedPaths)
+        if !cleared.isEmpty { commandLineToolRemovalCount += 1 }
         withAnimation(.easeInOut(duration: 0.2)) {
             commandLineTools.standalone.removeAll { cleared.contains($0.id) }
             commandLineTools.managed.removeAll { cleared.contains($0.id) }

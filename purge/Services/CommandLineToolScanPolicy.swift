@@ -17,6 +17,9 @@ nonisolated struct CommandLineToolInstall: Equatable, Sendable, Identifiable {
         case shim
         /// `command-line-tools.json` names the folder.
         case catalog
+        /// One program `go install` put in Go's bin folder (#578). `folder`
+        /// is that file, and `GoInstalledToolScanPolicy` is its gate.
+        case goInstall
     }
 
     let name: String
@@ -25,8 +28,19 @@ nonisolated struct CommandLineToolInstall: Equatable, Sendable, Identifiable {
     let launchAgents: [LaunchAgentJob]
     let kept: [URL]
     let source: Source
+    /// What a Go tool was built from, for its row. Nil for the other kinds.
+    var note: String? = nil
+    /// Which file a Go tool's row stood for at the scan. Nil for the other kinds.
+    var goStamp: GoInstalledToolScanPolicy.Stamp? = nil
 
     var id: String { folder.standardizedFileURL.path }
+
+    var isGoInstall: Bool {
+        switch source {
+        case .goInstall: return true
+        case .shim, .catalog: return false
+        }
+    }
 
     /// The folder first, then its shims and job plists.
     var removalPaths: [URL] { [folder] + shims + launchAgents.map(\.plist) }

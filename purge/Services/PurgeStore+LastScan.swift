@@ -22,6 +22,8 @@ nonisolated struct LastScanRows: Equatable {
     /// its live row until this session's measurement lands.
     var removableBytesByAppPath: [String: Int64] = [:]
     var orphanLeftovers: [UninstallItem] = []
+    /// Display rows only (#578): not the live tool types, so none can be removed.
+    var commandLineTools: [SavedCommandLineTool] = []
 
     func isEmpty(_ section: LastScanSection) -> Bool {
         switch section {
@@ -33,6 +35,7 @@ nonisolated struct LastScanRows: Equatable {
         case .projects: return projectGroups.isEmpty
         case .apps: return installedApps.isEmpty
         case .leftovers: return orphanLeftovers.isEmpty
+        case .commandLineTools: return commandLineTools.isEmpty
         }
     }
 
@@ -52,6 +55,7 @@ nonisolated struct LastScanRows: Equatable {
         case .projects: projectGroups = []
         case .apps: installedApps = []
         case .leftovers: orphanLeftovers = []
+        case .commandLineTools: commandLineTools = []
         }
     }
 
@@ -96,6 +100,10 @@ nonisolated struct LastScanRows: Equatable {
             case .leftovers:
                 guard let saved = snapshot.leftovers else { continue }
                 orphanLeftovers = saved.rows.compactMap(\.restored)
+                savedAt[section] = saved.savedAt
+            case .commandLineTools:
+                guard let saved = snapshot.commandLineTools else { continue }
+                commandLineTools = saved.rows.compactMap(\.restored)
                 savedAt[section] = saved.savedAt
             }
         }
@@ -252,6 +260,10 @@ extension PurgeStore {
             let live = Set(orphanLeftovers.map(\.path.path))
             let kept = lastScanRows.orphanLeftovers.filter { !live.contains($0.path.path) }
             if kept.count != lastScanRows.orphanLeftovers.count { lastScanRows.orphanLeftovers = kept }
+        case .commandLineTools:
+            let live = Set(commandLineTools.standalone.map(\.id)).union(commandLineTools.managed.map(\.id))
+            let kept = lastScanRows.commandLineTools.filter { !live.contains($0.id) }
+            if kept.count != lastScanRows.commandLineTools.count { lastScanRows.commandLineTools = kept }
         }
     }
 
@@ -307,6 +319,7 @@ extension PurgeStore {
         }
         rows.installedApps.removeAll { isRemoved($0.bundleURL) }
         rows.orphanLeftovers.removeAll { isRemoved($0.path) }
+        rows.commandLineTools.removeAll { $0.locations.contains(where: isRemoved) }
         if rows != lastScanRows { lastScanRows = rows }
     }
 
@@ -407,6 +420,12 @@ extension PurgeStore {
                 })
             case .leftovers:
                 snapshot.leftovers = .init(savedAt: savedAt, rows: orphanLeftovers.map(SavedLeftover.init))
+            case .commandLineTools:
+                snapshot.commandLineTools = .init(
+                    savedAt: savedAt,
+                    rows: commandLineTools.standalone.map(SavedCommandLineTool.init)
+                        + commandLineTools.managed.map(SavedCommandLineTool.init)
+                )
             }
         }
         return snapshot
