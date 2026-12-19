@@ -73,6 +73,43 @@ struct BuildCacheInUseSheetTests {
         #expect(usage(of: Self.derivedData, commands: [hidden], openFiles: nil) == .unavailable)
     }
 
+    /// When a process id changes hands while its command is read, the command
+    /// is kept: it may be the new process's, and that process may be using a
+    /// cache. Dropping it once let a cache read as free. Only the start time
+    /// is left out when the reads never agree.
+    @Test func aCommandReadWhileTheIDChangedHandsIsKept() {
+        let server = BuildCacheInUseCheck.RunningCommand(line: "node /Users/a/.npm/_npx/5f/bin/serve", program: "node")
+        func record(times: [UInt64?], commands: [BuildCacheInUseCheck.RunningCommand?]) -> BuildCacheInUseCheck.RunningCommand? {
+            var times = times[...]
+            var commands = commands[...]
+            return BuildCacheInUseCheck.record(of: 101, startTime: { _ in times.popFirst() ?? nil }, read: { commands.popFirst() ?? nil })
+        }
+
+        // Nothing changed: the command carries its start time.
+        let steady = record(times: [6, 6], commands: [server])
+        #expect(steady?.startedAt == 6)
+        #expect(steady?.pid == 101)
+
+        // The id changed hands once. The second read agrees with the new
+        // process, whose command and start time are kept together.
+        let replaced = record(times: [6, 9, 9], commands: [server, server])
+        #expect(replaced?.startedAt == 9)
+
+        // The reads never agree: the command stays, with no start time.
+        let churning = record(times: [1, 2, 3, 4], commands: [server, server, server])
+        #expect(churning?.line == server.line)
+        #expect(churning?.startedAt == nil)
+
+        // A start time that can't be read keeps the command, with none.
+        #expect(record(times: [nil, nil], commands: [server]) == .init(line: server.line, program: "node", pid: 101))
+        // A process that has ended has no command, and uses nothing.
+        #expect(record(times: [6], commands: [nil]) == nil)
+
+        // The kept command still counts as using the cache.
+        let kept = try? #require(churning)
+        #expect(usage(of: Self.npx, commands: kept.map { [$0] }) == .inUse([.init(pid: 101, program: "node", tool: nil)]))
+    }
+
     /// `check` and `usage` must never disagree: one feeds the sheet, the other
     /// decides at the move.
     @Test func theSheetAndTheMoveGiveTheSameAnswer() {

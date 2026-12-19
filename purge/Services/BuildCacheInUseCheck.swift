@@ -364,35 +364,55 @@ nonisolated enum BuildCacheInUseCheck {
         guard sysctlbyname("kern.argmax", &limit, &limitSize, nil, 0) == 0, limit > 0 else { return nil }
         var buffer = [UInt8](repeating: 0, count: Int(limit))
         return pids.compactMap { pid in
-            // The start time is read before the command and again after. Only
-            // when both agree do the command and the start time belong to one
-            // process. If the id changed hands in between, the process that was
-            // listed has ended and uses nothing, so the record is dropped; the
-            // new one is in the next read. A start time that can't be read
-            // leaves the process listed, to keep its cache, with no identity.
-            let before = startTime(of: pid)
-            func identity() -> (keep: Bool, startedAt: UInt64?) {
-                guard let before else { return (true, nil) }
-                return (startTime(of: pid) == before, before)
+            record(of: pid, startTime: startTime(of:)) {
+                var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+                var size = buffer.count
+                if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, let command = command(fromArguments: buffer[..<size]) {
+                    return command
+                }
+                // Its arguments can't be read, but its program may be. A process that
+                // has ended since it was listed has neither, and uses nothing.
+                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+                guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+                let program = String(cString: path)
+                return RunningCommand(line: program, program: program, argumentsAreMissing: true)
             }
-            var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-            var size = buffer.count
-            if sysctl(&name, 3, &buffer, &size, nil, 0) == 0, var command = command(fromArguments: buffer[..<size]) {
-                let seen = identity()
-                guard seen.keep else { return nil }
-                command.pid = pid
-                command.startedAt = seen.startedAt
+        }
+    }
+
+    /// One process's command, with the start time of the process it was read
+    /// from.
+    ///
+    /// The start time is read before the command and again after. When both
+    /// agree, the command and the start time belong to one process. When they
+    /// differ, the id changed hands during the read, so the command is read
+    /// again against the new start time, up to three times in all.
+    ///
+    /// A command is never thrown away for this. It may be the new process's,
+    /// and that process may be using a cache, so it stays in the list and
+    /// keeps the cache where it is. Only its start time is left out when the
+    /// reads never agree, and a process with no start time gets no Stop.
+    static func record(
+        of pid: pid_t,
+        startTime: (pid_t) -> UInt64?,
+        read: () -> RunningCommand?
+    ) -> RunningCommand? {
+        var before = startTime(pid)
+        var last: RunningCommand?
+        for _ in 0..<3 {
+            // Nothing to read: the process has ended, and uses nothing.
+            guard var command = read() else { return last }
+            command.pid = pid
+            command.startedAt = nil
+            let after = startTime(pid)
+            if after == before {
+                command.startedAt = before
                 return command
             }
-            // Its arguments can't be read, but its program may be. A process that
-            // has ended since it was listed has neither, and uses nothing.
-            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-            guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
-            let program = String(cString: path)
-            let seen = identity()
-            guard seen.keep else { return nil }
-            return RunningCommand(line: program, program: program, argumentsAreMissing: true, pid: pid, startedAt: seen.startedAt)
+            last = command
+            before = after
         }
+        return last
     }
 
     /// When a process started, in microseconds since 1970, or nil when it has
