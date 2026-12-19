@@ -132,8 +132,7 @@ nonisolated enum BuildCacheInUseOwners {
                 what = app.canBeAskedToQuit ? .app(app) : .named(app.name)
             } else if isBuilder {
                 what = .build
-            } else if let starter = above.lazy.compactMap({ pid in apps.first { $0.pid == pid && $0.canBeAskedToQuit } }).first,
-                      !isTerminal(starter) {
+            } else if let starter = starter(above: above, apps: apps, executablePath: executablePath) {
                 what = .app(starter)
             } else {
                 let name = user.tool ?? (path as NSString).lastPathComponent
@@ -243,6 +242,27 @@ nonisolated enum BuildCacheInUseOwners {
             current = above
         }
         return result
+    }
+
+    /// The normal app that started a tool, walking up from the tool, or nil
+    /// when the tool should be named and offered Stop instead.
+    ///
+    /// The walk ends at a terminal, whichever comes first: an app on the
+    /// terminal list, even one that can't be asked to quit, or `login`, which
+    /// Terminal and iTerm start each tab's shell with. A terminal that is not
+    /// on the list and does the same is caught too, so its tabs are not all
+    /// closed to stop one tool. One that starts its shell directly still
+    /// reads as an ordinary app.
+    private static func starter(above: [pid_t], apps: [RunningApp], executablePath: ExecutablePath) -> RunningApp? {
+        for pid in above {
+            if let app = apps.first(where: { $0.pid == pid }) {
+                if isTerminal(app) { return nil }
+                if app.canBeAskedToQuit { return app }
+                continue
+            }
+            if let path = executablePath(pid), (path as NSString).lastPathComponent == "login" { return nil }
+        }
+        return nil
     }
 
     static func isTerminal(_ app: RunningApp) -> Bool {

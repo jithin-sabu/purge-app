@@ -152,6 +152,36 @@ struct BuildCacheInUseSheetTests {
         #expect(!BuildCacheInUseOwners.isTerminal(Self.claude))
     }
 
+    /// A terminal that is not on the list still starts each tab with `login`.
+    /// A tool under it is named and offered Stop, not Quit for the whole app.
+    @Test func anUnlistedTerminalIsToldByItsLoginProcess() {
+        let other = BuildCacheInUseOwners.RunningApp(pid: 300, name: "NewTerm", bundlePath: "/Applications/NewTerm.app", canBeAskedToQuit: true)
+        var paths = Self.npxPaths
+        paths[320] = "/usr/bin/login"
+        paths[310] = "/bin/zsh"
+        let found = owners(
+            Self.npxServer, apps: [other], paths: paths,
+            parents: [101: 100, 100: 310, 310: 320, 320: 300], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.tool(name: "npm", stops: [.init(pid: 100, path: "/opt/homebrew/bin/node", startedAt: 5)])])
+        // With no login in between, the same app is an ordinary app.
+        #expect(owners(Self.npxServer, apps: [other], paths: paths, parents: [101: 100, 100: 310, 310: 300], starts: [100: 5, 101: 6])
+            == [.app(name: "NewTerm", pid: 300, bundlePath: "/Applications/NewTerm.app")])
+    }
+
+    /// The walk ends at a terminal even when it can't be asked to quit, as
+    /// Terminal in /System can't. An app further up never gets Quit for it.
+    @Test func aTerminalEndsTheWalkEvenWhenItCantBeQuit() {
+        let system = BuildCacheInUseOwners.RunningApp(
+            pid: 300, name: "Terminal", bundlePath: "/System/Applications/Utilities/Terminal.app", canBeAskedToQuit: false
+        )
+        let found = owners(
+            Self.npxServer, apps: [system, Self.claude], paths: Self.npxPaths,
+            parents: [101: 100, 100: 310, 310: 300, 300: 200], starts: [100: 5, 101: 6]
+        )
+        #expect(found == [.tool(name: "npm", stops: [.init(pid: 100, path: "/opt/homebrew/bin/node", startedAt: 5)])])
+    }
+
     /// A tool whose parent has exited belongs to launchd. With no app to quit
     /// it gets Stop.
     @Test func aToolWithNoAppAboveItGetsStop() {
@@ -322,7 +352,9 @@ struct BuildCacheInUseSheetTests {
             child.arguments = arguments
             try child.run()
             let pid = child.processIdentifier
-            defer { kill(pid, SIGKILL) }
+            // Only while it is still this test's child: once it has ended, the
+            // id could belong to another process.
+            defer { if child.isRunning { kill(pid, SIGKILL) } }
             #expect(await eventually { BuildCacheInUseOwners.liveStartTime(pid) != nil })
             let path = try #require(BuildCacheInUseOwners.liveExecutablePath(pid))
             let started = try #require(BuildCacheInUseOwners.liveStartTime(pid))
