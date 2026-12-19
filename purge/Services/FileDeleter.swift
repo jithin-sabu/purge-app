@@ -1640,7 +1640,7 @@ nonisolated final class FileDeleter: Sendable {
     /// Whether something is still at `url`, the link itself for a symlink. Only a
     /// clear "no such file" counts as gone: a path that cannot be read at all is
     /// still a failure to show, not a row to drop.
-    private static func stillOnDisk(_ url: URL) -> Bool {
+    static func stillOnDisk(_ url: URL) -> Bool {
         var info = stat()
         if lstat(url.path, &info) == 0 { return true }
         return !(errno == ENOENT || errno == ENOTDIR)
