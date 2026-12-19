@@ -1,14 +1,18 @@
 import Combine
 import Foundation
 
-/// The background parts Uninstall Purge turns off (#330). Each is listed only
-/// when it is on, read from macOS when the sheet opens.
+/// The parts Uninstall Purge turns off (#330). Each is listed only when it is
+/// on, read from macOS when the sheet opens.
 enum SelfUninstallPart: String, CaseIterable, Sendable {
     case deletedAppsWatcher
     case adminHelper
     case finderService
     case cleanupReminder
     case loginItem
+    /// The backup exclusions Skip build folders in Time Machine set (#579).
+    /// They sit on the user's build folders, so nothing would take them away
+    /// once Purge and its list of them are gone.
+    case timeMachineMarks
 }
 
 /// One background part, behind a seam so tests never touch `SMAppService`,

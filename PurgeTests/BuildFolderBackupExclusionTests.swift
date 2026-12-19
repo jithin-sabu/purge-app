@@ -317,6 +317,164 @@ struct BuildFolderBackupExclusionTests {
         #expect(controller.failedToClearCount == 0)
     }
 
+    // MARK: - Uninstall Purge (#579)
+
+    /// Records whether `folder` was still marked when each move ran.
+    private final class RecordingMover: SelfUninstallFileMover {
+        let folder: URL?
+        private(set) var markedAtDataMove: Bool??
+        private(set) var markedAtAppMove: Bool??
+        private(set) var dataMoves = 0
+        private(set) var appMoves = 0
+
+        init(watching folder: URL? = nil) {
+            self.folder = folder
+        }
+
+        func moveData() async -> SelfUninstallDataMove {
+            dataMoves += 1
+            markedAtDataMove = folder.map { BuildFolderBackupExclusion.isExcluded($0.path) }
+            return .moved
+        }
+
+        func appRefusal() async -> SelfUninstallPolicy.Refusal? { nil }
+
+        func moveApp() async -> SelfUninstallAppMove {
+            appMoves += 1
+            markedAtAppMove = folder.map { BuildFolderBackupExclusion.isExcluded($0.path) }
+            return .moved
+        }
+    }
+
+    @Test("Uninstall Purge clears Purge's marks and turns the switch off before anything moves")
+    func uninstallClearsMarksFirst() async throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let target = try fixture.folder("web/node_modules")
+        let ledger = ledger()
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+        controller.setOn(true, artifacts: [artifact(.nodeModules, at: modules), artifact(.nodeModules, at: target)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+        #expect(BuildFolderBackupExclusion.isExcluded(target.path) == true)
+
+        let mover = RecordingMover(watching: modules)
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: mover)
+        await model.load()
+        #expect(model.partsOn == [.timeMachineMarks])
+        model.movesData = true
+        await model.start()
+
+        #expect(model.phase == .done)
+        #expect(mover.markedAtDataMove == .some(.some(false)))
+        #expect(mover.markedAtAppMove == .some(.some(false)))
+        #expect(BuildFolderBackupExclusion.isExcluded(target.path) == false)
+        #expect(!controller.isOn)
+        #expect(!defaults.defaults.bool(forKey: BuildFolderBackupExclusion.userDefaultsKey))
+        #expect(ledger.reload()?.isEmpty == true)
+    }
+
+    @Test("Uninstall Purge leaves a folder the user excluded as it was")
+    func uninstallLeavesTheUsersOwnExclusion() async throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let own = try fixture.folder("mine/node_modules")
+        // Excluded before Purge looked, so it never joins Purge's list.
+        try (own as NSURL).setResourceValue(true, forKey: .isExcludedFromBackupKey)
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger())
+        controller.setOn(true, artifacts: [artifact(.nodeModules, at: modules), artifact(.nodeModules, at: own)])
+        await controller.waitForPasses()
+
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: RecordingMover())
+        await model.load()
+        await model.start()
+
+        #expect(model.phase == .done)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+        #expect(BuildFolderBackupExclusion.isExcluded(own.path) == true)
+    }
+
+    @Test("The part is listed for marks left on the list with the switch off, and not for an empty list")
+    func uninstallListsLeftoverMarks() async throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        let ledger = ledger()
+        let marking = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+        #expect(await marking.hasMarksToClear() == false)
+        marking.setOn(true, artifacts: [artifact(.nodeModules, at: modules)])
+        await marking.waitForPasses()
+
+        // Another launch whose switch reads off, with the mark still listed.
+        let other = ThrowawayDefaults()
+        let controller = BuildFolderBackupController(defaults: other.defaults, ledger: ledger)
+        #expect(!controller.isOn)
+        #expect(await controller.hasMarksToClear())
+
+        await controller.turnOffForUninstall()
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+        #expect(await controller.hasMarksToClear() == false)
+    }
+
+    @Test("A list that can't be read stops Uninstall Purge before anything moves, and is left alone")
+    func uninstallStopsOnUnreadableList() async throws {
+        let ledger = ledger()
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        let unreadable = Data("not json".utf8)
+        try unreadable.write(to: ledger.fileURL)
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+
+        let mover = RecordingMover()
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: mover)
+        await model.load()
+        #expect(model.partsOn == [.timeMachineMarks])
+        model.movesData = true
+        await model.start()
+
+        #expect(model.phase == .stepFailed)
+        #expect(model.failedSteps.map(\.kind) == [.part(.timeMachineMarks)])
+        #expect(mover.dataMoves == 0)
+        #expect(mover.appMoves == 0)
+        #expect(try Data(contentsOf: ledger.fileURL) == unreadable)
+
+        // The user's own call: the rest goes ahead.
+        await model.uninstallAnyway()
+        #expect(model.phase == .done)
+        #expect(mover.dataMoves == 1)
+    }
+
+    @Test("A marked folder that can't be read stops Uninstall Purge, and Try Again clears it once it can")
+    func uninstallStopsWhileAMarkCannotBeRead() async throws {
+        let fixture = try Fixture()
+        let parent = try fixture.folder("locked")
+        let modules = try fixture.folder("locked/node_modules")
+        defer { chmod(parent.path, 0o755) }
+        let ledger = ledger()
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+        controller.setOn(true, artifacts: [artifact(.nodeModules, at: modules)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+
+        try #require(chmod(parent.path, 0o000) == 0)
+        let mover = RecordingMover()
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: mover)
+        await model.load()
+        model.movesData = true
+        await model.start()
+
+        #expect(model.phase == .stepFailed)
+        #expect(mover.dataMoves == 0)
+        #expect(mover.appMoves == 0)
+        // Still listed, so a later try can find it.
+        #expect(ledger.reload()?.count == 1)
+
+        try #require(chmod(parent.path, 0o755) == 0)
+        await model.retry()
+        #expect(model.phase == .done)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+        #expect(ledger.reload()?.isEmpty == true)
+    }
+
     // MARK: - Spotlight
 
     @Test("mdfind's count is read from its one line")
