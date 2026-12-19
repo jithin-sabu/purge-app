@@ -98,6 +98,29 @@ nonisolated final class FolderWalker: @unchecked Sendable {
         return (totals.bytes, totals.lastUsed)
     }
 
+    /// What `sizes` adds up for each folder, in 512-byte blocks and not rounded
+    /// to a kilobyte, with the files that have several hard links left out of
+    /// the blocks and listed by identity. `sizes` counts such a file in every
+    /// folder that holds a name of it. A caller that adds folders up, such as a
+    /// clean that empties a folder entry by entry, counts each one once from
+    /// this (#581). nil where a folder could not be read.
+    func sizesKeepingLinkedFilesApart(
+        of roots: [String],
+        isCancelled: () -> Bool = { Task.isCancelled }
+    ) -> [FolderBlocks?] {
+        guard !roots.isEmpty else { return [] }
+        let request = Request(
+            rootCount: roots.count,
+            counting: .du,
+            staysOnVolume: false,
+            known: [:],
+            keepsLinkedFilesApart: true,
+            onRootDone: nil
+        )
+        walk(roots, request: request, isCancelled: isCancelled)
+        return request.folderBlocks()
+    }
+
     private func walk(_ roots: [String], request: Request, isCancelled: () -> Bool) {
         let startedAt = Date()
         // Even a root's own `lstat` runs on a walker thread: inside a container
@@ -230,6 +253,8 @@ nonisolated final class FolderWalker: @unchecked Sendable {
         let staysOnVolume: Bool
         /// Folders sized elsewhere, in bytes: counted, never opened.
         let known: [String: Int64]
+        /// Files with several hard links go to `linkedBlocks`, not `blocks`.
+        let keepsLinkedFilesApart: Bool
         let onRootDone: ((Int, Int64?) -> Void)?
         var pending: [Int]
         /// 512-byte blocks for `.du`, bytes for `.regularFiles`.
@@ -238,6 +263,9 @@ nonisolated final class FolderWalker: @unchecked Sendable {
         private var unreadable: [Bool]
         private var finished: [Bool]
         private var linked: [Set<FileKey>]
+        /// Each folder's files with several hard links and their blocks, only
+        /// with `keepsLinkedFilesApart`.
+        private var linkedBlocks: [[FileKey: Int64]]
         private var remaining: Int
         /// `onRootDone` calls under way. `done` waits for them, so a caller
         /// that finishes a stream after the walk loses no folder's report.
@@ -258,11 +286,13 @@ nonisolated final class FolderWalker: @unchecked Sendable {
             counting: Counting,
             staysOnVolume: Bool,
             known: [String: Int64],
+            keepsLinkedFilesApart: Bool = false,
             onRootDone: ((Int, Int64?) -> Void)?
         ) {
             self.counting = counting
             self.staysOnVolume = staysOnVolume
             self.known = known
+            self.keepsLinkedFilesApart = keepsLinkedFilesApart
             self.onRootDone = onRootDone
             pending = Array(repeating: 0, count: rootCount)
             blocks = Array(repeating: 0, count: rootCount)
@@ -270,6 +300,7 @@ nonisolated final class FolderWalker: @unchecked Sendable {
             unreadable = Array(repeating: false, count: rootCount)
             finished = Array(repeating: false, count: rootCount)
             linked = Array(repeating: [], count: rootCount)
+            linkedBlocks = Array(repeating: [:], count: rootCount)
             remaining = rootCount
         }
 
@@ -340,8 +371,14 @@ nonisolated final class FolderWalker: @unchecked Sendable {
                 directoryCount += 1
                 blocks[root] += read.blocks
                 latest[root] = max(latest[root], read.latest)
-                for file in read.linkedFiles where linked[root].insert(file.key).inserted {
-                    blocks[root] += file.blocks
+                if keepsLinkedFilesApart {
+                    for file in read.linkedFiles {
+                        linkedBlocks[root][file.key] = file.blocks
+                    }
+                } else {
+                    for file in read.linkedFiles where linked[root].insert(file.key).inserted {
+                        blocks[root] += file.blocks
+                    }
                 }
                 if known.isEmpty {
                     children = read.folders
@@ -394,7 +431,27 @@ nonisolated final class FolderWalker: @unchecked Sendable {
                 return (total(index), lastUsed)
             }
         }
+
+        /// The results of a walk with `keepsLinkedFilesApart`.
+        func folderBlocks() -> [FolderBlocks?] {
+            lock.lock()
+            defer { lock.unlock() }
+            return blocks.indices.map { index in
+                guard finished[index], !unreadable[index] else { return nil }
+                return FolderBlocks(blocks: blocks[index], linkedFiles: linkedBlocks[index])
+            }
+        }
     }
+}
+
+/// One folder's 512-byte blocks with its hard-linked files kept apart, as
+/// `FolderWalker.sizesKeepingLinkedFilesApart` reads them.
+nonisolated struct FolderBlocks {
+    /// Everything with one name: files, links, and the folders themselves.
+    var blocks: Int64
+    /// Each file with several hard links, with its blocks, once however many
+    /// names it has in the folder.
+    var linkedFiles: [FileKey: Int64]
 }
 
 /// One directory's own blocks, the blocks of its files with a single link, the

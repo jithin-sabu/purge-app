@@ -656,7 +656,8 @@ nonisolated final class FileDeleter: Sendable {
                         // leaves out entries the policy refuses, failed moves and
                         // hidden files instead of claiming the folder's scanned size
                         // (#59). Measuring here also stops Crash Reports being counted
-                        // twice when it is emptied before Application Logs.
+                        // twice when it is emptied before Application Logs. A file
+                        // with several names among the entries counts once (#581).
                         let offered = contents.filter { DeletionSafetyPolicy.isOfferedForCleanup($0) }
                         let entrySizes = Self.contentsEntrySizes(offered)
                         for contentURL in offered {
@@ -1359,25 +1360,58 @@ nonisolated final class FileDeleter: Sendable {
     /// On-disk size of each entry about to be moved, counted the way the scan sized
     /// the row (#131): a file's or link's allocated size, or its share when it is a
     /// full APFS clone (`SharedBlocks`), and the folder walk for folders.
+    ///
+    /// A file with several hard links counts once across the whole list, as it
+    /// does in the row, which one walk of the folder sized (#581). Telegram keeps
+    /// much of its media under two names, and counting every name booked up to
+    /// twice what the row showed. The file's bytes go to the first entry in
+    /// `entries` that holds a name of it, a file at the top or a folder with it
+    /// inside. Its other names count nothing, whichever of them moves. So when
+    /// that first entry stays, its failed row keeps the bytes for a Retry, and
+    /// the total booked falls short of the row. It never passes it. For the same
+    /// reason a folder counts its 512-byte blocks as they are, not rounded up to
+    /// a kilobyte as a row is.
     static func contentsEntrySizes(_ entries: [URL]) -> [URL: Int64] {
+        let keys = Set(contentsEntryKeys)
+        let values = entries.map { try? $0.resourceValues(forKeys: keys) }
+        let isFolder = values.map { $0?.isDirectory == true && $0?.isSymbolicLink != true }
+        let folders = zip(entries, isFolder).filter(\.1).map { $0.0.standardizedFileURL.path }
+        var walked = FolderWalker.shared.sizesKeepingLinkedFilesApart(of: folders).makeIterator()
+
         var sizes: [URL: Int64] = [:]
-        var folders: [URL] = []
-        for entry in entries {
-            let values = try? entry.resourceValues(forKeys: Set(contentsEntryKeys))
-            if values?.isDirectory == true, values?.isSymbolicLink != true {
-                folders.append(entry)
+        // The hard-linked files an earlier entry has counted.
+        var counted = Set<FileKey>()
+        for (index, entry) in entries.enumerated() {
+            if isFolder[index] {
+                // nil for a folder that could not be read.
+                guard let folder = walked.next() ?? nil else {
+                    sizes[entry] = 0
+                    continue
+                }
+                var blocks = folder.blocks
+                for (file, fileBlocks) in folder.linkedFiles where counted.insert(file).inserted {
+                    blocks += fileBlocks
+                }
+                sizes[entry] = blocks * 512
             } else {
-                let allocated = Int64(values?.totalFileAllocatedSize ?? 0)
-                sizes[entry] = allocated == 0 ? 0 : SharedBlocks.countedBytes(ofFileAt: entry.path, allocated: allocated)
-            }
-        }
-        if !folders.isEmpty {
-            let measured = FolderSizing.directorySizes(at: folders, split: .spread)
-            for folder in folders {
-                sizes[folder] = measured[folder.standardizedFileURL.path] ?? 0
+                let allocated = Int64(values[index]?.totalFileAllocatedSize ?? 0)
+                guard allocated != 0, isFirstName(of: entry, counted: &counted) else {
+                    sizes[entry] = 0
+                    continue
+                }
+                sizes[entry] = SharedBlocks.countedBytes(ofFileAt: entry.path, allocated: allocated)
             }
         }
         return sizes
+    }
+
+    /// False for a file with several hard links that is already in `counted`,
+    /// which it joins otherwise. A file with one name, or one that can't be read,
+    /// is always a first name. The link itself is read, never its target.
+    private static func isFirstName(of file: URL, counted: inout Set<FileKey>) -> Bool {
+        var info = stat()
+        guard lstat(file.path, &info) == 0, info.st_nlink > 1 else { return true }
+        return counted.insert(FileKey(device: info.st_dev, fileID: UInt64(info.st_ino))).inserted
     }
 
     /// Asks CoreSimulator to delete one device. It counts as removed only when the
