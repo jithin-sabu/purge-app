@@ -462,11 +462,18 @@ struct GoInstalledToolScanPolicyTests {
 
     /// Clean Safe Items and scheduled cleans go through `evaluate`, which
     /// knows nothing of Go's bin folder.
+    ///
+    /// `evaluate` judges paths against the real home, and for a folder named
+    /// `bin` it lists the folder above for .NET project files. So the Go
+    /// folder here has a name no Mac has: nothing of the user's is listed,
+    /// and the user's own `~/go` is never touched.
     @Test
     func theCacheGateRefusesGosBinFolder() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+        let parent = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("purgetest-\(UUID().uuidString)", isDirectory: true)
         for path in ["go/bin", "go/bin/gopls"] {
-            #expect(DeletionSafetyPolicy.evaluate(home.appendingPathComponent(path)) != .allow, "\(path)")
+            #expect(DeletionSafetyPolicy.evaluate(parent.appendingPathComponent(path)) != .allow, "\(path)")
         }
+        #expect(!FileManager.default.fileExists(atPath: parent.path))
     }
 }
