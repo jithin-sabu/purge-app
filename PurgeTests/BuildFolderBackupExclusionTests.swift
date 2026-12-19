@@ -406,6 +406,13 @@ struct BuildFolderBackupExclusionTests {
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
     }
 
+    @Test("Only the released app clears the marks: a copy with another bundle ID leaves them")
+    func onlyTheReleasedAppClearsMarks() {
+        #expect(SelfUninstaller.clearsTimeMachineMarks(bundleIdentifier: SelfUninstallPolicy.releasedBundleIdentifier))
+        #expect(!SelfUninstaller.clearsTimeMachineMarks(bundleIdentifier: "io.getpurge.app.dev"))
+        #expect(!SelfUninstaller.clearsTimeMachineMarks(bundleIdentifier: ""))
+    }
+
     @Test("Uninstall Purge leaves a folder the user excluded as it was")
     func uninstallLeavesTheUsersOwnExclusion() async throws {
         let fixture = try Fixture()
