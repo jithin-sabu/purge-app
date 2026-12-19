@@ -390,6 +390,10 @@ struct SafeCleanupCelebrationOverlay: View {
         }
     }
 
+    private var showsPartialCount: Bool {
+        session.phase == .complete && session.outcome == .partial
+    }
+
     private var figureHeader: some View {
         VStack(spacing: AppStyle.Spacing.large) {
             CompletionCheckmarkBadge(progress: checkmarkProgress, color: celebrationAccent)
@@ -399,36 +403,42 @@ struct SafeCleanupCelebrationOverlay: View {
                 .accessibilityHidden(true)
 
             VStack(spacing: AppStyle.Spacing.small) {
-                Text(formatBytes(displayedBytes))
-                    .font(AppStyle.Typography.display.numbers)
-                    .foregroundStyle(AppColors.textPrimary)
-                    .monospacedDigit()
-                    .contentTransition(reduceMotion ? .identity : .numericText())
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
+                // The figure and the line that says what happened to it read as
+                // one piece, closer to each other than to the lines around them.
+                VStack(spacing: AppStyle.Spacing.xxxSmall) {
+                    Text(formatBytes(displayedBytes))
+                        .font(AppStyle.Typography.display.numbers)
+                        .foregroundStyle(AppColors.textPrimary)
+                        .monospacedDigit()
+                        .contentTransition(reduceMotion ? .identity : .numericText())
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
 
-                // "of 13.1 MB" is mostly a figure, so it takes SF Rounded as a
-                // whole; the wording that replaces it stays in Onest (#504).
-                Text(subtitleText)
-                    .font(subtitleShowsComplete ? AppStyle.Typography.sectionTitle : AppStyle.Typography.sectionTitle.numbers)
-                    .monospacedDigit()
-                    .foregroundStyle(AppColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    // Once Delete Now has run, the wording rolls the way the
-                    // figure does. Before that it cross-fades from "of 13 MB".
-                    .contentTransition(wordingTransition)
-                    // Its glyphs follow the header as one piece when the layout
-                    // moves, not each from where the last transition left it.
-                    .movingAsOnePiece()
+                    // "of 13.1 MB" is mostly a figure, so it takes SF Rounded as a
+                    // whole; the wording that replaces it stays in Onest (#504).
+                    Text(subtitleText)
+                        .font(subtitleShowsComplete ? AppStyle.Typography.sectionTitle : AppStyle.Typography.sectionTitle.numbers)
+                        .monospacedDigit()
+                        .foregroundStyle(AppColors.textSecondary)
+                        .multilineTextAlignment(.center)
+                        // Once Delete Now has run, the wording rolls the way the
+                        // figure does. Before that it cross-fades from "of 13 MB".
+                        .contentTransition(wordingTransition)
+                        // Its glyphs follow the header as one piece when the layout
+                        // moves, not each from where the last transition left it.
+                        .movingAsOnePiece()
+                }
 
                 // The cleaning-phase progress group draws into the slot the
                 // completion lines occupy (always laid out, opacity-toggled),
                 // so neither phase ever shifts the other's elements.
                 ZStack(alignment: .top) {
-                    VStack(spacing: AppStyle.Spacing.small) {
+                    // The badge, the figure with its line, the comparison and the
+                    // time each sit the same gap apart.
+                    VStack(spacing: AppStyle.Spacing.large) {
                         // Some went and some did not: say how many of each, in
                         // the same breath as the figure (#162).
-                        if session.phase == .complete, session.outcome == .partial {
+                        if showsPartialCount {
                             Text("\(session.removedCount) of \(session.attemptedCount) items cleaned")
                                 .font(AppStyle.Typography.body.weight(.medium))
                                 .foregroundStyle(AppColors.textSecondary)
@@ -445,9 +455,12 @@ struct SafeCleanupCelebrationOverlay: View {
                                 elapsedSeconds: session.elapsedSeconds,
                                 boltFlashToken: boltFlashToken
                             )
-                            .padding(.top, AppStyle.Spacing.xSmall)
                         }
                     }
+                    // The slot starts a small gap under the figure's line, where
+                    // the progress bar and the partial count belong. The other
+                    // lines take the rest of the full gap.
+                    .padding(.top, showsPartialCount ? 0 : AppStyle.Spacing.large - AppStyle.Spacing.small)
                     .opacity(completionLinesVisible ? 1 : 0)
 
                     progressGroup
