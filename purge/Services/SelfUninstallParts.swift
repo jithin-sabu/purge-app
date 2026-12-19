@@ -100,6 +100,28 @@ struct LoginItemPart: SelfUninstallPartControl {
     }
 }
 
+/// On while the Settings switch is on, or Purge's list of marked build folders
+/// holds an entry or can't be read. Turning it off sets the switch off, so no
+/// later scan marks a folder, and takes away only the marks on that list
+/// (`BuildFolderBackupExclusion.clearAll`). A mark that can't be taken away
+/// stays listed, so the part reads as still on and the run stops before the
+/// list can move to the Trash. One mark is left on purpose: an entry whose
+/// write was never confirmed is dropped without touching its folder, because
+/// that mark can't be told apart from another app's.
+@MainActor
+struct TimeMachineMarksPart: SelfUninstallPartControl {
+    let part = SelfUninstallPart.timeMachineMarks
+    let controller: BuildFolderBackupController
+
+    func isOn(thorough: Bool) async -> Bool {
+        await controller.needsTurningOffForUninstall()
+    }
+
+    func turnOff() async {
+        await controller.turnOffForUninstall()
+    }
+}
+
 /// Moves Purge's files through `SelfUninstallPolicy`, off the main thread.
 @MainActor
 struct LiveSelfUninstallFileMover: SelfUninstallFileMover {
@@ -230,6 +252,14 @@ enum SelfUninstallState {
 }
 
 extension SelfUninstaller {
+    /// Whether this copy may take away the Time Machine marks (#579). The list
+    /// of them is in the released app's Application Support folder, which a
+    /// copy with another bundle ID never moves (`SelfUninstallPolicy.dataFolders`),
+    /// so such a copy leaves the marks alone too: they are the released app's.
+    nonisolated static func clearsTimeMachineMarks(bundleIdentifier: String) -> Bool {
+        bundleIdentifier == SelfUninstallPolicy.releasedBundleIdentifier
+    }
+
     /// The real parts and mover, or none of them in the unit-test host.
     static func live(store: PurgeStore) -> SelfUninstaller {
         let setRunning: (Bool) -> Void = { [weak store] running in
@@ -246,14 +276,18 @@ extension SelfUninstaller {
         guard !TestHost.isActive() else {
             return SelfUninstaller(parts: [], mover: InertSelfUninstallFileMover(), setRunning: setRunning)
         }
+        var parts: [SelfUninstallPartControl] = [
+            DeletedAppsWatcherPart(),
+            AdminHelperPart(),
+            FinderServicePart(),
+            CleanupReminderPart(),
+            LoginItemPart()
+        ]
+        if clearsTimeMachineMarks(bundleIdentifier: Bundle.main.bundleIdentifier ?? "") {
+            parts.append(TimeMachineMarksPart(controller: store.buildFolderBackup))
+        }
         return SelfUninstaller(
-            parts: [
-                DeletedAppsWatcherPart(),
-                AdminHelperPart(),
-                FinderServicePart(),
-                CleanupReminderPart(),
-                LoginItemPart()
-            ],
+            parts: parts,
             mover: LiveSelfUninstallFileMover(),
             setRunning: setRunning,
             otherCopies: { SelfUninstallPolicy.otherCopies(of: Bundle.main.bundleURL, bundleIdentifier: Bundle.main.bundleIdentifier ?? "") }

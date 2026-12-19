@@ -1505,6 +1505,7 @@
 "Still in Login Items" = "仍在登录项中";
 "Still in Finder’s menu" = "仍在访达菜单中";
 "Still scheduled" = "仍在计划中";
+"Some folders still skip backups" = "部分文件夹仍会跳过备份";
 "Nothing moved" = "未移动任何内容";
 "Some are in the Trash" = "部分已在废纸篓中";
 "Not moved" = "未移动";

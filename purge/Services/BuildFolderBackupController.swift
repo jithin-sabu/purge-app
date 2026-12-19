@@ -5,8 +5,8 @@ import Foundation
 /// the passes that follow it. One pass runs at a time, in the order asked, so
 /// turning the switch off while a scan's pass runs clears that pass's marks too.
 ///
-/// Only the switch and the end of a project scan call it. Clean Safe Items and
-/// scheduled cleans never do.
+/// Only the switch, the end of a project scan and Uninstall Purge (#579) call
+/// it. Clean Safe Items and scheduled cleans never do.
 @MainActor
 final class BuildFolderBackupController: ObservableObject {
     @Published private(set) var isOn: Bool
@@ -63,20 +63,50 @@ final class BuildFolderBackupController: ObservableObject {
         if on {
             markIfOn(artifacts)
         } else {
-            enqueue { [ledger] in
-                let result = await Task.detached(priority: .userInitiated) {
-                    BuildFolderBackupExclusion.clearAll(ledger: ledger)
-                }.value
-                if result.listUnreadable {
-                    self.listUnreadable = true
-                    self.failedToClearCount = 0
-                    return
-                }
-                self.listUnreadable = false
-                self.saveFailed = result.saveFailed
-                self.failedToClearCount = result.failedPaths.count
-                self.listedCount = result.failedPaths.count
+            enqueueClear()
+        }
+    }
+
+    /// For Uninstall Purge (#579): whether the switch is on or a mark of
+    /// Purge's may still be on a folder. True while the switch is on, even
+    /// with nothing listed yet: a scan that ends while the sheet is open
+    /// would mark folders after the part was read as off. Also true while the
+    /// list on disk holds an entry, and when it can't be read, since its marks
+    /// can't be ruled out then. Waits for the passes asked for so far.
+    func needsTurningOffForUninstall() async -> Bool {
+        await lastPass?.value
+        if isOn { return true }
+        return await Task.detached(priority: .userInitiated) { [ledger] in
+            guard let listed = ledger.reload() else { return true }
+            return !listed.isEmpty
+        }.value
+    }
+
+    /// For Uninstall Purge (#579): turns the switch off and clears every mark
+    /// Purge added, then waits for that pass. It clears even when the switch
+    /// was already off, because marks an earlier pass couldn't take away stay
+    /// listed.
+    func turnOffForUninstall() async {
+        isOn = false
+        defaults.set(false, forKey: BuildFolderBackupExclusion.userDefaultsKey)
+        enqueueClear()
+        await lastPass?.value
+    }
+
+    private func enqueueClear() {
+        enqueue { [ledger] in
+            let result = await Task.detached(priority: .userInitiated) {
+                BuildFolderBackupExclusion.clearAll(ledger: ledger)
+            }.value
+            if result.listUnreadable {
+                self.listUnreadable = true
+                self.failedToClearCount = 0
+                return
             }
+            self.listUnreadable = false
+            self.saveFailed = result.saveFailed
+            self.failedToClearCount = result.failedPaths.count
+            self.listedCount = result.failedPaths.count
         }
     }
 

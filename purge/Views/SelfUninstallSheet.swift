@@ -289,6 +289,7 @@ struct SelfUninstallSheet: View {
         case .part(.finderService): return String(localized: "Finder right-click item")
         case .part(.cleanupReminder): return String(localized: "Cleanup reminder")
         case .part(.loginItem): return String(localized: "Launch at login")
+        case .part(.timeMachineMarks): return String(localized: "Skip build folders in Time Machine")
         case .data: return String(localized: "Settings and history")
         case .app: return String(localized: "Move Purge to the Trash")
         }
@@ -301,6 +302,7 @@ struct SelfUninstallSheet: View {
         case .part(.finderService): return "filemenu.and.selection"
         case .part(.cleanupReminder): return "bell"
         case .part(.loginItem): return "power"
+        case .part(.timeMachineMarks): return "clock.arrow.circlepath"
         case .data: return "folder"
         case .app: return "trash"
         }
@@ -312,6 +314,7 @@ struct SelfUninstallSheet: View {
             return String(localized: "Still in Login Items")
         case .part(.finderService): return String(localized: "Still in Finder’s menu")
         case .part(.cleanupReminder): return String(localized: "Still scheduled")
+        case .part(.timeMachineMarks): return String(localized: "Some folders still skip backups")
         case .data: return String(localized: "Nothing moved")
         case .app: return String(localized: "Not moved")
         }
@@ -320,7 +323,7 @@ struct SelfUninstallSheet: View {
     static func isListedInLoginItems(_ kind: SelfUninstaller.StepKind) -> Bool {
         switch kind {
         case .part(.deletedAppsWatcher), .part(.adminHelper), .part(.loginItem): return true
-        case .part(.finderService), .part(.cleanupReminder), .data, .app: return false
+        case .part(.finderService), .part(.cleanupReminder), .part(.timeMachineMarks), .data, .app: return false
         }
     }
 

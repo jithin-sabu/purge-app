@@ -1122,6 +1122,7 @@
 "Still in Login Items" = "Ainda nos Itens de Início";
 "Still on" = "Ainda ativo";
 "Still scheduled" = "Ainda agendado";
+"Some folders still skip backups" = "Algumas pastas ainda ficam fora dos backups";
 "Stop" = "Parar";
 "Stop before Purge asks macOS to release the next set" = "Parar antes que o Purge peça ao macOS para liberar o próximo conjunto";
 "Stop listing apps from %@." = "Parar de listar apps de %@.";
