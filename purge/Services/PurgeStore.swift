@@ -583,11 +583,11 @@ final class PurgeStore: ObservableObject {
     private var deletionSheetInUseGeneration = 0
     /// Reads what is using the sheet's folders. The hosted tests share this Mac's
     /// real processes, so there it finds nothing unless a test sets one.
-    var deletionSheetInUseReader: @Sendable (_ folders: [URL], _ apps: [BuildCacheInUseOwners.RunningApp]) async -> [String: [InUseOwner]] =
-        { folders, apps in
+    var deletionSheetInUseReader: @Sendable (_ folders: [URL]) async -> [String: [InUseOwner]] =
+        { folders in
             guard !TestHost.isActive() else { return [:] }
             return await Task.detached(priority: .userInitiated) {
-                BuildCacheInUseOwners.owners(ofFolders: folders, apps: apps)
+                await BuildCacheInUseOwners.owners(ofFolders: folders, apps: { await BuildCacheInUseOwners.runningApps() })
             }.value
         }
     /// How long the sheet waits between two looks while something is in use.
@@ -1544,7 +1544,7 @@ final class PurgeStore: ObservableObject {
         let interval = deletionSheetInUseInterval
         deletionSheetInUseTask = Task { [weak self] in
             while !Task.isCancelled {
-                let found = await reader(folders, BuildCacheInUseOwners.runningApps())
+                let found = await reader(folders)
                 guard let self, !Task.isCancelled, self.showDeletionSheet else { return }
                 var inUse: [String: [InUseOwner]] = [:]
                 for (folder, owners) in found where !owners.isEmpty {
