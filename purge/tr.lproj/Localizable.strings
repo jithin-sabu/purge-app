@@ -1920,3 +1920,7 @@
 "%@ is still open, so %@ stays." = "%1$@ hâlâ açık, bu yüzden %2$@ yerinde kalacak.";
 "A build is using %@, so it stays. Try again when it finishes." = "Bir derleme %@ öğesini kullanıyor, bu yüzden yerinde kalacak. Bittiğinde tekrar deneyin.";
 "Left alone while in use" = "Kullanımda olduğu için yerinde kalacaklar";
+"%@ is still running." = "%@ hâlâ çalışıyor.";
+"Stop %@" = "%@ aracını durdur";
+"%@ is still running, so %@ stays." = "%1$@ hâlâ çalışıyor, bu yüzden %2$@ yerinde kalacak.";
+"Stop ends a tool at once. Work it hasn't saved may be lost." = "Durdur, aracı hemen sonlandırır. Kaydetmediği işler kaybolabilir.";

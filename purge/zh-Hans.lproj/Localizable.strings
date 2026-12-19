@@ -1920,3 +1920,7 @@
 "%@ is still open, so %@ stays." = "%1$@ 仍处于打开状态，因此“%2$@”会保留。";
 "A build is using %@, so it stays. Try again when it finishes." = "有构建正在使用“%@”，因此该项目会保留。请在构建完成后重试。";
 "Left alone while in use" = "使用中的项目会保留";
+"%@ is still running." = "%@ 仍在运行。";
+"Stop %@" = "停止 %@";
+"%@ is still running, so %@ stays." = "%1$@ 仍在运行，因此“%2$@”会保留。";
+"Stop ends a tool at once. Work it hasn't saved may be lost." = "“停止”会立即结束工具，尚未保存的工作可能会丢失。";
