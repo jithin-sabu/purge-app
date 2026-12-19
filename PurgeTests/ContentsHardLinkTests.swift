@@ -192,6 +192,56 @@ struct ContentsHardLinkTests {
         #expect(sizes[folder] == (try scanned(folder)))
     }
 
+    /// Telegram takes a download's `_partial` name away when it finishes. If
+    /// that happens after an earlier entry counted the file, the name that is
+    /// left has one link, and it is still the same file.
+    @Test("A file an earlier entry counted is not counted again when its other name is gone")
+    func aNameLeftAloneAfterItWasCountedIsNotCountedAgain() throws {
+        let media = try makeFolder()
+        defer { remove(media) }
+        let inFolder = media.appendingPathComponent("cache/video")
+        let atTop = media.appendingPathComponent("video")
+        try write(120_000, to: inFolder)
+        try link(inFolder, to: atTop)
+
+        // The walk reads the folder while the file has both names.
+        let cache = inFolder.deletingLastPathComponent().standardizedFileURL.path
+        let walked = try #require(FolderWalker.shared.sizesKeepingLinkedFilesApart(of: [cache]).first ?? nil)
+        var counted = Set(walked.linkedFiles.keys)
+        try #require(counted.count == 1)
+
+        try fm.removeItem(at: inFolder)
+        #expect(!FileDeleter.isFirstName(of: atTop, counted: &counted))
+
+        // A file no entry has counted is a first name once, and so is one that is gone.
+        let lone = media.appendingPathComponent("lone")
+        try write(10_000, to: lone)
+        #expect(FileDeleter.isFirstName(of: lone, counted: &counted))
+        #expect(!FileDeleter.isFirstName(of: lone, counted: &counted))
+        #expect(FileDeleter.isFirstName(of: media.appendingPathComponent("missing"), counted: &counted))
+    }
+
+    /// The same, with the folder listed after the file. The walk still lists
+    /// the file for the folder, and the name at the top has already taken it.
+    @Test("A folder does not count a file again that a single name at the top already took")
+    func aFolderDoesNotRecountAFileWhoseTopNameHasOneLink() throws {
+        let media = try makeFolder()
+        defer { remove(media) }
+        let inFolder = media.appendingPathComponent("cache/video")
+        let atTop = media.appendingPathComponent("video")
+        try write(120_000, to: inFolder)
+        try link(inFolder, to: atTop)
+        let cache = inFolder.deletingLastPathComponent().standardizedFileURL.path
+        let walked = try #require(FolderWalker.shared.sizesKeepingLinkedFilesApart(of: [cache]).first ?? nil)
+        try #require(walked.linkedFiles.count == 1)
+        try fm.removeItem(at: inFolder)
+
+        var counted = Set<FileKey>()
+        #expect(FileDeleter.isFirstName(of: atTop, counted: &counted))
+        // The folder adds only the files that are not in `counted` yet.
+        #expect(counted.isSuperset(of: walked.linkedFiles.keys))
+    }
+
     // MARK: Through a clean
 
     /// Collects the sizes a clean reports as each entry moves.

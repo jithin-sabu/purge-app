@@ -1379,7 +1379,8 @@ nonisolated final class FileDeleter: Sendable {
         var walked = FolderWalker.shared.sizesKeepingLinkedFilesApart(of: folders).makeIterator()
 
         var sizes: [URL: Int64] = [:]
-        // The hard-linked files an earlier entry has counted.
+        // The files at the top and the hard-linked files in folders that an
+        // earlier entry has counted.
         var counted = Set<FileKey>()
         for (index, entry) in entries.enumerated() {
             if isFolder[index] {
@@ -1405,12 +1406,16 @@ nonisolated final class FileDeleter: Sendable {
         return sizes
     }
 
-    /// False for a file with several hard links that is already in `counted`,
-    /// which it joins otherwise. A file with one name, or one that can't be read,
-    /// is always a first name. The link itself is read, never its target.
-    private static func isFirstName(of file: URL, counted: inout Set<FileKey>) -> Bool {
+    /// False for a file that is already in `counted`, which it joins otherwise.
+    /// A file that can't be read is always a first name. The link itself is
+    /// read, never its target.
+    ///
+    /// The link count is not asked. Telegram takes a download's `_partial` name
+    /// away when it finishes, and a file whose other name went after an earlier
+    /// entry counted it has one link by now. It is still the same file.
+    static func isFirstName(of file: URL, counted: inout Set<FileKey>) -> Bool {
         var info = stat()
-        guard lstat(file.path, &info) == 0, info.st_nlink > 1 else { return true }
+        guard lstat(file.path, &info) == 0 else { return true }
         return counted.insert(FileKey(device: info.st_dev, fileID: UInt64(info.st_ino))).inserted
     }
 
