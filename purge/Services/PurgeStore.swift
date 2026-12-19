@@ -1811,6 +1811,7 @@ final class PurgeStore: ObservableObject {
         if presentsSession {
             let totalBytes = candidates.reduce(Int64(0)) { $0 + $1.sizeBytes }
             let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+            liveSession.checksBuildCachesInUse = checksInUse
             manualDeletionSession = liveSession
             session = liveSession
             progressPoller = liveSession.pollProgress(from: progressBuffer)
@@ -1951,6 +1952,16 @@ final class PurgeStore: ObservableObject {
                 session.replaceFailure(id: item.id, with: [item.replacingReason(.safetySkipped)])
             }
             return nil
+        }
+        // The clean asked whether each build cache was in use, unless the user
+        // chose Clean Anyway. A tool can start between a failed move and its
+        // retry, so the retry asks again (#567). A cache in use has no Retry.
+        if case .cache = item.route, session.checksBuildCachesInUse {
+            let check = confirmedCleanInUseCheck
+            if await Task.detached(priority: .userInitiated, operation: { check(url) }).value == .inUse {
+                session.replaceFailure(id: item.id, with: [item.replacingReason(.cacheInUse)])
+                return nil
+            }
         }
         // A leftover's owner can come back between the clean and the retry, or
         // another app that shares its files can be installed. The clean checked
