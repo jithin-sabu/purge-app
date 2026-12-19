@@ -97,6 +97,128 @@ struct PackageManagerToolScannerTests {
         #expect(tools.first?.canRun == false)
     }
 
+    // MARK: pnpm
+
+    /// One of pnpm 11's isolated installs: `global/v11/<hash>` links to a
+    /// folder beside it with its own `package.json` and `node_modules`.
+    private func pnpmInstall(_ hash: String, packageJSON: String, packages: [String], in pnpmHome: URL) throws {
+        let global = pnpmHome.appendingPathComponent("global/v11", isDirectory: true)
+        let target = global.appendingPathComponent("\(hash)-target", isDirectory: true)
+        for name in packages {
+            try makeFolder(target.appendingPathComponent("node_modules/\(name)"))
+        }
+        try makeFolder(target)
+        try Data(packageJSON.utf8).write(to: target.appendingPathComponent("package.json"))
+        try fm.createSymbolicLink(atPath: global.appendingPathComponent(hash).path, withDestinationPath: "./\(hash)-target")
+    }
+
+    @Test
+    func pnpmListsOnlyAnInstallOfOnePackage() throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try makeExecutable(pnpmHome.appendingPathComponent("bin/pnpm"))
+        try pnpmInstall("aaa", packageJSON: #"{"dependencies":{"typescript":"5.4.0"}}"#, packages: ["typescript"], in: pnpmHome)
+        try pnpmInstall("bbb", packageJSON: #"{"dependencies":{"@scope/tool":"1.0.0"}}"#, packages: ["@scope/tool"], in: pnpmHome)
+        // Added together with a comma: removing either removes both.
+        try pnpmInstall("ccc", packageJSON: #"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0"}}"#,
+                        packages: ["eslint", "prettier"], in: pnpmHome)
+        // A tool pnpm fetched from its publisher, and a crate it built.
+        try pnpmInstall("ddd", packageJSON: #"{"devDependencies":{"just":"aqua:casey/just"}}"#, packages: ["just"], in: pnpmHome)
+        try pnpmInstall("eee", packageJSON: #"{"dependencies":{"crate:ripgrep":"14"}}"#, packages: ["crate:ripgrep"], in: pnpmHome)
+        // Listed, but not there.
+        try pnpmInstall("fff", packageJSON: #"{"dependencies":{"missing":"1.0.0"}}"#, packages: [], in: pnpmHome)
+        // A folder pnpm has dropped its link to, waiting to be cleaned up.
+        let global = pnpmHome.appendingPathComponent("global/v11", isDirectory: true)
+        try makeFolder(global.appendingPathComponent("orphan-target/node_modules/orphan"))
+        try Data(#"{"dependencies":{"orphan":"1.0.0"}}"#.utf8)
+            .write(to: global.appendingPathComponent("orphan-target/package.json"))
+        // A link that leaves pnpm's folder.
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try makeFolder(elsewhere.appendingPathComponent("node_modules/stray"))
+        try Data(#"{"dependencies":{"stray":"1.0.0"}}"#.utf8).write(to: elsewhere.appendingPathComponent("package.json"))
+        try fm.createSymbolicLink(atPath: global.appendingPathComponent("ggg").path, withDestinationPath: elsewhere.path)
+
+        let tools = PackageManagerToolScanner.pnpmGlobals(roots: roots)
+        #expect(tools.map(\.command) == ["pnpm remove -g @scope/tool", "pnpm remove -g typescript"])
+        let typescript = try #require(tools.last)
+        #expect(typescript.manager == .pnpm)
+        #expect(typescript.arguments == ["remove", "-g", "typescript"])
+        #expect(typescript.executable?.path == pnpmHome.appendingPathComponent("bin/pnpm").path)
+        #expect(typescript.environment["PNPM_HOME"] == pnpmHome.path)
+        #expect(typescript.environment["PATH"]?.hasPrefix(pnpmHome.appendingPathComponent("bin").path + ":") == true)
+        // Through the hash link, which pnpm drops at once when it removes the package.
+        #expect(typescript.locations.map(\.path) == [global.appendingPathComponent("aaa/node_modules/typescript").path])
+        #expect(PackageManagerToolScanner.tools(roots: roots).contains(typescript))
+    }
+
+    /// A package added to the install after the scan would be removed with
+    /// the one on the row, so nothing runs.
+    @Test
+    func pnpmRunsNothingOnceTheInstallHoldsAnotherPackage() async throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        try makeExecutable(pnpmHome.appendingPathComponent("bin/pnpm"))
+        try pnpmInstall("aaa", packageJSON: #"{"dependencies":{"eslint":"9.0.0"}}"#, packages: ["eslint"], in: pnpmHome)
+        let tool = try #require(PackageManagerToolScanner.pnpmGlobals(roots: roots).first)
+        #expect(PackageManagerToolScanner.pnpmStillOwnsAlone(tool))
+
+        let ran = RunCount()
+        let runner: PackageManagerUninstaller.Runner = { _, _, _ in
+            ran.increment()
+            return ProcessRunner.Output(status: 0, stdout: Data(), stderr: Data(), timedOut: false)
+        }
+        let target = pnpmHome.appendingPathComponent("global/v11/aaa-target", isDirectory: true)
+        try makeFolder(target.appendingPathComponent("node_modules/prettier"))
+        try Data(#"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0"}}"#.utf8)
+            .write(to: target.appendingPathComponent("package.json"))
+        #expect(!PackageManagerToolScanner.pnpmStillOwnsAlone(tool))
+        #expect(await PackageManagerUninstaller.uninstall(tool, runner: runner) == .gone)
+        #expect(ran.count == 0)
+
+        // Back to one package: the manager runs, and the folder is still there after.
+        try Data(#"{"dependencies":{"eslint":"9.0.0"}}"#.utf8).write(to: target.appendingPathComponent("package.json"))
+        #expect(await PackageManagerUninstaller.uninstall(tool, runner: runner) == .stillPresent)
+        #expect(ran.count == 1)
+    }
+
+    private final class RunCount: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+        func increment() { lock.withLock { value += 1 } }
+        var count: Int { lock.withLock { value } }
+    }
+
+    @Test
+    func olderPnpmListsEveryPackageInItsSharedProject() throws {
+        let (root, roots) = try makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let pnpmHome = roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        let shared = pnpmHome.appendingPathComponent("global/5", isDirectory: true)
+        try makeFolder(shared.appendingPathComponent("node_modules/eslint"))
+        try makeFolder(shared.appendingPathComponent("node_modules/prettier"))
+        try Data(#"{"dependencies":{"eslint":"9.0.0","prettier":"3.0.0","gone":"1.0.0","--force":"1.0.0"}}"#.utf8)
+            .write(to: shared.appendingPathComponent("package.json"))
+
+        let tools = PackageManagerToolScanner.pnpmGlobals(roots: roots)
+        #expect(tools.map(\.name) == ["eslint", "prettier"])
+        // No pnpm found: the row offers the command to copy only.
+        #expect(tools.allSatisfy { !$0.canRun })
+    }
+
+    @Test
+    func pnpmHomeComesFromTheEnvironmentOnlyInsideHome() {
+        let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
+        typealias Roots = PackageManagerToolScanner.Roots
+        #expect(Roots.configuredPnpmHome(environment: [:], home: home) == nil)
+        #expect(Roots.configuredPnpmHome(environment: ["PNPM_HOME": "/Users/someone/.pnpm"], home: home)?.path
+            == "/Users/someone/.pnpm")
+        #expect(Roots.configuredPnpmHome(environment: ["PNPM_HOME": "/opt/pnpm"], home: home) == nil)
+        #expect(Roots.configuredPnpmHome(environment: ["PNPM_HOME": "pnpm"], home: home) == nil)
+        #expect(Roots.configuredPnpmHome(environment: ["PNPM_HOME": "/Users/someone/../other"], home: home) == nil)
+    }
+
     // MARK: pipx, uv, Cargo
 
     @Test

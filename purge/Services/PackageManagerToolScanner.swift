@@ -14,12 +14,24 @@ nonisolated enum PackageManagerToolScanner {
     nonisolated struct Roots: Sendable {
         var home: URL
         var homebrewPrefixes: [URL]
+        /// pnpm's home folder (#578). Nil means its macOS default,
+        /// `~/Library/pnpm`.
+        var pnpmHome: URL?
 
         static func live(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Roots {
             Roots(home: home, homebrewPrefixes: [
                 URL(fileURLWithPath: "/opt/homebrew", isDirectory: true),
                 URL(fileURLWithPath: "/usr/local", isDirectory: true)
-            ])
+            ], pnpmHome: configuredPnpmHome(environment: ProcessInfo.processInfo.environment, home: home))
+        }
+
+        /// `PNPM_HOME` when it names a folder inside the home folder. Purge
+        /// can't see a value set only in a shell profile, but `pnpm setup`
+        /// writes the default there, which is what nil falls back to.
+        static func configuredPnpmHome(environment: [String: String], home: URL) -> URL? {
+            guard let value = environment["PNPM_HOME"], value.hasPrefix("/") else { return nil }
+            let url = URL(fileURLWithPath: value, isDirectory: true).standardizedFileURL
+            return PathContainment.isInside(url.path, home.standardizedFileURL.path) ? url : nil
         }
     }
 
@@ -30,6 +42,7 @@ nonisolated enum PackageManagerToolScanner {
     static func tools(roots: Roots) -> [PackageManagerTool] {
         homebrewFormulae(roots: roots)
             + npmGlobals(roots: roots)
+            + pnpmGlobals(roots: roots)
             + pipxVenvs(roots: roots)
             + uvTools(roots: roots)
             + cargoInstalls(roots: roots)
@@ -163,6 +176,113 @@ nonisolated enum PackageManagerToolScanner {
     private static func hasNodeAndNpm(_ prefix: URL) -> Bool {
         executableIfPresent(prefix.appendingPathComponent("bin/node")) != nil
             && executableIfPresent(prefix.appendingPathComponent("bin/npm")) != nil
+    }
+
+    // MARK: pnpm
+
+    /// pnpm's global packages (#578), read from its home folder.
+    ///
+    /// pnpm 11 and later keep each install in a folder of its own:
+    /// `global/v11/<hash>` is a link to a sibling folder with its own
+    /// `package.json` and `node_modules`. Packages added together with a
+    /// comma share one folder, and `pnpm remove -g` on any of them removes
+    /// them all, so only a folder that lists exactly one package is offered.
+    /// Tools pnpm fetches from their publishers and crates it builds sit
+    /// under `devDependencies` or carry a `crate:` name, and are left out.
+    ///
+    /// pnpm 10 and earlier keep every global package in one project,
+    /// `global/5`, where removing one leaves the others.
+    ///
+    /// A row's location goes through the `<hash>` link, because pnpm drops
+    /// the link at once and the folder behind it only later.
+    static func pnpmGlobals(roots: Roots) -> [PackageManagerTool] {
+        let pnpmHome = roots.pnpmHome ?? roots.home.appendingPathComponent("Library/pnpm", isDirectory: true)
+        let pnpm = firstExecutable([
+            pnpmHome.appendingPathComponent("pnpm"),
+            pnpmHome.appendingPathComponent("bin/pnpm"),
+            roots.home.appendingPathComponent(".local/bin/pnpm")
+        ] + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin/pnpm") })
+        // pnpm refuses to work unless its global bin folder is on `PATH`:
+        // `bin` since pnpm 11, the home folder itself before. A pnpm that
+        // Corepack starts needs `node`, which Homebrew's `bin` supplies.
+        let path = [pnpmHome.appendingPathComponent("bin").path, pnpmHome.path]
+            + (pnpm.map { [$0.deletingLastPathComponent().path] } ?? [])
+            + roots.homebrewPrefixes.map { $0.appendingPathComponent("bin").path }
+        let environment = environment(roots: roots, path: path, extra: ["PNPM_HOME": pnpmHome.path])
+        func make(_ name: String, in project: URL) -> PackageManagerTool? {
+            guard PackageManager.pnpm.isValidPackageName(name) else { return nil }
+            let location = project.appendingPathComponent("node_modules", isDirectory: true)
+                .appendingPathComponent(name, isDirectory: true)
+            guard FileManager.default.fileExists(atPath: location.path) else { return nil }
+            return tool(.pnpm, name: name, locations: [location], context: nil, executable: pnpm, environment: environment)
+        }
+
+        var tools: [PackageManagerTool] = []
+        let isolated = pnpmHome.appendingPathComponent("global/v11", isDirectory: true)
+        for hash in pnpmInstallLinks(in: isolated) {
+            let project = isolated.appendingPathComponent(hash, isDirectory: true)
+            guard let names = pnpmPackageNames(in: project, onlyPlainPackages: true), names.count == 1,
+                  let tool = make(names[0], in: project) else { continue }
+            tools.append(tool)
+        }
+        let shared = pnpmHome.appendingPathComponent("global/5", isDirectory: true)
+        for name in pnpmPackageNames(in: shared, onlyPlainPackages: false) ?? [] {
+            if let tool = make(name, in: shared) { tools.append(tool) }
+        }
+        return tools.sorted { $0.name < $1.name }
+    }
+
+    /// Whether a pnpm row still names an install of that one package, read
+    /// from disk right before `pnpm remove -g` runs. In `global/v11` the
+    /// install must still list exactly this package, because pnpm removes
+    /// every package of an install together. A row from `global/5`, where
+    /// packages are removed one by one, only has to be there.
+    static func pnpmStillOwnsAlone(_ tool: PackageManagerTool) -> Bool {
+        guard tool.manager == .pnpm, tool.locations.count == 1 else { return false }
+        var project = tool.locations[0]
+        for _ in tool.name.split(separator: "/") { project.deleteLastPathComponent() }
+        guard project.lastPathComponent == "node_modules" else { return false }
+        project.deleteLastPathComponent()
+        let layout = project.deletingLastPathComponent()
+        guard layout.deletingLastPathComponent().lastPathComponent == "global" else { return false }
+        switch layout.lastPathComponent {
+        case "v11":
+            return pnpmInstallLinks(in: layout).contains(project.lastPathComponent)
+                && pnpmPackageNames(in: project, onlyPlainPackages: true) == [tool.name]
+        case "5":
+            return pnpmPackageNames(in: project, onlyPlainPackages: false)?.contains(tool.name) == true
+        default:
+            return false
+        }
+    }
+
+    /// The `<hash>` links in pnpm's `global/v11`: visible entries that are
+    /// links to a real folder directly beside them.
+    static func pnpmInstallLinks(in folder: URL) -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { name in
+            guard !name.hasPrefix(".") else { return false }
+            let path = folder.appendingPathComponent(name).path
+            guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { return false }
+            let resolved = URL(fileURLWithPath: target, relativeTo: folder).standardizedFileURL
+            guard resolved.deletingLastPathComponent().path == folder.standardizedFileURL.path else { return false }
+            return (try? FileManager.default.attributesOfItem(atPath: resolved.path))?[.type] as? FileAttributeType
+                == .typeDirectory
+        }.sorted()
+    }
+
+    /// The packages a pnpm global project's `package.json` lists under
+    /// `dependencies`. With `onlyPlainPackages`, nil when it lists anything
+    /// under another group, which is how pnpm records a publisher's tool.
+    static func pnpmPackageNames(in project: URL, onlyPlainPackages: Bool) -> [String]? {
+        guard let data = try? Data(contentsOf: project.appendingPathComponent("package.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if onlyPlainPackages {
+            for group in ["devDependencies", "optionalDependencies", "peerDependencies"] {
+                if let other = json[group] as? [String: Any], !other.isEmpty { return nil }
+            }
+        }
+        return ((json["dependencies"] as? [String: Any]) ?? [:]).keys.sorted()
     }
 
     // MARK: pipx, uv, Cargo

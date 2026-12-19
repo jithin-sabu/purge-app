@@ -129,7 +129,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 - Remove um app junto com os caches, preferências, contêineres, estado salvo, logs e auxiliares de início dele. Se você mesmo arrastar um app para o Lixo, tudo isso fica para trás.
 - Uma tela de revisão lista cada item com o caminho e o tamanho antes de qualquer coisa ser movida. A correspondência é rígida, e tudo o que outro app instalado ainda usa é mantido e marcado.
 - O Purge pede para um app aberto encerrar e nunca força o encerramento. Se o app não encerrar, ele continua instalado.
-- **Restos** encontra arquivos de apps que você já apagou. **Ferramentas de Linha de Comando** remove ferramentas instaladas por um script ou pelo Homebrew, npm, pipx, uv ou Cargo.
+- **Restos** encontra arquivos de apps que você já apagou. **Ferramentas de Linha de Comando** remove ferramentas instaladas por um script pelo Homebrew, npm, pnpm, pipx, uv ou Cargo, ou com `go install`.
 - Opcional: revise os restos de um app assim que você apagá-lo, ou clique com o botão direito em um app no Finder e escolha **Desinstalar com o Purge**.
 
 <p align="center">

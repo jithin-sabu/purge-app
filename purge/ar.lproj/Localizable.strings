@@ -521,8 +521,8 @@
 "Installed Apps" = "التطبيقات المثبّتة";
 "Installed apps" = "التطبيقات المثبّتة";
 "Installed by Homebrew" = "مثبّت بواسطة Homebrew";
-"Installed by a package manager" = "مثبّت بواسطة مدير حزم";
 "Installed by a script" = "مثبّت بواسطة سكربت";
+"Installed with %@" = "مثبّت عبر %@";
 "It links to %@, which Large Files doesn't scan." = "يشير إلى ⁦%@⁩، الذي لا تفحصه أداة الملفات الكبيرة.";
 "It stays in its folder and downloads again when you open it." = "يبقى في مجلده ويُنزَّل مجددًا عند فتحه.";
 "Items found, %lld" = "العناصر التي عُثر عليها: %lld";
@@ -697,6 +697,7 @@
 "No app matches “%@”" = "لا يوجد تطبيق يطابق “%@”";
 "No apps" = "لا توجد تطبيقات";
 "No apps found" = "لم يُعثر على تطبيقات";
+"No command-line tools found" = "لم يُعثر على أدوات سطر أوامر";
 "No cleans recorded yet. Automatic and manual cleans will show up here." = "لم تُسجَّل أي عمليات تنظيف بعد. ستظهر هنا عمليات التنظيف التلقائية واليدوية.";
 "No commands" = "لا توجد أوامر";
 "No dev tool folders surfaced yet." = "لم تظهر أي مجلدات لأدوات المطوّرين بعد.";
@@ -854,6 +855,7 @@
 "Purge couldn't find Homebrew, so it moved %@ to the Trash instead." = "تعذّر على Purge العثور على Homebrew، لذا نقل %@ إلى سلة المهملات بدلًا من ذلك.";
 "Purge couldn't look up %@, so it left them alone: %@" = "تعذّر على Purge البحث عن %@، لذا تركها دون تغيير: %@";
 "Purge couldn't move the junk to the Trash. Open Purge to see why." = "تعذّر على Purge نقل الملفات غير الضرورية إلى سلة المهملات. افتح Purge لمعرفة السبب.";
+"Purge couldn't move this file to the Trash." = "تعذّر على Purge نقل هذا الملف إلى سلة المهملات.";
 "Purge couldn't move this folder to the Trash." = "تعذّر على Purge نقل هذا المجلد إلى سلة المهملات.";
 "Purge couldn't run launchctl." = "تعذّر على Purge تشغيل launchctl.";
 "Purge couldn't save your exclusions. This change lasts until Purge quits." = "تعذّر على Purge حفظ الاستثناءات. يبقى هذا التغيير حتى إنهاء Purge.";
@@ -892,6 +894,7 @@
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Add “%@” to uninstall %@ here, or drag it to the Trash yourself." = "يعرض Purge التطبيقات الموجودة في Applications وعلى الأقراص التي توصلها وفي المجلدات التي تضيفها. أضف “%@” لإلغاء تثبيت %@ هنا، أو اسحبه إلى سلة المهملات بنفسك.";
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Put %@ in a folder, then add that folder, or drag it to the Trash yourself." = "يعرض Purge التطبيقات الموجودة في Applications وعلى الأقراص التي توصلها وفي المجلدات التي تضيفها. ضع %@ في مجلد ثم أضف ذلك المجلد، أو اسحبه إلى سلة المهملات بنفسك.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "يبحث Purge في Applications، ومجلد Applications في مجلد المنزل، ومجلد Applications على كل قرص، والمجلدات التي تضيفها في الإعدادات.";
+"Purge looks for tools a script installed in your home folder, and tools installed with Homebrew, npm, pipx, uv, or Cargo." = "يبحث Purge عن الأدوات التي ثبّتها سكربت في مجلدك الرئيسي، والأدوات المثبّتة عبر Homebrew أو npm أو pipx أو uv أو Cargo.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "ينقل Purge كل تطبيق والعناصر التي تُبقيها محددة إلى سلة المهملات. لا يُحذف أي شيء نهائيًا، لذا يمكنك إعادة أي شيء إذا غيّرت رأيك.";
 "Purge needs Full Disk Access to remove this." = "يحتاج Purge إلى الوصول الكامل إلى القرص لإزالة هذا.";
 "Purge never removes Apple's built-in apps." = "لا يزيل Purge أبدًا تطبيقات Apple المضمّنة.";
@@ -1591,6 +1594,7 @@
 "Check these before you move them" = "افحص هذه قبل نقلها";
 "Check these before you uninstall" = "افحص هذه قبل إلغاء التثبيت";
 "Download Again gets them back from Apple." = "يعيدها «التنزيل مجددًا» من Apple.";
+"A tool Go installed is one program file, and only that file goes to the Trash. Purge checks nothing is using it first." = "الأداة التي ثبّتها Go ملف برنامج واحد، وهذا الملف وحده يُنقل إلى سلة المهملات. يتحقق Purge أولًا من أن لا شيء يستخدمه.";
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "يُنقل مجلد كل أداة والأوامر التي تشغّلها إلى سلة المهملات، ومعه الإعدادات والمفاتيح والسجل التي بداخله. يتحقق Purge أولًا من أن لا شيء يستخدمها.";
 "Every account on this Mac shares them: %@." = "تشترك فيها كل الحسابات على هذا Mac: %@.";
 "macOS asks you to install a profile that stops them downloading again. It's in System Settings > General > Device Management." = "يطلب منك macOS تثبيت ملف تعريف يمنع إعادة تنزيلها. يظهر في إعدادات النظام > عام > إدارة الأجهزة.";

@@ -166,23 +166,24 @@ struct UninstallView: View {
     private static let thumbSpring = Animation.spring(response: 0.34, dampingFraction: 0.86)
     private static let sectionFade = Animation.easeOut(duration: 0.18)
 
-    /// The Leftovers segment appears once a scan has found something, so the tab
-    /// looks exactly as before for the common case of no orphans. It also stays up
-    /// while the Overview's Leftovers row has opened it ahead of the scan.
-    private var showsSectionTabs: Bool {
-        showsLeftoversSegment || showsCommandLineToolsSegment
-    }
-
+    /// Installed Apps and Command-Line Tools are always in the switcher (#578), so
+    /// it is there from the moment the tab opens and never appears part way
+    /// through a scan. The Leftovers segment joins once a scan has found
+    /// something, and stays up while the Overview's Leftovers row has opened it
+    /// ahead of the scan.
     private var showsLeftoversSegment: Bool {
         !store.orphanLeftovers.isEmpty
             || !store.lastScanRows.orphanLeftovers.isEmpty
             || (section == .leftovers && store.isLeftoversScanPending)
     }
 
-    /// The Command-line tools segment appears once its scan finds a tool (#225).
-    private var showsCommandLineToolsSegment: Bool {
-        !store.commandLineTools.isEmpty
-            || (section == .commandLineTools && store.isCommandLineToolsScanPending)
+    /// The Command-Line Tools count: what the list under it shows, the last
+    /// scan's rows included (#578). Nil until a scan or the saved file has an
+    /// answer, so the segment never reads 0 before anything has looked.
+    private var commandLineToolsCount: Int? {
+        let count = store.commandLineTools.standalone.count + store.commandLineTools.managed.count
+            + store.lastScanRows.commandLineTools.count
+        return count > 0 || store.hasSessionResults(for: .commandLineTools) ? count : nil
     }
 
     private var currentSort: AppSortOption {
@@ -204,15 +205,13 @@ struct UninstallView: View {
 
     var body: some View {
         VStack(spacing: AppStyle.Spacing.xSmall) {
-            if showsSectionTabs || !isAwaitingFirstAppsScan {
-                controls
-            }
+            controls
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(AppColors.surfaceBase)
         .task {
-            store.requestScanIfNeeded(.apps, .leftovers, .commandLineTools)
+            store.requestUninstallerScans()
         }
         .onAppear(perform: applyUninstallerFocus)
         .onAppear { thumbSection = store.uninstallSection }
@@ -237,10 +236,9 @@ struct UninstallView: View {
         .onChange(of: showsLeftoversSegment) { shows in
             if !shows, section == .leftovers { store.uninstallSection = .installedApps }
         }
-        .onChange(of: showsCommandLineToolsSegment) { shows in
-            if !shows, section == .commandLineTools { store.uninstallSection = .installedApps }
-        }
         .onChange(of: store.uninstallSection) { newSection in
+            // The section now open scans next (#578).
+            store.requestUninstallerScans()
             if reduceMotion {
                 thumbSection = newSection
             } else {
@@ -269,8 +267,19 @@ struct UninstallView: View {
                         isBlocked: isKeyboardBlocked
                     )
             case .commandLineTools:
-                if store.commandLineTools.isEmpty {
-                    if store.isCommandLineToolsScanPending { leftoversSkeleton } else { Color.clear }
+                if store.commandLineTools.isEmpty && store.lastScanRows.commandLineTools.isEmpty {
+                    if store.isCommandLineToolsScanPending {
+                        leftoversSkeleton
+                    } else if store.hasSessionResults(for: .commandLineTools) {
+                        emptyState(
+                            symbol: UninstallSection.commandLineTools.symbolName,
+                            title: String(localized: "No command-line tools found"),
+                            detail: String(localized: "Purge looks for tools a script installed in your home folder, and tools installed with Homebrew, npm, pipx, uv, or Cargo.")
+                        )
+                    } else {
+                        // A scan that was stopped: opening the section asks again.
+                        Color.clear
+                    }
                 } else {
                     CommandLineToolsSection()
                 }
@@ -796,9 +805,7 @@ struct UninstallView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.small) {
-            if showsSectionTabs {
-                sectionTabs
-            }
+            sectionTabs
 
             // Sort, search and view mode apply to installed apps only. The
             // other sections bring their own Select All row. They wait for the
@@ -853,7 +860,7 @@ struct UninstallView: View {
 
     /// Installed Apps, Leftovers and Command-Line Tools as one segmented pill on
     /// its own row, so the switcher never competes with sort and search for
-    /// width. Shown once a second section has something.
+    /// width. Always shown (#578); Leftovers joins when it has something.
     private var sectionTabs: some View {
         HStack(spacing: AppStyle.Spacing.xxxSmall) {
             sectionTab(.installedApps, count: store.installedApps.isEmpty ? nil : store.installedApps.count)
@@ -861,12 +868,7 @@ struct UninstallView: View {
                 // Counts the last scan's rows too, as the list under it shows them (#283).
                 sectionTab(.leftovers, count: store.orphanLeftovers.count + lastScanLeftovers.count)
             }
-            if showsCommandLineToolsSegment {
-                sectionTab(
-                    .commandLineTools,
-                    count: store.commandLineTools.standalone.count + store.commandLineTools.managed.count
-                )
-            }
+            sectionTab(.commandLineTools, count: commandLineToolsCount)
         }
         .padding(AppStyle.Spacing.xxSmall)
         .background(Capsule(style: .continuous).fill(AppColors.surfaceCard))

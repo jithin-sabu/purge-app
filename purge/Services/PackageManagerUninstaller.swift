@@ -33,6 +33,9 @@ nonisolated enum PackageManagerUninstaller {
         guard tool.manager.isValidPackageName(tool.name),
               tool.arguments.last == tool.name,
               tool.locations.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return .gone }
+        // pnpm removes every package of an install together, so the install
+        // is read again: it must still hold this one package alone (#578).
+        if tool.manager == .pnpm, !PackageManagerToolScanner.pnpmStillOwnsAlone(tool) { return .gone }
         guard let output = await runner(executable.path, tool.arguments, tool.environment) else {
             return .failed(String(localized: "Purge couldn't start \(tool.manager.displayName)."))
         }

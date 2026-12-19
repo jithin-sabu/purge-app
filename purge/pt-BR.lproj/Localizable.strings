@@ -518,8 +518,8 @@
 "Installed Apps" = "Apps Instalados";
 "Installed apps" = "Apps instalados";
 "Installed by Homebrew" = "Instalado pelo Homebrew";
-"Installed by a package manager" = "Instalado por um gerenciador de pacotes";
 "Installed by a script" = "Instalado por um script";
+"Installed with %@" = "Instalado com %@";
 "It links to %@, which Large Files doesn't scan." = "Ele aponta para %@, que Arquivos Grandes não analisa.";
 "It stays in its folder and downloads again when you open it." = "Ele continua na pasta e é baixado de novo quando você o abre.";
 "Items found, %lld" = "Itens encontrados, %lld";
@@ -694,6 +694,7 @@
 "No app matches “%@”" = "Nenhum app corresponde a “%@”";
 "No apps" = "Nenhum app";
 "No apps found" = "Nenhum app encontrado";
+"No command-line tools found" = "Nenhuma ferramenta de linha de comando encontrada";
 "No cleans recorded yet. Automatic and manual cleans will show up here." = "Nenhuma limpeza registrada ainda. Limpezas automáticas e manuais aparecerão aqui.";
 "No commands" = "Nenhum comando";
 "No dev tool folders surfaced yet." = "Nenhuma pasta de ferramenta dev apareceu ainda.";
@@ -844,6 +845,7 @@
 "Purge couldn't find Homebrew, so it moved %@ to the Trash instead." = "O Purge não encontrou o Homebrew, então moveu %@ para o Lixo.";
 "Purge couldn't look up %@, so it left them alone: %@" = "O Purge não conseguiu consultar %@, então não mexeu neles: %@";
 "Purge couldn't move the junk to the Trash. Open Purge to see why." = "O Purge não conseguiu mover a tralha para o Lixo. Abra o Purge para ver o motivo.";
+"Purge couldn't move this file to the Trash." = "O Purge não conseguiu mover este arquivo para o Lixo.";
 "Purge couldn't move this folder to the Trash." = "O Purge não conseguiu mover esta pasta para o Lixo.";
 "Purge couldn't run launchctl." = "O Purge não conseguiu executar o launchctl.";
 "Purge couldn't save your exclusions. This change lasts until Purge quits." = "O Purge não conseguiu salvar os itens ignorados. Esta mudança vale até o Purge ser encerrado.";
@@ -881,6 +883,7 @@
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Add “%@” to uninstall %@ here, or drag it to the Trash yourself." = "O Purge lista apps em Aplicativos, nos discos que você conecta e nas pastas que você adiciona. Adicione “%@” para desinstalar %@ aqui, ou arraste-o você mesmo para o Lixo.";
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Put %@ in a folder, then add that folder, or drag it to the Trash yourself." = "O Purge lista apps em Aplicativos, nos discos que você conecta e nas pastas que você adiciona. Coloque %@ em uma pasta e adicione essa pasta, ou arraste-o você mesmo para o Lixo.";
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "O Purge procura em Aplicativos, na pasta Aplicativos da sua pasta pessoal, na pasta Aplicativos de cada disco e nas pastas que você adiciona nos Ajustes.";
+"Purge looks for tools a script installed in your home folder, and tools installed with Homebrew, npm, pipx, uv, or Cargo." = "O Purge procura ferramentas instaladas por um script na sua pasta pessoal e ferramentas instaladas com Homebrew, npm, pipx, uv ou Cargo.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "O Purge move cada app e os itens que você deixar marcados para o Lixo. Nada é apagado permanentemente, então você pode recuperar qualquer coisa se mudar de ideia.";
 "Purge needs Full Disk Access to remove this." = "O Purge precisa de Acesso Total ao Disco para remover isto.";
 "Purge never removes Apple's built-in apps." = "O Purge nunca remove os apps que vêm com o macOS.";
@@ -1605,6 +1608,7 @@
 "They may hold the only copy of files you changed or deleted since your last backup." = "Eles podem guardar a única cópia de arquivos que você alterou ou apagou desde o último backup.";
 "Purge keeps the newest snapshot, every one kept from a backup, and any that is in use or that macOS protects. Time Machine may still need those. To delete them too, choose View > Show APFS Snapshots in Disk Utility." = "O Purge mantém o snapshot mais recente, todos os mantidos de um backup e qualquer um em uso ou protegido pelo macOS. O Time Machine ainda pode precisar deles. Para apagá-los também, escolha Visualizar > Mostrar Instantâneos APFS no Utilitário de Disco.";
 "Check these before you uninstall" = "Verifique estes antes de desinstalar";
+"A tool Go installed is one program file, and only that file goes to the Trash. Purge checks nothing is using it first." = "Uma ferramenta instalada pelo Go é um único arquivo de programa, e só esse arquivo vai para o Lixo. O Purge verifica antes se nada o está usando.";
 "Each tool's folder and the commands that start it go to the Trash, with the settings, keys and history inside. Purge checks nothing is using them first." = "A pasta de cada ferramenta e os comandos que a iniciam vão para o Lixo, com os ajustes, chaves e histórico que houver dentro. O Purge verifica antes se nada os está usando.";
 "Check these before you move them" = "Verifique estes antes de movê-los";
 "Check these before you clean" = "Verifique estes antes de limpar";

@@ -973,6 +973,9 @@ nonisolated final class FileDeleter: Sendable {
         // a scan reads launchd again meanwhile (#318 review).
         let modelEnvironment = AIModelScanPolicy.modelEnvironment
         let commandLineToolPaths = CommandLineToolScanPolicy.eligiblePaths(home: home, environment: modelEnvironment)
+        // A tool `go install` left is one file in Go's bin folder, checked
+        // with Go again here (#578). No other batch starts Go.
+        let goToolPaths = largeFilesOnly ? [] : GoInstalledToolScanPolicy.eligiblePaths(among: urls, home: home)
         // The folders the user added for Large Files (#318), read once from
         // disk for the batch, so a folder removed in Settings is refused.
         let addedScanRoots = ScanFolders.roots(home: home)
@@ -995,6 +998,7 @@ nonisolated final class FileDeleter: Sendable {
                     || AIModelScanPolicy.isEligibleForDeletion(url, home: home, environment: modelEnvironment)
                     || AppUninstallScanPolicy.isEligibleForUninstallDeletion(url, home: home)
                     || commandLineToolPaths.contains(standardizedPath)
+                    || goToolPaths.contains(standardizedPath)
             // Stamped here, from the flags this call was given, so a retry asks the
             // same gate with the same flags (#174).
             let route = DeletionRoute.userSelected(

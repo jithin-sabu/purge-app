@@ -129,7 +129,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 - Removes an app together with its caches, preferences, containers, saved state, logs and login helpers. Drag an app to the Trash yourself and all of that stays behind.
 - A review sheet lists every item with its path and size before anything moves. Matching is strict, and anything another installed app still uses is kept back and marked.
 - Purge asks a running app to quit and never force-quits it. If the app won't quit, it stays installed.
-- **Leftovers** finds files from apps you already deleted. **Command-Line Tools** removes tools installed by a script, or through Homebrew, npm, pipx, uv or Cargo.
+- **Leftovers** finds files from apps you already deleted. **Command-Line Tools** removes tools installed by a script, or through Homebrew, npm, pnpm, pipx, uv or Cargo, or with `go install`.
 - Optional: review an app's leftovers as soon as you delete it, or right-click an app in Finder and choose **Uninstall with Purge**.
 
 <p align="center">
