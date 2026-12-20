@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import Testing
 @testable import Purge
 
@@ -143,6 +144,31 @@ struct TrashedCopyTests {
         #expect(exists(readOnly.url.appendingPathComponent("a")))
         #expect(exists(readOnly.url.appendingPathComponent("locked/b")))
         #expect(exists(immutable.url.appendingPathComponent("a")))
+    }
+
+    /// One huge folder must not leave the bar still: it moves with the files in
+    /// it, only forward, and never past the folder's own share.
+    @Test func progressMovesInsideALargeFolder() async throws {
+        defer { fixture.cleanUp() }
+        let small = try fixture.trashFile("small", item: "/368/small", size: 100)
+        let files = (0..<8000).map { "d\($0 % 20)/f\($0)" }
+        let large = try fixture.trashFolder("large", files: files, item: "/368/large", size: 900)
+        let seen = OSAllocatedUnfairLock(initialState: [TrashedCopyRemover.Progress]())
+
+        let result = await fixture.remover.remove([small, large]) { update in
+            seen.withLock { $0.append(update) }
+        }
+
+        #expect(result.deleted == [small, large])
+        let updates = seen.withLock { $0 }
+        #expect(updates.prefix(2) == [
+            .init(itemPath: "/368/small", settledWeight: 0),
+            .init(itemPath: "/368/large", settledWeight: 100),
+        ])
+        let inside = updates.dropFirst(2)
+        #expect(!inside.isEmpty)
+        #expect(inside.allSatisfy { $0.itemPath == "/368/large" && (100...1000).contains($0.settledWeight) })
+        #expect(updates.map(\.settledWeight) == updates.map(\.settledWeight).sorted())
     }
 
     @Test func anItemThatFailsToDeleteGoesBackUnderItsName() async throws {
@@ -388,6 +414,33 @@ struct TrashedCopyAccountingTests {
         #expect(saved.permanentlyDeletedItems.map(\.path) == ["/368/logs"])
         #expect(saved.permanentlyDeletedItems.map(\.sizeBytes) == [9])
         #expect(saved.bytesMovedToTrash == 0 && saved.bytesMovedToTrashByClean == 9)
+    }
+
+    /// The screen's bar starts over, ends full and names the last item. A locked
+    /// item counts as settled, so the bar never stops short of the end.
+    @Test func theBarEndsFullWhenAnItemStayed() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let copy = try fixture.trashFile("cache", item: "/368/cache", size: 2)
+        let locked = try fixture.trashFile("flagged", item: "/368/flagged", size: 3)
+        chflags(locked.url.path, UInt32(UF_IMMUTABLE))
+        defer { chflags(locked.url.path, 0) }
+        let session = session([copy, locked], moved: 2)
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+
+        #expect(session.trashDeletionProgress == TrashDeletionProgress(itemName: "cache", fraction: 1))
+        _ = session.beginDeletingTrashedCopies()
+        #expect(session.trashDeletionProgress == TrashDeletionProgress())
+    }
+
+    @Test func theBarNeverMovesBack() throws {
+        defer { fixture.cleanUp() }
+        let session = session([], moved: 0)
+        session.noteTrashDeletionProgress(itemPath: "/368/a", fraction: 0.6)
+        session.noteTrashDeletionProgress(itemPath: "/368/b", fraction: 0.4)
+        #expect(session.trashDeletionProgress == TrashDeletionProgress(itemName: "b", fraction: 0.6))
     }
 
     /// A retry added a copy while the alert was open. The alert never counted

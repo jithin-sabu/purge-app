@@ -1830,6 +1830,7 @@
 "Open Search Privacy" = "Abrir Privacidade na Busca";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Mostra %@ no Finder e abre o Spotlight nos Ajustes do Sistema.";
 "Delete Now…" = "Apagar Agora…";
+"Deleting %@…" = "Apagando %@…";
 "Offer to delete cleaned items permanently" = "Oferecer para apagar itens limpos permanentemente";
 "After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "Depois de uma limpeza que você inicia, a tela final pode apagar só o que essa limpeza moveu para o Lixo. Precisa de Acesso Total ao Disco.";
 "Items deleted this way can't be put back." = "Itens apagados assim não podem ser colocados de volta.";

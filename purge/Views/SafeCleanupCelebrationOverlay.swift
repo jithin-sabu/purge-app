@@ -634,7 +634,7 @@ struct SafeCleanupCelebrationOverlay: View {
     /// give up their room, so Done and the header move once and last.
     private enum DeleteNowExit {
         case idle
-        /// Deleting: the button shows its spinner and nothing moves.
+        /// Deleting: the progress bar is in the button's place and nothing moves.
         case holding
         /// Done: what is leaving fades in place.
         case fading
@@ -730,17 +730,67 @@ struct SafeCleanupCelebrationOverlay: View {
         Button {
             askToDeletePermanently()
         } label: {
-            if session.isDeletingTrashedCopies {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Text("Delete Now…")
-            }
+            Text("Delete Now…")
         }
         .buttonStyle(.purge(.secondary, size: .large, width: .fixed(300)))
         .disabled(
             !footerVisible || store.isDeleting || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty
                 || deleteNowExit != .idle)
+        // The button keeps its room under the bar, so nothing on the screen moves.
+        .opacity(showsDeleteNowProgress ? 0 : 1)
+        .accessibilityHidden(showsDeleteNowProgress)
+        .overlay {
+            if showsDeleteNowProgress {
+                deleteNowProgress
+            }
+        }
+    }
+
+    private var showsDeleteNowProgress: Bool {
+        session.isDeletingTrashedCopies || deleteNowExit != .idle
+    }
+
+    /// A large folder can take minutes to delete, so the bar moves with the files
+    /// inside it and the line under it names the item.
+    private var deleteNowProgress: some View {
+        let progress = session.trashDeletionProgress
+        return VStack(spacing: AppStyle.Spacing.xSmall) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(AppColors.fillSecondaryPressed)
+                    Capsule(style: .continuous)
+                        .fill(celebrationAccent)
+                        .frame(width: progress.fraction * geo.size.width)
+                        .animation(reduceMotion ? nil : .linear(duration: 0.15), value: progress.fraction)
+                }
+            }
+            .frame(height: 4)
+
+            HStack(spacing: AppStyle.Spacing.xSmall) {
+                Text(deleteNowProgressTitle)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+                Text(deleteNowPercent)
+                    .font(AppStyle.Typography.callout.numbers)
+                    .monospacedDigit()
+            }
+            .font(AppStyle.Typography.callout)
+            .foregroundStyle(AppColors.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(deleteNowProgressTitle)
+        .accessibilityValue(deleteNowPercent)
+    }
+
+    private var deleteNowProgressTitle: String {
+        session.trashDeletionProgress.itemName.map { String(localized: "Deleting \($0)…") }
+            ?? String(localized: "Getting ready…")
+    }
+
+    private var deleteNowPercent: String {
+        session.trashDeletionProgress.fraction.formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// What stayed in the Trash after Delete Now, one row per item with its
@@ -766,8 +816,8 @@ struct SafeCleanupCelebrationOverlay: View {
                         askToDeletePermanently()
                     } label: {
                         if session.isDeletingTrashedCopies {
-                            ProgressView()
-                                .controlSize(.small)
+                            Text(deleteNowPercent)
+                                .monospacedDigit()
                         } else {
                             Text("Try Again")
                         }

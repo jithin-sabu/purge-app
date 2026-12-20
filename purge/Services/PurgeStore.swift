@@ -1961,17 +1961,34 @@ final class PurgeStore: ObservableObject {
         let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
         defer { session.endDeletingTrashedCopies() }
         let copiesByItem = Dictionary(grouping: copies, by: \.itemPath)
+        let totalWeight = Double(copies.reduce(Int64(0)) { $0 + $1.progressWeight })
+        var settledWeight: Int64 = 0
+        let (updates, progress) = AsyncStream.makeStream(
+            of: TrashedCopyRemover.Progress.self, bufferingPolicy: .bufferingNewest(1))
+        let showsProgress = Task {
+            for await update in updates {
+                session.noteTrashDeletionProgress(
+                    itemPath: update.itemPath, fraction: Double(update.settledWeight) / totalWeight)
+            }
+        }
         var waiting = copiesByItem.keys.sorted()[...]
         while !waiting.isEmpty {
             let batch = waiting.prefix(Self.trashedItemsPerHistorySave)
             waiting = waiting.dropFirst(batch.count)
-            let result = await trashedCopyRemover.remove(batch.flatMap { copiesByItem[$0] ?? [] })
+            let batchCopies = batch.flatMap { copiesByItem[$0] ?? [] }
+            let settledBefore = settledWeight
+            let result = await trashedCopyRemover.remove(batchCopies) { update in
+                progress.yield(.init(itemPath: update.itemPath, settledWeight: settledBefore + update.settledWeight))
+            }
+            settledWeight += batchCopies.reduce(Int64(0)) { $0 + $1.progressWeight }
             session.noteDeletedTrashedCopies(result)
             if let entryID = session.historyEntryID {
                 CleanupHistoryStore.shared.markDeletedFromTrash(
                     entryID: entryID, result, stillFailing: session.failedItems.map(\.path))
             }
         }
+        progress.finish()
+        await showsProgress.value
     }
 
     func dismissManualDeletionSession() {

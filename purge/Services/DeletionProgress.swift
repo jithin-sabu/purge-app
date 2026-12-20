@@ -197,6 +197,9 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// What this clean moved to the Trash and can still delete from there (#368).
     @Published private(set) var trashedCopies: [TrashedCopy] = []
     @Published private(set) var isDeletingTrashedCopies = false
+    /// How far Delete Now is. It keeps its last value until the next one starts,
+    /// so the bar is full while it leaves the screen.
+    @Published private(set) var trashDeletionProgress = TrashDeletionProgress()
     /// The items that stayed in the Trash when the user asked to delete them,
     /// each with the reason, in the order they were found.
     @Published private(set) var keptInTrash: [KeptInTrash] = []
@@ -228,6 +231,7 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// Returns what to delete.
     func beginDeletingTrashedCopies() -> [TrashedCopy] {
         isDeletingTrashedCopies = true
+        trashDeletionProgress = TrashDeletionProgress()
         someTrashedCopiesWereGone = false
         return trashedCopies
     }
@@ -271,7 +275,14 @@ final class DeletionSession: ObservableObject, Identifiable {
         goneFromTrashCount += left.subtracting(deleted).count
     }
 
+    func noteTrashDeletionProgress(itemPath: String, fraction: Double) {
+        trashDeletionProgress = TrashDeletionProgress(
+            itemName: URL(fileURLWithPath: itemPath).lastPathComponent,
+            fraction: min(1, max(trashDeletionProgress.fraction, fraction)))
+    }
+
     func endDeletingTrashedCopies() {
+        trashDeletionProgress.fraction = 1
         isDeletingTrashedCopies = false
     }
 
@@ -335,4 +346,11 @@ final class DeletionSession: ObservableObject, Identifiable {
         failedItems.insert(contentsOf: replacements, at: index)
         failedCount = failedItems.count
     }
+}
+
+/// Where Delete Now is (#368). No name while Purge checks the items, before the
+/// first one goes.
+struct TrashDeletionProgress: Equatable {
+    var itemName: String?
+    var fraction: Double = 0
 }
