@@ -59,7 +59,7 @@ final class MenuViewModel: ObservableObject {
     private var storeScanWasInFlight = false
     /// True when `attach` skipped the launch scan. The first menu open runs it,
     /// unless a scan started elsewhere first.
-    private var launchScanPending = false
+    private(set) var launchScanPending = false
     /// Whether the notification's Clean action may start the scan it needs.
     private var scansForNotificationClean = false
 
@@ -231,8 +231,8 @@ final class MenuViewModel: ObservableObject {
             // waiting for. A windowless launch has run none, and waiting for
             // whichever scan comes next could start a clean hours after the tap.
             guard isCachesScanInFlight || scansForNotificationClean else { return }
-            // `runScan` also forgets the tap if its scan is stopped.
-            if activeWorkTask == nil, store?.isScanningAll == false {
+            if activeWorkTask == nil,
+               store?.isScanningAll == false || store?.scanQueue.active == .cachesAndDevTools {
                 runScan(forced: true)
             }
             notificationCleanAwaitsScan = activeWorkTask != nil || isCachesScanInFlight

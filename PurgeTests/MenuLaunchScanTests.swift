@@ -55,7 +55,7 @@ struct MenuLaunchScanTests {
         #expect(await eventually { store.isScanQueued(.cachesAndDevTools) })
 
         store.stopScans()
-        try? await Task.sleep(for: .milliseconds(300))
+        #expect(await eventually { model.launchScanPending })
         #expect(model.state == .checking)
         #expect(fake.generalAccesses.isEmpty)
 
