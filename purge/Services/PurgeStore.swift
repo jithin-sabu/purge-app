@@ -1952,10 +1952,13 @@ final class PurgeStore: ObservableObject {
     /// retry added to the session while the alert was open is not among them,
     /// so it stays in the Trash and stays offered. Nil, which only tests pass,
     /// means everything offered.
-    func deleteTrashedCopies(of session: DeletionSession, confirmed: Set<URL>? = nil) async {
+    ///
+    /// Returns false when nothing started, such as while another clean runs.
+    @discardableResult
+    func deleteTrashedCopies(of session: DeletionSession, confirmed: Set<URL>? = nil) async -> Bool {
         guard PermanentDeletionOffer.isEnabled(userDefaults: defaults),
               !session.isDeletingTrashedCopies, !session.trashedCopies.isEmpty,
-              claimConfirmedCleanOrExplain() else { return }
+              claimConfirmedCleanOrExplain() else { return false }
         isDeleting = true
         defer { isDeleting = false }
         let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
@@ -1989,6 +1992,7 @@ final class PurgeStore: ObservableObject {
         }
         progress.finish()
         await showsProgress.value
+        return true
     }
 
     func dismissManualDeletionSession() {

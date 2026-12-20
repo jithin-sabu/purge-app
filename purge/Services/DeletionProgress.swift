@@ -275,14 +275,15 @@ final class DeletionSession: ObservableObject, Identifiable {
         goneFromTrashCount += left.subtracting(deleted).count
     }
 
-    func noteTrashDeletionProgress(itemPath: String, fraction: Double) {
+    func noteTrashDeletionProgress(itemPath: String?, fraction: Double) {
         trashDeletionProgress = TrashDeletionProgress(
-            itemName: URL(fileURLWithPath: itemPath).lastPathComponent,
+            itemName: itemPath.map { URL(fileURLWithPath: $0).lastPathComponent },
             fraction: min(1, max(trashDeletionProgress.fraction, fraction)))
     }
 
+    /// The bar fills, unless no delete started because every item had to stay.
     func endDeletingTrashedCopies() {
-        trashDeletionProgress.fraction = 1
+        if trashDeletionProgress != TrashDeletionProgress() { trashDeletionProgress.fraction = 1 }
         isDeletingTrashedCopies = false
     }
 
@@ -349,7 +350,7 @@ final class DeletionSession: ObservableObject, Identifiable {
 }
 
 /// Where Delete Now is (#368). No name while Purge checks the items, before the
-/// first one goes.
+/// next ones go.
 struct TrashDeletionProgress: Equatable {
     var itemName: String?
     var fraction: Double = 0

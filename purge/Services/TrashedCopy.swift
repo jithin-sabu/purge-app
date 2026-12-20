@@ -115,6 +115,8 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// Deletes one copy for good, and calls back for each file and folder in it
     /// as it goes. Tests hand in one that fails.
     private let delete: @Sendable (URL, @escaping () -> Void) throws -> Void
+    /// The least time between two reports from inside one copy.
+    private let progressInterval: Duration
 
     static func userTrash() -> URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
@@ -122,9 +124,11 @@ nonisolated struct TrashedCopyRemover: Sendable {
 
     init(
         trashFolder: URL = TrashedCopyRemover.userTrash(),
+        progressInterval: Duration = .milliseconds(100),
         delete: (@Sendable (URL) throws -> Void)? = nil
     ) {
         self.trashFolder = trashFolder
+        self.progressInterval = progressInterval
         self.delete = { url, onEntry in
             if let delete { return try delete(url) }
             let counter = RemovalCounter(onEntry: onEntry)
@@ -152,7 +156,8 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// How far a `remove` is: the copy it is deleting, and how much of the
     /// copies' `progressWeight` is behind it.
     struct Progress: Equatable, Sendable {
-        let itemPath: String
+        /// Nil while the copies are checked, before the first one goes.
+        let itemPath: String?
         let settledWeight: Int64
     }
 
@@ -180,7 +185,7 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// only this run knows. What arrived there is checked, so a file that took
     /// the copy's name at the last moment goes back instead of being deleted.
     ///
-    /// `onProgress` hears about each copy as its delete starts and, inside a large
+    /// `onProgress` hears when the check starts, about each copy as its delete starts and, inside a large
     /// folder, about ten times a second, measured by how many of its files went.
     @concurrent func remove(
         _ copies: [TrashedCopy],
@@ -193,6 +198,7 @@ nonisolated struct TrashedCopyRemover: Sendable {
             return result
         }
         defer { close(trash) }
+        onProgress?(Progress(itemPath: nil, settledWeight: 0))
 
         var movable: [(copy: TrashedCopy, entries: Int)] = []
         for copy in copies {
@@ -251,7 +257,7 @@ nonisolated struct TrashedCopyRemover: Sendable {
             var reported = ContinuousClock.now
             let onEntry = {
                 removed += 1
-                guard let onProgress, ContinuousClock.now - reported >= .milliseconds(100) else { return }
+                guard let onProgress, ContinuousClock.now - reported >= progressInterval else { return }
                 reported = .now
                 let share = min(1, Double(removed) / Double(entries))
                 onProgress(Progress(

@@ -690,8 +690,8 @@ struct SafeCleanupCelebrationOverlay: View {
         wordingSettled = false
         deleteNowExit = .holding
         Task {
-            await store.deleteTrashedCopies(of: session, confirmed: confirmed)
-            await finishDeleteNow()
+            let started = await store.deleteTrashedCopies(of: session, confirmed: confirmed)
+            await finishDeleteNow(started: started)
         }
     }
 
@@ -699,8 +699,9 @@ struct SafeCleanupCelebrationOverlay: View {
     /// under the figure rolls to its new wording, then what is leaving fades in
     /// place, and only then does the rest move into the room it left. When the
     /// button stays, because an item can be tried again, only the line changes.
-    private func finishDeleteNow() async {
-        guard !reduceMotion else {
+    /// When nothing started, the button is simply back.
+    private func finishDeleteNow(started: Bool) async {
+        guard started, !reduceMotion else {
             heldWording = nil
             wordingRolls = false
             wordingSettled = true
@@ -778,10 +779,14 @@ struct SafeCleanupCelebrationOverlay: View {
             }
             .font(AppStyle.Typography.callout)
             .foregroundStyle(AppColors.textSecondary)
+            // Nothing is being deleted while the bar leaves the screen.
+            .opacity(session.isDeletingTrashedCopies ? 1 : 0)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(deleteNowProgressTitle)
         .accessibilityValue(deleteNowPercent)
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityHidden(!session.isDeletingTrashedCopies)
     }
 
     private var deleteNowProgressTitle: String {
@@ -817,6 +822,7 @@ struct SafeCleanupCelebrationOverlay: View {
                     } label: {
                         if session.isDeletingTrashedCopies {
                             Text(deleteNowPercent)
+                                .font(AppStyle.Typography.callout.weight(.semibold).numbers)
                                 .monospacedDigit()
                         } else {
                             Text("Try Again")
@@ -824,6 +830,9 @@ struct SafeCleanupCelebrationOverlay: View {
                     }
                     .buttonStyle(.purge(.soft, size: .small))
                     .disabled(!footerVisible || store.isDeleting || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
+                    .accessibilityLabel(
+                        session.isDeletingTrashedCopies ? deleteNowProgressTitle : String(localized: "Try Again"))
+                    .accessibilityValue(session.isDeletingTrashedCopies ? deleteNowPercent : "")
                 }
             }
             .padding(.horizontal, AppStyle.Spacing.medium)
