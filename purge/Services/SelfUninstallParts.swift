@@ -265,12 +265,12 @@ extension SelfUninstaller {
         let setRunning: (Bool) -> Void = { [weak store] running in
             store?.isUninstallingPurge = running
             if running {
-                store?.stopScans()
+                store?.pauseScansForUninstall()
                 store?.holdLastScanWrites()
             } else {
-                // Back to normal running: steps asked for meanwhile, and any
-                // launch step with no results yet, start now.
-                store?.startScansOnOpen()
+                // Back to normal running: steps cut short or asked for meanwhile,
+                // and any launch step with no results yet, start now.
+                store?.resumeScansAfterUninstall()
             }
         }
         guard !TestHost.isActive() else {

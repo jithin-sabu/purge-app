@@ -568,7 +568,7 @@
 "Scan Caches & Dev Tools" = "Önbellekleri ve Geliştirici Araçlarını Tara";
 "Scan Everything" = "Her Şeyi Tara";
 "Scan when Purge opens" = "Purge açıldığında tara";
-"Each tab scans when you open it." = "Her sekme, açtığınızda taranır.";
+"Each category scans when you open its tab." = "Her kategori, sekmesini açtığınızda taranır.";
 "When this is off, Purge opens with the results of your last scan. The menu bar icon scans when you click it, and Scan Everything still scans every category. Scheduled cleans don't change." = "Bu kapalıyken Purge son taramanızın sonuçlarıyla açılır. Menü çubuğu simgesi tıkladığınızda tarar, Her Şeyi Tara ise yine her kategoriyi tarar. Zamanlanmış temizlikler değişmez.";
 "Scan App Caches and Dev Tools first" = "Önce Uygulama Önbellekleri ve Geliştirici Araçları'nı tarayın";
 "Scan complete" = "Tarama tamamlandı";

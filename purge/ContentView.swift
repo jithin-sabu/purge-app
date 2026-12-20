@@ -283,13 +283,14 @@ struct ContentView: View {
         // A grant that came with macOS's "Quit & Reopen" is only visible here, on
         // the first launch after it. Land on the Overview so the unlocked figures
         // fill in where the user can see them.
-        if store.consumeFullDiskAccessGrant() {
+        let accessJustGranted = store.consumeFullDiskAccessGrant()
+        if accessJustGranted {
             store.selectedTab = .overview
         }
         // One step at a time: App Caches and Dev Tools, then Large Files, apps and
         // leftovers. A scan the menu bar already started is waited on, not restarted,
         // and steps that already have results in this session are skipped.
-        store.startScansOnOpen()
+        store.startScansOnOpen(accessJustGranted: accessJustGranted)
     }
 
     /// Runs any past-due scheduled clean before the first scan so the UI reflects

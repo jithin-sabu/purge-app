@@ -60,6 +60,8 @@ final class MenuViewModel: ObservableObject {
     /// True when `attach` skipped the launch scan. The first menu open runs it,
     /// unless a scan started elsewhere first.
     private var launchScanPending = false
+    /// Whether the notification's Clean action may start the scan it needs.
+    private var scansForNotificationClean = false
 
     /// True while a scan or clean is in flight; gates re-entrant scans/cleans.
     var isBusy: Bool {
@@ -76,11 +78,14 @@ final class MenuViewModel: ObservableObject {
     /// windowless: that Purge shows one review and quits again, so a full App
     /// Caches and Dev Tools scan would only walk the disk for seconds of life.
     /// The scan then waits for the first menu open, or for the window (#177).
-    /// It is also false when Settings turned the scan at launch off (#366).
-    func attach(store: PurgeStore, scansAtLaunch: Bool = true) {
+    /// It is also false when Settings turned the scan at launch off (#366). Only
+    /// then is `scansForNotificationClean` true beside it: the notification's Clean
+    /// starts the scan it needs, where a watcher launch leaves it alone.
+    func attach(store: PurgeStore, scansAtLaunch: Bool = true, scansForNotificationClean: Bool = false) {
         guard !hasAttached else { return }
         hasAttached = true
         self.store = store
+        self.scansForNotificationClean = scansForNotificationClean
         registerWakeObserver()
         observeStoreScans(store)
         if scansAtLaunch {
@@ -222,12 +227,15 @@ final class MenuViewModel: ObservableObject {
             // banner of a clean another tap started.
             return
         case .checking:
-            // Only a scan that is running is worth waiting for. A windowless
-            // launch has run none, and waiting for whichever scan comes next
-            // could start a clean hours after the tap.
-            if isCachesScanInFlight {
-                notificationCleanAwaitsScan = true
+            // Only a scan that is running, or one this tap starts, is worth
+            // waiting for. A windowless launch has run none, and waiting for
+            // whichever scan comes next could start a clean hours after the tap.
+            guard isCachesScanInFlight || scansForNotificationClean else { return }
+            // `runScan` also forgets the tap if its scan is stopped.
+            if activeWorkTask == nil, store?.isScanningAll == false {
+                runScan(forced: true)
             }
+            notificationCleanAwaitsScan = activeWorkTask != nil || isCachesScanInFlight
             return
         case .clear, .ready:
             break
@@ -337,9 +345,15 @@ final class MenuViewModel: ObservableObject {
             self.activeWorkTask = nil
             // When the window's queue already had this session's results, no scan
             // ran and the subscription never fires, so settle on them here.
-            if case .checking = self.state, !store.isScanningAll,
-               store.hasSessionResults(for: .cachesAndDevTools) {
+            guard case .checking = self.state, !store.isScanningAll else { return }
+            if store.hasSessionResults(for: .cachesAndDevTools) {
                 self.resolveAfterScan()
+            } else if !self.isCachesScanInFlight {
+                // Stopped before it ran. The next menu open scans, and nothing
+                // asked for before the Stop is carried over to a later scan.
+                self.launchScanPending = true
+                self.notificationCleanAwaitsScan = false
+                self.menuScanArmed = false
             }
         }
     }

@@ -569,7 +569,7 @@
 "Scan Caches & Dev Tools" = "扫描缓存和开发工具";
 "Scan Everything" = "扫描全部";
 "Scan when Purge opens" = "打开 Purge 时扫描";
-"Each tab scans when you open it." = "每个标签页在打开时扫描。";
+"Each category scans when you open its tab." = "每个类别在打开其标签页时扫描。";
 "When this is off, Purge opens with the results of your last scan. The menu bar icon scans when you click it, and Scan Everything still scans every category. Scheduled cleans don't change." = "关闭后，Purge 打开时显示上次扫描的结果。点按菜单栏图标时会扫描，“扫描全部”仍会扫描每个类别。定时清理不受影响。";
 "Scan App Caches and Dev Tools first" = "请先扫描应用缓存和开发工具";
 "Scan complete" = "扫描完成";

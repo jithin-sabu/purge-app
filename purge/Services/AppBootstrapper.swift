@@ -41,7 +41,10 @@ enum AppBootstrapper {
         // The last scan's rows, shown dimmed while this launch scans again (#283).
         // Started first so they are up before the menu bar's launch scan lands.
         Task { await env.store.loadLastScan() }
-        env.menuModel.attach(store: env.store, scansAtLaunch: ScanOnOpenPreference.isEnabled() && !RemovedAppMonitor.startsWindowless)
+        env.menuModel.attach(
+            store: env.store,
+            scansAtLaunch: ScanOnOpenPreference.isEnabled() && !RemovedAppMonitor.startsWindowless,
+            scansForNotificationClean: !RemovedAppMonitor.startsWindowless)
         MenuScanNotifier.configure()
         ScheduledNotificationPresentationDelegate.shared.onCleanAction = { [weak menuModel = env.menuModel] in
             menuModel?.performCleanFromNotification()

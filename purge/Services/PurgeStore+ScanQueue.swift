@@ -22,8 +22,11 @@ extension PurgeStore {
 
     /// The window opened. Scans as `startLaunchScans` does, unless Settings' Scan
     /// when Purge opens is off (#366). Steps already asked for start either way.
-    func startScansOnOpen() {
-        guard ScanOnOpenPreference.isEnabled(userDefaults: defaults) else {
+    /// `accessJustGranted` is the launch after macOS's "Quit & Reopen", where the
+    /// grant asks for the scan whatever the switch says.
+    func startScansOnOpen(accessJustGranted: Bool = false) {
+        guard accessJustGranted || ScanOnOpenPreference.isEnabled(userDefaults: defaults) else {
+            skippedScanOnOpen = true
             refreshPermission()
             startScanQueueIfIdle()
             return
@@ -32,15 +35,17 @@ extension PurgeStore {
     }
 
     /// App Caches or Dev Tools was opened. The scan at launch normally covers both,
-    /// so this scans only when Settings turned that off (#366).
+    /// so this scans only when Settings turned that off, or had it off when the window
+    /// opened (#366).
     func requestCacheScanForOpenedTab() {
-        guard !ScanOnOpenPreference.isEnabled(userDefaults: defaults) else { return }
+        guard skippedScanOnOpen || !ScanOnOpenPreference.isEnabled(userDefaults: defaults) else { return }
         requestScanIfNeeded(.cachesAndDevTools)
     }
 
     /// Scans what has no results yet, one step after another, in the order
     /// App Caches and Dev Tools, Large Files, apps, leftovers.
     func startLaunchScans() {
+        skippedScanOnOpen = false
         refreshPermission()
         let steps = LaunchScanPlan.steps(
             hasFullDiskAccess: hasFullDiskAccess,
@@ -168,6 +173,23 @@ extension PurgeStore {
             cancelRemovableTotals()
         }
         scanQueue.finishActive()
+    }
+
+    /// Purge is uninstalling itself: stops the queue, and remembers what it cut short.
+    func pauseScansForUninstall() {
+        scansPausedForUninstall = [scanQueue.active].compactMap { $0 } + scanQueue.pending
+        stopScans()
+    }
+
+    /// The uninstall stopped. What it cut short runs again, whatever Settings' Scan
+    /// when Purge opens says (#366). The Everything else walk is left out: its page
+    /// offers to measure again.
+    func resumeScansAfterUninstall() {
+        scanQueue.enqueue(scansPausedForUninstall.filter {
+            $0 != .everythingElse && !hasSessionResults(for: $0)
+        })
+        scansPausedForUninstall = []
+        startScansOnOpen()
     }
 
     func isScanQueued(_ step: ScanStep) -> Bool {

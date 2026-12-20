@@ -222,7 +222,7 @@ struct SettingsView: View {
 
             settingsToggleRow(
                 title: String(localized: "Scan when Purge opens"),
-                caption: scansOnOpen ? nil : String(localized: "Each tab scans when you open it."),
+                caption: scansOnOpen ? nil : String(localized: "Each category scans when you open its tab."),
                 info: String(localized: """
                     When this is off, Purge opens with the results of your last scan. The menu bar \
                     icon scans when you click it, and Scan Everything still scans every category. \

@@ -61,14 +61,67 @@ struct ScanOnOpenPreferenceTests {
         fake.cleanUp()
     }
 
+    @Test("Off at launch and turned on later, opening a cache tab still scans")
+    func turnedOnLaterScansOnTabOpen() async {
+        let fake = FakeScans()
+        fake.defaults.set(false, forKey: ScanOnOpenPreference.userDefaultsKey)
+        let store = fake.makeStore()
+        store.startScansOnOpen()
+        fake.defaults.set(true, forKey: ScanOnOpenPreference.userDefaultsKey)
+
+        store.requestCacheScanForOpenedTab()
+
+        #expect(await eventually { store.hasSessionResults(for: .cachesAndDevTools) && isIdle(store) })
+        #expect(fake.generalAccesses.count == 1)
+        fake.cleanUp()
+    }
+
+    /// macOS's "Quit & Reopen" after a grant: the next launch scans what it unlocked.
+    @Test("Off, the launch after a Full Disk Access grant scans every category")
+    func offScansAfterGrant() async {
+        let fake = FakeScans()
+        fake.hasAccess = true
+        fake.defaults.set(false, forKey: ScanOnOpenPreference.userDefaultsKey)
+        let store = fake.makeStore()
+
+        store.startScansOnOpen(accessJustGranted: true)
+
+        #expect(await eventually { fake.log.count == 3 && isIdle(store) })
+        #expect(fake.generalAccesses == [.full])
+        fake.cleanUp()
+    }
+
+    @Test("Off, scans cut short by an uninstall that stopped run again")
+    func offResumesScansAfterUninstall() async {
+        let fake = FakeScans()
+        fake.hasAccess = true
+        fake.defaults.set(false, forKey: ScanOnOpenPreference.userDefaultsKey)
+        let store = fake.makeStore()
+        store.startScansOnOpen()
+        store.isUninstallingPurge = true
+        store.requestScanIfNeeded(.apps, .cachesAndDevTools)
+        store.pauseScansForUninstall()
+        #expect(store.scanQueue.pending.isEmpty)
+
+        store.isUninstallingPurge = false
+        store.resumeScansAfterUninstall()
+
+        #expect(await eventually { fake.log == ["step apps"] && isIdle(store) })
+        #expect(fake.generalAccesses == [.full])
+        fake.cleanUp()
+    }
+
+    /// Stop must hold for a default user: opening a tab after it starts nothing.
     @Test("On, opening a cache tab adds no scan of its own")
     func onTabOpenAddsNothing() {
         let fake = FakeScans()
         let store = fake.makeStore()
+        store.startScansOnOpen()
+        store.stopScans()
 
         store.requestCacheScanForOpenedTab()
 
-        #expect(isIdle(store))
+        #expect(store.scanQueue.pending.isEmpty)
         fake.cleanUp()
     }
 

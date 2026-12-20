@@ -39,6 +39,31 @@ struct MenuLaunchScanTests {
         fake.cleanUp()
     }
 
+    /// With Scan when Purge opens off, the menu's scan can wait behind a long one
+    /// (#366). Stopping it must not leave the menu on checking for good.
+    @Test("A menu scan stopped while it waited runs on the next open")
+    func stoppedMenuScanRunsOnNextOpen() async {
+        let fake = FakeScans()
+        fake.hasAccess = true
+        fake.holdsFullAccessSteps = true
+        let store = fake.makeStore()
+        let model = MenuViewModel()
+        model.attach(store: store, scansAtLaunch: false, scansForNotificationClean: true)
+        store.requestScan(.apps)
+        #expect(await eventually { fake.log == ["step apps"] })
+        model.menuDidOpen()
+        #expect(await eventually { store.isScanQueued(.cachesAndDevTools) })
+
+        store.stopScans()
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(model.state == .checking)
+        #expect(fake.generalAccesses.isEmpty)
+
+        model.menuDidOpen()
+        #expect(await eventually { fake.generalAccesses.count == 1 && model.state != .checking })
+        fake.cleanUp()
+    }
+
     /// A scan the window ran first is the launch scan: the model settles on its
     /// results by itself, and opening the menu after it shows them at once and
     /// starts no second scan. The scan is held open past the model's 200 ms
