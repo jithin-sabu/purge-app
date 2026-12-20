@@ -235,6 +235,7 @@ struct PageHeaderActionBar: View {
         let isCleaning = store.isInteractiveSafeCleanupInProgress
         // The figure moves while either scan runs, so the button waits for both.
         let isReady = store.isSettled(.appCaches) && store.isSettled(.devTools)
+        let isNotScanned = store.overviewPhase(for: .appCaches) == .notScanned
         return PageHeaderAction(
             title: isCleaning ? String(localized: "Cleaning...") : String(localized: "Clean Safe Items"),
             systemImage: isCleaning ? nil : "trash.fill",
@@ -242,7 +243,9 @@ struct PageHeaderActionBar: View {
             isDisabled: store.safeRecoverableBytes == 0 || !isReady || store.isDeleting || isCleaning,
             help: isReady
                 ? "Move every Safe item in App Caches and Dev Tools to the Trash"
-                : "Waiting for App Caches and Dev Tools to finish scanning"
+                : isNotScanned
+                    ? "Scan App Caches and Dev Tools first"
+                    : "Waiting for App Caches and Dev Tools to finish scanning"
         ) {
             isConfirmingSafeClean = true
         }

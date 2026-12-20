@@ -76,6 +76,7 @@ final class MenuViewModel: ObservableObject {
     /// windowless: that Purge shows one review and quits again, so a full App
     /// Caches and Dev Tools scan would only walk the disk for seconds of life.
     /// The scan then waits for the first menu open, or for the window (#177).
+    /// It is also false when Settings turned the scan at launch off (#366).
     func attach(store: PurgeStore, scansAtLaunch: Bool = true) {
         guard !hasAttached else { return }
         hasAttached = true

@@ -1029,6 +1029,10 @@
 "Scan App Caches, Dev Tools, Large Files and apps, one after another" = "Сканировать кэши приложений, инструменты разработчика, большие файлы и приложения по очереди";
 "Scan Caches & Dev Tools" = "Сканировать кэши и инструменты разработчика";
 "Scan Everything" = "Сканировать всё";
+"Scan when Purge opens" = "Сканировать при открытии Purge";
+"Each tab scans when you open it." = "Каждая вкладка сканируется, когда вы её открываете.";
+"When this is off, Purge opens with the results of your last scan. The menu bar icon scans when you click it, and Scan Everything still scans every category. Scheduled cleans don't change." = "Если выключить, Purge открывается с результатами последнего сканирования. Значок в строке меню запускает сканирование по нажатию, а «Сканировать всё» по-прежнему сканирует все категории. Очистка по расписанию не меняется.";
+"Scan App Caches and Dev Tools first" = "Сначала просканируйте кэши приложений и инструменты разработчика";
 "Scan Incomplete" = "Сканирование не завершено";
 "Scan complete" = "Сканирование завершено";
 "Scan for Junk" = "Сканировать мусор";

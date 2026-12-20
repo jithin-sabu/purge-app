@@ -270,7 +270,7 @@ extension SelfUninstaller {
             } else {
                 // Back to normal running: steps asked for meanwhile, and any
                 // launch step with no results yet, start now.
-                store?.startLaunchScans()
+                store?.startScansOnOpen()
             }
         }
         guard !TestHost.isActive() else {

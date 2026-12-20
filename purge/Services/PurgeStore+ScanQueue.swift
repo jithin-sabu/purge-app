@@ -20,8 +20,26 @@ extension PurgeStore {
         startScanQueueIfIdle()
     }
 
-    /// The window opened: scan what has no results yet, one step after another,
-    /// in the order App Caches and Dev Tools, Large Files, apps, leftovers.
+    /// The window opened. Scans as `startLaunchScans` does, unless Settings' Scan
+    /// when Purge opens is off (#366). Steps already asked for start either way.
+    func startScansOnOpen() {
+        guard ScanOnOpenPreference.isEnabled(userDefaults: defaults) else {
+            refreshPermission()
+            startScanQueueIfIdle()
+            return
+        }
+        startLaunchScans()
+    }
+
+    /// App Caches or Dev Tools was opened. The scan at launch normally covers both,
+    /// so this scans only when Settings turned that off (#366).
+    func requestCacheScanForOpenedTab() {
+        guard !ScanOnOpenPreference.isEnabled(userDefaults: defaults) else { return }
+        requestScanIfNeeded(.cachesAndDevTools)
+    }
+
+    /// Scans what has no results yet, one step after another, in the order
+    /// App Caches and Dev Tools, Large Files, apps, leftovers.
     func startLaunchScans() {
         refreshPermission()
         let steps = LaunchScanPlan.steps(
