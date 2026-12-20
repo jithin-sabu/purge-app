@@ -473,6 +473,23 @@ struct TrashedCopyAccountingTests {
         #expect(!session.isDeletingTrashedCopies)
     }
 
+    /// Items are checked 20 at a time. A locked batch moves the share that is dealt
+    /// with, but not the bar.
+    @Test func theBarStaysEmptyWhenTwoBatchesStayed() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let locked = try (10..<31).map { try fixture.trashFile("flagged\($0)", item: "/368/flagged\($0)", size: 3) }
+        for copy in locked { chflags(copy.url.path, UInt32(UF_IMMUTABLE)) }
+        defer { for copy in locked { chflags(copy.url.path, 0) } }
+        let session = session(locked, moved: 21)
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+
+        #expect(session.keptInTrash.count == 21)
+        #expect(session.trashDeletionProgress == TrashDeletionProgress())
+    }
+
     /// The screen puts its button back at once when another clean is running.
     @Test func aRefusedDeleteSaysNothingStarted() async throws {
         defer { fixture.cleanUp() }

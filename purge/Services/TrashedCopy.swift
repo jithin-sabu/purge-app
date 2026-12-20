@@ -230,7 +230,6 @@ nonisolated struct TrashedCopyRemover: Sendable {
         var settled = copies.reduce(Int64(0)) { $0 + $1.progressWeight }
             - movable.reduce(Int64(0)) { $0 + $1.copy.progressWeight }
         for (copy, entries) in movable {
-            onProgress?(Progress(itemPath: copy.itemPath, settledWeight: settled))
             defer { settled += copy.progressWeight }
             let name = copy.url.lastPathComponent
             guard renameatx_np(trash, name, staging, name, UInt32(RENAME_EXCL)) == 0 else {
@@ -252,6 +251,7 @@ nonisolated struct TrashedCopyRemover: Sendable {
                 }
                 continue
             }
+            onProgress?(Progress(itemPath: copy.itemPath, settledWeight: settled))
             let before = settled
             var removed = 0
             var reported = ContinuousClock.now
