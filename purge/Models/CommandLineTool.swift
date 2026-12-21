@@ -27,6 +27,28 @@ nonisolated struct CommandLineToolScanResult: Equatable, Sendable {
     }
 }
 
+/// What is using the ticked tools' files, for the Quit and Stop buttons on the
+/// removal sheet (#567).
+nonisolated struct CommandLineToolsInUse: Equatable, Sendable {
+    /// The background jobs Purge stopped for a removal that didn't start.
+    nonisolated struct RestartedJobs: Equatable, Sendable {
+        let text: String
+        /// False when one is still down.
+        let allStarted: Bool
+    }
+
+    /// One refusal. A Quit still settling from an earlier one can't touch this.
+    let id = UUID()
+    /// The processes the refusal found, less those that have let go since.
+    var users: [BuildCacheInUseCheck.User]
+    var owners: [InUseOwner]
+    var jobs: RestartedJobs?
+    /// What was asked to quit or stop and is still settling, and what stayed
+    /// after it was asked, by `InUseOwner.actionKeys`.
+    var asked: Set<String> = []
+    var stayed: Set<String> = []
+}
+
 /// The command-line tools the user ticked, both kinds, from review to done.
 /// Drives one sheet: script installs move to the Trash after the in-use check,
 /// then each package manager removes its own tools, one at a time.
@@ -56,6 +78,8 @@ nonisolated struct CommandLineToolRemovalPlan: Identifiable, Equatable, Sendable
     var phase = Phase.review
     /// Why Purge would not start, shown in the sheet. Nothing ran.
     var refusal: String?
+    /// What is using the tools, when that is the refusal. Nil otherwise.
+    var inUse: CommandLineToolsInUse?
     /// Keyed by tool id.
     var states: [String: ItemState] = [:]
 

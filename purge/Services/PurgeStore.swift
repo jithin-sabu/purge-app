@@ -529,6 +529,12 @@ final class PurgeStore: ObservableObject {
     @Published var commandLineToolSelectedIDs: Set<String> = []
     /// The ticked tools, both kinds, from review to done. Drives one sheet.
     @Published var commandLineToolRemovalPlan: CommandLineToolRemovalPlan?
+    typealias CommandLineToolOpenFileCheck = @Sendable (_ folders: [URL]) -> OpenFileCheck.Result
+    /// Which processes hold files in the tools' folders. Tests set their own.
+    var commandLineToolOpenFileCheck: CommandLineToolOpenFileCheck = { OpenFileCheck.check(folders: $0) }
+    /// How long the removal sheet waits between two looks while a tool is in use.
+    var commandLineToolInUseInterval: Duration = .seconds(2)
+    private var commandLineToolInUseTask: Task<Void, Never>?
     /// Each cache location's own git answer, by standardized path. A cache row
     /// keeps the worst of its locations for Clean Safe Items, but the confirm
     /// sheet names the project per location, so a clean location under a dirty
@@ -1580,81 +1586,87 @@ final class PurgeStore: ObservableObject {
         deletionSheetStillOpenApps = []
     }
 
-    /// The sheet's Quit button: the same request as choosing Quit in the app, so
-    /// the app can still ask about unsaved work. Never a force quit. It acts
-    /// only on a click, on an app the sheet lists, and only when that process is
-    /// still the same normal app.
-    func quitAppUsingBuildCache(_ owner: InUseOwner) {
-        guard showDeletionSheet, case .app(_, let pid, let bundlePath) = owner, let key = owner.actionKeys.first,
-              deletionSheetInUse.values.contains(where: { $0.contains(owner) }),
-              !deletionSheetQuittingApps.contains(key) else { return }
-        guard let app = NSRunningApplication(processIdentifier: pid),
-              BuildCacheInUseOwners.canBeAskedToQuit(app),
-              app.bundleURL?.standardizedFileURL.path == bundlePath else {
-            // It closed, or the process is another app now. Look again.
-            watchDeletionSheetInUse()
-            return
-        }
-        deletionSheetQuittingApps.insert(key)
-        deletionSheetStillOpenApps.remove(key)
-        app.terminate()
-        let generation = deletionSheetInUseGeneration
-        Task { [weak self] in
-            for _ in 0..<20 where !app.isTerminated {
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation,
-                  self.deletionSheetQuittingApps.contains(key) else { return }
-            self.deletionSheetQuittingApps.remove(key)
-            if !app.isTerminated { self.deletionSheetStillOpenApps.insert(key) }
-            self.watchDeletionSheetInUse()
-        }
-    }
-
-    /// The sheet's Quit and Stop buttons.
+    /// The sheet's Quit and Stop buttons. They act only on a click, on an owner
+    /// the open sheet lists.
     func askToFreeBuildCache(_ owner: InUseOwner) {
-        switch owner {
-        case .app: quitAppUsingBuildCache(owner)
-        case .tool: stopToolUsingBuildCache(owner)
-        case .build: break
+        guard showDeletionSheet, deletionSheetInUse.values.contains(where: { $0.contains(owner) }) else { return }
+        switch askToClose(owner, alreadyAsked: deletionSheetQuittingApps) {
+        case .nothingToAsk:
+            return
+        case .gone:
+            watchDeletionSheetInUse()
+        case .asked(let keys, let stayed):
+            deletionSheetQuittingApps.formUnion(keys)
+            deletionSheetStillOpenApps.subtract(keys)
+            let generation = deletionSheetInUseGeneration
+            Task { [weak self] in
+                let left = await stayed()
+                guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation else { return }
+                self.deletionSheetQuittingApps.subtract(keys)
+                self.deletionSheetStillOpenApps.formUnion(left)
+                self.watchDeletionSheetInUse()
+            }
         }
     }
 
-    /// The sheet's Stop button, for a tool with no app to quit (#567 step 2).
-    /// It sends SIGTERM, the request a tool can catch to finish up, and never
-    /// SIGKILL. It acts only on a click, on a tool the open sheet lists, and
-    /// only on processes that are still the ones the sheet found: same
-    /// program, same start time. A tool that ignores it is reported as still
-    /// running.
-    func stopToolUsingBuildCache(_ owner: InUseOwner) {
-        guard showDeletionSheet, case .tool(_, let stops) = owner,
-              deletionSheetInUse.values.contains(where: { $0.contains(owner) }) else { return }
-        // Each process once: one already asked and still settling is left out.
-        let running = stops.filter {
-            !deletionSheetQuittingApps.contains($0.actionKey) && BuildCacheInUseOwners.isStillRunning($0)
-        }
-        guard !running.isEmpty else {
-            if !stops.contains(where: { deletionSheetQuittingApps.contains($0.actionKey) }) { watchDeletionSheetInUse() }
-            return
-        }
-        let keys = Set(running.map(\.actionKey))
-        deletionSheetQuittingApps.formUnion(keys)
-        deletionSheetStillOpenApps.subtract(keys)
-        for process in running {
-            kill(process.pid, SIGTERM)
-        }
-        let generation = deletionSheetInUseGeneration
-        Task { [weak self] in
-            func left() -> [ToolProcess] { running.filter { BuildCacheInUseOwners.isStillRunning($0) } }
-            for _ in 0..<20 where !left().isEmpty {
-                try? await Task.sleep(for: .milliseconds(100))
+    /// What came of asking an owner to close, for the clean sheet and the
+    /// command-line tool removal sheet (#567).
+    private enum CloseRequest {
+        /// The request went out for these `InUseOwner.actionKeys`. `stayed`
+        /// waits up to two seconds and gives the keys of what is still there.
+        case asked(Set<String>, stayed: @MainActor () async -> Set<String>)
+        /// It closed, or its process is another one now. Look again.
+        case gone
+        /// It has no button, or was asked and is still settling.
+        case nothingToAsk
+    }
+
+    /// Asks an app to quit or a tool to stop. The caller checks that its open
+    /// sheet lists the owner, and calls this only on a click.
+    ///
+    /// Quit is the same request as choosing Quit in the app, so the app can
+    /// still ask about unsaved work. It goes out only when that process is
+    /// still the same normal app. Stop is for a tool with no app to quit. It
+    /// sends SIGTERM, the request a tool can catch to finish up, and only to
+    /// processes that are still the ones the sheet found: same program, same
+    /// start time. Never a force quit and never SIGKILL.
+    private func askToClose(_ owner: InUseOwner, alreadyAsked: Set<String>) -> CloseRequest {
+        switch owner {
+        case .build:
+            return .nothingToAsk
+        case .app(_, let pid, let bundlePath):
+            let keys = Set(owner.actionKeys)
+            guard alreadyAsked.isDisjoint(with: keys) else { return .nothingToAsk }
+            guard let app = NSRunningApplication(processIdentifier: pid),
+                  BuildCacheInUseOwners.canBeAskedToQuit(app),
+                  app.bundleURL?.standardizedFileURL.path == bundlePath else { return .gone }
+            app.terminate()
+            return .asked(keys) {
+                for _ in 0..<20 where !app.isTerminated {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                return app.isTerminated ? [] : keys
             }
-            guard let self, self.showDeletionSheet, self.deletionSheetInUseGeneration == generation else { return }
-            self.deletionSheetQuittingApps.subtract(keys)
-            // Kept by process, so one that stayed keeps its line when another
-            // in its group has gone and the button's list has changed.
-            self.deletionSheetStillOpenApps.formUnion(left().map(\.actionKey))
-            self.watchDeletionSheetInUse()
+        case .tool(_, let stops):
+            // Each process once: one already asked and still settling is left out.
+            let running = stops.filter {
+                !alreadyAsked.contains($0.actionKey) && BuildCacheInUseOwners.isStillRunning($0)
+            }
+            guard !running.isEmpty else {
+                return stops.contains { alreadyAsked.contains($0.actionKey) } ? .nothingToAsk : .gone
+            }
+            for process in running {
+                kill(process.pid, SIGTERM)
+            }
+            return .asked(Set(running.map(\.actionKey))) {
+                func left() -> [ToolProcess] { running.filter { BuildCacheInUseOwners.isStillRunning($0) } }
+                for _ in 0..<20 where !left().isEmpty {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                // Kept by process, so one that stayed keeps its line when another
+                // in its group has gone and the button's list has changed.
+                return Set(left().map(\.actionKey))
+            }
         }
     }
 
@@ -4111,24 +4123,33 @@ final class PurgeStore: ObservableObject {
 
         plan.phase = .checking
         plan.refusal = nil
+        plan.inUse = nil
         publish()
         if !plan.tools.isEmpty {
             let listedPlists = Set(plan.launchAgents.map(\.plist.standardizedFileURL.path))
             let folders = plan.tools.map(\.folder)
             let home = FileManager.default.homeDirectoryForCurrentUser
-            let apps = BuildCacheInUseOwners.runningApps()
+            let check = commandLineToolOpenFileCheck
             let refusal = await Task.detached(priority: .userInitiated) {
                 // Labels come from the plists as they are now, and only for the
                 // jobs the sheet listed.
                 let jobs = folders
                     .flatMap { CommandLineToolScanPolicy.launchAgents(startingFrom: $0, home: home) }
                     .filter { listedPlists.contains($0.plist.standardizedFileURL.path) }
-                return Self.commandLineToolRemovalRefusal(jobs: jobs, folders: folders, apps: apps)
+                return Self.commandLineToolRemovalRefusal(jobs: jobs, folders: folders, check: check)
             }.value
             if let refusal {
                 plan.phase = .review
-                plan.refusal = refusal
+                switch refusal.reason {
+                case .message(let message):
+                    plan.refusal = Self.joined(message, refusal.jobs?.text)
+                case .inUse(let users):
+                    let holding = BuildCacheInUseOwners.holding(users, apps: BuildCacheInUseOwners.runningApps())
+                    plan.inUse = CommandLineToolsInUse(users: users, owners: holding.owners, jobs: refusal.jobs)
+                    plan.refusal = Self.joined(Self.commandLineToolInUseMessage(holding.names), refusal.jobs?.text)
+                }
                 publish()
+                watchCommandLineToolsInUse()
                 return
             }
         }
@@ -4266,6 +4287,16 @@ final class PurgeStore: ObservableObject {
         publish()
     }
 
+    /// Why a removal can't start, with what became of the jobs it had stopped.
+    private struct CommandLineToolRefusal: Sendable {
+        enum Reason: Sendable {
+            case message(String)
+            case inUse([BuildCacheInUseCheck.User])
+        }
+        let reason: Reason
+        let jobs: CommandLineToolsInUse.RestartedJobs?
+    }
+
     /// Why the folders can't go yet, or nil. A process can take a moment to
     /// exit after its job stops, so a busy answer is asked again for up to two
     /// seconds before it counts. On any refusal, every job this stopped is
@@ -4273,9 +4304,12 @@ final class PurgeStore: ObservableObject {
     nonisolated private static func commandLineToolRemovalRefusal(
         jobs: [LaunchAgentJob],
         folders: [URL],
-        apps: [BuildCacheInUseOwners.RunningApp]
-    ) -> String? {
+        check: CommandLineToolOpenFileCheck
+    ) -> CommandLineToolRefusal? {
         var stopped: [LaunchAgentJob] = []
+        func refuse(_ reason: CommandLineToolRefusal.Reason) -> CommandLineToolRefusal {
+            CommandLineToolRefusal(reason: reason, jobs: restart(stopped))
+        }
         for job in jobs {
             switch LaunchAgentStopper.stop(label: job.label) {
             case .stopped:
@@ -4283,29 +4317,27 @@ final class PurgeStore: ObservableObject {
             case .notLoaded:
                 continue
             case .failed(let message):
-                return restartingJobs(
-                    stopped,
-                    after: String(localized: "Purge couldn't stop the background job \(job.label): \(message)")
-                )
+                return refuse(.message(String(localized: "Purge couldn't stop the background job \(job.label): \(message)")))
             }
         }
-        var result = OpenFileCheck.check(folders: folders)
+        var began = Date()
+        var result = check(folders)
         for _ in 0..<(stopped.isEmpty ? 0 : 8) {
             guard case .inUse = result else { break }
             Thread.sleep(forTimeInterval: 0.25)
-            result = OpenFileCheck.check(folders: folders)
+            began = Date()
+            result = check(folders)
         }
         switch result {
         case .free:
             return nil
         case .inUse(let holders):
-            let names = BuildCacheInUseOwners.names(ofHolders: holders, apps: apps)
-            return restartingJobs(stopped, after: commandLineToolInUseMessage(names))
+            // Before the jobs start again, so a job's new process is never
+            // taken for the one that held the files.
+            let users = BuildCacheInUseOwners.users(for: holders, listedFrom: began)
+            return refuse(.inUse(users))
         case .unavailable:
-            return restartingJobs(
-                stopped,
-                after: String(localized: "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment.")
-            )
+            return refuse(.message(String(localized: "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment.")))
         }
     }
 
@@ -4319,18 +4351,96 @@ final class PurgeStore: ObservableObject {
             : String(localized: "Quit \(list) first. They are using files Purge is about to remove.")
     }
 
-    /// Starts the stopped jobs again and says so after `message`.
-    nonisolated private static func restartingJobs(_ jobs: [LaunchAgentJob], after message: String) -> String {
-        guard !jobs.isEmpty else { return message }
+    /// Starts the stopped jobs again, and what to say about it.
+    nonisolated private static func restart(_ jobs: [LaunchAgentJob]) -> CommandLineToolsInUse.RestartedJobs? {
+        guard !jobs.isEmpty else { return nil }
         let notStarted = jobs.filter { !LaunchAgentStopper.start(plist: $0.plist) }.map(\.label)
         if notStarted.isEmpty {
-            return message + " " + String(localized: "Purge started the background jobs it had stopped again.")
+            return .init(text: String(localized: "Purge started the background jobs it had stopped again."), allStarted: true)
         }
         let labels = ListFormatter.localizedString(byJoining: notStarted)
         let note = notStarted.count == 1
             ? String(localized: "Purge couldn't start \(labels) again. It starts again when you next log in.")
             : String(localized: "Purge couldn't start \(labels) again. They start again when you next log in.")
-        return message + " " + note
+        return .init(text: note, allStarted: false)
+    }
+
+    nonisolated private static func joined(_ message: String, _ note: String?) -> String {
+        note.map { message + " " + $0 } ?? message
+    }
+
+    /// The Quit and Stop buttons on the removal sheet (#567). They act only on
+    /// a click, on an owner the open sheet lists. The removal never starts by
+    /// itself afterwards: it takes its own click, and checks again then.
+    func askToFreeCommandLineTools(_ owner: InUseOwner) {
+        guard let plan = commandLineToolRemovalPlan, plan.phase == .review,
+              let inUse = plan.inUse, inUse.owners.contains(owner) else { return }
+        switch askToClose(owner, alreadyAsked: inUse.asked) {
+        case .nothingToAsk:
+            return
+        case .gone:
+            watchCommandLineToolsInUse()
+        case .asked(let keys, let stayed):
+            commandLineToolRemovalPlan?.inUse?.asked.formUnion(keys)
+            commandLineToolRemovalPlan?.inUse?.stayed.subtract(keys)
+            Task { [weak self] in
+                let left = await stayed()
+                // The sheet closed, or another try replaced this refusal.
+                guard let self, self.commandLineToolRemovalPlan?.inUse?.id == inUse.id else { return }
+                self.commandLineToolRemovalPlan?.inUse?.asked.subtract(keys)
+                self.commandLineToolRemovalPlan?.inUse?.stayed.formUnion(left)
+                self.watchCommandLineToolsInUse()
+            }
+        }
+    }
+
+    /// While the removal sheet says something is using a tool, looks again
+    /// every couple of seconds, so the note goes away when it has closed.
+    private func watchCommandLineToolsInUse() {
+        commandLineToolInUseTask?.cancel()
+        guard let plan = commandLineToolRemovalPlan, let id = plan.inUse?.id else { return }
+        let folders = plan.tools.map(\.folder)
+        let check = commandLineToolOpenFileCheck
+        let interval = commandLineToolInUseInterval
+        commandLineToolInUseTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let result = await Task.detached(priority: .userInitiated) { check(folders) }.value
+                guard let self, !Task.isCancelled, self.commandLineToolRemovalPlan?.inUse?.id == id else { return }
+                self.updateCommandLineToolsInUse(with: result)
+                guard self.commandLineToolRemovalPlan?.inUse != nil else { return }
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    /// Drops the processes that have let go. Only the ones the refusal found
+    /// count here: a background job Purge started again after the refusal
+    /// holds the files too, and Purge stops that one itself on the next try.
+    /// Anything new is found then as well.
+    private func updateCommandLineToolsInUse(with result: OpenFileCheck.Result) {
+        guard var plan = commandLineToolRemovalPlan, var inUse = plan.inUse else { return }
+        let holding: Set<pid_t>
+        switch result {
+        case .unavailable: return
+        case .free: holding = []
+        case .inUse(let holders): holding = Set(holders.map(\.pid))
+        }
+        inUse.users.removeAll { user in
+            !holding.contains(user.pid)
+                || (user.startedAt != nil && BuildCacheInUseOwners.liveStartTime(user.pid) != user.startedAt)
+        }
+        if inUse.users.isEmpty {
+            plan.inUse = nil
+            // A job that is still down stays on the sheet: nothing else says so.
+            plan.refusal = inUse.jobs.flatMap { $0.allStarted ? nil : $0.text }
+        } else {
+            let found = BuildCacheInUseOwners.holding(inUse.users, apps: BuildCacheInUseOwners.runningApps())
+            inUse.owners = found.owners
+            inUse.stayed.formIntersection(found.owners.flatMap(\.actionKeys))
+            plan.inUse = inUse
+            plan.refusal = Self.joined(Self.commandLineToolInUseMessage(found.names), inUse.jobs?.text)
+        }
+        if plan != commandLineToolRemovalPlan { commandLineToolRemovalPlan = plan }
     }
 
     // MARK: App selection

@@ -89,6 +89,14 @@ struct DeletionConfirmSheet: View {
     /// Shown under the note whenever it holds a Stop button.
     static let stopWarning = String(localized: "Stop ends a tool at once. Work it hasn't saved may be lost.")
 
+    static func stopWarning(for lines: [InUseLine]) -> String? {
+        let stops = lines.contains { line in
+            if case .tool = line.quits { return true }
+            return false
+        }
+        return stops ? stopWarning : nil
+    }
+
     /// Simulators and runtimes. `simctl` deletes them, so they never reach the
     /// Trash and are listed apart from everything that does (#170).
     var permanentCandidates: [PurgeStore.DeletionCandidate] {
@@ -488,23 +496,8 @@ struct DeletionConfirmSheet: View {
         let busy = busyCandidates.map { (title: $0.title, owners: inUse[$0.id] ?? []) }
         if let note = Self.inUseNote(busy, quittingApps: quittingApps, stillOpenApps: stillOpenApps) {
             let quits = quitLines
-            let stops = quits.contains { line in
-                if case .tool = line.quits { return true }
-                return false
-            }
-            RemovalNotice(tone: .info, lead: note.lead, points: note.points, detail: stops ? Self.stopWarning : nil) {
-                if !quits.isEmpty {
-                    HStack(spacing: AppStyle.Spacing.xSmall) {
-                        ForEach(quits, id: \.quits) { line in
-                            Button(line.quitTitle ?? "") {
-                                if let owner = line.quits { onQuit(owner) }
-                            }
-                            .buttonStyle(.purge(.secondary, size: .small))
-                            .disabled(line.isQuitting)
-                        }
-                    }
-                    .padding(.top, AppStyle.Spacing.xxxSmall)
-                }
+            RemovalNotice(tone: .info, lead: note.lead, points: note.points, detail: Self.stopWarning(for: quits)) {
+                InUseButtons(lines: quits, onQuit: onQuit)
             }
         }
     }
@@ -538,5 +531,27 @@ struct DeletionConfirmSheet: View {
             onCancel: onCancel,
             onConfirm: onConfirm
         )
+    }
+}
+
+/// The Quit and Stop buttons under a note about something in use (#567), on the
+/// clean sheet and on the command-line tool removal sheet.
+struct InUseButtons: View {
+    let lines: [DeletionConfirmSheet.InUseLine]
+    let onQuit: (InUseOwner) -> Void
+
+    var body: some View {
+        if !lines.isEmpty {
+            HStack(spacing: AppStyle.Spacing.xSmall) {
+                ForEach(lines, id: \.quits) { line in
+                    Button(line.quitTitle ?? "") {
+                        if let owner = line.quits { onQuit(owner) }
+                    }
+                    .buttonStyle(.purge(.secondary, size: .small))
+                    .disabled(line.isQuitting)
+                }
+            }
+            .padding(.top, AppStyle.Spacing.xxxSmall)
+        }
     }
 }
