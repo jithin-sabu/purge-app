@@ -731,7 +731,7 @@ struct DevToolsView: View {
                 placeholderNoData
             }
         } else if nothingMatchesFilter {
-            if isLoading {
+            if isLoading || store.isScanQueued(.cachesAndDevTools) {
                 scanStatus
             } else {
                 emptyFilterState

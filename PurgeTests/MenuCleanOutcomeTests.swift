@@ -163,6 +163,88 @@ struct MenuCleanOutcomeTests {
         #expect(trash.trashedPaths.isEmpty)
     }
 
+    /// With Scan when Purge opens off nothing has scanned (#366), so the tap starts
+    /// the scan its clean needs.
+    @Test func aNotificationCleanStartsTheScanThatSettingsSkipped() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        let row = Self.row()
+        scans.generalEvents = [
+            .found(row),
+            .sizeResolved(path: row.path.standardizedFileURL.path, sizeBytes: 1_000_000, lastModified: .distantPast),
+        ]
+        let trash = FakeTrash()
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let model = MenuViewModel()
+        model.attach(store: store, scansAtLaunch: false, scansForNotificationClean: true)
+        try #require(scans.generalAccesses.isEmpty)
+
+        model.performCleanFromNotification()
+
+        #expect(await eventually { trash.trashedPaths == [row.path.standardizedFileURL.path] })
+        #expect(scans.generalAccesses.count == 1)
+    }
+
+    /// A tab's scan can end before the menu's 200 ms debounce sees it start. The
+    /// clean must still run then, and not wait for some later scan.
+    @Test func aNotificationCleanRunsAfterAQuickTabScan() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        scans.holdsGeneral = true
+        let row = Self.row()
+        scans.generalEvents = [
+            .found(row),
+            .sizeResolved(path: row.path.standardizedFileURL.path, sizeBytes: 1_000_000, lastModified: .distantPast),
+        ]
+        let trash = FakeTrash()
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let model = MenuViewModel()
+        model.attach(store: store, scansAtLaunch: false, scansForNotificationClean: true)
+        store.requestScanIfNeeded(.cachesAndDevTools)
+        try #require(await eventually { scans.generalAccesses.count == 1 })
+
+        model.performCleanFromNotification()
+        scans.finishHeldGeneral()
+
+        #expect(await eventually { trash.trashedPaths == [row.path.standardizedFileURL.path] })
+        #expect(scans.generalAccesses.count == 1)
+    }
+
+    /// Stop also drops the clean that was waiting, so a later scan cleans nothing.
+    @Test func stoppingTheScanForgetsTheNotificationClean() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        scans.holdsFullAccessSteps = true
+        let row = Self.row()
+        scans.generalEvents = [
+            .found(row),
+            .sizeResolved(path: row.path.standardizedFileURL.path, sizeBytes: 1_000_000, lastModified: .distantPast),
+        ]
+        let trash = FakeTrash()
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let model = MenuViewModel()
+        model.attach(store: store, scansAtLaunch: false, scansForNotificationClean: true)
+        store.requestScan(.apps)
+        try #require(await eventually { scans.log == ["step apps"] })
+        model.performCleanFromNotification()
+        try #require(await eventually { store.isScanQueued(.cachesAndDevTools) })
+
+        store.stopScans()
+        try #require(await eventually { model.launchScanPending })
+        scans.holdsGeneral = true
+        store.requestScan(.cachesAndDevTools)
+        #expect(await eventually { scans.generalAccesses.count == 1 })
+        try? await Task.sleep(for: .milliseconds(400))
+        scans.finishHeldGeneral()
+
+        #expect(await eventually { isReady(model.state, bytes: 1_000_000) })
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(trash.trashedPaths.isEmpty)
+    }
+
     /// Two banners can be up at once. A tap on the second while the first one's
     /// clean runs used to clear the flag, and the clean then posted no banner.
     @Test func aSecondTapDuringACleanKeepsTheFirstTapsBanner() async throws {

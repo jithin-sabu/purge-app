@@ -18,6 +18,8 @@ struct SettingsView: View {
     private var showsPullRequestsFromGitHub = false
     @AppStorage(PermanentDeletionOffer.userDefaultsKey)
     private var offersPermanentDeletion = false
+    @AppStorage(ScanOnOpenPreference.userDefaultsKey)
+    private var scansOnOpen = true
     /// The flash on a row another tab sent the user to (#530).
     @State private var spotlightLevel = SpotlightLevel.off
     @AppStorage(AppearanceMode.userDefaultsKey)
@@ -215,6 +217,20 @@ struct SettingsView: View {
                 }
                 .transition(.opacity)
             }
+
+            settingsSectionDivider
+
+            settingsToggleRow(
+                title: String(localized: "Scan when Purge opens"),
+                caption: scansOnOpen ? nil : String(localized: "Each category scans when you open its tab."),
+                info: String(localized: """
+                    When this is off, Purge opens with the results of your last scan. The menu bar \
+                    icon scans when you click it, and Scan Everything still scans every category. \
+                    Scheduled cleans don't change.
+                    """),
+                captionAnimatesTextChanges: true,
+                isOn: $scansOnOpen
+            )
 
             settingsSectionDivider
 

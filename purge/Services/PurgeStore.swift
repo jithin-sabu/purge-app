@@ -665,6 +665,11 @@ final class PurgeStore: ObservableObject {
     @Published var scanQueue = ScanQueueState()
     /// Steps the queue must rescan even if this session already has results.
     var scanQueueForcedSteps = Set<ScanStep>()
+    /// True when the window opened without its scan because Settings' Scan when
+    /// Purge opens was off (#366).
+    var skippedScanOnOpen = false
+    /// What was running or waiting when Purge started to uninstall itself.
+    var scansPausedForUninstall: [ScanStep] = []
     var scanQueueTask: Task<Void, Never>?
     /// The step the queue is running, held apart from the runner so Stop can cancel it.
     var scanQueueStepTask: Task<Void, Never>?

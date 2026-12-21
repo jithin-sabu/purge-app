@@ -1026,6 +1026,10 @@
 "Scan App Caches, Dev Tools, Large Files and apps, one after another" = "فحص الذاكرة المؤقتة وأدوات المطوّرين والملفات الكبيرة والتطبيقات، واحدًا تلو الآخر";
 "Scan Caches & Dev Tools" = "فحص ذاكرة التخزين المؤقت وأدوات المطوّرين";
 "Scan Everything" = "فحص كل شيء";
+"Scan when Purge opens" = "الفحص عند فتح Purge";
+"Each category scans when you open its tab." = "تُفحص كل فئة عند فتح علامة تبويبها.";
+"When this is off, Purge opens with the results of your last scan. The menu bar icon scans when you click it, and Scan Everything still scans every category. Scheduled cleans don't change." = "عند إيقاف هذا الخيار، يفتح Purge بنتائج آخر فحص. تفحص أيقونة شريط القائمة عند النقر عليها، ويظل «فحص كل شيء» يفحص كل الفئات. لا يتغير التنظيف المجدول.";
+"Scan App Caches and Dev Tools first" = "افحص الذاكرة المؤقتة وأدوات المطوّرين أولًا";
 "Scan Incomplete" = "الفحص غير مكتمل";
 "Scan complete" = "اكتمل الفحص";
 "Scan for Junk" = "البحث عن الملفات غير الضرورية";

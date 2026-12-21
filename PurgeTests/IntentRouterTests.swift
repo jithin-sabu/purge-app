@@ -73,6 +73,27 @@ struct IntentRouterTests {
         #expect(fake.generalAccesses.count == 1)
     }
 
+    /// With Scan when Purge opens off, a running queue can be one tab's scan (#366).
+    @Test("Joining one tab's scan still scans every category")
+    func scanJoinsOneTabsScan() async {
+        let fake = FakeScans()
+        fake.hasAccess = true
+        fake.holdsGeneral = true
+        let store = fake.makeStore()
+        let router = Self.makeRouter(store: store, reveals: RevealCounter())
+        store.requestScanIfNeeded(.cachesAndDevTools)
+        #expect(await eventually { fake.generalAccesses.count == 1 })
+
+        let answer = Task { await router.scanMac() }
+        #expect(await eventually { store.isScanQueued(.leftovers) })
+        fake.finishHeldGeneral()
+
+        #expect(await answer.value == .scanned(safeBytes: 0))
+        #expect(await eventually { fake.log == ["step largeFiles", "step apps", "step leftovers"] })
+        #expect(fake.generalAccesses.count == 1)
+        fake.cleanUp()
+    }
+
     @Test("Nothing scans while a clean is running")
     func scanWaitsForClean() async {
         let fake = FakeScans()

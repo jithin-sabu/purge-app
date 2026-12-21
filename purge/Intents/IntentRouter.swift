@@ -83,8 +83,10 @@ final class IntentRouter {
         reveal()
         guard !store.isDeleting else { return .busyCleaning }
         if store.scanQueue.isRunningCategoryScan {
-            // Joining: make sure the answer has a cache scan behind it.
+            // Joining: make sure the answer has a cache scan behind it, and that
+            // one tab's scan grows into every category.
             store.requestScanIfNeeded(.cachesAndDevTools)
+            store.startLaunchScans()
         } else {
             store.scanEverything()
         }

@@ -37,10 +37,14 @@ enum AppBootstrapper {
         // A Purge the deleted-apps watcher started windowless shows one review
         // and quits, so it skips the launch scan (#177). The menu bar scans on
         // its first open instead, and a window the user opens scans as usual.
+        // It does the same when Settings' Scan when Purge opens is off (#366).
         // The last scan's rows, shown dimmed while this launch scans again (#283).
         // Started first so they are up before the menu bar's launch scan lands.
         Task { await env.store.loadLastScan() }
-        env.menuModel.attach(store: env.store, scansAtLaunch: !RemovedAppMonitor.startsWindowless)
+        env.menuModel.attach(
+            store: env.store,
+            scansAtLaunch: ScanOnOpenPreference.isEnabled() && !RemovedAppMonitor.startsWindowless,
+            scansForNotificationClean: !RemovedAppMonitor.startsWindowless)
         MenuScanNotifier.configure()
         ScheduledNotificationPresentationDelegate.shared.onCleanAction = { [weak menuModel = env.menuModel] in
             menuModel?.performCleanFromNotification()

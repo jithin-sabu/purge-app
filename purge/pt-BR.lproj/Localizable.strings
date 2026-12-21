@@ -1015,6 +1015,10 @@
 "Scan App Caches, Dev Tools, Large Files and apps, one after another" = "Analisar Caches de Apps, Ferramentas Dev, Arquivos Grandes e apps, um após o outro";
 "Scan Caches & Dev Tools" = "Analisar Caches e Ferramentas Dev";
 "Scan Everything" = "Analisar Tudo";
+"Scan when Purge opens" = "Analisar ao abrir o Purge";
+"Each category scans when you open its tab." = "Cada categoria é analisada quando você abre a aba dela.";
+"When this is off, Purge opens with the results of your last scan. The menu bar icon scans when you click it, and Scan Everything still scans every category. Scheduled cleans don't change." = "Com isto desativado, o Purge abre com os resultados da última análise. O ícone da barra de menus analisa quando você clica nele, e Analisar Tudo ainda analisa todas as categorias. As limpezas agendadas não mudam.";
+"Scan App Caches and Dev Tools first" = "Analise primeiro os Caches de Apps e as Ferramentas Dev";
 "Scan Incomplete" = "Análise Incompleta";
 "Scan complete" = "Análise concluída";
 "Scan for Junk" = "Procurar Tralha";
