@@ -59,6 +59,9 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
     /// True when a retry on the finished screen moved it, not the clean itself.
     var movedByRetry = false
 
+    /// How much of the progress bar this copy is. An empty one still counts.
+    var progressWeight: Int64 { max(sizeBytes, 1) }
+
     /// Nil when the copy can't be read, or isn't the file that `source` was read
     /// from before the move. It then stays in the Trash and is never offered.
     init?(at url: URL, source: Identity?, itemPath: String, sizeBytes: Int64) {
@@ -109,8 +112,11 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// out, because deleting there removes the file from every device, and so
     /// are other drives' ones.
     let trashFolder: URL
-    /// Deletes one copy for good. Tests hand in one that fails.
-    private let delete: @Sendable (URL) throws -> Void
+    /// Deletes one copy for good, and calls back for each file and folder in it
+    /// as it goes. Tests hand in one that fails.
+    private let delete: @Sendable (URL, @escaping () -> Void) throws -> Void
+    /// The least time between two reports from inside one copy.
+    private let progressInterval: Duration
 
     static func userTrash() -> URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
@@ -118,10 +124,41 @@ nonisolated struct TrashedCopyRemover: Sendable {
 
     init(
         trashFolder: URL = TrashedCopyRemover.userTrash(),
-        delete: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        progressInterval: Duration = .milliseconds(100),
+        delete: (@Sendable (URL) throws -> Void)? = nil
     ) {
         self.trashFolder = trashFolder
-        self.delete = delete
+        self.progressInterval = progressInterval
+        self.delete = { url, onEntry in
+            if let delete { return try delete(url) }
+            let counter = RemovalCounter(onEntry: onEntry)
+            let manager = FileManager()
+            manager.delegate = counter
+            try withExtendedLifetime(counter) { try manager.removeItem(at: url) }
+        }
+    }
+
+    /// `FileManager` asks its delegate about each file and folder right before it
+    /// removes it. This one always says yes, and counts.
+    private final class RemovalCounter: NSObject, FileManagerDelegate {
+        private let onEntry: () -> Void
+
+        init(onEntry: @escaping () -> Void) {
+            self.onEntry = onEntry
+        }
+
+        func fileManager(_ fileManager: FileManager, shouldRemoveItemAtPath path: String) -> Bool {
+            onEntry()
+            return true
+        }
+    }
+
+    /// How far a `remove` is: the copy it is deleting, and how much of the
+    /// copies' `progressWeight` is behind it.
+    struct Progress: Equatable, Sendable {
+        /// Nil while the copies are checked, before the first one goes.
+        let itemPath: String?
+        let settledWeight: Int64
     }
 
     /// The copies that can be offered. An item counts only when every copy of it
@@ -147,7 +184,13 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// halfway. Each other copy first moves to a new folder in the Trash that
     /// only this run knows. What arrived there is checked, so a file that took
     /// the copy's name at the last moment goes back instead of being deleted.
-    @concurrent func remove(_ copies: [TrashedCopy]) async -> Result {
+    ///
+    /// `onProgress` hears when the check starts, about each copy as its delete starts and, inside a large
+    /// folder, about ten times a second, measured by how many of its files went.
+    @concurrent func remove(
+        _ copies: [TrashedCopy],
+        onProgress: (@Sendable (Progress) -> Void)? = nil
+    ) async -> Result {
         var result = Result()
         guard !copies.isEmpty else { return result }
         guard let trash = openTrash() else {
@@ -155,36 +198,39 @@ nonisolated struct TrashedCopyRemover: Sendable {
             return result
         }
         defer { close(trash) }
+        onProgress?(Progress(itemPath: nil, settledWeight: 0))
 
-        var movable: [TrashedCopy] = []
+        var movable: [(copy: TrashedCopy, entries: Int)] = []
         for copy in copies {
             guard isDirectlyInTrash(copy.url), TrashedCopy.Identity(at: copy.url) == copy.identity else {
                 result.noLongerThere.append(copy)
                 continue
             }
-            if let reason = refusal(of: copy) {
-                result.keep([copy], reason)
-            } else {
-                movable.append(copy)
+            switch inspect(copy) {
+            case .refused(let reason): result.keep([copy], reason)
+            case .deletable(let entries): movable.append((copy, entries))
             }
         }
         guard !movable.isEmpty else { return result }
 
         let stagingName = "Purge \(UUID().uuidString)"
         guard mkdirat(trash, stagingName, 0o700) == 0 else {
-            result.keep(movable, .failed)
+            result.keep(movable.map(\.copy), .failed)
             return result
         }
         defer { unlinkat(trash, stagingName, AT_REMOVEDIR) }
         let staging = openat(trash, stagingName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard staging >= 0 else {
-            result.keep(movable, .failed)
+            result.keep(movable.map(\.copy), .failed)
             return result
         }
         defer { close(staging) }
         let stagingURL = trashFolder.appendingPathComponent(stagingName, isDirectory: true)
 
-        for copy in movable {
+        var settled = copies.reduce(Int64(0)) { $0 + $1.progressWeight }
+            - movable.reduce(Int64(0)) { $0 + $1.copy.progressWeight }
+        for (copy, entries) in movable {
+            defer { settled += copy.progressWeight }
             let name = copy.url.lastPathComponent
             guard renameatx_np(trash, name, staging, name, UInt32(RENAME_EXCL)) == 0 else {
                 if errno == ENOENT {
@@ -205,7 +251,20 @@ nonisolated struct TrashedCopyRemover: Sendable {
                 }
                 continue
             }
-            if (try? delete(stagedCopy)) != nil {
+            onProgress?(Progress(itemPath: copy.itemPath, settledWeight: settled))
+            let before = settled
+            var removed = 0
+            var reported = ContinuousClock.now
+            let onEntry = {
+                removed += 1
+                guard let onProgress, ContinuousClock.now - reported >= progressInterval else { return }
+                reported = .now
+                let share = min(1, Double(removed) / Double(entries))
+                onProgress(Progress(
+                    itemPath: copy.itemPath,
+                    settledWeight: before + Int64(Double(copy.progressWeight) * share)))
+            }
+            if (try? delete(stagedCopy, onEntry)) != nil {
                 result.deleted.append(copy)
             } else {
                 // Kept under the name it went back to, so a second try finds
@@ -301,17 +360,24 @@ nonisolated struct TrashedCopyRemover: Sendable {
     /// about access lists too, which the permission bits leave out.
     private static let mayDelete: Int32 = 1 << 12
 
-    /// Nil when all of the copy can go. `.locked` when another disk is mounted
+    private enum Inspection {
+        case refused(KeptReason)
+        /// All of it can go: the copy itself and everything in it, counted.
+        case deletable(entries: Int)
+    }
+
+    /// Whether all of the copy can go. `.locked` when another disk is mounted
     /// inside it, a part is locked or not the user's to delete, or a folder
     /// inside can't be read: deleting would stop halfway. What was written or
     /// added since the clean is not looked at.
-    private func refusal(of copy: TrashedCopy) -> KeptReason? {
-        guard let path = strdup(copy.url.path) else { return .failed }
+    private func inspect(_ copy: TrashedCopy) -> Inspection {
+        guard let path = strdup(copy.url.path) else { return .refused(.failed) }
         defer { free(path) }
         var roots: [UnsafeMutablePointer<CChar>?] = [path, nil]
-        guard let stream = fts_open(&roots, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return .failed }
+        guard let stream = fts_open(&roots, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return .refused(.failed) }
         defer { fts_close(stream) }
         let locked = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND | SF_NOUNLINK)
+        var entries = 0
         errno = 0
         while let entry = fts_read(stream) {
             let kind = Int32(entry.pointee.fts_info)
@@ -319,10 +385,11 @@ nonisolated struct TrashedCopyRemover: Sendable {
             guard kind != FTS_DNR, kind != FTS_ERR, kind != FTS_NS, let info = entry.pointee.fts_statp?.pointee,
                   info.st_dev == copy.identity.device, info.st_flags & locked == 0,
                   faccessat(AT_FDCWD, entry.pointee.fts_accpath, Self.mayDelete, AT_SYMLINK_NOFOLLOW) == 0
-            else { return .locked }
-            if kind == FTS_D, access(entry.pointee.fts_accpath, W_OK | X_OK) != 0 { return .locked }
+            else { return .refused(.locked) }
+            if kind == FTS_D, access(entry.pointee.fts_accpath, W_OK | X_OK) != 0 { return .refused(.locked) }
+            entries += 1
             errno = 0
         }
-        return errno == 0 ? nil : .locked
+        return errno == 0 ? .deletable(entries: max(entries, 1)) : .refused(.locked)
     }
 }

@@ -1908,6 +1908,7 @@
 "Open Search Privacy" = "打开搜索隐私";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "在访达中显示 %@ 并打开系统设置中的聚焦。";
 "Delete Now…" = "立即删除…";
+"Deleting %@…" = "正在删除 %@…";
 "Offer to delete cleaned items permanently" = "要永久删除清理过的项目时询问";
 "After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "你开始的清理完成后，完成界面可以只删除那次清理移到废纸篓的项目。需要完全磁盘访问权限。";
 "Items deleted this way can't be put back." = "以这种方式删除的项目无法放回原处。";

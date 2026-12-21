@@ -1842,6 +1842,7 @@
 "Open Search Privacy" = "فتح خصوصية البحث";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "يعرض %@ في Finder ويفتح الباحث في إعدادات النظام.";
 "Delete Now…" = "حذف الآن…";
+"Deleting %@…" = "جارٍ حذف %@…";
 "Offer to delete cleaned items permanently" = "اعرض حذف العناصر المنظّفة نهائيًا";
 "After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "بعد تنظيف تبدأه أنت، يمكن لشاشة الانتهاء حذف ما نقله ذلك التنظيف إلى سلة المهملات فقط. يتطلب الوصول الكامل إلى القرص.";
 "Items deleted this way can't be put back." = "لا يمكن استعادة العناصر المحذوفة بهذه الطريقة.";

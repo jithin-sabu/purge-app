@@ -1867,6 +1867,7 @@
 "Open Search Privacy" = "Открыть Конфиденциальность Поиска";
 "Shows %@ in Finder and opens Spotlight in System Settings." = "Показывает %@ в Finder и открывает Spotlight в Системных настройках.";
 "Delete Now…" = "Удалить сейчас…";
+"Deleting %@…" = "Удаление: %@…";
 "Offer to delete cleaned items permanently" = "Предлагать удалить очищенные объекты навсегда";
 "After a clean you start, the finished screen can delete only what that clean moved to the Trash. Needs Full Disk Access." = "После очистки, которую вы запустили, экран завершения может удалить только то, что эта очистка переместила в Корзину. Нужен «Полный доступ к диску».";
 "Items deleted this way can't be put back." = "Объекты, удалённые так, вернуть нельзя.";
