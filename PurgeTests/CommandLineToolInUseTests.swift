@@ -24,7 +24,7 @@ struct CommandLineToolInUseTests {
     /// name, and what has no button keeps its process id.
     @Test func theMessageNamesWhatTheButtonsActOn() {
         let paths: [pid_t: String] = [101: "/opt/homebrew/bin/node", 700: Self.hermes.path, 500: "/Users/a/.cargo/bin/cargo", 510: "/bin/zsh"]
-        let starts: [pid_t: UInt64] = [101: 6, 700: 7, 500: 5, 510: 5]
+        let starts: [pid_t: UInt64] = [200: 1, 101: 6, 700: 7, 500: 5, 510: 5]
         let found = Owners.holding(
             [
                 User(pid: 101, program: "node", tool: nil, startedAt: 6),
@@ -49,6 +49,63 @@ struct CommandLineToolInUseTests {
         )
         #expect(found.names == ["hermes"])
         #expect(found.owners == [.tool(name: "hermes", stops: [Self.hermes])])
+
+        // The same when the child started during the listing, so it has no
+        // start time and would have no button of its own.
+        let late = Owners.holding(
+            [User(pid: 701, program: "node", tool: nil), User(pid: 700, program: "hermes", tool: nil, startedAt: 7)],
+            apps: [], executablePath: { paths[$0] }, parent: { [701: 700, 700: 1][$0] }, startTime: { [700: 7, 701: 8][$0] }
+        )
+        #expect(late.names == ["hermes"])
+        #expect(late.owners == [.tool(name: "hermes", stops: [Self.hermes])])
+    }
+
+    /// A process id that changed hands during the listing may now belong to an
+    /// app that never touched the tool. It gets no Quit, as the app itself or
+    /// through an app above it, and the message keeps the name `lsof` gave.
+    @Test func aProcessWithNoStartTimeEarnsNoQuit() {
+        for (paths, parents) in [
+            ([700: "/Applications/Claude.app/Contents/MacOS/Claude"], [:]),
+            ([700: "/opt/homebrew/bin/node"], [700: 200]),
+        ] as [([pid_t: String], [pid_t: pid_t])] {
+            let app = Owners.RunningApp(
+                pid: parents.isEmpty ? 700 : 200, name: "Claude", bundlePath: "/Applications/Claude.app", canBeAskedToQuit: true
+            )
+            let found = Owners.holding(
+                [User(pid: 700, program: "hermes", tool: nil)],
+                apps: [app], executablePath: { paths[$0] }, parent: { parents[$0] }, startTime: { _ in 9 }
+            )
+            #expect(found.names == ["hermes (700)"])
+            #expect(found.owners == [.tool(name: "hermes")])
+        }
+    }
+
+    /// A helper can live on after its app quits. A copy of the app opened later
+    /// didn't start it, so that copy is named and never asked to quit.
+    @Test func aCopyOfTheAppOpenedLaterGetsNoQuit() {
+        let helper = User(pid: 210, program: "Helper", tool: nil, startedAt: 5)
+        func found(appOpened: UInt64?) -> (names: [String], owners: [InUseOwner]) {
+            Owners.holding(
+                [helper], apps: [Self.claude],
+                executablePath: { [210: "/Applications/Claude.app/Contents/XPCServices/Helper"][$0] },
+                parent: { [210: 1][$0] }, startTime: { $0 == 210 ? 5 : appOpened }
+            )
+        }
+        #expect(found(appOpened: 4).owners == [Self.claudeOwner])
+        #expect(found(appOpened: 6).owners == [.tool(name: "Claude")])
+        #expect(found(appOpened: nil).owners == [.tool(name: "Claude")])
+        #expect(found(appOpened: 6).names == ["Claude"])
+    }
+
+    /// When everything ended before it could be named, the message still says
+    /// what was using the tool.
+    @Test func theMessageIsNeverEmpty() {
+        let found = Owners.holding(
+            [User(pid: 700, program: "hermes", tool: nil, startedAt: 7)],
+            apps: [], executablePath: { _ in nil }, parent: { _ in nil }, startTime: { _ in nil }
+        )
+        #expect(found.names == ["hermes (700)"])
+        #expect(found.owners.isEmpty)
     }
 
     /// Only a process that was running before the listing began is surely the
@@ -181,8 +238,11 @@ struct CommandLineToolInUseTests {
 
     /// After a refusal only the processes it found count. A background job
     /// Purge started again holds the files too, and must not get Stop.
+    ///
+    /// So a cleared message is no proof the files are free. Remove checks them
+    /// again, and refuses while a process the message never named holds them.
     @Test func aProcessThatCameAfterTheRefusalIsNotListed() async throws {
-        try await withHeldFolder("/usr/bin/tail", { ["-f", $0] }) { store, child, _ in
+        try await withHeldFolder("/usr/bin/tail", { ["-f", $0] }) { store, child, folder in
             let holders = OSAllocatedUnfairLock(initialState: [OpenFileCheck.Holder(pid: child.processIdentifier, command: "tail")])
             store.commandLineToolOpenFileCheck = { _ in
                 let now = holders.withLock { $0 }
@@ -200,6 +260,32 @@ struct CommandLineToolInUseTests {
             holders.withLock { _ = $0.removeFirst() }
             #expect(await eventually { store.commandLineToolRemovalPlan?.inUse == nil })
             #expect(store.commandLineToolRemovalPlan?.refusal == nil)
+
+            await store.confirmCommandLineToolRemoval()
+            #expect(store.commandLineToolRemovalPlan?.phase == .review)
+            #expect(store.commandLineToolRemovalPlan?.refusal != nil)
+            #expect(store.commandLineToolRemovalPlan?.inUse?.users.map(\.pid) == [getpid()])
+            #expect(fm.fileExists(atPath: folder.path))
+        }
+    }
+
+    /// Closing the sheet ends the watch: no other listing starts.
+    @Test func closingTheSheetStopsTheWatch() async throws {
+        try await withHeldFolder("/usr/bin/tail", { ["-f", $0] }) { store, child, _ in
+            let pid = child.processIdentifier
+            let listings = OSAllocatedUnfairLock(initialState: 0)
+            store.commandLineToolOpenFileCheck = { _ in
+                listings.withLock { $0 += 1 }
+                return .inUse([.init(pid: pid, command: "tail")])
+            }
+            await store.confirmCommandLineToolRemoval()
+            #expect(await eventually { listings.withLock { $0 } > 2 })
+            store.closeCommandLineToolRemoval()
+            // One listing may be under way. None starts after it.
+            try await Task.sleep(for: .milliseconds(200))
+            let seen = listings.withLock { $0 }
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(listings.withLock { $0 } == seen)
         }
     }
 

@@ -355,8 +355,8 @@ struct BuildCacheInUseSheetTests {
         #expect(found == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
     }
 
-    /// The names in the tool-removal message for processes with no start time,
-    /// so none has a Stop button.
+    /// The names in the tool-removal message. Every process started at the
+    /// same time.
     private func toolRemovalNames(
         _ holders: [OpenFileCheck.Holder],
         apps: [BuildCacheInUseOwners.RunningApp],
@@ -364,8 +364,8 @@ struct BuildCacheInUseSheetTests {
         parent: BuildCacheInUseOwners.ParentProcess
     ) -> [String] {
         BuildCacheInUseOwners.holding(
-            BuildCacheInUseOwners.users(for: holders, listedFrom: Date(), startTime: { _ in nil }),
-            apps: apps, executablePath: executablePath, parent: parent, startTime: { _ in nil }
+            BuildCacheInUseOwners.users(for: holders, listedFrom: Date(), startTime: { _ in 1 }),
+            apps: apps, executablePath: executablePath, parent: parent, startTime: { _ in 1 }
         ).names
     }
 
@@ -381,18 +381,18 @@ struct BuildCacheInUseSheetTests {
             executablePath: { [50: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", 700: "/Users/a/.hermes/bin/hermes"][$0] },
             parent: { _ in 1 }
         )
-        #expect(names == ["Finder", "hermes (700)"])
+        #expect(names == ["Finder", "hermes"])
 
-        // A tool that shares the name of an unrelated running app is still a
-        // tool, and keeps its id.
-        let namesake = BuildCacheInUseOwners.RunningApp(pid: 60, name: "hermes", bundlePath: "/Applications/hermes.app", canBeAskedToQuit: true)
+        // A shell that shares the name of an unrelated running app is still a
+        // shell with no button, and keeps its id.
+        let namesake = BuildCacheInUseOwners.RunningApp(pid: 60, name: "fish", bundlePath: "/Applications/fish.app", canBeAskedToQuit: true)
         let withNamesake = toolRemovalNames(
-            [OpenFileCheck.Holder(pid: 700, command: "hermes")],
+            [OpenFileCheck.Holder(pid: 700, command: "fish")],
             apps: [finder, namesake],
-            executablePath: { [700: "/Users/a/.hermes/bin/hermes"][$0] },
+            executablePath: { [700: "/opt/homebrew/bin/fish"][$0] },
             parent: { _ in 1 }
         )
-        #expect(withNamesake == ["hermes (700)"])
+        #expect(withNamesake == ["fish (700)"])
     }
 
     /// Stop state is kept per process. When one of two node servers ends, the
@@ -476,7 +476,7 @@ struct BuildCacheInUseSheetTests {
             executablePath: { [101: "/opt/homebrew/bin/node", 700: "/Users/a/.hermes/bin/hermes"][$0] },
             parent: { [101: 200, 700: 1][$0] }
         )
-        #expect(names == ["Claude", "hermes (700)"])
+        #expect(names == ["Claude", "hermes"])
     }
 
     /// Stop against real processes this test starts: one that ends on SIGTERM

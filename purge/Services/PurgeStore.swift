@@ -4095,6 +4095,7 @@ final class PurgeStore: ObservableObject {
         case .checking?, .working?:
             return
         case .review?, .finished?, nil:
+            commandLineToolInUseTask?.cancel()
             commandLineToolRemovalPlan = nil
         }
     }
@@ -4121,6 +4122,7 @@ final class PurgeStore: ObservableObject {
             if commandLineToolRemovalPlan?.id == planID { commandLineToolRemovalPlan = plan }
         }
 
+        commandLineToolInUseTask?.cancel()
         plan.phase = .checking
         plan.refusal = nil
         plan.inUse = nil
@@ -4403,11 +4405,12 @@ final class PurgeStore: ObservableObject {
         let check = commandLineToolOpenFileCheck
         let interval = commandLineToolInUseInterval
         commandLineToolInUseTask = Task { [weak self] in
-            while !Task.isCancelled {
+            // Asked before each listing too: a sheet closed during the sleep
+            // needs no other one.
+            while !Task.isCancelled, self?.commandLineToolRemovalPlan?.inUse?.id == id {
                 let result = await Task.detached(priority: .userInitiated) { check(folders) }.value
                 guard let self, !Task.isCancelled, self.commandLineToolRemovalPlan?.inUse?.id == id else { return }
                 self.updateCommandLineToolsInUse(with: result)
-                guard self.commandLineToolRemovalPlan?.inUse != nil else { return }
                 try? await Task.sleep(for: interval)
             }
         }

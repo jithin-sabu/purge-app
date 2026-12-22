@@ -117,7 +117,24 @@ nonisolated enum BuildCacheInUseOwners {
     ) -> [InUseOwner] {
         // First what each process is by itself, then which tools another
         // answer already covers.
-        var resolved: [(pid: pid_t, above: [pid_t], what: Resolution)] = []
+        owners(from: resolve(users, apps: apps, executablePath: executablePath, parent: parent, startTime: startTime))
+    }
+
+    /// One process that is using a file, and what it is.
+    private struct ResolvedUser {
+        let pid: pid_t
+        let above: [pid_t]
+        var what: Resolution
+    }
+
+    private static func resolve(
+        _ users: [BuildCacheInUseCheck.User],
+        apps: [RunningApp],
+        executablePath: ExecutablePath,
+        parent: ParentProcess,
+        startTime: StartTime
+    ) -> [ResolvedUser] {
+        var resolved: [ResolvedUser] = []
         for user in users {
             // A start time read with the list that no longer matches means the
             // id now belongs to another process. The one that used the cache
@@ -160,22 +177,29 @@ nonisolated enum BuildCacheInUseOwners {
                     what = .tool(name, nil)
                 }
             }
-            resolved.append((user.pid, above, what))
+            resolved.append(ResolvedUser(pid: user.pid, above: above, what: what))
         }
+        return resolved
+    }
 
-        // A tool is left out only when the sheet already offers something that
-        // ends it: Stop on a tool above it (`npm exec` starts node, and
-        // stopping npm ends both) or Quit on an app above it. Under a build, a
-        // shell or anything else with no button it keeps its own line, or a
-        // server started by `cargo run` would never get Stop.
-        let actionable = Set(resolved.compactMap { entry -> pid_t? in
+    /// The processes a button on the sheet ends. A tool under one of them is
+    /// left out, because the sheet already offers something that ends it: Stop
+    /// on a tool above it (`npm exec` starts node, and stopping npm ends both)
+    /// or Quit on an app above it. Under a build, a shell or anything else with
+    /// no button it keeps its own line, or a server started by `cargo run`
+    /// would never get Stop.
+    private static func actionable(_ resolved: [ResolvedUser]) -> Set<pid_t> {
+        Set(resolved.compactMap { entry -> pid_t? in
             switch entry.what {
             case .app: entry.pid
             case .tool(_, let stop): stop == nil ? nil : entry.pid
             case .named, .build: nil
             }
         }.filter { $0 > 0 })
+    }
 
+    private static func owners(from resolved: [ResolvedUser]) -> [InUseOwner] {
+        let actionable = actionable(resolved)
         var found = Set<InUseOwner>()
         var stops: [String: Set<ToolProcess>] = [:]
         for entry in resolved {
@@ -218,7 +242,7 @@ nonisolated enum BuildCacheInUseOwners {
     /// one that was already running when the listing began. That process had
     /// the id for the whole listing, so it is the one that was listed. One that
     /// started later may have taken over the id of a process that ended, so it
-    /// gets no start time, and with none it is never offered Stop.
+    /// gets no start time, and `holding` offers no button for it.
     static func users(
         for holders: [OpenFileCheck.Holder],
         listedFrom began: Date,
@@ -233,13 +257,21 @@ nonisolated enum BuildCacheInUseOwners {
 
     /// What the command-line tool removal sheet says about the processes
     /// holding a tool's files: the names for its message, and the owners its
-    /// buttons act on.
+    /// buttons act on. Both come from one reading of the processes, so the
+    /// message never names something another way than its button does.
     ///
     /// An app is known by its name, and so is a tool with a Stop button. A tool
     /// or a build with no button keeps its process id, which is what the user
     /// needs to end it by hand. A tool that ends with another one on the sheet
-    /// is left out, as in `owners`. Everything else gets a name, a build by its
-    /// program, so the message never comes out with nothing to quit.
+    /// is left out, as in `owners`.
+    ///
+    /// Stricter than the clean sheet, where the pick can be cleaned anyway:
+    ///
+    /// - A process with no start time may not be the one that was listed. It
+    ///   goes by the name `lsof` gave, and earns neither Quit nor Stop.
+    /// - An app that opened after the process did not start it, so quitting it
+    ///   may not end it. It is a new copy of an app whose helper lived on, and
+    ///   it is only named.
     static func holding(
         _ users: [BuildCacheInUseCheck.User],
         apps: [RunningApp],
@@ -247,41 +279,43 @@ nonisolated enum BuildCacheInUseOwners {
         parent: ParentProcess = liveParent,
         startTime: StartTime = liveStartTime
     ) -> (names: [String], owners: [InUseOwner]) {
-        func owners(_ users: [BuildCacheInUseCheck.User]) -> [InUseOwner] {
-            self.owners(of: users, apps: apps, executablePath: executablePath, parent: parent, startTime: startTime)
-        }
-        let all = owners(users)
-        let stoppable = Set(all.flatMap { owner -> [ToolProcess] in
-            if case .tool(_, let stops) = owner { return stops }
-            return []
-        })
-        var names: [String] = []
-        for user in users {
-            let name: String
-            // An app that can't be asked to quit comes back from `owners` as a
-            // tool with no Stop. Whether the holder is an app is asked of the
-            // process itself, so a tool that shares a running app's name
-            // keeps its id.
-            let kernelPath = executablePath(user.pid)
-            let isBuilder = builders.contains(((kernelPath ?? user.program) as NSString).lastPathComponent.lowercased())
-            if let own = app(owning: user.pid, at: kernelPath, isBuilder: isBuilder, among: apps, parent: parent) {
-                name = own.name
-            } else {
-                switch owners([user]).first {
-                case .app(let app, _, _):
-                    name = app
-                case .tool(let tool, let stops) where stops.isEmpty:
-                    name = "\(tool) (\(user.pid))"
-                case .tool(let tool, let stops):
-                    guard stops.contains(where: stoppable.contains) else { continue }
-                    name = tool
-                case .build, nil:
-                    name = "\((user.program as NSString).lastPathComponent) (\(user.pid))"
+        let programs = Dictionary(users.map { ($0.pid, ($0.program as NSString).lastPathComponent) }, uniquingKeysWith: { first, _ in first })
+        let resolved = users.flatMap { user -> [ResolvedUser] in
+            guard let started = user.startedAt else {
+                let name = (user.program as NSString).lastPathComponent
+                return [ResolvedUser(pid: user.pid, above: ancestors(of: user.pid, parent: parent), what: .tool(name, nil))]
+            }
+            return resolve([user], apps: apps, executablePath: executablePath, parent: parent, startTime: startTime).map { entry in
+                guard case .app(let app) = entry.what else { return entry }
+                guard let opened = startTime(app.pid), opened <= started else {
+                    var named = entry
+                    named.what = .named(app.name)
+                    return named
                 }
+                return entry
+            }
+        }
+        let actionable = actionable(resolved)
+        var names: [String] = []
+        for entry in resolved {
+            let name: String
+            switch entry.what {
+            case .app(let app):
+                name = app.name
+            case .named(let app):
+                name = app
+            case .build:
+                name = "\(programs[entry.pid] ?? "") (\(entry.pid))"
+            case .tool(let tool, let stop):
+                if entry.above.contains(where: actionable.contains) { continue }
+                name = stop == nil ? "\(tool) (\(entry.pid))" : tool
             }
             if !names.contains(name) { names.append(name) }
         }
-        return (names, all)
+        // Every process ended between the listing and this reading. The
+        // removal is still refused, so the message still says what it was.
+        if names.isEmpty { names = users.map { "\(programs[$0.pid] ?? "") (\($0.pid))" } }
+        return (names, owners(from: resolved))
     }
 
     /// The processes above one in the tree, nearest first, up to but not
