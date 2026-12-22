@@ -238,7 +238,8 @@ struct ContentView: View {
                 CommandLineToolReviewSheet(
                     plan: plan,
                     onClose: { store.closeCommandLineToolRemoval() },
-                    onConfirm: { Task { await store.confirmCommandLineToolRemoval() } }
+                    onConfirm: { Task { await store.confirmCommandLineToolRemoval() } },
+                    onQuit: { store.askToFreeCommandLineTools($0) }
                 )
             }
             .sheet(item: $store.removedAppLeftoverPlan) { plan in

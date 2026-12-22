@@ -441,6 +441,8 @@ struct CommandLineToolReviewSheet: View {
     let plan: CommandLineToolRemovalPlan
     let onClose: () -> Void
     let onConfirm: () -> Void
+    /// Asks an app to quit, or a tool with no app to stop (#567).
+    var onQuit: (InUseOwner) -> Void = { _ in }
 
     static let settingsShown = 8
 
@@ -485,7 +487,16 @@ struct CommandLineToolReviewSheet: View {
             .frame(minHeight: 240)
 
             if let refusal = plan.refusal {
-                RemovalNotice(tone: .error, lead: refusal)
+                let lines = Self.quitLines(for: plan)
+                RemovalNotice(tone: .error, lead: refusal) {
+                    if let detail = Self.inUseDetail(for: plan) {
+                        Text(detail)
+                            .font(AppStyle.Typography.callout)
+                            .foregroundStyle(AppColors.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    InUseButtons(lines: lines, onQuit: onQuit)
+                }
             }
 
             footer
@@ -506,6 +517,24 @@ struct CommandLineToolReviewSheet: View {
                 detail: String(localized: "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash.")
             )
         }
+    }
+
+    /// The Quit button of each app and the Stop button of each tool using the
+    /// ticked tools (#567), as the clean sheet words them.
+    static func quitLines(for plan: CommandLineToolRemovalPlan) -> [DeletionConfirmSheet.InUseLine] {
+        guard let inUse = plan.inUse else { return [] }
+        return DeletionConfirmSheet
+            .inUseLines(for: inUse.owners, quittingApps: inUse.asked, stillOpenApps: inUse.stayed)
+            .filter { $0.quits != nil }
+    }
+
+    /// Under the refusal: what stayed after it was asked, then what Stop does.
+    static func inUseDetail(for plan: CommandLineToolRemovalPlan) -> String? {
+        guard let inUse = plan.inUse else { return nil }
+        let lines = quitLines(for: plan)
+        let stayed = lines.filter { $0.quits?.actionKeys.contains(where: inUse.stayed.contains) == true }.map(\.text)
+        let sentences = stayed + [DeletionConfirmSheet.stopWarning(for: lines)].compactMap { $0 }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
     /// No Return when a package manager deletes anything permanently (#508).
