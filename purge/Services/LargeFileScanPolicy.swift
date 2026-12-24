@@ -298,11 +298,14 @@ enum LargeFileScanPolicy {
     /// Where an installer counts as one: Downloads and the Desktop. A disk image
     /// anywhere else may well be somebody's own archive, so it stays under the
     /// size filter like any other file.
+    ///
+    /// Folders are compared by identity, not spelling, so a link that spells
+    /// `~/documents` is still Documents on the default volume and a folder of its
+    /// own on a case-sensitive one.
     nonisolated struct InstallerFolders: Sendable {
-        /// Downloads and the Desktop, where they really are.
-        fileprivate let folders: [String]
-        /// Every other folder the scan reads, lowercased.
-        fileprivate let others: [String]
+        /// Downloads and the Desktop, each with the other scanned folders at or
+        /// below it, whose files keep their own rule.
+        fileprivate let folders: [(folder: FileIdentity, others: Set<FileIdentity>)]
     }
 
     /// A Downloads or Desktop that is a link counts only where the walk follows
@@ -316,32 +319,27 @@ enum LargeFileScanPolicy {
     ) -> InstallerFolders {
         let names: Set<String> = ["Downloads", "Desktop"]
         let roots = scanRoots(home: home)
-        return InstallerFolders(
-            folders: roots.filter { names.contains($0.lastPathComponent) }.compactMap {
-                walkedFolder(for: $0, home: home, volumes: volumes, isLocalDisk: isLocalDisk)?
-                    .resolvingSymlinksInPath().path
-            },
-            others: (roots.filter { !names.contains($0.lastPathComponent) } + addedRoots).map {
-                $0.resolvingSymlinksInPath().path.lowercased()
-            }
-        )
+        let others = (roots.filter { !names.contains($0.lastPathComponent) } + addedRoots).compactMap { root in
+            FileIdentity(path: root.path).map { (identity: $0, lineage: identities(ofFolderAndAbove: root)) }
+        }
+        return InstallerFolders(folders: roots.filter { names.contains($0.lastPathComponent) }.compactMap { root in
+            guard let walked = walkedFolder(for: root, home: home, volumes: volumes, isLocalDisk: isLocalDisk),
+                  let folder = FileIdentity(path: walked.path) else { return nil }
+            return (folder, Set(others.filter { $0.lineage.contains(folder) }.map(\.identity)))
+        })
     }
 
     /// Whether the file is an installer in Downloads or on the Desktop, at any
-    /// depth. The name is asked first, so only an installer costs a resolve.
+    /// depth. The name is asked first, so only an installer costs the reads.
     ///
     /// A file that is also in another scanned folder at or below that one is not:
     /// with `~/Desktop -> ~/Documents`, a disk image in Documents is still the
-    /// user's own, not an installer. Compared without case, so a link's spelling
-    /// can't get past it.
+    /// user's own, not an installer.
     nonisolated static func isInstaller(_ file: URL, in installerFolders: InstallerFolders) -> Bool {
         guard hasInstallerName(file.lastPathComponent) else { return false }
-        let parent = file.deletingLastPathComponent().resolvingSymlinksInPath().path
-        return installerFolders.folders.contains { folder in
-            PathContainment.isSameOrInside(parent, folder) && !installerFolders.others.contains {
-                PathContainment.isSameOrInside($0, folder.lowercased())
-                    && PathContainment.isSameOrInside(parent.lowercased(), $0)
-            }
+        let lineage = identities(ofFolderAndAbove: file.deletingLastPathComponent())
+        return installerFolders.folders.contains {
+            lineage.contains($0.folder) && lineage.isDisjoint(with: $0.others)
         }
     }
 

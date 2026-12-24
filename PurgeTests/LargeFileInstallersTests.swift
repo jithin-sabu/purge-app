@@ -85,7 +85,7 @@ struct LargeFileInstallersTests {
 
     /// A Desktop linked to a folder that is, or holds, another scanned folder
     /// must not turn the disk images there into installers.
-    @Test(arguments: ["Documents", "documents", "."])
+    @Test(arguments: ["Documents", "."])
     func aDesktopLinkedToABroaderFolderMarksNothing(target: String) async throws {
         let found = try await scan(
             ["Documents/vault.dmg": 8192, "Documents/Old/backup.iso": 8192, "Documents/large.dmg": 2 * 1024 * 1024],
@@ -94,6 +94,29 @@ struct LargeFileInstallersTests {
         )
         #expect(Set(found.keys) == ["large.dmg"])
         #expect(found["large.dmg"]?.isInstaller == false)
+    }
+
+    private nonisolated static let namesIgnoreCase = (try? FileManager.default.temporaryDirectory
+        .resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?.volumeSupportsCaseSensitiveNames == false
+
+    /// On the default volume `documents` is Documents, however a link spells it.
+    @Test(.enabled(if: namesIgnoreCase))
+    func aLinkCannotSpellItsWayPastDocuments() async throws {
+        let found = try await scan(
+            ["Documents/vault.dmg": 8192], roots: ["Documents", "Desktop"], links: ["Desktop": "documents"]
+        )
+        #expect(found.isEmpty)
+    }
+
+    /// On a case-sensitive volume the two are different folders, and a Desktop
+    /// linked to the other one keeps its installers.
+    @Test(.enabled(if: !namesIgnoreCase))
+    func aFolderThatDiffersOnlyByCaseIsNotDocuments() async throws {
+        let found = try await scan(
+            ["Documents/vault.dmg": 8192, "documents/tool.dmg": 8192],
+            roots: ["Documents", "Desktop"], links: ["Desktop": "documents"]
+        )
+        #expect(Set(found.keys) == ["tool.dmg"])
     }
 
     /// Documents moved into Downloads and linked back keeps its own rule, and
