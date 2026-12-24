@@ -373,7 +373,17 @@ final class PurgeStore: ObservableObject {
     /// Large Files scan starts on All (#277). The list filters on
     /// `LargeFileCategoryFilter.activeRawValue`, which is All while this chip
     /// has no rows.
-    @Published var largeFileCategoryFilter = LargeFileCategoryFilter.all
+    @Published var largeFileCategoryFilter = LargeFileCategoryFilter.all {
+        didSet { deselectHiddenInstallers() }
+    }
+    /// The Installers chip's own size filter (#592). Saved, unlike the chip, as
+    /// the main size filter is.
+    @Published var installerSizeFilter = LargeFileInstallerSize.any {
+        didSet {
+            defaults.set(installerSizeFilter.rawValue, forKey: LargeFileInstallerSize.userDefaultsKey)
+            deselectHiddenInstallers()
+        }
+    }
     /// Large-file selection lives in its own observable object (NOT @Published on the
     /// store) so toggling a row does not fire the store's objectWillChange and thus
     /// does not re-render the results List container — a List re-render reverts the
@@ -986,6 +996,7 @@ final class PurgeStore: ObservableObject {
                 everythingElseMeasurer: EverythingElseMeasurer()
             )
         self.defaults = defaults
+        _installerSizeFilter = Published(initialValue: LargeFileInstallerSize.current(userDefaults: defaults))
         self.buildFolderBackup = BuildFolderBackupController(
             defaults: defaults,
             ledger: BuildFolderBackupExclusion.liveLedger()
@@ -2758,6 +2769,34 @@ final class PurgeStore: ObservableObject {
 
     // MARK: - Large & Old Files
 
+    /// The rows over the size filter: every row but the small installers only
+    /// the Installers chip lists (#592). What the Overview, the saved scan
+    /// record and the duplicate check count.
+    var largeFilesOverSizeFilter: [LargeFile] {
+        largeFiles.filter { !$0.isBelowSizeFilter }
+    }
+
+    /// Whether the scan has a row to show under the chip that is on. False when
+    /// all it found is small installers and another chip is on: that tab says
+    /// what the scan found instead, as it does for an empty scan (#230).
+    var hasLargeFileRowsToShow: Bool {
+        LargeFileCategoryFilter.isInstallersActive(rawValue: largeFileCategoryFilter, files: largeFiles)
+            || largeFiles.contains { !$0.isBelowSizeFilter }
+    }
+
+    /// Unticks the small installers the list no longer shows, after a switch to
+    /// another chip or a higher installer size. No other chip lists them, so
+    /// Delete Selected would act on files the user has no way to see there.
+    private func deselectHiddenInstallers() {
+        let showsInstallers = largeFileCategoryFilter == LargeFileCategoryFilter.installers
+        let minBytes = installerSizeFilter.bytes
+        let hidden = selectedLargeFiles.filter {
+            $0.isBelowSizeFilter && !(showsInstallers && $0.sizeBytes >= minBytes)
+        }
+        guard !hidden.isEmpty else { return }
+        largeFileSelection.ids.subtract(hidden.map(\.id))
+    }
+
     var selectedLargeFiles: [LargeFile] {
         let ids = largeFileSelection.ids
         return largeFiles.filter { ids.contains($0.id) }
@@ -2786,7 +2825,7 @@ final class PurgeStore: ObservableObject {
     /// Remove Download button shows only then, so a Mac without iCloud Drive
     /// never sees it.
     var hasRemovableDownloads: Bool {
-        largeFiles.contains(where: \.canRemoveDownload)
+        largeFiles.contains { $0.canRemoveDownload && !$0.isBelowSizeFilter }
     }
 
     /// Duplicate groups the files the Large Files sheet lists would wipe out
@@ -2913,10 +2952,10 @@ final class PurgeStore: ObservableObject {
         hasCompletedLargeFileScan = true
         completedLargeFileFilter = filter
         stampScanRecords([.largeFiles], largeFileFilter: filter)
-        recordedLargeFileSizes = Dictionary(largeFiles.map { ($0.id, ($0.sizeBytes, $0.category)) }, uniquingKeysWith: { first, _ in first })
+        recordedLargeFileSizes = Dictionary(largeFilesOverSizeFilter.map { ($0.id, ($0.sizeBytes, $0.category)) }, uniquingKeysWith: { first, _ in first })
         // Delete extra copies trashes copies, so a file that can't go to the
         // Trash takes no part in a duplicate set.
-        startDuplicateScan(for: largeFiles.filter(\.canMoveToTrash), generation: generation)
+        startDuplicateScan(for: largeFilesOverSizeFilter.filter(\.canMoveToTrash), generation: generation)
     }
 
     /// Looks for byte-identical copies among the finished scan results.
@@ -5676,7 +5715,8 @@ final class PurgeStore: ObservableObject {
     }
 
     var largeFilesTotals: CategoryTotals {
-        CategoryTotals(count: largeFiles.count, bytes: largeFiles.reduce(Int64(0)) { $0 + $1.sizeBytes })
+        let files = largeFilesOverSizeFilter
+        return CategoryTotals(count: files.count, bytes: files.reduce(Int64(0)) { $0 + $1.sizeBytes })
     }
 
     var appsTotals: CategoryTotals {
@@ -5771,7 +5811,7 @@ final class PurgeStore: ObservableObject {
                     count: totals.count,
                     safeBytes: safeCleanupBytes(for: category),
                     largeFileFilter: category == .largeFiles ? largeFileFilter : nil,
-                    largeFileCategories: category == .largeFiles ? ScanRecord.largeFileCategoryTotals(of: largeFiles) : nil
+                    largeFileCategories: category == .largeFiles ? ScanRecord.largeFileCategoryTotals(of: largeFilesOverSizeFilter) : nil
                 ),
                 for: category
             )

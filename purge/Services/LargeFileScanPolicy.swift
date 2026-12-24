@@ -287,6 +287,31 @@ enum LargeFileScanPolicy {
         return excludedBundleExtensions.contains(url.pathExtension.lowercased())
     }
 
+    /// What the Installers chip lists (#592). A `.ipsw` is not one: it keeps its
+    /// own Restore image label.
+    private nonisolated static let installerExtensions: Set<String> = ["dmg", "pkg", "mpkg", "iso", "xip"]
+
+    nonisolated static func hasInstallerName(_ name: String) -> Bool {
+        installerExtensions.contains((name as NSString).pathExtension.lowercased())
+    }
+
+    /// Where an installer counts as one: Downloads and the Desktop, with links
+    /// resolved. A disk image anywhere else may well be somebody's own archive,
+    /// so it stays under the size filter like any other file.
+    nonisolated static func installerFolders(home: URL) -> [String] {
+        ["Downloads", "Desktop"].map {
+            home.appendingPathComponent($0, isDirectory: true).resolvingSymlinksInPath().path
+        }
+    }
+
+    /// Whether the file is an installer in one of `folders`, at any depth. The
+    /// name is asked first, so only an installer costs a resolve.
+    nonisolated static func isInstaller(_ file: URL, in folders: [String]) -> Bool {
+        guard hasInstallerName(file.lastPathComponent) else { return false }
+        let parent = file.deletingLastPathComponent().resolvingSymlinksInPath().path
+        return folders.contains { PathContainment.isSameOrInside(parent, $0) }
+    }
+
     /// Packages walked as one item, never into: apps, media libraries and bundles.
     private nonisolated static let excludedBundleExtensions: Set<String> = [
         "app", "photoslibrary", "imovielibrary", "tvlibrary", "musiclibrary", "theater", "bundle"

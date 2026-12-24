@@ -22,7 +22,7 @@ extension PurgeStore {
 
     /// Large Files has listed nothing and no scan has finished this session.
     var isAwaitingFirstLargeFileScan: Bool {
-        largeFiles.isEmpty && !hasSessionResults(for: .largeFiles)
+        !hasLargeFileRowsToShow && !hasSessionResults(for: .largeFiles)
     }
 
     /// Dev Tools has listed nothing and no cache scan has finished this session.

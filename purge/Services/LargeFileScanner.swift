@@ -183,6 +183,7 @@ nonisolated final class LargeFileScanner {
                 isDisconnected: entry.isDisconnected
             ))
         }
+        let installerFolders = LargeFileScanPolicy.installerFolders(home: home)
         let resourceKeys: Set<URLResourceKey> = [
             .isRegularFileKey, .isDirectoryKey, .totalFileAllocatedSizeKey, .fileSizeKey,
             .contentAccessDateKey, .contentModificationDateKey, .isPackageKey,
@@ -511,14 +512,16 @@ nonisolated final class LargeFileScanner {
                 // of a big file is a big file to the person looking for it.
                 // Read only for a file past the floor, since a root's own
                 // entries cost a call each.
-                let rowBytes = size >= minBytes
+                let isInstaller = !walk.downloadOnly && size > 0
+                    && LargeFileScanPolicy.isInstaller(fileURL, in: installerFolders)
+                let rowBytes = size >= minBytes || isInstaller
                     ? values.allocatedBytes.map { values.sharedBlocks().countedBytes(allocated: $0) }
                     : nil
                 guard let file = listed(
                     fileURL, size: size, rowBytes: rowBytes, lastUsed: max(accessed, modified),
                     minBytes: minBytes, staleDays: staleDays, now: now,
                     installedApps: installedApps, isExcluded: isExcluded,
-                    home: home, downloadOnly: walk.downloadOnly
+                    home: home, downloadOnly: walk.downloadOnly, isInstaller: isInstaller
                 ) else { return ([], false) }
                 return ([.file(file)], false)
             }
@@ -589,10 +592,12 @@ nonisolated final class LargeFileScanner {
                     for child in children where !child.isHidden {
                         // A file under the size floor that is not a cloud
                         // placeholder over it adds nothing, nor does a link,
-                        // so neither costs a URL.
+                        // so neither costs a URL. An installer is listed at any
+                        // size, so its name is enough to look at it (#592).
                         if !child.isDirectory {
                             guard child.isRegularFile, child.allocatedBytes >= minBytes
                                 || (child.allocatedBytes == 0 && child.logicalBytes >= minBytes)
+                                || (child.allocatedBytes > 0 && LargeFileScanPolicy.hasInstallerName(child.name))
                             else { continue }
                         }
                         let url = folderURL.appendingPathComponent(child.name, isDirectory: child.isDirectory)
@@ -723,7 +728,8 @@ nonisolated final class LargeFileScanner {
 
     /// The checks every listed item passes, file or bundle, and the row it
     /// becomes. Nil when the item stays off the list. `size` is what the size
-    /// floor compares, and the row shows `rowBytes` when given (#376).
+    /// floor compares, and the row shows `rowBytes` when given (#376). The
+    /// floor does not hold back an installer, which says it is under it (#592).
     private static func listed(
         _ fileURL: URL,
         size: Int64,
@@ -736,9 +742,10 @@ nonisolated final class LargeFileScanner {
         isExcluded: (URL) -> Bool,
         home: URL,
         downloadOnly: Bool,
-        virtualMachineApp: VirtualMachineApp? = nil
+        virtualMachineApp: VirtualMachineApp? = nil,
+        isInstaller: Bool = false
     ) -> LargeFile? {
-        guard size >= minBytes else { return nil }
+        guard size >= minBytes || isInstaller else { return nil }
         guard passesStaleFilter(lastUsed: lastUsed, staleDays: staleDays, now: now) else { return nil }
 
         // Never list a file the filesystem will refuse to give up — its own
@@ -790,7 +797,9 @@ nonisolated final class LargeFileScanner {
             syncsWithICloud: syncsWithICloud,
             canMoveToTrash: !downloadOnly,
             canRemoveDownload: canRemoveDownload,
-            kind: kind
+            kind: kind,
+            isInstaller: isInstaller,
+            isBelowSizeFilter: size < minBytes
         )
     }
 }

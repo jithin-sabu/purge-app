@@ -54,6 +54,7 @@ enum FirstRunGate {
         "filter.largeFiles",
         "filter.largeFiles.size",
         "filter.largeFiles.lastUsed",
+        LargeFileInstallerSize.userDefaultsKey,
         SortOption.appCachesKey,
         SortOption.devToolsKey,
         "sort.largeFiles",

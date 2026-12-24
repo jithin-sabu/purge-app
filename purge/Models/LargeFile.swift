@@ -52,7 +52,7 @@ nonisolated enum LargeFileCategory: String, CaseIterable, Identifiable, Hashable
             return .image
         case "pdf":
             return .pdf
-        case "zip", "rar", "7z", "tar", "gz", "bz2", "dmg", "pkg", "iso", "xip", "ipsw":
+        case "zip", "rar", "7z", "tar", "gz", "bz2", "dmg", "pkg", "mpkg", "iso", "xip", "ipsw":
             return .archive
         case "doc", "docx", "pages", "xls", "xlsx", "numbers", "ppt", "pptx", "key", "txt", "rtf", "csv", "epub":
             return .document
@@ -241,6 +241,16 @@ nonisolated struct LargeFile: Identifiable, Hashable {
     /// virtual machine, an unfinished download. Nil for everything else.
     let kind: LargeFileKind?
 
+    /// A disk image or package in Downloads or on the Desktop, listed under the
+    /// Installers chip (#592). Set by the scanner, which knows the folders.
+    let isInstaller: Bool
+
+    /// An installer smaller than the size filter the scan ran under. Only the
+    /// Installers chip lists it. All, the categories, Duplicates, the Overview
+    /// and the saved scan record leave it out, so what they count is still
+    /// what the size filter says.
+    let isBelowSizeFilter: Bool
+
     /// Stored (not computed) so identity checks in row bindings, sorting, and list
     /// animations don't re-standardize the URL on every access — the repeated cost
     /// made selection feel delayed compared to App Caches.
@@ -278,7 +288,9 @@ nonisolated struct LargeFile: Identifiable, Hashable {
         syncsWithICloud: Bool = false,
         canMoveToTrash: Bool = true,
         canRemoveDownload: Bool = false,
-        kind: LargeFileKind? = nil
+        kind: LargeFileKind? = nil,
+        isInstaller: Bool = false,
+        isBelowSizeFilter: Bool = false
     ) {
         self.path = path
         self.sizeBytes = sizeBytes
@@ -295,6 +307,8 @@ nonisolated struct LargeFile: Identifiable, Hashable {
         self.syncsWithICloud = syncsWithICloud
         self.canMoveToTrash = canMoveToTrash
         self.canRemoveDownload = canRemoveDownload
+        self.isInstaller = isInstaller
+        self.isBelowSizeFilter = isBelowSizeFilter
         let kind = kind ?? LargeFileKind.kind(forExtension: path.pathExtension)
         self.kind = kind
         let standardized = path.standardizedFileURL
@@ -412,10 +426,15 @@ nonisolated struct LargeFile: Identifiable, Hashable {
 /// iCloud is the same kind of pseudo-category (#106): the synced files that also
 /// use space here, where Keep Only in iCloud lives. It cuts across every
 /// category too.
+///
+/// Installers is one more (#592), with a size filter of its own: it lists the
+/// installers in Downloads and on the Desktop at any size, and no other chip
+/// shows one that is under the main size filter.
 nonisolated enum LargeFileCategoryFilter {
     static let all = "all"
     static let duplicates = "duplicates"
     static let iCloud = "icloud"
+    static let installers = "installers"
 
     /// The chip the list filters on and lights: the one the user picked while
     /// it is drawn, All otherwise.
@@ -434,12 +453,20 @@ nonisolated enum LargeFileCategoryFilter {
             return isDuplicatesActive(rawValue: rawValue, duplicates: index) ? rawValue : all
         case Self.iCloud:
             return isICloudActive(rawValue: rawValue, files: files) ? rawValue : all
+        case Self.installers:
+            return isInstallersActive(rawValue: rawValue, files: files) ? rawValue : all
         default:
-            return files.contains(where: { $0.category.rawValue == rawValue }) ? rawValue : all
+            return files.contains(where: { !$0.isBelowSizeFilter && $0.category.rawValue == rawValue }) ? rawValue : all
         }
     }
 
-    private static func includes(_ file: LargeFile, rawValue: String, duplicates index: DuplicateIndex) -> Bool {
+    private static func includes(
+        _ file: LargeFile, rawValue: String, duplicates index: DuplicateIndex, installerMinBytes: Int64
+    ) -> Bool {
+        if rawValue == installers {
+            return file.isInstaller && file.sizeBytes >= installerMinBytes
+        }
+        guard !file.isBelowSizeFilter else { return false }
         switch rawValue {
         case all:
             return true
@@ -460,7 +487,14 @@ nonisolated enum LargeFileCategoryFilter {
     /// has been kept only in iCloud the chip goes away, and the list falls back
     /// to All rather than sitting empty under a chip that is no longer there.
     static func isICloudActive(rawValue: String, files: [LargeFile]) -> Bool {
-        rawValue == iCloud && files.contains(where: \.canRemoveDownload)
+        rawValue == iCloud && files.contains { $0.canRemoveDownload && !$0.isBelowSizeFilter }
+    }
+
+    /// The Installers chip is on and the scan found an installer of any size.
+    /// Its own size filter does not count here: raising it past every installer
+    /// must leave the chip and its size menu up, so it can be lowered again.
+    static func isInstallersActive(rawValue: String, files: [LargeFile]) -> Bool {
+        rawValue == installers && files.contains(where: \.isInstaller)
     }
 
     /// One duplicate group's rows, as indices into the array they came from.
@@ -527,11 +561,14 @@ nonisolated enum LargeFileCategoryFilter {
     /// Shared by `LargeFilesView` and by the page header `ContentView` draws
     /// outside it, so the two cannot disagree about what is on screen. Filters
     /// on `activeRawValue`, so a chip that is no longer drawn shows everything.
+    /// `installerMinBytes` is the Installers chip's own size filter and applies
+    /// to no other chip.
     static func visibleIndices(
         in files: [LargeFile],
         rawValue: String,
         query: String,
-        duplicates index: DuplicateIndex
+        duplicates index: DuplicateIndex,
+        installerMinBytes: Int64 = 0
     ) -> [Int] {
         if isDuplicatesActive(rawValue: rawValue, duplicates: index) {
             return duplicateSections(in: files, query: query, duplicates: index)
@@ -539,7 +576,7 @@ nonisolated enum LargeFileCategoryFilter {
         }
         let rawValue = activeRawValue(rawValue: rawValue, files: files, duplicates: index)
         return files.indices.filter { i in
-            includes(files[i], rawValue: rawValue, duplicates: index)
+            includes(files[i], rawValue: rawValue, duplicates: index, installerMinBytes: installerMinBytes)
                 && files[i].matches(searchQuery: query)
         }
     }
@@ -576,6 +613,35 @@ enum LargeFileSizeThreshold: Int, CaseIterable, Identifiable {
 
     static func current(userDefaults: UserDefaults = .standard) -> LargeFileSizeThreshold {
         LargeFileSizeThreshold(rawValue: userDefaults.integer(forKey: userDefaultsKey)) ?? defaultOption
+    }
+}
+
+/// The Installers chip's own size filter (#592). It starts at Any size, since a
+/// 10 MB installer is as useless as a 1 GB one once its app is installed. It
+/// narrows rows the scan already found, so changing it never scans again.
+enum LargeFileInstallerSize: Int, CaseIterable, Identifiable {
+    case any = 0
+    case mb5 = 5
+    case mb50 = 50
+    case mb100 = 100
+    case mb250 = 250
+    case mb500 = 500
+    case gb1 = 1024
+
+    static let userDefaultsKey = "filter.largeFiles.installerSize"
+
+    var id: Int { rawValue }
+
+    /// The main filter's step of the same size, which has the figure and the
+    /// words for it. Nil for Any size.
+    private var threshold: LargeFileSizeThreshold? { LargeFileSizeThreshold(rawValue: rawValue) }
+
+    var bytes: Int64 { threshold?.bytes ?? 0 }
+    var label: String { threshold?.label ?? String(localized: "Any size") }
+    var menuButtonLabel: String { threshold?.menuButtonLabel ?? String(localized: "Any size") }
+
+    static func current(userDefaults: UserDefaults = .standard) -> LargeFileInstallerSize {
+        LargeFileInstallerSize(rawValue: userDefaults.integer(forKey: userDefaultsKey)) ?? .any
     }
 }
 

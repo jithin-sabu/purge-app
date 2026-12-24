@@ -107,6 +107,7 @@
 "An app is still using this. Quit it and clean again." = "某个应用仍在使用此内容。请退出该应用后重新清理。";
 "Angular cache" = "Angular 缓存";
 "Another app you still have installed uses this too, so Purge kept it." = "其他仍安装着的应用也在使用此内容，因此 Purge 保留了它。";
+"Any size" = "不限大小";
 "Any time" = "不限时间";
 "App" = "应用";
 "App Caches" = "应用缓存";
@@ -1321,6 +1322,7 @@
 "Purge couldn't find Homebrew to remove %@." = "Purge 找不到 Homebrew 来移除 %@。";
 "Move All to Trash" = "全部移到废纸篓";
 "Installed by Homebrew" = "由 Homebrew 安装";
+"Installers" = "安装包";
 "%@ · Installed by Homebrew" = "%@ · 由 Homebrew 安装";
 "Homebrew no longer lists %@, so Purge moved it to the Trash instead." = "Homebrew 已不再列出 %@，因此 Purge 改为将其移到废纸篓。";
 "Homebrew removed %@ but reported a problem: %@" = "Homebrew 已移除 %@，但报告了一个问题：%@";

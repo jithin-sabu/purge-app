@@ -61,6 +61,7 @@ Find space-hogging personal files without digging through folders:
 - **Search** filters the list as you type, matching the file name, the folder it sits in, and its source label
 - Filter by **size** (5 MB to 1 GB) and **last used** (any time up to over 1 year ago)
 - Category chips for videos, audio, images, PDFs, archives, documents, AI models, virtual machines, and other files
+- **Installers**: the `.dmg`, `.pkg`, `.mpkg`, `.iso` and `.xip` files in Downloads and on the Desktop, at any size. The chip has a size filter of its own, which starts at **Any size**. Installers under the main size filter show only here, not under All or in the Overview's figures. Nothing is ticked for you, and it is never part of Clean Safe Items or a scheduled clean
 - **Duplicates**: a byte-for-byte scan finds identical copies, groups them together, and shows how much you'd reclaim by keeping one. A **Duplicates** chip gathers them in one place. **Delete extra copies** clears a whole tab of duplicates in one go. It suggests a copy to keep per set and marks the rest for Trash, and you can move the keeper to a different copy before anything is deleted. Nothing is removed until you review and confirm
 - Sort by size, date, or name; select files and review before deleting
 - **Quick Look** preview and **Show in Finder** from each row

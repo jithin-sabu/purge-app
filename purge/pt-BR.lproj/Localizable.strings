@@ -207,6 +207,7 @@
 "Another app you still have installed uses this too, so Purge kept it." = "Outro app que você ainda tem instalado também usa isto, então o Purge o manteve.";
 "Another copy of Purge is on this Mac, so they stay." = "Há outra cópia do Purge neste Mac, então eles ficam.";
 "Another user's home folder. Only that user, or an administrator in System Settings > Users & Groups, can remove it." = "A pasta pessoal de outro usuário. Só esse usuário, ou um administrador em Ajustes do Sistema > Usuários e Grupos, pode removê-la.";
+"Any size" = "Qualquer tamanho";
 "Any time" = "Qualquer data";
 "App" = "App";
 "App Caches" = "Caches de Apps";
@@ -518,6 +519,7 @@
 "Installed Apps" = "Apps Instalados";
 "Installed apps" = "Apps instalados";
 "Installed by Homebrew" = "Instalado pelo Homebrew";
+"Installers" = "Instaladores";
 "Script" = "Script";
 "It links to %@, which Large Files doesn't scan." = "Ele aponta para %@, que Arquivos Grandes não analisa.";
 "It stays in its folder and downloads again when you open it." = "Ele continua na pasta e é baixado de novo quando você o abre.";
