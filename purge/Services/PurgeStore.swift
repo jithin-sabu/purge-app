@@ -5834,7 +5834,7 @@ final class PurgeStore: ObservableObject {
                 let totals = self.totals(for: category)
                 let safeBytes = self.safeCleanupBytes(for: category)
                 let largeFileCategories = category == .largeFiles
-                    ? ScanRecord.largeFileCategoryTotals(of: self.largeFiles)
+                    ? ScanRecord.largeFileCategoryTotals(of: self.largeFilesOverSizeFilter)
                     : record.largeFileCategories
                 guard record.bytes != totals.bytes || record.count != totals.count || record.safeBytes != safeBytes
                     || record.largeFileCategories != largeFileCategories

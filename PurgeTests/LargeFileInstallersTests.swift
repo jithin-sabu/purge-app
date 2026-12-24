@@ -83,6 +83,48 @@ struct LargeFileInstallersTests {
         #expect(Set(found.keys) == ["a.dmg"])
     }
 
+    /// A Desktop linked to a folder that is, or holds, another scanned folder
+    /// must not turn the disk images there into installers.
+    @Test(arguments: ["Documents", "documents", "."])
+    func aDesktopLinkedToABroaderFolderMarksNothing(target: String) async throws {
+        let found = try await scan(
+            ["Documents/vault.dmg": 8192, "Documents/Old/backup.iso": 8192, "Documents/large.dmg": 2 * 1024 * 1024],
+            roots: ["Documents", "Desktop"],
+            links: ["Desktop": target]
+        )
+        #expect(Set(found.keys) == ["large.dmg"])
+        #expect(found["large.dmg"]?.isInstaller == false)
+    }
+
+    /// Documents moved into Downloads and linked back keeps its own rule, and
+    /// the rest of Downloads keeps its installers.
+    @Test
+    func documentsInsideDownloadsMarksNothing() async throws {
+        let found = try await scan(
+            ["Downloads/Documents/vault.dmg": 8192, "Downloads/a.dmg": 8192],
+            roots: ["Documents", "Downloads"],
+            links: ["Documents": "Downloads/Documents"]
+        )
+        #expect(Set(found.keys) == ["a.dmg"])
+    }
+
+    /// The same for a folder the user added, wherever the Desktop leads.
+    @Test
+    func anAddedFolderTheDesktopLeadsToMarksNothing() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("purge-592-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+        let archive = home.appendingPathComponent("Archive", isDirectory: true)
+        try fm.createDirectory(at: archive, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("Desktop"), withDestinationURL: archive)
+        let image = archive.appendingPathComponent("vault.dmg")
+
+        #expect(LargeFileScanPolicy.isInstaller(image, in: LargeFileScanPolicy.installerFolders(home: home)))
+        #expect(!LargeFileScanPolicy.isInstaller(
+            image, in: LargeFileScanPolicy.installerFolders(home: home, addedRoots: [archive])
+        ))
+    }
+
     // MARK: - The chips
 
     private let video = LargeFile(
@@ -160,6 +202,13 @@ struct LargeFileInstallersTests {
         let record = try #require(store.scanRecords[.largeFiles])
         #expect(record.count == 2)
         #expect(record.largeFileCategories?.reduce(0) { $0 + $1.count } == 2)
+
+        // The record is written again half a second after the rows change. Taking
+        // the big installer off shows when that has happened.
+        store.removeClearedLargeFileRows([big])
+        #expect(await eventually { store.scanRecords[.largeFiles]?.count == 1 })
+        let refreshed = try #require(store.scanRecords[.largeFiles])
+        #expect(refreshed.largeFileCategories?.map(\.category) == [LargeFileCategory.video.rawValue])
     }
 
     /// With only small installers found, All says the scan found nothing over

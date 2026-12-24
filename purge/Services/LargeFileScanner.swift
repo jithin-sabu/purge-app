@@ -183,7 +183,7 @@ nonisolated final class LargeFileScanner {
                 isDisconnected: entry.isDisconnected
             ))
         }
-        let installerFolders = LargeFileScanPolicy.installerFolders(home: home)
+        let installerFolders = LargeFileScanPolicy.installerFolders(home: home, addedRoots: addedRoots)
         let resourceKeys: Set<URLResourceKey> = [
             .isRegularFileKey, .isDirectoryKey, .totalFileAllocatedSizeKey, .fileSizeKey,
             .contentAccessDateKey, .contentModificationDateKey, .isPackageKey,

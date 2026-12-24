@@ -295,21 +295,54 @@ enum LargeFileScanPolicy {
         installerExtensions.contains((name as NSString).pathExtension.lowercased())
     }
 
-    /// Where an installer counts as one: Downloads and the Desktop, with links
-    /// resolved. A disk image anywhere else may well be somebody's own archive,
-    /// so it stays under the size filter like any other file.
-    nonisolated static func installerFolders(home: URL) -> [String] {
-        ["Downloads", "Desktop"].map {
-            home.appendingPathComponent($0, isDirectory: true).resolvingSymlinksInPath().path
-        }
+    /// Where an installer counts as one: Downloads and the Desktop. A disk image
+    /// anywhere else may well be somebody's own archive, so it stays under the
+    /// size filter like any other file.
+    nonisolated struct InstallerFolders: Sendable {
+        /// Downloads and the Desktop, where they really are.
+        fileprivate let folders: [String]
+        /// Every other folder the scan reads, lowercased.
+        fileprivate let others: [String]
     }
 
-    /// Whether the file is an installer in one of `folders`, at any depth. The
-    /// name is asked first, so only an installer costs a resolve.
-    nonisolated static func isInstaller(_ file: URL, in folders: [String]) -> Bool {
+    /// A Downloads or Desktop that is a link counts only where the walk follows
+    /// it, so never one that leads to the home folder, a whole drive or above.
+    /// `volumes` and `isLocalDisk` are for tests.
+    nonisolated static func installerFolders(
+        home: URL,
+        addedRoots: [URL] = [],
+        volumes: URL = URL(fileURLWithPath: "/Volumes", isDirectory: true),
+        isLocalDisk: (URL) -> Bool = { LargeFileScanPolicy.isOnLocalDisk($0) }
+    ) -> InstallerFolders {
+        let names: Set<String> = ["Downloads", "Desktop"]
+        let roots = scanRoots(home: home)
+        return InstallerFolders(
+            folders: roots.filter { names.contains($0.lastPathComponent) }.compactMap {
+                walkedFolder(for: $0, home: home, volumes: volumes, isLocalDisk: isLocalDisk)?
+                    .resolvingSymlinksInPath().path
+            },
+            others: (roots.filter { !names.contains($0.lastPathComponent) } + addedRoots).map {
+                $0.resolvingSymlinksInPath().path.lowercased()
+            }
+        )
+    }
+
+    /// Whether the file is an installer in Downloads or on the Desktop, at any
+    /// depth. The name is asked first, so only an installer costs a resolve.
+    ///
+    /// A file that is also in another scanned folder at or below that one is not:
+    /// with `~/Desktop -> ~/Documents`, a disk image in Documents is still the
+    /// user's own, not an installer. Compared without case, so a link's spelling
+    /// can't get past it.
+    nonisolated static func isInstaller(_ file: URL, in installerFolders: InstallerFolders) -> Bool {
         guard hasInstallerName(file.lastPathComponent) else { return false }
         let parent = file.deletingLastPathComponent().resolvingSymlinksInPath().path
-        return folders.contains { PathContainment.isSameOrInside(parent, $0) }
+        return installerFolders.folders.contains { folder in
+            PathContainment.isSameOrInside(parent, folder) && !installerFolders.others.contains {
+                PathContainment.isSameOrInside($0, folder.lowercased())
+                    && PathContainment.isSameOrInside(parent.lowercased(), $0)
+            }
+        }
     }
 
     /// Packages walked as one item, never into: apps, media libraries and bundles.
