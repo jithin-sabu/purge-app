@@ -208,6 +208,7 @@
 "Another app you still have installed uses this too, so Purge kept it." = "يستخدم هذا أيضًا تطبيق آخر لا يزال مثبّتًا لديك، لذا أبقى عليه Purge.";
 "Another copy of Purge is on this Mac, so they stay." = "توجد نسخة أخرى من Purge على هذا الـ Mac، لذا تبقى.";
 "Another user's home folder. Only that user, or an administrator in System Settings > Users & Groups, can remove it." = "مجلد الحساب الرئيسي لمستخدم آخر. لا يمكن إزالته إلا لذلك المستخدم، أو لمسؤول من إعدادات النظام > المستخدمون والمجموعات.";
+"Any size" = "أي حجم";
 "Any time" = "أي وقت";
 "App" = "التطبيق";
 "App Caches" = "الذاكرة المؤقتة";
@@ -521,6 +522,7 @@
 "Installed Apps" = "التطبيقات المثبّتة";
 "Installed apps" = "التطبيقات المثبّتة";
 "Installed by Homebrew" = "مثبّت بواسطة Homebrew";
+"Installers" = "ملفات التثبيت";
 "Script" = "سكربت";
 "It links to %@, which Large Files doesn't scan." = "يشير إلى ⁦%@⁩، الذي لا تفحصه أداة الملفات الكبيرة.";
 "It stays in its folder and downloads again when you open it." = "يبقى في مجلده ويُنزَّل مجددًا عند فتحه.";

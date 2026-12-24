@@ -70,14 +70,29 @@ struct LargeFilesView: View {
     /// not the query, so chips don't appear and vanish under the pointer as the user
     /// types — a chip that reads 0 is steadier than a row that reflows every keystroke.
     private var availableCategories: [LargeFileCategory] {
-        let present = Set(store.largeFiles.map(\.category))
+        let present = Set(store.largeFilesOverSizeFilter.map(\.category))
         return LargeFileCategory.allCases.filter { present.contains($0) }
     }
 
     /// Everything matching the query, before the category chip narrows it further.
     /// This is what the chip counts are drawn from.
     private var searchMatches: [LargeFile] {
-        store.largeFiles.filter { $0.matches(searchQuery: searchQuery) }
+        store.largeFilesOverSizeFilter.filter { $0.matches(searchQuery: searchQuery) }
+    }
+
+    /// Whether the Installers chip is the one on (#592). The size menu then
+    /// shows and sets that chip's own filter.
+    private var isInstallersFilterActive: Bool {
+        LargeFileCategoryFilter.isInstallersActive(rawValue: activeCategoryFilter, files: store.largeFiles)
+    }
+
+    /// The installers matching the search and the chip's own size filter, for
+    /// its count: the rows a click on it shows.
+    private var installerMatchCount: Int {
+        LargeFileCategoryFilter.visibleIndices(
+            in: store.largeFiles, rawValue: LargeFileCategoryFilter.installers, query: searchQuery,
+            duplicates: duplicateIndex, installerMinBytes: store.installerSizeFilter.bytes
+        ).count
     }
 
     private var hasActiveQuery: Bool {
@@ -163,7 +178,8 @@ struct LargeFilesView: View {
     private var visibleIndices: [Int] {
         let files = store.largeFiles
         let filtered = LargeFileCategoryFilter.visibleIndices(
-            in: files, rawValue: activeCategoryFilter, query: searchQuery, duplicates: duplicateIndex
+            in: files, rawValue: activeCategoryFilter, query: searchQuery, duplicates: duplicateIndex,
+            installerMinBytes: store.installerSizeFilter.bytes
         )
 
         // Under the Duplicates chip the rows are laid out group by group, which
@@ -248,7 +264,11 @@ struct LargeFilesView: View {
     private var controlsChrome: some View {
         VStack(alignment: .leading, spacing: AppStyle.Spacing.xSmall) {
             HStack(spacing: AppStyle.Spacing.xSmall) {
-                thresholdMenu
+                if isInstallersFilterActive {
+                    installerSizeMenu
+                } else {
+                    thresholdMenu
+                }
                 ageMenu
                 Spacer(minLength: AppStyle.Spacing.small)
                 CapsuleSearchField(
@@ -306,6 +326,18 @@ struct LargeFilesView: View {
                         )
                     }
 
+                    // Disk images and packages in Downloads and on the Desktop,
+                    // at any size (#592). Drawn while there is one, whatever
+                    // the main size filter hides from All.
+                    if store.largeFiles.contains(where: \.isInstaller) {
+                        categoryChip(
+                            id: LargeFileCategoryFilter.installers,
+                            title: String(localized: "Installers"),
+                            systemImage: "shippingbox",
+                            count: installerMatchCount
+                        )
+                    }
+
                     LargeFileDuplicateStatus(duplicates: store.largeFileDuplicates)
 
                     ForEach(availableCategories) { category in
@@ -344,6 +376,27 @@ struct LargeFilesView: View {
         .fixedSize()
         .accessibilityLabel("Size filter")
         .accessibilityValue(sizeThreshold.menuButtonLabel)
+    }
+
+    /// The size menu under the Installers chip. It starts at Any size and
+    /// narrows the rows already listed, so picking a size does not scan again.
+    private var installerSizeMenu: some View {
+        AppDropdown(
+            options: LargeFileInstallerSize.allCases,
+            selection: store.installerSizeFilter,
+            optionLabel: { $0.label },
+            onSelect: { store.installerSizeFilter = $0 }
+        ) {
+            FilterChip(
+                style: .dropdown,
+                label: store.installerSizeFilter.menuButtonLabel,
+                leadingSystemImage: "arrow.up.forward.circle"
+            )
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Size filter")
+        .accessibilityValue(store.installerSizeFilter.menuButtonLabel)
     }
 
     private var ageMenu: some View {
@@ -448,7 +501,7 @@ struct LargeFilesView: View {
 
     @ViewBuilder
     private var listOrPlaceholder: some View {
-        if store.largeFiles.isEmpty {
+        if !store.hasLargeFileRowsToShow {
             if isAwaitingFirstScan || scanWaitStatus == .scanning {
                 if let lastScan = store.largeFilesLastScan {
                     LargeFilesLastScanGlass(lastScan: lastScan, status: scanWaitStatus)
@@ -467,8 +520,8 @@ struct LargeFilesView: View {
     }
 
     /// Identity of the results List. Changes on scan completion so fresh results
-    /// start at the top, and *also* when the list switches between flat rows and
-    /// duplicate group containers.
+    /// start at the top, and *also* when another chip is picked or the Installers
+    /// chip's size changes.
     ///
     /// That second term is load-bearing. The swap changes every row's height and
     /// the total content length under a scroll offset the List otherwise keeps, so
@@ -477,8 +530,13 @@ struct LargeFilesView: View {
     /// instead of the translucent one every other tab shows. Switching to another
     /// chip and back "fixed" it only because that rebuilt the rows by hand. A
     /// fresh identity does it properly, on the transition itself.
+    ///
+    /// Two flat chips need it as well: a list scrolled down under All kept its
+    /// offset when a shorter chip was picked, so Installers could open on its last
+    /// two rows with the rest above the edge (#592).
     private var resultsListIdentity: String {
-        "\(scanGeneration)-\(isDuplicatesFilterActive ? "grouped" : "flat")"
+        let installerSize = isInstallersFilterActive ? store.installerSizeFilter.rawValue : 0
+        return "\(scanGeneration)-\(activeCategoryFilter)-\(installerSize)"
     }
 
     private var resultsList: some View {

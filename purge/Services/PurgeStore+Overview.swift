@@ -239,7 +239,7 @@ extension PurgeStore {
             }
             return items
         case .largeFiles:
-            return Self.overviewItems(forLargeFiles: largeFiles)
+            return Self.overviewItems(forLargeFiles: largeFilesOverSizeFilter)
         case .apps:
             return Self.onThisDisk(installedApps.flatMap { app in
                 appFootprintItemsByAppID[app.id]

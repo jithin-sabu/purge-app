@@ -114,6 +114,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 - Arquivos grandes em Documentos, Mesa, Downloads, Filmes, Música e Imagens, e em qualquer pasta ou disco que você adicionar.
 - Filtre por tamanho e pela última vez que você usou um arquivo, ou por tipo: vídeos, imagens, arquivos compactados, documentos, máquinas virtuais e outros.
 - Máquinas virtuais do Parallels, UTM, VMware Fusion, VirtualBox e Tart, uma linha por VM. Uma VM em uso fica fora da lista.
+- **Instaladores** lista as imagens de disco e os pacotes que ficaram em Downloads e na Mesa, de qualquer tamanho.
 - **Duplicados** encontra cópias idênticas byte a byte e sugere qual manter.
 - **Modelos de IA** lista os modelos locais, uma linha por modelo, do Ollama, LM Studio, cache do Hugging Face, Whisper, GPT4All, Jan, Draw Things e outros. No Ollama, o tamanho conta só o que apagar o modelo liberaria.
 - **Manter Só no iCloud** libera o espaço que um arquivo do iCloud ocupa neste Mac e o mantém no iCloud, igual ao Remover Download do Finder.

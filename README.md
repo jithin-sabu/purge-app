@@ -114,6 +114,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 - Big files in Documents, Desktop, Downloads, Movies, Music and Pictures, and in any folders or drives you add.
 - Filter by size and by when you last used a file, or by kind: videos, images, archives, documents, virtual machines and more.
 - Virtual machines from Parallels, UTM, VMware Fusion, VirtualBox and Tart, one row per VM. A VM that is in use stays off the list.
+- **Installers** lists the disk images and packages left in Downloads and on the Desktop, at any size.
 - **Duplicates** finds byte-for-byte copies and suggests which one to keep.
 - **AI Models** lists local models one row per model, from Ollama, LM Studio, the Hugging Face cache, Whisper, GPT4All, Jan, Draw Things and others. For Ollama, the size counts only what deleting the model would free.
 - **Keep Only in iCloud** frees the space an iCloud file takes on this Mac and keeps it in iCloud, the same as Finder's Remove Download.

@@ -208,6 +208,7 @@
 "Another app you still have installed uses this too, so Purge kept it." = "Это использует и другое приложение, которое у вас всё ещё установлено, поэтому Purge оставил это.";
 "Another copy of Purge is on this Mac, so they stay." = "На этом Mac есть ещё одна копия Purge, поэтому они остаются.";
 "Another user's home folder. Only that user, or an administrator in System Settings > Users & Groups, can remove it." = "Домашняя папка другого пользователя. Удалить её может только этот пользователь или администратор в «Системных настройках» > «Пользователи и группы».";
+"Any size" = "Любой размер";
 "Any time" = "Любое время";
 "App" = "Приложение";
 "App Caches" = "Кэши";
@@ -521,6 +522,7 @@
 "Installed Apps" = "Установленные приложения";
 "Installed apps" = "Установленные приложения";
 "Installed by Homebrew" = "Установлено через Homebrew";
+"Installers" = "Установщики";
 "Script" = "Скрипт";
 "It links to %@, which Large Files doesn't scan." = "Он ссылается на %@, а «Большие файлы» это место не сканируют.";
 "It stays in its folder and downloads again when you open it." = "Он остаётся в своей папке и скачается снова при открытии.";

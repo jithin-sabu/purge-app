@@ -107,6 +107,7 @@
 "An app is still using this. Quit it and clean again." = "Bir uygulama bunu hâlâ kullanıyor. Uygulamadan çıkıp tekrar temizleyin.";
 "Angular cache" = "Angular önbelleği";
 "Another app you still have installed uses this too, so Purge kept it." = "Yüklü olan başka bir uygulama da bunu kullandığı için Purge bunu korudu.";
+"Any size" = "Her boyut";
 "Any time" = "Her zaman";
 "App" = "Uygulama";
 "App Caches" = "Önbellekler";
@@ -1300,6 +1301,7 @@
 "Purge couldn't find Homebrew to remove %@." = "Purge %@ öğesini kaldırmak için Homebrew'u bulamadı.";
 "Move All to Trash" = "Tümünü Çöp Sepeti'ne Taşı";
 "Installed by Homebrew" = "Homebrew tarafından yüklendi";
+"Installers" = "Yükleyiciler";
 "%@ · Installed by Homebrew" = "%@ · Homebrew tarafından yüklendi";
 "Homebrew no longer lists %@, so Purge moved it to the Trash instead." = "Homebrew artık %@ öğesini listelemiyor, bu yüzden Purge onu bunun yerine Çöp Sepeti'ne taşıdı.";
 "Homebrew removed %@ but reported a problem: %@" = "Homebrew %@ öğesini kaldırdı ancak bir sorun bildirdi: %@";

@@ -133,7 +133,7 @@ extension PurgeStore {
     /// kinds were, or for one that found nothing: the tab then keeps its plain
     /// waiting state.
     var largeFilesLastScan: LargeFilesLastScan? {
-        guard largeFiles.isEmpty, isAwaitingFirstLargeFileScan,
+        guard isAwaitingFirstLargeFileScan,
               let record = applicableRecord(for: .largeFiles), record.count > 0,
               let saved = record.largeFileCategories else { return nil }
         let kinds = saved.compactMap { total -> LargeFilesLastScan.Kind? in

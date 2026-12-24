@@ -828,7 +828,8 @@ struct ContentView: View {
             in: files,
             rawValue: store.largeFileCategoryFilter,
             query: largeFilesSearchQuery,
-            duplicates: largeFilesDuplicateIndex
+            duplicates: largeFilesDuplicateIndex,
+            installerMinBytes: store.installerSizeFilter.bytes
         ).map { files[$0] }
     }
 
@@ -841,7 +842,7 @@ struct ContentView: View {
         }
         // An empty result after a finished scan is a statement, not a count of
         // zero: the empty state under it says what the scan found instead (#230).
-        if store.largeFiles.isEmpty, !store.isScanningLargeFiles, let summary = store.largeFileScanSummary {
+        if !store.hasLargeFileRowsToShow, !store.isScanningLargeFiles, let summary = store.largeFileScanSummary {
             return summary.unreadableRoots.isEmpty
                 ? String(localized: "Nothing to review")
                 : String(localized: "Scan incomplete")
