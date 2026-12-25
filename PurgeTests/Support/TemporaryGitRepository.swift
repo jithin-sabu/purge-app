@@ -9,10 +9,39 @@ struct TemporaryGitRepository {
     let root: URL
     let repo: URL
 
+    /// The repository every fixture starts from, made once per run. Making it
+    /// takes five git processes, and each fixture then only copies it.
+    private static let starter = Result { () throws -> URL in
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("purge-git-starter-\(UUID().uuidString)", isDirectory: true)
+        let fixture = TemporaryGitRepository(folder: root)
+        starterRoot = root
+        atexit { TemporaryGitRepository.removeStarter() }
+        try fixture.makeFirstCommit()
+        return fixture.repo
+    }
+
+    /// Set once, before `starter` is used, and read only as the process exits.
+    nonisolated(unsafe) private static var starterRoot: URL?
+
+    private static func removeStarter() {
+        if let starterRoot { try? FileManager.default.removeItem(at: starterRoot) }
+    }
+
+    private init(folder: URL) {
+        root = folder
+        repo = folder.appendingPathComponent("repo", isDirectory: true)
+    }
+
     /// A repository with one commit of `file.txt` on `main`.
     init(root: URL) throws {
-        self.root = root
-        repo = root.appendingPathComponent("repo", isDirectory: true)
+        self.init(folder: root)
+        let starter = try Self.starter.get()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: starter, to: repo)
+    }
+
+    private func makeFirstCommit() throws {
         try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
         try git("init", "-q")
         // The developer's own global ignores would hide the test's files.
