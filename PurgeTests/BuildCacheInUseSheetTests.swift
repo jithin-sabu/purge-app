@@ -482,7 +482,7 @@ struct BuildCacheInUseSheetTests {
     /// Stop against real processes this test starts: one that ends on SIGTERM
     /// and one that ignores it. Nothing else on the Mac is signalled.
     @Test func stopEndsAToolThatListensAndReportsOneThatDoesNot() async throws {
-        func run(_ program: String, _ arguments: [String], endsOnTerm: Bool) async throws {
+        func run(_ program: String, _ arguments: [String], readyFile: URL? = nil, endsOnTerm: Bool) async throws {
             let name = (program as NSString).lastPathComponent
             let child = Process()
             child.executableURL = URL(fileURLWithPath: program)
@@ -493,6 +493,9 @@ struct BuildCacheInUseSheetTests {
             // id could belong to another process.
             defer { if child.isRunning { kill(pid, SIGKILL) } }
             #expect(await eventually { BuildCacheInUseOwners.liveStartTime(pid) != nil })
+            if let readyFile {
+                try #require(await eventually { FileManager.default.fileExists(atPath: readyFile.path) })
+            }
             let path = try #require(BuildCacheInUseOwners.liveExecutablePath(pid))
             let started = try #require(BuildCacheInUseOwners.liveStartTime(pid))
             let tool = InUseOwner.tool(name: name, stops: [.init(pid: pid, path: path, startedAt: started)])
@@ -517,7 +520,16 @@ struct BuildCacheInUseSheetTests {
         try await run("/bin/sleep", ["600"], endsOnTerm: true)
         // Not /bin/sh: it starts another shell in its place, and Stop is right
         // to leave a process whose program changed.
-        try await run("/bin/bash", ["-c", "trap '' TERM; while :; do /bin/sleep 1; done"], endsOnTerm: false)
+        // It says when it has started ignoring TERM: a Stop sent before that
+        // ends it.
+        let ready = FileManager.default.temporaryDirectory.appendingPathComponent("purge-ready-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: ready) }
+        try await run(
+            "/bin/bash",
+            ["-c", "trap '' TERM; : > \"$0\"; while :; do /bin/sleep 1; done", ready.path],
+            readyFile: ready,
+            endsOnTerm: false
+        )
     }
 
     @Test func anAppsOwnProcessAndItsHelpersAreTheApp() {

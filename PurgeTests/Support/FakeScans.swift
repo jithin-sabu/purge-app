@@ -36,6 +36,10 @@ final class FakeScans {
     var holdsEverythingElseFolderPaths: Set<String> = []
     /// Every folder sizing asked for, in order, with the access it was given.
     private(set) var everythingElseFolderRequests: [(path: String, access: ScanAccess)] = [] { didSet { scanStarted() } }
+    /// When each of `everythingElseFolderRequests` came in, so a test of the gap
+    /// between two sizings measures the gap itself. Checking that nothing has
+    /// happened "yet" fails when the machine stalls past the gap.
+    private(set) var everythingElseFolderRequestTimes: [ContinuousClock.Instant] = []
     /// Every folder the Everything else map asked to watch (#527), in order.
     private(set) var watchedFolderRequests: [String] = []
     /// Makes the next folder watches fail to start, as FSEvents can.
@@ -337,6 +341,7 @@ final class FakeScans {
             },
             everythingElseFolder: { url, _, access, progress in
                 let path = OverviewSizedItem.normalized(url.standardizedFileURL.path)
+                self.everythingElseFolderRequestTimes.append(.now)
                 self.everythingElseFolderRequests.append((path, access))
                 if self.holdsEverythingElseFolders {
                     progress(0.5)

@@ -89,6 +89,7 @@ struct LargeFileLastUsedTests {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let file = try writeOldFile("holiday.mov", in: root, daysAgo: 40)
+        let opened = try #require(FileAccessLedger.Times(url: file)).access
         let ledger = makeLedger(in: root)
         defer { ledger.flush() }
 
@@ -98,7 +99,7 @@ struct LargeFileLastUsedTests {
 
         let rows = await scan(root, staleDays: 30, ledger: ledger)
         let row = try #require(rows.first { $0.path.lastPathComponent == "holiday.mov" })
-        #expect(abs(daysSince(row.lastUsed) - 40) < 0.01)
+        #expect(abs(row.lastUsed.timeIntervalSince1970 - opened) < 1)
     }
 
     @Test("Without the ledger the same file reads Today and the age filter drops it")
@@ -160,6 +161,7 @@ struct LargeFileLastUsedTests {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let file = try writeOldFile("clip.mp4", in: root, daysAgo: 40)
+        let opened = try #require(FileAccessLedger.Times(url: file)).access
         let ledger = makeLedger(in: root)
         defer { ledger.flush() }
 
@@ -168,7 +170,8 @@ struct LargeFileLastUsedTests {
         try drawThumbnail(of: file, ledger: ledger)
 
         let rows = await scan(root, staleDays: 30, ledger: ledger)
-        #expect(abs(daysSince(try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed) - 40) < 0.01)
+        let lastUsed = try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed
+        #expect(abs(lastUsed.timeIntervalSince1970 - opened) < 1)
     }
 
     @Test("The ledger is read back after a relaunch")
@@ -176,6 +179,7 @@ struct LargeFileLastUsedTests {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let file = try writeOldFile("archive.zip", in: root, daysAgo: 40)
+        let opened = try #require(FileAccessLedger.Times(url: file)).access
         let ledger = makeLedger(in: root)
         defer { ledger.flush() }
         try drawThumbnail(of: file, ledger: ledger)
@@ -183,7 +187,8 @@ struct LargeFileLastUsedTests {
 
         let relaunched = FileAccessLedger(fileURL: ledger.fileURL)
         let rows = await scan(root, staleDays: 30, ledger: relaunched)
-        #expect(abs(daysSince(try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed) - 40) < 0.01)
+        let lastUsed = try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed
+        #expect(abs(lastUsed.timeIntervalSince1970 - opened) < 1)
     }
 
     /// The Quick Look panel reads the file some time after it is told to show
@@ -193,6 +198,7 @@ struct LargeFileLastUsedTests {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let file = try writeOldFile("Ardia.dmg", in: root, daysAgo: 40)
+        let opened = try #require(FileAccessLedger.Times(url: file)).access
         let ledger = makeLedger(in: root)
         defer { ledger.flush() }
 
@@ -202,7 +208,8 @@ struct LargeFileLastUsedTests {
         #expect(await eventually { ledger.entry(for: file) != nil })
 
         let rows = await scan(root, staleDays: 30, ledger: ledger)
-        #expect(abs(daysSince(try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed) - 40) < 0.01)
+        let lastUsed = try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed
+        #expect(abs(lastUsed.timeIntervalSince1970 - opened) < 1)
     }
 
     @Test("A preview after a thumbnail keeps the user's date from before both")
