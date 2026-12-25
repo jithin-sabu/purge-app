@@ -308,13 +308,23 @@ struct AppCachesView: View {
     }
 
     private func cacheResultsListContent(plan: ListPlan) -> some View {
-        List {
+        // A row is built when it scrolls in, so it reads the items the plan was made
+        // from, not what the store holds by then.
+        let items = items
+        return List {
             ForEach(plan.sortedEntries, id: \.id) { entry in
-                if entry.isFromLastScan {
-                    lastScanRow(plan.savedItems[entry.index])
-                } else {
-                    liveRow(items[entry.index])
+                ScanListRowStack {
+                    if entry.isFromLastScan {
+                        lastScanRow(plan.savedItems[entry.index])
+                    } else {
+                        liveRow(items[entry.index])
+                    }
                 }
+                .id(entry.id)
+                .listRowInsets(ScanListRowInsets.standard)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .transition(rowInsertionTransition)
             }
 
             ScanListBottomSpacer()
@@ -350,11 +360,6 @@ struct AppCachesView: View {
             onHighlight: { [keyboard] in keyboard.highlight(item.id) }
         )
         .scanListRow(item.id, in: keyboard)
-        .id(item.id)
-        .listRowInsets(ScanListRowInsets.standard)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .transition(rowInsertionTransition)
     }
 
     @ViewBuilder
@@ -392,11 +397,6 @@ struct AppCachesView: View {
             )
         }
         .scanListRow(itemID, in: keyboard)
-        .id(itemID)
-        .listRowInsets(ScanListRowInsets.standard)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .transition(rowInsertionTransition)
     }
 
     private var rowInsertionAnimation: Animation? {
