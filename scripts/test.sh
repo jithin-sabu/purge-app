@@ -125,29 +125,8 @@ xcodebuild test \
   >"$log" 2>&1 &
 build=$!
 
-# macOS has no timeout command, and a type check can run without end: on
-# December 8 one was still at full speed after 33 minutes. This tells the script
-# when time is up. If the script itself is gone by then, it stops the build.
-stop=
-trap 'stop=cancelled' INT TERM
-trap 'stop=limit' USR1
-(
-  trap - INT TERM USR1
-  while kill -0 "$build" 2>/dev/null; do
-    if [ $((SECONDS - start)) -ge "$limit" ]; then
-      kill -USR1 $$ || kill "$build"
-      exit
-    fi
-    sleep 1
-  done
-) >/dev/null 2>&1 &
-watchdog=$!
-
-wait "$build"
-status=$?
-kill "$watchdog" 2>/dev/null
-
-if [ -n "$stop" ]; then
+# Stops xcodebuild and the compile jobs it leaves behind.
+stop_build() {
   # Ask first, and insist after 15 s.
   kill "$build" 2>/dev/null
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
@@ -157,16 +136,46 @@ if [ -n "$stop" ]; then
   kill -KILL "$build" 2>/dev/null
   wait "$build" 2>/dev/null
 
-  # Compile jobs outlive xcodebuild, and the endless one never finishes. This
+  # Compile jobs outlive xcodebuild, and an endless one never finishes. This
   # stops only jobs with an argument that starts with the Build folder inside
   # this build folder, so no other project's jobs can match, even with a broad
   # build folder or a path that ends the same way. Xcode writes /private/tmp as
-  # /tmp there. This ends before the script does, so it can't stop the jobs of a
-  # run started right after.
+  # /tmp there.
   sleep 2
   folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
   pkill -f "swift-frontend (.*[ =])?(/private)?$folder/Build/"
-fi
+}
+
+# macOS has no timeout command, and a type check can run without end: on
+# December 8 one was still at full speed after 33 minutes. This tells the script
+# when time is up. If someone force-kills the script, nobody will read the
+# result and nothing else would stop the build, so this does.
+stop=
+trap 'stop=cancelled' INT TERM
+trap 'stop=limit' USR1
+(
+  trap - INT TERM USR1
+  told=
+  while kill -0 "$build" 2>/dev/null; do
+    if ! kill -0 $$ 2>/dev/null; then
+      stop_build
+      exit
+    fi
+    if [ -z "$told" ] && [ $((SECONDS - start)) -ge "$limit" ]; then
+      told=1
+      kill -USR1 $$
+    fi
+    sleep 1
+  done
+) >/dev/null 2>&1 &
+watchdog=$!
+
+wait "$build"
+status=$?
+# This ends before the script does, so it can't stop the jobs of a run started
+# right after.
+[ -z "$stop" ] || stop_build
+kill "$watchdog" 2>/dev/null
 took=$((SECONDS - start))
 
 if [ "$stop" = cancelled ]; then
