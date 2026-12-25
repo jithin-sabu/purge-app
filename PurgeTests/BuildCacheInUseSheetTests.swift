@@ -236,7 +236,7 @@ struct BuildCacheInUseSheetTests {
 
     /// macOS's own background programs, Purge and a process that has ended
     /// never get Stop.
-    @Test func aSystemProgramOrPurgeIsNeverStopped() {
+    @Test(.tags(.goodTest)) func aSystemProgramOrPurgeIsNeverStopped() {
         func stops(_ pid: pid_t, _ path: String, started: UInt64? = 1) -> [ToolProcess] {
             let found = owners(
                 [.init(pid: pid, program: path, tool: nil)], apps: [], paths: [pid: path],
@@ -927,20 +927,35 @@ struct BuildCacheInUseSheetTests {
         #expect(store.deletionSheetInUse.isEmpty)
     }
 
-    /// Quit acts only on an app the open sheet lists, never on a build or a tool.
-    @Test func quitIgnoresAnOwnerTheSheetDoesNotList() async throws {
+    /// Quit and Stop act only on what the sheet lists. The tool here is a real
+    /// process that Stop would end, so the test fails if the check goes.
+    @Test func stopLeavesAToolTheSheetDoesNotList() async throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["600"]
+        try child.run()
+        let pid = child.processIdentifier
+        defer { if child.isRunning { kill(pid, SIGKILL) } }
+        #expect(await eventually { BuildCacheInUseOwners.liveStartTime(pid) != nil })
+        let tool = InUseOwner.tool(name: "sleep", stops: [.init(
+            pid: pid,
+            path: try #require(BuildCacheInUseOwners.liveExecutablePath(pid)),
+            startedAt: try #require(BuildCacheInUseOwners.liveStartTime(pid))
+        )])
+
         let (busy, free) = cacheRows()
         let scans = FakeScans()
         scans.hasAccess = true
         defer { scans.cleanUp() }
         let store = makeStore(scans, trash: FakeTrash(), busy: busy, free: free, owners: .init(initialState: [.build]))
 
-        store.askToFreeBuildCache(Self.xcodeOwner)
+        store.askToFreeBuildCache(tool)
+        #expect(store.deletionSheetQuittingApps.isEmpty)
         store.presentSelectedDeletionSheet()
         #expect(await eventually { !store.deletionSheetInUse.isEmpty })
-        store.askToFreeBuildCache(Self.xcodeOwner)
-        store.askToFreeBuildCache(.build)
+        store.askToFreeBuildCache(tool)
         #expect(store.deletionSheetQuittingApps.isEmpty)
-        #expect(store.deletionSheetStillOpenApps.isEmpty)
+        #expect(BuildCacheInUseOwners.liveStartTime(pid) != nil)
+        store.dismissDeletionSheet()
     }
 }

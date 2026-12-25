@@ -101,7 +101,7 @@ struct ExplanationFitTests {
     /// laying it out again for each text would double the layouts.
     private static var oneLineHeights: [String: CGFloat] = [:]
 
-    @Test(arguments: languages)
+    @Test(.tags(.goodTest), arguments: languages)
     func everyBundledExplanationFitsInTwoLines(language: String) throws {
         let url = try #require(Bundle.main.url(forResource: "explanations", withExtension: "json"))
         let entries = try JSONDecoder().decode([Entry].self, from: Data(contentsOf: url))

@@ -582,7 +582,7 @@ struct EverythingElseFolderStoreTests {
     /// However the sizing after a walk is stopped, the folders it had not
     /// sized again keep their old contents marked stale, and reopening one
     /// sizes it, so its tiles add up to the new figures.
-    @Test func aStoppedSizingLeavesFoldersToSizeAgain() async throws {
+    @Test(.tags(.goodTest)) func aStoppedSizingLeavesFoldersToSizeAgain() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
         let root = EverythingElseMeasureRoot(group: .documents, url: URL(fileURLWithPath: base, isDirectory: true), kind: .children, isLockedWithoutAccess: false)

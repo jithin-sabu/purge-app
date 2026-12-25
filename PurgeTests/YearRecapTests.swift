@@ -951,7 +951,7 @@ struct YearRecapTests {
         return (0..<heavy).map { ("heavy", $0) } + [("light", light - 1)]
     }()
 
-    @Test(arguments: screensToDraw)
+    @Test(.tags(.goodTest), arguments: screensToDraw)
     func drawsEachKindOfScreen(recap name: String, screen: Int) throws {
         AppFonts.register()
         let (_, recap, disk) = try #require(Self.snapshotRecaps().first { $0.name == name })
@@ -961,7 +961,7 @@ struct YearRecapTests {
         #expect(image.size.width == AppStyle.Recap.sheetWidth)
     }
 
-    @Test
+    @Test(.tags(.goodTest))
     func theShareCardsDrawAtExportSize() throws {
         AppFonts.register()
         let recap = Self.heavyRecap()
