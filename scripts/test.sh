@@ -238,7 +238,7 @@ trap 'stop=limit' USR1
       told=1
       kill -USR1 $$
     fi
-    sleep 1
+    sleep 1 9>&-
   done
 ) >/dev/null 2>&1 &
 watchdog=$!
