@@ -32,6 +32,7 @@ struct AppCachesView: View {
 
     @AppStorage(SafetyFilter.appCachesKey) private var filterRaw: String = SafetyFilter.safe.rawValue
     @AppStorage(SortOption.appCachesKey) private var sortRaw: String = SortOption.sizeDesc.rawValue
+    @State private var showChatAppsOnly = false
 
     /// Safe while the Overview has this tab open for a visit, the saved filter otherwise.
     private var currentSafetyFilter: SafetyFilter {
@@ -76,6 +77,7 @@ struct AppCachesView: View {
         /// The saved rows `sortedEntries` points into, captured with the plan.
         var savedItems: [CacheItem] = []
         var chipCounts: [SafetyFilter: Int] = [:]
+        var chatAppCount: Int = 0
 
         var isEmpty: Bool { sortedEntries.isEmpty }
     }
@@ -101,12 +103,18 @@ struct AppCachesView: View {
         for index in items.indices {
             let item = items[index]
             let info = item.safetyInfo
-
-            for candidate in SafetyFilter.allCases where candidate.matches(info) {
-                chips[candidate, default: 0] += 1
+            let isChat = ChatAppScanPolicy.isChatAppCacheItem(item)
+            if isChat && info.level != .unknown {
+                plan.chatAppCount += 1
             }
 
-            guard store.showsRow(item, under: filter) else { continue }
+            if !showChatAppsOnly || isChat {
+                for candidate in SafetyFilter.allCases where candidate.matches(info) {
+                    chips[candidate, default: 0] += 1
+                }
+            }
+
+            guard (!showChatAppsOnly || isChat), store.showsRow(item, under: filter) else { continue }
             visible.append(index)
         }
 
@@ -117,10 +125,16 @@ struct AppCachesView: View {
             let liveIDs = Set(items.map(\.id))
             for index in saved.indices where !liveIDs.contains(saved[index].id) {
                 let info = saved[index].safetyInfo
-                for candidate in SafetyFilter.allCases where candidate.matches(info) {
-                    chips[candidate, default: 0] += 1
+                let isChat = ChatAppScanPolicy.isChatAppCacheItem(saved[index])
+                if isChat && info.level != .unknown {
+                    plan.chatAppCount += 1
                 }
-                guard filter.matches(info) else { continue }
+                if !showChatAppsOnly || isChat {
+                    for candidate in SafetyFilter.allCases where candidate.matches(info) {
+                        chips[candidate, default: 0] += 1
+                    }
+                }
+                guard (!showChatAppsOnly || isChat), filter.matches(info) else { continue }
                 entries.append(Entry(id: saved[index].id, index: index, isFromLastScan: true))
             }
             plan.savedItems = saved
@@ -221,8 +235,47 @@ struct AppCachesView: View {
 
     /// Filter chips — fixed above the scroll edge; page title lives in the parent column header.
     private func filterToolbarChrome(plan: ListPlan) -> some View {
-        SafetyFilterChipRow(safetyFilter: safetyFilterBinding, chipCounts: plan.chipCounts)
+        VStack(alignment: .leading, spacing: AppStyle.Spacing.xxSmall) {
+            HStack(spacing: AppStyle.Spacing.xxSmall) {
+                SafetyFilterChipRow(safetyFilter: safetyFilterBinding, chipCounts: plan.chipCounts)
+
+                if plan.chatAppCount > 0 || showChatAppsOnly {
+                    Button {
+                        if reduceMotion {
+                            showChatAppsOnly.toggle()
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                showChatAppsOnly.toggle()
+                            }
+                        }
+                    } label: {
+                        FilterChip(
+                            style: .tab,
+                            label: "Chat Apps",
+                            isSelected: showChatAppsOnly,
+                            tier: .neutral,
+                            leadingSystemImage: showChatAppsOnly ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right",
+                            count: plan.chatAppCount
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show only messaging app caches, media, and received files")
+                }
+            }
             .padding(.horizontal, AppDetailPageLayout.horizontalInset)
+
+            if showChatAppsOnly, let runningNotice = runningChatAppsNotice {
+                RemovalNotice(tone: .info, lead: runningNotice)
+                    .padding(.horizontal, AppDetailPageLayout.horizontalInset)
+            }
+        }
+    }
+
+    private var runningChatAppsNotice: String? {
+        let running = ChatAppScanPolicy.runningChatApps().map(\.displayName)
+        guard !running.isEmpty else { return nil }
+        let names = RemovalNoteNames.list(running)
+        return String(localized: "Skipped while open: \(names). Quit them and rescan to include their caches and media.")
     }
 
     /// Bottom edge of the blur zone — list rows fade under this row only.

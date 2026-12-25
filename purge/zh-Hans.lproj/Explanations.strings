@@ -1276,3 +1276,37 @@
 /* cargo-target-dir */
 "Shared Cargo Target Folder" = "共享的 Cargo target 文件夹";
 "Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Cargo 在你的各个 Rust 项目之间共享的构建输出。cargo build 会重新生成它，但每个项目都要从头重新构建，在那之前，从这里运行的程序也会不见。";
+
+/* chat-app-cleanup */
+"WeChat Cache" = "微信缓存";
+"Temporary caches, avatars, stickers, webview data and logs stored by WeChat. Never touches chat databases. Safe to delete and WeChat rebuilds them automatically." = "微信保存的临时缓存、头像、表情、内置网页数据与日志。绝不触碰聊天记录数据库。可安全删除，微信会自动重建。";
+"WeChat Media & Files" = "微信媒体与文件";
+"Local copies of photos, videos and received files in WeChat. Never touches chat databases, and items move to Trash, but expired media may not download again from the server." = "微信本地缓存的图片、视频与收发文件副本。绝不触碰聊天数据库，项目会移到废纸篓，但服务器已过期的文件可能无法重新下载。";
+"WeCom Cache" = "企业微信缓存";
+"Temporary caches, thumbnails, avatars, stickers and logs stored by WeCom. Never touches chat databases or account settings. Safe to delete and WeCom rebuilds them automatically." = "企业微信保存的临时缓存、缩略图、头像、表情与日志。绝不触碰聊天数据库或账号配置。可安全删除，企业微信会自动重建。";
+"WeCom Media & Files" = "企业微信媒体与文件";
+"Local copies of photos, videos, voice messages and received files in WeCom. Items move to Trash, but expired media may not download again from the server." = "企业微信本地缓存的图片、视频、语音与收发文件副本。项目会移到废纸篓，但服务器已过期的媒体可能无法重新下载。";
+"QQ Cache" = "QQ 缓存";
+"Temporary caches, thumbnails, emoji caches and logs stored by QQ and QQ NT. Never touches nt_db message databases. Safe to delete and QQ rebuilds them automatically." = "QQ 与 QQ NT 保存的临时缓存、缩略图、表情缓存与日志。绝不触碰 nt_db 消息数据库。可安全删除，QQ 会自动重建。";
+"QQ Media & Files" = "QQ 媒体与文件";
+"Local copies of photos, videos, voice messages and received files in QQ and QQ NT. Never touches nt_db message databases. Expired items may not download again from the server." = "QQ 与 QQ NT 本地缓存的图片、视频、语音与接收文件副本。绝不触碰 nt_db 消息数据库。已过期文件可能无法从服务器重新下载。";
+"DingTalk Cache" = "钉钉缓存";
+"Web caches, GPU caches, temp files and logs stored by DingTalk. Never touches message databases or account state. Safe to delete and DingTalk rebuilds them automatically." = "钉钉保存的网页缓存、GPU 缓存、临时文件与日志。绝不触碰消息数据库或账号状态。可安全删除，钉钉会自动重建。";
+"DingTalk Media & Files" = "钉钉媒体与文件";
+"Local image, video and file preview caches stored by DingTalk. Items move to Trash, but expired media may not download again from the server." = "钉钉本地图片、视频与文件预览缓存。项目会移到废纸篓，但服务器已过期的媒体可能无法重新下载。";
+"Feishu / Lark Cache" = "飞书缓存";
+"Web caches, SDK caches and diagnostic logs stored by Feishu or Lark. Cloud documents and account logins are unaffected. Safe to delete and rebuilt automatically." = "飞书保存的网页缓存、SDK 缓存与诊断日志。不影响云端文档和账号登录。可安全删除并会自动重建。";
+"Feishu / Lark Media & Files" = "飞书媒体与文件";
+"Local image, video and received file copies stored by Feishu or Lark. Cloud documents are untouched, and items move to Trash, but expired attachments may not re-download." = "飞书本地缓存的图片、视频与接收文件副本。不影响云端文档，项目会移到废纸篓，但过期附件可能无法重新下载。";
+"Telegram Desktop Cache" = "Telegram Desktop 缓存";
+"Sticker and index caches and crash dumps stored by Telegram Desktop. Never touches login keys (key_datas). Safe to delete and Telegram rebuilds them automatically." = "Telegram Desktop 保存的贴纸、索引缓存与崩溃转储。绝不触碰登录密钥（key_datas）。可安全删除，Telegram 会自动重建。";
+"Telegram Desktop Media" = "Telegram Desktop 媒体";
+"Local photo and video cache stored by Telegram Desktop. Never touches login keys (key_datas). Telegram re-downloads cloud media, though secret-chat media may only exist on this Mac." = "Telegram Desktop 本地缓存的图片与视频。绝不触碰登录密钥（key_datas）。云端媒体可重新下载，但私密聊天媒体可能仅存于此 Mac。";
+"iMe Cache" = "iMe 缓存";
+"Sticker and index caches and crash dumps stored by iMe Desktop. Never touches login keys (key_datas). Safe to delete and iMe rebuilds them automatically." = "iMe Desktop 保存的贴纸、索引缓存与崩溃转储。绝不触碰登录密钥（key_datas）。可安全删除，iMe 会自动重建。";
+"iMe Media" = "iMe 媒体";
+"Local photo and video cache stored by iMe Desktop. Never touches login keys (key_datas). Cloud media re-downloads as needed, though secret-chat media may only exist on this Mac." = "iMe Desktop 本地缓存的图片与视频。绝不触碰登录密钥（key_datas）。云端媒体可重新下载，但私密聊天媒体可能仅存于此 Mac。";
+"Discord Logs" = "Discord 日志";
+"Diagnostic logs stored by Discord. Never touches login state or voice settings. Safe to delete and recreated automatically." = "Discord 的诊断日志。不影响登录状态或语音设置。可安全删除并会自动重新生成。";
+"Slack Logs" = "Slack 日志";
+"Diagnostic logs stored by Slack. Never touches workspace logins. Safe to delete and recreated automatically." = "Slack 的诊断日志。不影响工作区登录。可安全删除并会自动重新生成。";

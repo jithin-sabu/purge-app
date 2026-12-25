@@ -1936,3 +1936,13 @@
 "%@ is still running, so %@ stays." = "%1$@ 仍在运行，因此“%2$@”会保留。";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "“停止”会立即结束工具，尚未保存的工作可能会丢失。";
 "Stop %@ (%lld)" = "停止 %1$@（%2$lld）";
+"WeChat" = "微信";
+"WeCom" = "企业微信";
+"DingTalk" = "钉钉";
+"Feishu / Lark" = "飞书";
+"Cache" = "缓存";
+"Media" = "媒体";
+"Files" = "文件";
+"Chat Apps" = "聊天软件";
+"Show only messaging app caches, media, and received files" = "仅显示聊天软件的缓存、媒体与收发文件";
+"Skipped while open: %@. Quit them and rescan to include their caches and media." = "以下应用正在运行，已跳过：%@。退出后重新扫描即可纳入清理。";

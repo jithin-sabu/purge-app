@@ -292,6 +292,7 @@ nonisolated final class FileDeleter: Sendable {
                 && FinishedWorktreeScanPolicy.passesImmediateTrashBoundary(url, home: home, lister: openFiles)
                 && AgentWorktreeScanPolicy.passesMoveCheck(url, home: home, live: agentWorktreeLive)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
+                && !ChatAppScanPolicy.refusesDeletion(url, home: home)
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
         }
     }

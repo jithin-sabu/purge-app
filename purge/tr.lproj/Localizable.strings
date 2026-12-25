@@ -1936,3 +1936,13 @@
 "%@ is still running, so %@ stays." = "%1$@ hâlâ çalışıyor, bu yüzden %2$@ yerinde kalacak.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "Durdur, aracı hemen sonlandırır. Kaydetmediği işler kaybolabilir.";
 "Stop %@ (%lld)" = "%1$@ aracını durdur (%2$lld)";
+"WeChat" = "WeChat";
+"WeCom" = "WeCom";
+"DingTalk" = "DingTalk";
+"Feishu / Lark" = "Feishu / Lark";
+"Cache" = "Önbellek";
+"Media" = "Medya";
+"Files" = "Dosyalar";
+"Chat Apps" = "Sohbet Uygulamaları";
+"Show only messaging app caches, media, and received files" = "Yalnızca mesajlaşma uygulaması önbelleklerini, medyasını ve dosyalarını göster";
+"Skipped while open: %@. Quit them and rescan to include their caches and media." = "Açık oldukları için atlandı: %@. Önbellek ve medyalarını dahil etmek için kapatıp yeniden tarayın.";

@@ -1895,3 +1895,13 @@
 "%@ is still running, so %@ stays." = "%1$@ всё ещё работает, поэтому «%2$@» останется.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "«Остановить» сразу завершает инструмент. Несохранённая работа может быть потеряна.";
 "Stop %@ (%lld)" = "Остановить %1$@ (%2$lld)";
+"WeChat" = "WeChat";
+"WeCom" = "WeCom";
+"DingTalk" = "DingTalk";
+"Feishu / Lark" = "Feishu / Lark";
+"Cache" = "Кэш";
+"Media" = "Медиа";
+"Files" = "Файлы";
+"Chat Apps" = "Мессенджеры";
+"Show only messaging app caches, media, and received files" = "Показывать только кэш, медиа и файлы мессенджеров";
+"Skipped while open: %@. Quit them and rescan to include their caches and media." = "Пропущены, пока открыты: %@. Закройте их и повторите сканирование, чтобы включить их кэш и медиа.";

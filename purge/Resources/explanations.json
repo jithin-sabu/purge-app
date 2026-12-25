@@ -3797,5 +3797,181 @@
       "swift-frontend"
     ],
     "kind": "build"
+  },
+  {
+    "key": "wechat-cache",
+    "display_name": "WeChat Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches, avatars, stickers, webview data and logs stored by WeChat. Never touches chat databases. Safe to delete and WeChat rebuilds them automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "wechat-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wechat-media",
+    "display_name": "WeChat Media & Files",
+    "tag": "medium",
+    "explanation": "Local copies of photos, videos and received files in WeChat. Never touches chat databases, and items move to Trash, but expired media may not download again from the server.",
+    "bundle_ids": [],
+    "aliases": [
+      "wechat-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wecom-cache",
+    "display_name": "WeCom Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches, thumbnails, avatars, stickers and logs stored by WeCom. Never touches chat databases or account settings. Safe to delete and WeCom rebuilds them automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "wecom-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wecom-media",
+    "display_name": "WeCom Media & Files",
+    "tag": "medium",
+    "explanation": "Local copies of photos, videos, voice messages and received files in WeCom. Items move to Trash, but expired media may not download again from the server.",
+    "bundle_ids": [],
+    "aliases": [
+      "wecom-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "qq-cache",
+    "display_name": "QQ Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches, thumbnails, emoji caches and logs stored by QQ and QQ NT. Never touches nt_db message databases. Safe to delete and QQ rebuilds them automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "qq-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "qq-media",
+    "display_name": "QQ Media & Files",
+    "tag": "medium",
+    "explanation": "Local copies of photos, videos, voice messages and received files in QQ and QQ NT. Never touches nt_db message databases. Expired items may not download again from the server.",
+    "bundle_ids": [],
+    "aliases": [
+      "qq-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "dingtalk-cache",
+    "display_name": "DingTalk Cache",
+    "tag": "safe",
+    "explanation": "Web caches, GPU caches, temp files and logs stored by DingTalk. Never touches message databases or account state. Safe to delete and DingTalk rebuilds them automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "dingtalk-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "dingtalk-media",
+    "display_name": "DingTalk Media & Files",
+    "tag": "medium",
+    "explanation": "Local image, video and file preview caches stored by DingTalk. Items move to Trash, but expired media may not download again from the server.",
+    "bundle_ids": [],
+    "aliases": [
+      "dingtalk-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "feishu-cache",
+    "display_name": "Feishu / Lark Cache",
+    "tag": "safe",
+    "explanation": "Web caches, SDK caches and diagnostic logs stored by Feishu or Lark. Cloud documents and account logins are unaffected. Safe to delete and rebuilt automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "feishu-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "feishu-media",
+    "display_name": "Feishu / Lark Media & Files",
+    "tag": "medium",
+    "explanation": "Local image, video and received file copies stored by Feishu or Lark. Cloud documents are untouched, and items move to Trash, but expired attachments may not re-download.",
+    "bundle_ids": [],
+    "aliases": [
+      "feishu-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "telegram-cache",
+    "display_name": "Telegram Desktop Cache",
+    "tag": "safe",
+    "explanation": "Sticker and index caches and crash dumps stored by Telegram Desktop. Never touches login keys (key_datas). Safe to delete and Telegram rebuilds them automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "telegram-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "telegram-media",
+    "display_name": "Telegram Desktop Media",
+    "tag": "medium",
+    "explanation": "Local photo and video cache stored by Telegram Desktop. Never touches login keys (key_datas). Telegram re-downloads cloud media, though secret-chat media may only exist on this Mac.",
+    "bundle_ids": [],
+    "aliases": [
+      "telegram-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "ime-cache",
+    "display_name": "iMe Cache",
+    "tag": "safe",
+    "explanation": "Sticker and index caches and crash dumps stored by iMe Desktop. Never touches login keys (key_datas). Safe to delete and iMe rebuilds them automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "ime-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "ime-media",
+    "display_name": "iMe Media",
+    "tag": "medium",
+    "explanation": "Local photo and video cache stored by iMe Desktop. Never touches login keys (key_datas). Cloud media re-downloads as needed, though secret-chat media may only exist on this Mac.",
+    "bundle_ids": [],
+    "aliases": [
+      "ime-media"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "discord-cache",
+    "display_name": "Discord Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs stored by Discord. Never touches login state or voice settings. Safe to delete and recreated automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "discord-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "slack-cache",
+    "display_name": "Slack Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs stored by Slack. Never touches workspace logins. Safe to delete and recreated automatically.",
+    "bundle_ids": [],
+    "aliases": [
+      "slack-cache"
+    ],
+    "kind": "messaging"
   }
 ]
