@@ -768,6 +768,8 @@ struct ContentView: View {
                     isScanning: store.isScanningCommandLineTools,
                     now: now
                 )
+            case .appSlimming:
+                saved = nil
             }
             return saved ?? uninstallerPageSubtitle
         case .settings:
@@ -878,6 +880,18 @@ struct ContentView: View {
                 selectedCount: store.selectedCommandLineToolCount,
                 selectedBytes: store.selectedCommandLineToolBytes,
                 measuring: false
+            )
+        }
+        if store.uninstallSection == .appSlimming {
+            let apps = store.appSlimmingStore.apps
+            guard !apps.isEmpty else { return nil }
+            return uninstallSubtitle(
+                count: apps.count,
+                counted: { String(localized: "\($0) apps") },
+                totalBytes: store.appSlimmingStore.totalReclaimableBytes,
+                selectedCount: store.appSlimmingStore.selectedApps.count,
+                selectedBytes: store.appSlimmingStore.selectedBytes,
+                measuring: store.appSlimmingStore.isScanning
             )
         }
 

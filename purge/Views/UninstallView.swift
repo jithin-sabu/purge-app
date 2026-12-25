@@ -113,6 +113,7 @@ private enum UninstallAppViewMode: String, CaseIterable, Identifiable {
 /// review sheet before anything moves to the Trash.
 struct UninstallView: View {
     @EnvironmentObject private var store: PurgeStore
+    @ObservedObject private var slimStore = AppEnvironment.store.appSlimmingStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var appSearchQuery = ""
@@ -175,6 +176,13 @@ struct UninstallView: View {
         !store.orphanLeftovers.isEmpty
             || !store.lastScanRows.orphanLeftovers.isEmpty
             || (section == .leftovers && store.isLeftoversScanPending)
+    }
+
+    /// App Slimming count shown on its segment once scanned on Apple Silicon.
+    private var appSlimmingCount: Int? {
+        guard slimStore.hasScanned else { return nil }
+        let count = slimStore.apps.count
+        return count > 0 ? count : nil
     }
 
     /// The Command-Line Tools count: what the list under it shows, the last
@@ -283,6 +291,8 @@ struct UninstallView: View {
                 } else {
                     CommandLineToolsSection()
                 }
+            case .appSlimming:
+                AppSlimmingView(slimStore: slimStore)
             }
         }
         .id(section)
@@ -869,6 +879,9 @@ struct UninstallView: View {
                 sectionTab(.leftovers, count: store.orphanLeftovers.count + lastScanLeftovers.count)
             }
             sectionTab(.commandLineTools, count: commandLineToolsCount)
+            if AppSlimScanPolicy.isAppleSilicon {
+                sectionTab(.appSlimming, count: appSlimmingCount)
+            }
         }
         .padding(AppStyle.Spacing.xxSmall)
         .background(Capsule(style: .continuous).fill(AppColors.surfaceCard))

@@ -136,6 +136,8 @@ extension PurgeStore {
             requestScansIfNeeded([.apps, .leftovers, .commandLineTools])
         case .commandLineTools:
             requestScansIfNeeded([.commandLineTools, .apps, .leftovers])
+        case .appSlimming:
+            appSlimmingStore.scanIfNeeded()
         }
     }
 

@@ -291,6 +291,7 @@ nonisolated enum UninstallSection: String, CaseIterable, Identifiable {
     case installedApps
     case leftovers
     case commandLineTools
+    case appSlimming
 
     var id: String { rawValue }
 
@@ -299,6 +300,7 @@ nonisolated enum UninstallSection: String, CaseIterable, Identifiable {
         case .installedApps: return String(localized: "Installed Apps")
         case .leftovers: return String(localized: "Leftovers")
         case .commandLineTools: return String(localized: "Command-Line Tools")
+        case .appSlimming: return String(localized: "App Slimming")
         }
     }
 
@@ -307,6 +309,7 @@ nonisolated enum UninstallSection: String, CaseIterable, Identifiable {
         case .installedApps: return "square.grid.2x2"
         case .leftovers: return "clock.badge.xmark"
         case .commandLineTools: return "terminal"
+        case .appSlimming: return "scissors"
         }
     }
 }

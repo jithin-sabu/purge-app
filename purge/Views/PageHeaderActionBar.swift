@@ -27,6 +27,18 @@ struct PageHeaderActionBar: View {
     /// re-rendering the list itself.
     @ObservedObject var scanSelection: ScanSelection
     @ObservedObject var largeFileSelection: LargeFileSelection
+    @ObservedObject private var appSlimmingStore: AppSlimmingStore
+
+    init(
+        tab: PurgeStore.Tab,
+        scanSelection: ScanSelection,
+        largeFileSelection: LargeFileSelection
+    ) {
+        self.tab = tab
+        self.scanSelection = scanSelection
+        self.largeFileSelection = largeFileSelection
+        self.appSlimmingStore = AppEnvironment.store.appSlimmingStore
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isConfirmingSafeClean = false
 
@@ -190,6 +202,18 @@ struct PageHeaderActionBar: View {
 
     /// Rescan refreshes every list on this tab, so the button reflects any of them.
     private var uninstallerScan: PageHeaderAction {
+        if store.uninstallSection == .appSlimming {
+            let isScanning = appSlimmingStore.isScanning
+            let isBusy = isScanning || appSlimmingStore.isSlimming
+            return PageHeaderAction(
+                title: isScanning ? String(localized: "Scanning...") : String(localized: "Rescan"),
+                systemImage: isScanning ? nil : "arrow.clockwise",
+                isBusy: isScanning,
+                isDisabled: isBusy || !AppSlimScanPolicy.isAppleSilicon
+            ) {
+                appSlimmingStore.scan()
+            }
+        }
         let isScanning = store.isScanningInstalledApps || store.isScanningOrphans || store.isScanningCommandLineTools
         let isQueued = !isScanning && (store.isScanQueued(.apps) || store.isScanQueued(.leftovers)
             || store.isScanQueued(.commandLineTools))
@@ -308,10 +332,15 @@ struct PageHeaderActionBar: View {
             selectedCount = store.selectedCommandLineToolCount
             selectedBytes = store.selectedCommandLineToolBytes
             isDisabled = selectedCount == 0
+        case .appSlimming:
+            title = appSlimmingStore.isSlimming ? String(localized: "Slimming...") : String(localized: "Slim Selected")
+            selectedCount = appSlimmingStore.selectedApps.count
+            selectedBytes = appSlimmingStore.selectedBytes
+            isDisabled = selectedCount == 0 || appSlimmingStore.isSlimming || !AppSlimScanPolicy.isAppleSilicon
         }
         return PageHeaderAction(
             title: title,
-            systemImage: "trash.fill",
+            systemImage: section == .appSlimming ? "scissors" : "trash.fill",
             suffixBytes: selectedCount > 0 ? selectedBytes : nil,
             selectedCount: selectedCount,
             isDisabled: isDisabled || store.isDeleting
@@ -320,6 +349,7 @@ struct PageHeaderActionBar: View {
             case .installedApps: Task { await store.requestUninstallSelectedApps() }
             case .leftovers: store.requestOrphanCleanup()
             case .commandLineTools: store.requestCommandLineToolRemoval()
+            case .appSlimming: appSlimmingStore.requestSlimming()
             }
         }
     }

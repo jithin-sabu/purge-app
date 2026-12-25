@@ -496,6 +496,10 @@ final class PurgeStore: ObservableObject {
     /// match the segment the user is on.
     @Published var uninstallSection: UninstallSection = .installedApps
 
+    /// Separate observable for App Slimming so progress ticks never invalidate
+    /// unrelated views.
+    let appSlimmingStore = AppSlimmingStore()
+
     /// An app the Uninstall an App intent asked to see. `UninstallView` puts its
     /// name in the search box, then clears this.
     @Published var uninstallerFocus: UninstallerFocus?
