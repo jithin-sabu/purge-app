@@ -26,6 +26,15 @@ enum MainWindowLocator {
             && window.identifier?.rawValue.hasPrefix(AppWindowID.main + "-") == true
     }
 
+    /// Whether macOS counts any part of the app's window as in sight. False when
+    /// it is closed or minimized, and while the display sleeps. The store
+    /// outlives the window in menu bar mode, so work done only for the screen
+    /// asks this.
+    @MainActor
+    static var isAppWindowVisible: Bool {
+        NSApp.windows.contains { isAppWindow($0) && $0.occlusionState.contains(.visible) }
+    }
+
     @MainActor
     static func appWindow(in windows: [NSWindow]) -> NSWindow? {
         windows.first(where: isAppWindow)

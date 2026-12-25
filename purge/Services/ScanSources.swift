@@ -57,6 +57,10 @@ struct ScanSources {
     /// (#527). Empty when none can be read. Called off the main actor. Nil
     /// finds nothing in the Trash.
     var trashEntryNames: (@Sendable () -> Set<String>)? = nil
+    /// Whether any part of Purge's window can be seen. An open Everything else
+    /// folder that keeps changing on disk is not read again while it can't.
+    /// Nil counts the window as in sight.
+    var isAppWindowVisible: (() -> Bool)? = nil
 
     static func live(
         cacheScanner: CacheScanner,
@@ -101,7 +105,8 @@ struct ScanSources {
                 return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
             },
             folderIsGone: { ScanSources.isFolderGone($0) },
-            trashEntryNames: { ScanSources.trashEntryNames(in: TrashStore.trashDirectories()) }
+            trashEntryNames: { ScanSources.trashEntryNames(in: TrashStore.trashDirectories()) },
+            isAppWindowVisible: { MainWindowLocator.isAppWindowVisible }
         )
     }
 
