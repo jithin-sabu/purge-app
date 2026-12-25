@@ -38,6 +38,7 @@
 #
 # PURGE_TEST_BUILD_DIR   puts the build folder somewhere else.
 # PURGE_TEST_LIMIT       stops the run after this many seconds. Default 900.
+#                        Stopping and reporting can add up to two minutes.
 set -uo pipefail
 
 limit=${PURGE_TEST_LIMIT:-900}
@@ -165,11 +166,10 @@ stamp=$(date +%Y%m%d-%H%M%S)-$$
 log=$dd/purge-runs/$stamp.log
 result=$dd/purge-runs/$stamp.xcresult
 
-# Keep the last 10 runs: nine old ones and this one. Only files named the way
-# this script names them can go.
-day='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
-ls -1td "$dd"/purge-runs/$day-[0-9][0-9][0-9][0-9][0-9][0-9]-*.log 2>/dev/null | tail -n +10 | while IFS= read -r old; do
-  rm -rf "$old" "${old%.log}.xcresult"
+# Keep the last 10 runs: nine old ones and this one. Only names in exactly the
+# form this script writes, date-time-process, can go.
+ls -1t "$dd/purge-runs" | grep -E '^[0-9]{8}-[0-9]{6}-[0-9]+\.log$' | tail -n +10 | while IFS= read -r old; do
+  rm -rf "$dd/purge-runs/$old" "$dd/purge-runs/${old%.log}.xcresult"
 done
 
 settings=()
@@ -197,36 +197,56 @@ xcodebuild test \
 build=$!
 
 # macOS has no timeout command, and a type check can run without end: on
-# December 8 one was still at full speed after 33 minutes.
+# December 8 one was still at full speed after 33 minutes. This tells the script
+# when time is up. If the script itself is gone by then, it stops the build.
+stop=
+trap 'stop=cancelled' INT TERM
+trap 'stop=limit' USR1
 (
+  trap - INT TERM USR1
   while kill -0 "$build" 2>/dev/null; do
-    [ $((SECONDS - start)) -lt "$limit" ] || kill "$build"
+    if [ $((SECONDS - start)) -ge "$limit" ]; then
+      kill -USR1 $$ || kill "$build"
+      exit
+    fi
     sleep 1
   done
 ) >/dev/null 2>&1 9>&- &
+watchdog=$!
 
-cancelled=
-trap 'cancelled=1; kill "$build" 2>/dev/null' INT TERM
 wait "$build"
 status=$?
-# A signal ends the first wait while xcodebuild is still stopping.
-[ -z "$cancelled" ] || wait "$build"
-took=$((SECONDS - start))
+kill "$watchdog" 2>/dev/null
 
-if [ -n "$cancelled" ] || { [ "$status" -ne 0 ] && [ "$took" -ge "$limit" ]; }; then
+if [ -n "$stop" ]; then
+  # Ask first, and insist after 15 s.
+  kill "$build" 2>/dev/null
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    kill -0 "$build" 2>/dev/null || break
+    sleep 1
+  done
+  kill -KILL "$build" 2>/dev/null
+  wait "$build" 2>/dev/null
+
   # Compile jobs outlive xcodebuild, and the endless one never finishes. This
-  # stops only jobs that name the Build folder inside this build folder, so a
-  # broad folder such as the home folder can't match another project's jobs.
-  # Xcode writes /private/tmp as /tmp there. This ends before the script does,
-  # so it can't stop the jobs of a run started right after.
+  # stops only jobs with an argument that starts with the Build folder inside
+  # this build folder, so no other project's jobs can match, even with a broad
+  # build folder or a path that ends the same way. Xcode writes /private/tmp as
+  # /tmp there. This ends before the script does, so it can't stop the jobs of a
+  # run started right after.
   sleep 2
   folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
-  pkill -f "swift-frontend .*$folder/Build/"
-  if [ -n "$cancelled" ]; then
-    echo "Cancelled after $took s. Log: $log"
-    exit "$status"
-  fi
+  pkill -f "swift-frontend (.*[ =])?(/private)?$folder/Build/"
+fi
+took=$((SECONDS - start))
+
+if [ "$stop" = cancelled ]; then
+  echo "Cancelled after $took s. Log: $log"
+  [ "$status" -ne 0 ] || status=143
+  exit "$status"
+elif [ "$stop" = limit ]; then
   echo "Stopped after $limit s. Set PURGE_TEST_LIMIT to allow more."
+  status=124
 fi
 
 python3 - "$result" "$log" "$status" "$took" ${names[@]+"${names[@]}"} <<'PY'
@@ -236,11 +256,12 @@ result, log, status, took, names = sys.argv[1], sys.argv[2], int(sys.argv[3]), s
 
 
 def results(kind):
-    out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", kind, "--path", result],
-                         capture_output=True, text=True).stdout
     try:
+        out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", kind, "--path", result],
+                             capture_output=True, text=True, timeout=45).stdout
         return json.loads(out)
-    except ValueError:
+    except (ValueError, subprocess.TimeoutExpired):
+        # No results is never a pass, see below.
         return {}
 
 
