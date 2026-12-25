@@ -1797,7 +1797,9 @@ final class PurgeStore: ObservableObject {
         guard showDeletionSheet else { return }
         let listed = deletionSheetCandidates ?? deletionCandidates
         let inUse = deletionSheetInUse
-        let picks = cleaningAnyway ? listed : listed.filter { inUse[$0.id] == nil }
+        // Clean Anyway takes what is in use, except a VN project: the sheet said
+        // it stays, and VN could quit before the engine asks again (#591).
+        let picks = listed.filter { inUse[$0.id] == nil || (cleaningAnyway && $0.vnProject == nil) }
         let keepsOtherSelections = deletionSheetKeepsOtherSelections
         guard !picks.isEmpty else {
             dismissDeletionSheet()

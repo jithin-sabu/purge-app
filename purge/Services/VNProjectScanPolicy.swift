@@ -192,7 +192,11 @@ nonisolated enum VNProjectScanPolicy {
               !holdsExclusion(path, excluded: context.excludedPaths()) else { return skippedReasonKey }
         if context.isVNRunning() { return BuildCacheInUseCheck.inUseReasonKey }
         switch OpenFileCheck.check(folders: [url], lister: context.openFiles) {
-        case .free: return nil
+        // Listing the open files takes a moment, and VN could have opened or the
+        // folder could have been replaced in it, so both are asked once more.
+        case .free:
+            guard TrashedCopy.Identity(at: url) == reviewed else { return skippedReasonKey }
+            return context.isVNRunning() ? BuildCacheInUseCheck.inUseReasonKey : nil
         case .inUse: return BuildCacheInUseCheck.inUseReasonKey
         case .unavailable: return BuildCacheInUseCheck.unavailableReasonKey
         }

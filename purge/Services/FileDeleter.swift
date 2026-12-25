@@ -829,7 +829,9 @@ nonisolated final class FileDeleter: Sendable {
                         worktreeAdmin = admin
                     }
                     do {
-                        if let copy = try moveToTrash(url, itemPath: url.path, sizeBytes: size) {
+                        if let copy = try moveToTrash(
+                            url, itemPath: url.path, sizeBytes: size, picked: vnProjectsByPath[standardizedPath]
+                        ) {
                             trashedCopies.append(copy)
                         }
                         bytesMovedToTrash += size
@@ -844,6 +846,13 @@ nonisolated final class FileDeleter: Sendable {
                                 trashedCopies: &trashedCopies
                             )
                         }
+                    } catch is NotThePickedItem {
+                        skippedItems.append(SkippedDeletionItem(
+                            path: url.path,
+                            displayName: friendlyTitle,
+                            reason: "This file was skipped for safety",
+                            isUserVisible: true
+                        ))
                     } catch {
                         // Put Go's read-only mark back, so a Retry still
                         // recognises the cache.
@@ -1733,10 +1742,16 @@ nonisolated final class FileDeleter: Sendable {
         return !(errno == ENOENT || errno == ENOTDIR)
     }
 
+    struct NotThePickedItem: Error {}
+
     /// Moves one item to the Trash. Returns where it landed, or nil when that
     /// can't be told for sure, and the item then stays in the Trash (#368).
-    private func moveToTrash(_ url: URL, itemPath: String, sizeBytes: Int64) throws -> TrashedCopy? {
+    ///
+    /// `picked` is the folder a VN project's row stands for (#591). Another folder
+    /// at that path by now throws `NotThePickedItem` and nothing moves.
+    func moveToTrash(_ url: URL, itemPath: String, sizeBytes: Int64, picked: TrashedCopy.Identity? = nil) throws -> TrashedCopy? {
         let source = TrashedCopy.Identity(at: url)
+        if let picked, source != picked { throw NotThePickedItem() }
         guard let landed = try trash(url) else { return nil }
         return TrashedCopy(at: landed, source: source, itemPath: itemPath, sizeBytes: sizeBytes)
     }

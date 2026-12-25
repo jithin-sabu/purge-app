@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Purge
 
@@ -225,6 +226,49 @@ struct VNProjectScanPolicyTests {
         #expect(refusal(nil) == Policy.skippedReasonKey)
     }
 
+    /// The open files take a moment to list. A project replaced, or VN opened,
+    /// while they are read is still caught.
+    @Test func aChangeWhileTheOpenFilesAreListedIsCaught() throws {
+        let home = try Self.makeHome()
+        defer { try? Self.fm.removeItem(at: home) }
+        let project = try Self.makeProject("10", in: home)
+        let picked = try #require(TrashedCopy.Identity(at: project))
+        let opened = OSAllocatedUnfairLock(initialState: false)
+        let vnOpens = Policy.Context(
+            isVNRunning: { opened.withLock { $0 } },
+            openFiles: { opened.withLock { $0 = true }; return "p1\ncNotes\nfcwd\nn/" },
+            excludedPaths: { [] }
+        )
+        #expect(Policy.moveRefusal(project, reviewed: picked, home: home.path, context: vnOpens) == BuildCacheInUseCheck.inUseReasonKey)
+        let replaced = Policy.Context(
+            isVNRunning: { false },
+            openFiles: {
+                try? FileManager.default.moveItem(at: project, to: home.appendingPathComponent("deleted"))
+                _ = try? Self.makeProject("10", in: home)
+                return "p1\ncNotes\nfcwd\nn/"
+            },
+            excludedPaths: { [] }
+        )
+        #expect(Policy.moveRefusal(project, reviewed: picked, home: home.path, context: replaced) == Policy.skippedReasonKey)
+    }
+
+    /// The last look, right at the move: another folder at the path never goes.
+    @Test func theMoveItselfTakesOnlyThePickedFolder() throws {
+        let home = try Self.makeHome()
+        defer { try? Self.fm.removeItem(at: home) }
+        let project = try Self.makeProject("10", in: home)
+        let picked = try #require(TrashedCopy.Identity(at: project))
+        let other = try #require(TrashedCopy.Identity(at: home))
+        let trash = FakeTrash()
+        let deleter = FileDeleter(trash: trash.trash, fullDiskAccessGranted: { false })
+        #expect(throws: FileDeleter.NotThePickedItem.self) {
+            try deleter.moveToTrash(project, itemPath: project.path, sizeBytes: 1, picked: other)
+        }
+        #expect(trash.trashedPaths.isEmpty)
+        _ = try deleter.moveToTrash(project, itemPath: project.path, sizeBytes: 1, picked: picked)
+        #expect(trash.trashedPaths == [project.standardizedFileURL.path])
+    }
+
     /// Opening a pipe would wait for a writer, and the scan with it.
     @Test(.timeLimit(.minutes(1))) func aPipeOrAHugeFileIsNoBrief() throws {
         let home = try Self.makeHome()
@@ -271,7 +315,7 @@ struct VNProjectScanPolicyTests {
         let picked = try #require(TrashedCopy.Identity(at: Self.fm.temporaryDirectory))
         let asked = Asked()
         let trash = FakeTrash()
-        let deleter = FileDeleter(trash: trash.trash, vnProjectRefusal: { url, identity in
+        let deleter = FileDeleter(trash: trash.trash, fullDiskAccessGranted: { false }, vnProjectRefusal: { url, identity in
             guard url.standardizedFileURL.path == Self.realPath else { return nil }
             asked.add(identity)
             return reason
@@ -285,7 +329,8 @@ struct VNProjectScanPolicyTests {
     /// Scheduled cleans and Clean Safe Items hand over paths and nothing else.
     @Test func theEngineMovesNoProjectThatWasNotPicked() async throws {
         let trash = FakeTrash()
-        let report = try await FileDeleter(trash: trash.trash).deleteItems(at: [URL(fileURLWithPath: Self.realPath)])
+        let report = try await FileDeleter(trash: trash.trash, fullDiskAccessGranted: { false })
+            .deleteItems(at: [URL(fileURLWithPath: Self.realPath)])
         #expect(report.skippedItems.count == 1)
         #expect(trash.trashedPaths.isEmpty)
     }
@@ -320,8 +365,10 @@ struct VNProjectNeverSafeTests {
     private func project() throws -> CacheItem {
         let url = URL(fileURLWithPath: "\(VNProjectScanPolicy.draftsFolder(home: DeletionSafetyPolicy.cachedHomePath))/999999999999999999")
         let identity = try #require(TrashedCopy.Identity(at: FileManager.default.temporaryDirectory))
-        return VNProjectScanPolicy.row(for: url, facts: .init(), identity: identity, folderDate: .distantPast, text: Self.safeText)
-            .withLocations([CacheLocation(path: url, sizeBytes: 5_000, lastModified: .distantPast, folderName: "VN Project", vnProject: identity)])
+        let built = VNProjectScanPolicy.row(for: url, facts: .init(), identity: identity, folderDate: .distantPast, text: Self.safeText)
+        // On the row as built, before the location below, which only adds a size.
+        #expect(built.locations.map(\.vnProject) == [identity])
+        return built.withLocations([CacheLocation(path: url, sizeBytes: 5_000, lastModified: .distantPast, folderName: "VN Project", vnProject: identity)])
     }
 
     @Test func theRowIsCheckFirstWhateverItsEntrySays() throws {
