@@ -27,6 +27,7 @@ struct PageHeaderActionBar: View {
     /// re-rendering the list itself.
     @ObservedObject var scanSelection: ScanSelection
     @ObservedObject var largeFileSelection: LargeFileSelection
+    @ObservedObject private var appUpdateStore = AppEnvironment.store.appUpdateStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isConfirmingSafeClean = false
 
@@ -103,6 +104,15 @@ struct PageHeaderActionBar: View {
             return store.hasFullDiskAccess ? largeFilesScan : nil
         case .uninstaller:
             return store.hasFullDiskAccess ? uninstallerScan : nil
+        case .appUpdates:
+            return PageHeaderAction(
+                title: appUpdateStore.isRefreshing ? String(localized: "Checking...") : String(localized: "Check"),
+                systemImage: appUpdateStore.isRefreshing ? nil : "arrow.clockwise",
+                isBusy: appUpdateStore.isRefreshing,
+                isDisabled: appUpdateStore.isBusy
+            ) {
+                appUpdateStore.refreshAll(syncBrewIndex: false)
+            }
         case .settings, .about:
             return nil
         }
@@ -221,6 +231,49 @@ struct PageHeaderActionBar: View {
             return store.hasFullDiskAccess ? deleteSelectedLargeFiles : nil
         case .uninstaller:
             return store.hasFullDiskAccess ? uninstallerPrimary : nil
+        case .appUpdates:
+            switch appUpdateStore.section {
+            case .updates:
+                let count = appUpdateStore.selectedUpgradeItems.count
+                return PageHeaderAction(
+                    title: appUpdateStore.isUpgrading ? String(localized: "Upgrading...") : String(localized: "Upgrade Selected"),
+                    systemImage: appUpdateStore.isUpgrading ? nil : "arrow.down.circle.fill",
+                    isBusy: appUpdateStore.isUpgrading,
+                    selectedCount: count,
+                    isDisabled: count == 0 || appUpdateStore.isRefreshing || appUpdateStore.isMigrating
+                ) {
+                    appUpdateStore.requestUpgradeSelected()
+                }
+            case .migrate:
+                let count = appUpdateStore.selectedMigrateApps.count
+                return PageHeaderAction(
+                    title: appUpdateStore.isMigrating ? String(localized: "Converting...") : String(localized: "Convert Selected"),
+                    systemImage: appUpdateStore.isMigrating ? nil : "shippingbox.fill",
+                    isBusy: appUpdateStore.isMigrating,
+                    selectedCount: count,
+                    isDisabled: count == 0 || appUpdateStore.isBusy
+                ) {
+                    appUpdateStore.migrateSelectedApps()
+                }
+            case .homebrew:
+                let orphaned = appUpdateStore.orphanedBrewCasks.count
+                return PageHeaderAction(
+                    title: String(localized: "Clean Orphaned"),
+                    systemImage: "trash.fill",
+                    selectedCount: orphaned,
+                    isDisabled: orphaned == 0 || appUpdateStore.isBusy
+                ) {
+                    appUpdateStore.pendingCleanAllOrphanedConfirm = true
+                }
+            case .mise:
+                return PageHeaderAction(
+                    title: String(localized: "Prune Unused"),
+                    systemImage: "trash.fill",
+                    isDisabled: !appUpdateStore.miseAvailability.isAvailable || appUpdateStore.isBusy
+                ) {
+                    appUpdateStore.runMisePrune()
+                }
+            }
         case .settings, .about:
             return nil
         }

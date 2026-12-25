@@ -443,6 +443,10 @@ struct ContentView: View {
         case .devTools: categories = [.devTools]
         case .largeFiles: categories = [.largeFiles]
         case .uninstaller: categories = [.apps, .leftovers]
+        case .appUpdates:
+            if store.appUpdateStore.isRefreshing { return .progress }
+            let count = store.appUpdateStore.unifiedUpdates.count
+            return count > 0 ? .value("\(count)", isDimmed: false) : .none
         case .overview, .settings, .about: return .none
         }
         let phases = categories.map(store.overviewPhase(for:))
@@ -502,6 +506,10 @@ struct ContentView: View {
             largeFilesTabBody
         case .uninstaller:
             uninstallerTabBody
+        case .appUpdates:
+            AppUpdatesView(updateStore: store.appUpdateStore)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .underDetailPageHeader(includesSubtitle: true)
         case .settings:
             settingsTabBody
         }
@@ -770,6 +778,14 @@ struct ContentView: View {
                 )
             }
             return saved ?? uninstallerPageSubtitle
+        case .appUpdates:
+            let updates = store.appUpdateStore.unifiedUpdates.count
+            if store.appUpdateStore.isRefreshing && !store.appUpdateStore.hasLoadedOnce {
+                return String(localized: "Checking for updates…")
+            }
+            return updates == 0
+                ? String(localized: "Everything is up to date")
+                : String(localized: "\(updates) updates available")
         case .settings:
             return nil
         case .about:

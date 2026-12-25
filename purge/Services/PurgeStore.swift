@@ -184,6 +184,7 @@ final class PurgeStore: ObservableObject {
         case devTools = "Dev Tools"
         case largeFiles = "Large Files"
         case uninstaller = "App Uninstaller"
+        case appUpdates = "App Updates"
         case settings = "Settings"
         case about = "About"
 
@@ -196,6 +197,7 @@ final class PurgeStore: ObservableObject {
             case .devTools: return "hammer"
             case .largeFiles: return "tray.full"
             case .uninstaller: return "trash"
+            case .appUpdates: return "arrow.down.circle"
             case .settings: return "gearshape"
             case .about: return "info.circle"
             }
@@ -204,7 +206,7 @@ final class PurgeStore: ObservableObject {
         /// The sidebar groups the scan tabs by what Purge may do with what they find:
         /// caches it can clean, and the user's own things it only helps review.
         static let cleanTabs: [Tab] = [.appCaches, .devTools]
-        static let reviewTabs: [Tab] = [.largeFiles, .uninstaller]
+        static let reviewTabs: [Tab] = [.largeFiles, .uninstaller, .appUpdates]
         static let utilityTabs: [Tab] = [.settings, .about]
 
         /// The tabs ⌘1 … ⌘5 switch to, in sidebar order. Settings has ⌘, already.
@@ -495,6 +497,10 @@ final class PurgeStore: ObservableObject {
     /// tab's header can swap its action button (Uninstall vs Remove leftovers) to
     /// match the segment the user is on.
     @Published var uninstallSection: UninstallSection = .installedApps
+
+    /// Separate observable for App Updates so log/progress ticks never invalidate
+    /// unrelated tabs.
+    let appUpdateStore = AppUpdateStore()
 
     /// An app the Uninstall an App intent asked to see. `UninstallView` puts its
     /// name in the search box, then clears this.
