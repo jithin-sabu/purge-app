@@ -549,8 +549,8 @@ enum DeletionSafetyPolicy {
         if mailRunningRefusesDeletion(url) { return false }
         // Claude can start Cowork at any time, and then the VM has its disk open (#468).
         if CoworkVMImageScanPolicy.refusesDeletion(url) { return false }
-        // A VN project must still look like one (#591).
-        if VNProjectScanPolicy.refusesDeletion(url) { return false }
+        // A VN project must still look like one (#591). Same split as Playwright.
+        if VNProjectScanPolicy.refusesDeletion(url, reuseRecentRead: Thread.isMainThread) { return false }
         // A daemon's log stays while it runs, and a temp file until it is old.
         if gradleLeftoverRefusesDeletion(url) { return false }
 

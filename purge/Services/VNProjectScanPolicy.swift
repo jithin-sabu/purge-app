@@ -19,7 +19,11 @@ import Foundation
 ///   still uses a clip there;
 /// - nothing moves while VN is open, or while any process has a file in the
 ///   project open. The confirm sheet offers to quit VN;
-/// - a folder the user excluded inside the project keeps the whole project.
+/// - a folder the user excluded inside the project keeps the whole project;
+/// - the folder must be the one the user picked. VN can reuse the number of a
+///   deleted project, so the scan reads the folder's identity and the move
+///   compares it, Retry included. A path that comes without one is refused, so no
+///   clean that isn't picked by hand can move a project.
 ///
 /// A project has no title in `brief.json`. VN's own list shows a date where a name
 /// would be, and the row does the same.
@@ -66,16 +70,34 @@ nonisolated enum VNProjectScanPolicy {
     /// the file is missing, a link, too big, or not a JSON object. A field that is
     /// missing or odd is nil, and the project still counts.
     static func facts(ofProject path: String) -> Facts? {
-        let brief = "\(path)/\(briefName)"
-        var info = stat()
-        guard lstat(brief, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
-              info.st_size > 0, info.st_size <= briefSizeLimit,
-              let data = FileManager.default.contents(atPath: brief),
+        guard let data = briefData("\(path)/\(briefName)"),
               let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
         return Facts(
             edited: date(fields["lastModifiedTimeMs"]),
             clips: number(fields["clipCount"]).flatMap { $0 >= 0 && $0 < 100_000 ? Int($0) : nil }
         )
+    }
+
+    /// The file's bytes, read through one descriptor, so what is checked is what
+    /// is read. Never follows a link, never waits on a pipe, and never reads
+    /// more than the limit, even when the file grows meanwhile.
+    private static func briefData(_ path: String) -> Data? {
+        let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        defer { close(descriptor) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size > 0, info.st_size <= briefSizeLimit else { return nil }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            let count = Darwin.read(descriptor, &buffer, buffer.count)
+            if count < 0, errno == EINTR { continue }
+            guard count >= 0 else { return nil }
+            if count == 0 { return data }
+            data.append(contentsOf: buffer[..<count])
+            guard data.count <= briefSizeLimit else { return nil }
+        }
     }
 
     private static func number(_ value: Any?) -> Double? {
@@ -103,12 +125,35 @@ nonisolated enum VNProjectScanPolicy {
             && OldToolVersionScanPolicy.isRegularFile("\(path)/\(briefName)")
     }
 
-    /// For `isOfferedForCleanup`. False for every path that isn't shaped like a project.
-    static func refusesDeletion(_ url: URL, home: String = DeletionSafetyPolicy.cachedHomePath) -> Bool {
+    /// For `isOfferedForCleanup`. False for every path that isn't shaped like a
+    /// project. The on-screen filter asks on the main thread on every scan flush,
+    /// so it passes `reuseRecentRead` and takes the scan's own answer from the
+    /// last few seconds instead of reading VN's container again. A move always
+    /// reads it.
+    static func refusesDeletion(
+        _ url: URL,
+        home: String = DeletionSafetyPolicy.cachedHomePath,
+        reuseRecentRead: Bool = false
+    ) -> Bool {
         let path = url.standardizedFileURL.path
         guard isProjectPath(path, home: home) else { return false }
-        return !isProject(path, home: home)
+        let now = ProcessInfo.processInfo.systemUptime
+        if reuseRecentRead {
+            recentLock.lock()
+            let recent = recentAnswers[path]
+            recentLock.unlock()
+            if let recent, now - recent.at < DeletionSafetyPolicy.linkReadLifetime { return recent.refuses }
+        }
+        let refuses = !isProject(path, home: home)
+        recentLock.lock()
+        if recentAnswers.count >= 1_000 { recentAnswers.removeAll(keepingCapacity: true) }
+        recentAnswers[path] = (now, refuses)
+        recentLock.unlock()
+        return refuses
     }
+
+    private static let recentLock = NSLock()
+    private nonisolated(unsafe) static var recentAnswers: [String: (at: TimeInterval, refuses: Bool)] = [:]
 
     struct Context: Sendable {
         var isVNRunning: @Sendable () -> Bool
@@ -124,21 +169,17 @@ nonisolated enum VNProjectScanPolicy {
         }
     }
 
-    /// `FileDeleter`'s last check before it moves a project: every rule again,
-    /// VN closed, and nothing in the project open. When the open files can't be
-    /// read the project stays. True for every other path, which other rules judge.
-    static func passesImmediateTrashBoundary(
-        _ url: URL,
-        home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
-        context: Context? = nil
-    ) -> Bool {
-        moveRefusal(url, home: home, context: context) == nil
-    }
-
     /// Why a project can't move now, as a localization key, or nil when it may.
-    /// Nil for every other path too. `FileDeleter` shows it for the skipped row.
+    /// `FileDeleter` asks this right before the move and shows the answer on the
+    /// skipped row, so the reason is always the one that stopped it. Every rule is
+    /// read again: the folder is the one the user picked (`reviewed`), VN is
+    /// closed, and nothing in the project is open. When the open files can't be
+    /// read the project stays. `lsof` lists only the user's own processes, so a file
+    /// another account has open is not seen. Nil for every other path, which other
+    /// rules judge.
     static func moveRefusal(
         _ url: URL,
+        reviewed: TrashedCopy.Identity?,
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
         context: Context? = nil
     ) -> String? {
@@ -147,6 +188,7 @@ nonisolated enum VNProjectScanPolicy {
         let context = context ?? .current()
         guard isProject(path, home: home),
               !PathContainment.containsSymlinkComponent(url, home: home),
+              let reviewed, TrashedCopy.Identity(at: url) == reviewed,
               !holdsExclusion(path, excluded: context.excludedPaths()) else { return skippedReasonKey }
         if context.isVNRunning() { return BuildCacheInUseCheck.inUseReasonKey }
         switch OpenFileCheck.check(folders: [url], lister: context.openFiles) {
@@ -166,6 +208,33 @@ nonisolated enum VNProjectScanPolicy {
     }
 
     // MARK: Scan
+
+    /// The row for one project. The level is Check First here, whatever `text`,
+    /// the entry in `explanations.json`, says: a project is never Safe. No
+    /// definition key, or the projects would merge into one row and one tick
+    /// would take them all.
+    static func row(for project: URL, facts: Facts, identity: TrashedCopy.Identity, folderDate: Date, text: SafetyInfo) -> CacheItem {
+        let edited = facts.edited ?? folderDate
+        let title = title(edited: edited, clips: facts.clips)
+        return CacheItem(
+            definitionKey: nil,
+            location: CacheLocation(
+                path: project,
+                sizeBytes: 0,
+                lastModified: edited,
+                folderName: folderName,
+                vnProject: identity
+            ),
+            appName: title,
+            safetyInfo: SafetyInfo(
+                level: .medium,
+                headline: title,
+                explanation: text.explanation,
+                recoverySteps: text.recoverySteps,
+                reinstallCommand: nil
+            )
+        )
+    }
 
     /// The project folders on this Mac, by number. Read only with full access:
     /// macOS asks about another app's container otherwise.
@@ -201,13 +270,5 @@ nonisolated enum VNProjectScanPolicy {
     static func historyTitle(path: String, home: String = DeletionSafetyPolicy.cachedHomePath) -> String? {
         guard isProjectPath(path, home: home) else { return nil }
         return String(localized: "VN Project \((path as NSString).lastPathComponent)")
-    }
-
-    /// When the project was last edited in VN, for the row's title and sort. Nil for a path
-    /// that isn't a project, so the scanner can ask about any folder.
-    static func lastEdited(_ url: URL, home: String = DeletionSafetyPolicy.cachedHomePath) -> Date? {
-        let path = url.standardizedFileURL.path
-        guard isProjectPath(path, home: home) else { return nil }
-        return ContainerAccessGate.access(path) { facts(ofProject: path)?.edited }
     }
 }

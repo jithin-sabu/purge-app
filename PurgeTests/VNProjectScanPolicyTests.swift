@@ -43,8 +43,9 @@ struct VNProjectScanPolicyTests {
         Policy.Context(isVNRunning: { running }, openFiles: { lsof }, excludedPaths: { excluded })
     }
 
+    /// Picked and moved with nothing in between, unless `reviewed` says otherwise.
     private static func moves(_ url: URL, _ home: URL, _ context: Policy.Context = context()) -> Bool {
-        Policy.passesImmediateTrashBoundary(url, home: home.path, context: context)
+        Policy.moveRefusal(url, reviewed: TrashedCopy.Identity(at: url), home: home.path, context: context) == nil
     }
 
     // MARK: What counts as a project
@@ -118,8 +119,6 @@ struct VNProjectScanPolicyTests {
         let facts = try #require(Policy.facts(ofProject: project.path))
         #expect(facts.clips == 4)
         #expect(facts.edited == Date(timeIntervalSince1970: Double(Self.edited) / 1000))
-        #expect(Policy.lastEdited(project, home: home.path) == facts.edited)
-        #expect(Policy.lastEdited(project.appendingPathComponent("Asset"), home: home.path) == nil)
     }
 
     /// An odd field is left out and the project still shows. A file that isn't
@@ -165,8 +164,8 @@ struct VNProjectScanPolicyTests {
         #expect(!Self.moves(project, home, Self.context(lsof: "p9\ncQuickTime\nf3\nn\(project.path)/Asset/047b748d.MOV")))
         #expect(Self.moves(project, home, Self.context(lsof: "p9\ncQuickTime\nf3\nn\(project.path)1/Asset/047b748d.MOV")))
         // The skipped row says why.
-        #expect(Policy.moveRefusal(project, home: home.path, context: Self.context(running: true)) == BuildCacheInUseCheck.inUseReasonKey)
-        #expect(Policy.moveRefusal(project, home: home.path, context: Self.context(lsof: nil)) == BuildCacheInUseCheck.unavailableReasonKey)
+        #expect(Policy.moveRefusal(project, reviewed: .init(at: project), home: home.path, context: Self.context(running: true)) == BuildCacheInUseCheck.inUseReasonKey)
+        #expect(Policy.moveRefusal(project, reviewed: .init(at: project), home: home.path, context: Self.context(lsof: nil)) == BuildCacheInUseCheck.unavailableReasonKey)
         // Any other path is for other rules to judge.
         #expect(Self.moves(home.appendingPathComponent("Library/Caches/x"), home, Self.context(running: true, lsof: nil)))
     }
@@ -203,15 +202,92 @@ struct VNProjectScanPolicyTests {
         #expect(Policy.projectFolders(home: home, access: .full).isEmpty)
     }
 
-    /// The check every real clean runs includes this one.
-    @Test func theRealMoveCheckAsksThisRule() throws {
+    /// VN can give a new project the number of a deleted one. The path is the same
+    /// and every other rule passes, but it is not the project the user picked.
+    @Test func aProjectThatReplacedThePickedOneStays() throws {
         let home = try Self.makeHome()
         defer { try? Self.fm.removeItem(at: home) }
         let project = try Self.makeProject("10", in: home)
-        let open = FileDeleter.defaultImmediateMoveCheck(home: home.path, vnProject: Self.context(running: true))
-        let closed = FileDeleter.defaultImmediateMoveCheck(home: home.path, vnProject: Self.context())
-        #expect(!open(project))
-        #expect(closed(project))
+        let picked = try #require(TrashedCopy.Identity(at: project))
+        func refusal(_ reviewed: TrashedCopy.Identity?) -> String? {
+            Policy.moveRefusal(project, reviewed: reviewed, home: home.path, context: Self.context())
+        }
+        #expect(refusal(picked) == nil)
+        // Saving in VN rewrites files in the folder. It is still the same project.
+        try Data(#"{"clipCount":9}"#.utf8).write(to: project.appendingPathComponent("brief.json"), options: .atomic)
+        #expect(refusal(picked) == nil)
+        // Kept beside it, so the new folder can't be given the old one's inode.
+        try Self.fm.moveItem(at: project, to: home.appendingPathComponent("deleted"))
+        try Self.makeProject("10", in: home)
+        #expect(refusal(picked) == Policy.skippedReasonKey)
+        #expect(refusal(TrashedCopy.Identity(at: project)) == nil)
+        // A clean that never picked it has none to give.
+        #expect(refusal(nil) == Policy.skippedReasonKey)
+    }
+
+    /// Opening a pipe would wait for a writer, and the scan with it.
+    @Test(.timeLimit(.minutes(1))) func aPipeOrAHugeFileIsNoBrief() throws {
+        let home = try Self.makeHome()
+        defer { try? Self.fm.removeItem(at: home) }
+        let pipe = try Self.makeProject("1", in: home, brief: nil)
+        #expect(mkfifo(pipe.appendingPathComponent("brief.json").path, 0o600) == 0)
+        #expect(Policy.facts(ofProject: pipe.path) == nil)
+        let huge = try Self.makeProject("2", in: home, brief: "{}")
+        let file = try FileHandle(forWritingTo: huge.appendingPathComponent("brief.json"))
+        try file.truncate(atOffset: UInt64(Policy.briefSizeLimit) + 1)
+        try file.close()
+        #expect(Policy.facts(ofProject: huge.path) == nil)
+    }
+
+    /// The on-screen filter takes the last answer for a few seconds. A move never does.
+    @Test func onlyTheOnScreenFilterReusesARecentRead() throws {
+        let home = try Self.makeHome()
+        defer { try? Self.fm.removeItem(at: home) }
+        let project = try Self.makeProject("10", in: home)
+        #expect(!Policy.refusesDeletion(project, home: home.path))
+        try Self.fm.removeItem(at: project)
+        #expect(!Policy.refusesDeletion(project, home: home.path, reuseRecentRead: true))
+        #expect(Policy.refusesDeletion(project, home: home.path))
+        #expect(Policy.refusesDeletion(project, home: home.path, reuseRecentRead: true))
+    }
+
+    // MARK: The engine
+
+    /// A project path under the real home. Nothing is made there or read: the
+    /// refusal is made up, and nothing moves.
+    private static let realPath = "\(Policy.draftsFolder(home: DeletionSafetyPolicy.cachedHomePath))/999999999999999999"
+
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [TrashedCopy.Identity?] = []
+        func add(_ identity: TrashedCopy.Identity?) { lock.lock(); seen.append(identity); lock.unlock() }
+        var all: [TrashedCopy.Identity?] { lock.lock(); defer { lock.unlock() }; return seen }
+    }
+
+    /// The row shows the reason that stopped it, from one check, and the check
+    /// gets the folder the user picked.
+    @Test(arguments: [BuildCacheInUseCheck.inUseReasonKey, BuildCacheInUseCheck.unavailableReasonKey, VNProjectScanPolicy.skippedReasonKey])
+    func aSkippedProjectSaysWhatStoppedIt(reason: String) async throws {
+        let picked = try #require(TrashedCopy.Identity(at: Self.fm.temporaryDirectory))
+        let asked = Asked()
+        let trash = FakeTrash()
+        let deleter = FileDeleter(trash: trash.trash, vnProjectRefusal: { url, identity in
+            guard url.standardizedFileURL.path == Self.realPath else { return nil }
+            asked.add(identity)
+            return reason
+        })
+        let report = try await deleter.deleteItems(at: [URL(fileURLWithPath: Self.realPath)], vnProjectsByPath: [Self.realPath: picked])
+        #expect(asked.all == [picked])
+        #expect(report.skippedItems.map(\.reason) == [reason])
+        #expect(trash.trashedPaths.isEmpty)
+    }
+
+    /// Scheduled cleans and Clean Safe Items hand over paths and nothing else.
+    @Test func theEngineMovesNoProjectThatWasNotPicked() async throws {
+        let trash = FakeTrash()
+        let report = try await FileDeleter(trash: trash.trash).deleteItems(at: [URL(fileURLWithPath: Self.realPath)])
+        #expect(report.skippedItems.count == 1)
+        #expect(trash.trashedPaths.isEmpty)
     }
 
     // MARK: The confirm sheet
@@ -231,6 +307,58 @@ struct VNProjectScanPolicyTests {
         #expect(await owners([Self.vn()]) == [project.path: [.app(name: "VN", pid: 40, bundlePath: "/Applications/VN.app")]])
         #expect(await owners([Self.vn(canQuit: false)]) == [project.path: [.tool(name: "VN")]])
         #expect(await owners([.init(pid: 1, name: "Notes", bundlePath: "/Applications/Notes.app", canBeAskedToQuit: true, bundleID: "com.apple.Notes")]).isEmpty)
+    }
+}
+
+/// The key safety fact: a project's row is Check First and never taken by a clean
+/// the user didn't pick it for, even if `explanations.json` called it Safe.
+@MainActor
+@Suite("VN projects are never Safe")
+struct VNProjectNeverSafeTests {
+    private static let safeText = SafetyInfo(level: .safe, headline: "VN Project", explanation: "text", recoverySteps: "", reinstallCommand: nil)
+
+    private func project() throws -> CacheItem {
+        let url = URL(fileURLWithPath: "\(VNProjectScanPolicy.draftsFolder(home: DeletionSafetyPolicy.cachedHomePath))/999999999999999999")
+        let identity = try #require(TrashedCopy.Identity(at: FileManager.default.temporaryDirectory))
+        return VNProjectScanPolicy.row(for: url, facts: .init(), identity: identity, folderDate: .distantPast, text: Self.safeText)
+            .withLocations([CacheLocation(path: url, sizeBytes: 5_000, lastModified: .distantPast, folderName: "VN Project", vnProject: identity)])
+    }
+
+    @Test func theRowIsCheckFirstWhateverItsEntrySays() throws {
+        let row = try project()
+        #expect(row.safetyInfo.level == .medium)
+        #expect(row.definitionKey == nil)
+        #expect(!row.isSelected)
+        // The folder the row stands for reaches the clean.
+        let candidate = try #require(PurgeStore.DeletionCandidate.deletionCandidates(forCache: row).first)
+        #expect(candidate.vnProject != nil)
+        #expect(candidate.vnProject == row.locations[0].vnProject)
+    }
+
+    /// Forced to Safe, it is still not counted. The cache beside it is, so the
+    /// empty total comes from the rule and not from the setup.
+    @Test func evenASafeRowIsNotCounted() throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        let store = scans.makeStore()
+        var row = try project()
+        row.safetyInfo = Self.safeText
+        row.gitStatus = .clean
+        store.cacheItems = [row]
+        #expect(store.safeCleanupSummary.totalBytes == 0)
+        #expect(store.manualSafeCleanupCandidates().isEmpty)
+
+        let cache = CacheItem(
+            definitionKey: nil,
+            location: CacheLocation(
+                path: URL(fileURLWithPath: "\(DeletionSafetyPolicy.cachedHomePath)/Library/Caches/purge-test-vn"),
+                sizeBytes: 700, lastModified: .distantPast, folderName: "purge-test-vn"
+            ),
+            appName: "Test", safetyInfo: Self.safeText, gitStatus: .clean
+        )
+        store.cacheItems = [row, cache]
+        #expect(store.safeCleanupSummary.totalBytes == 700)
     }
 }
 
@@ -257,7 +385,14 @@ struct VNProjectSheetTests {
         }
         #expect(!sheet([:]).offersCleanAnyway)
         #expect(!sheet([project.id: [vn]]).offersCleanAnyway)
-        #expect(sheet([project.id: [vn], cache.id: [.build]]).offersCleanAnyway)
+        let bothBusy = sheet([project.id: [vn], cache.id: [.build]])
+        #expect(bothBusy.offersCleanAnyway)
+        // Clean Anyway takes the cache and leaves the project, so only the cache counts.
+        #expect(bothBusy.sizeLine == String(localized: "Moving \(formatBytes(100)) to Trash"))
+        #expect(sheet([:]).sizeLine == String(localized: "Moving \(formatBytes(200)) to Trash"))
+        // Return doesn't confirm a sheet with a project on it.
+        #expect(!DeletionConfirmSheet.returnConfirms(permanent: [], trash: [cache, project]))
+        #expect(DeletionConfirmSheet.returnConfirms(permanent: [], trash: [cache]))
         #expect(DeletionConfirmSheet.rowNotes(for: project) == ["The clips in it may be your only copies"])
         #expect(DeletionConfirmSheet.rowNotes(for: cache).isEmpty)
         // Nothing can move while the only pick is a project VN has open.
@@ -269,10 +404,16 @@ struct VNProjectSheetTests {
     /// The sheet's second line is the folder's name, which is what it is called in the Trash.
     @Test func theSheetLineNamesTheFolder() {
         let location = CacheLocation(
-            path: URL(fileURLWithPath: "/Users/a/\(VNProjectScanPolicy.draftsRelative)/10"), sizeBytes: 1,
+            path: URL(fileURLWithPath: "\(DeletionSafetyPolicy.cachedHomePath)/\(VNProjectScanPolicy.draftsRelative)/10"), sizeBytes: 1,
             lastModified: Date(), folderName: VNProjectScanPolicy.folderName
         )
         #expect(PurgeStore.DeletionCandidate.cacheLocationLabel(location) == "Draft/10")
+        // An app folder that happens to be called "VN Project" is not one.
+        let cache = CacheLocation(
+            path: URL(fileURLWithPath: "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/VN Project/GPUCache"),
+            sizeBytes: 1, lastModified: Date(), folderName: VNProjectScanPolicy.folderName
+        )
+        #expect(PurgeStore.DeletionCandidate.cacheLocationLabel(cache) == "GPUCache")
     }
 
     /// A project's card is as tall as any other: its title is one line and its

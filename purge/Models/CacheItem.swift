@@ -6,6 +6,11 @@ nonisolated struct CacheLocation: Hashable {
     let lastModified: Date
     /// Bundle ID or folder name used when matching explanations.
     let folderName: String
+    /// The folder a VN project's row stands for, read by the scan (#591). VN can
+    /// give a new project the number of a deleted one, so the path alone doesn't
+    /// say which project the user picked. Nil for every other row, and for a
+    /// row from the last scan's file, which can't be picked.
+    var vnProject: TrashedCopy.Identity? = nil
 }
 
 nonisolated struct CacheItem: Identifiable, Hashable {

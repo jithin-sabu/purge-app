@@ -71,6 +71,9 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// Retry then asks again whether a build cache is in use, so a retry never
     /// moves what the clean itself would have left.
     var checksBuildCachesInUse = false
+    /// The folder each VN project in this clean stood for when the user picked it,
+    /// so a Retry moves that one or nothing (#591).
+    var vnProjectsByPath: [String: TrashedCopy.Identity] = [:]
 
     @Published private(set) var phase: Phase
     @Published private(set) var bytesMovedToTrash: Int64 = 0

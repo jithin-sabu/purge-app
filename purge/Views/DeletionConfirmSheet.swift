@@ -28,9 +28,10 @@ struct DeletionConfirmSheet: View {
     ///
     /// It counts what the main button moves. When every pick is in use that
     /// button is gone and Clean Anyway leads, so it counts every pick (#567).
-    /// With no Clean Anyway either, as for a VN project (#591), nothing moves yet.
+    /// Clean Anyway leaves a VN project that is in use where it is (#591), so it
+    /// isn't counted then, and a sheet with nothing else moves nothing yet.
     var sizeLine: String {
-        let moving = freeCandidates.isEmpty && offersCleanAnyway ? candidates : freeCandidates
+        let moving = freeCandidates.isEmpty ? candidates.filter { !Self.isVNProject($0) } : freeCandidates
         return RemovalSizeLine.text(
             toTrash: RemovalSizeLine.total(moving.filter { !permanentIDs.contains($0.id) }, \.sizeBytes),
             permanently: RemovalSizeLine.total(moving.filter { permanentIDs.contains($0.id) }, \.sizeBytes)
@@ -522,9 +523,12 @@ struct DeletionConfirmSheet: View {
     /// Return confirms only a plain clean. Not when anything is deleted
     /// permanently (#508), and not when a pick has changes not committed to git
     /// or no lockfile: those took a second click in an alert before, so they
-    /// keep a deliberate click on the button (#508 review).
+    /// keep a deliberate click on the button (#508 review). A VN project is the
+    /// user's own work, and Select All ticks it too, so it gets one as well (#591).
     static func returnConfirms(permanent: [PurgeStore.DeletionCandidate], trash: [PurgeStore.DeletionCandidate]) -> Bool {
-        permanent.isEmpty && !trash.contains { $0.needsUncommittedGitFriction || $0.needsReinstallFriction }
+        permanent.isEmpty && !trash.contains {
+            $0.needsUncommittedGitFriction || $0.needsReinstallFriction || isVNProject($0)
+        }
     }
 
     /// Clean Anyway moves a build cache that is in use. A VN project never moves

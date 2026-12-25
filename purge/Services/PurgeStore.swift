@@ -233,6 +233,8 @@ final class PurgeStore: ObservableObject {
         var simulatorRuntime: SimulatorRuntimeHandle? = nil
         /// Set on an Xcode component row: the component `xcodebuild` deletes (#132).
         var xcodeComponent: XcodeComponent.Kind? = nil
+        /// Set on a VN project's row: the folder the user is picking (#591).
+        var vnProject: TrashedCopy.Identity? = nil
 
         var formattedSize: String { formatBytes(sizeBytes) }
 
@@ -249,7 +251,8 @@ final class PurgeStore: ObservableObject {
                     reinstallCommand: item.safetyInfo.reinstallCommand,
                     subtitle: cacheLocationLabel(location),
                     reinstallSafety: PurgeStore.cacheReinstallStatus(forPath: location.path),
-                    gitStatus: item.gitStatus
+                    gitStatus: item.gitStatus,
+                    vnProject: location.vnProject
                 )
             }
         }
@@ -263,7 +266,7 @@ final class PurgeStore: ObservableObject {
         static func cacheLocationLabel(_ location: CacheLocation) -> String {
             // A VN project goes to the Trash under its folder's name, a plain number,
             // so its line gives that name for finding it there (#591).
-            if location.folderName == VNProjectScanPolicy.folderName {
+            if VNProjectScanPolicy.isProjectPath(location.path.standardizedFileURL.path, home: DeletionSafetyPolicy.cachedHomePath) {
                 return VNProjectScanPolicy.sheetLabel(location.path)
             }
             let components = location.path.pathComponents
@@ -1108,6 +1111,8 @@ final class PurgeStore: ObservableObject {
             // Never counted or pre-selected as safe, even when overridden to Safe:
             // the helper moves these as root, so only when the user picks them (#127).
             && !item.standardizedPaths.contains { MacOSInstallLeftovers.isEntryPath($0) }
+            // The user's own work, so never either, whatever its level says (#591).
+            && !item.standardizedPaths.contains { VNProjectScanPolicy.isProjectPath($0, home: DeletionSafetyPolicy.cachedHomePath) }
     }
 
     /// Every path must have answered clean. Dirty, unknown and not yet checked all
@@ -1876,8 +1881,10 @@ final class PurgeStore: ObservableObject {
 
         var pathToDisplayName: [String: String] = [:]
         var pathToExpectedSizeBytes: [String: Int64] = [:]
+        var vnProjectsByPath: [String: TrashedCopy.Identity] = [:]
         for candidate in candidates {
             let key = candidate.path.standardizedFileURL.path
+            vnProjectsByPath[key] = candidate.vnProject
             pathToDisplayName[key] = candidate.title
             pathToExpectedSizeBytes[key] = candidate.sizeBytes
         }
@@ -1895,6 +1902,7 @@ final class PurgeStore: ObservableObject {
             let totalBytes = candidates.reduce(Int64(0)) { $0 + $1.sizeBytes }
             let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
             liveSession.checksBuildCachesInUse = checksInUse
+            liveSession.vnProjectsByPath = vnProjectsByPath
             manualDeletionSession = liveSession
             session = liveSession
             progressPoller = liveSession.pollProgress(from: progressBuffer)
@@ -1918,6 +1926,7 @@ final class PurgeStore: ObservableObject {
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
                 simulatorRuntimeIDsByPath: simulatorRuntimeIDsByPath,
                 xcodeComponentsByPath: xcodeComponentsByPath,
+                vnProjectsByPath: vnProjectsByPath,
                 inUseCheck: checksInUse ? confirmedCleanInUseCheck : nil,
                 onProgress: onProgress
             )
@@ -2114,7 +2123,8 @@ final class PurgeStore: ObservableObject {
             expectedSizeBytes: item.sizeBytes,
             route: item.route,
             simulatorRuntimeID: simulatorRuntimeIDsByPath()[key],
-            xcodeComponent: xcodeComponentsByPath()[key]
+            xcodeComponent: xcodeComponentsByPath()[key],
+            vnProject: session.vnProjectsByPath[key]
         )
         switch outcome {
         case .deleted(
@@ -6748,8 +6758,10 @@ final class PurgeStore: ObservableObject {
                 return CacheLocation(
                     path: location.path,
                     sizeBytes: update.sizeBytes,
-                    lastModified: update.lastModified,
-                    folderName: location.folderName
+                    // A VN project's date is its last edit in VN, which the scan read.
+                    lastModified: location.vnProject == nil ? update.lastModified : location.lastModified,
+                    folderName: location.folderName,
+                    vnProject: location.vnProject
                 )
             }
             guard !locations.isEmpty else { continue }

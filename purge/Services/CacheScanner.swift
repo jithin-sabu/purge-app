@@ -396,38 +396,26 @@ nonisolated final class CacheScanner {
         return claimInOrder(prepared, collectedPaths: &collectedPaths)
     }
 
-    /// One Check First row per project in the VN video editor (#591). No
-    /// definition key, or the projects would merge into one row and one tick
-    /// would take them all.
+    /// One Check First row per project in the VN video editor (#591). Everything
+    /// here reads VN's container, so one project at a time goes through the gate.
     private func vnProjectItems(home: URL, access: ScanAccess, collectedPaths: inout Set<String>) -> [CacheItem] {
         guard let record = ExplanationDatabase.record(forKey: VNProjectScanPolicy.explanationKey) else { return [] }
-        let base = ExplanationDatabase.safetyInfo(from: record)
+        let text = ExplanationDatabase.safetyInfo(from: record)
         let items = VNProjectScanPolicy.projectFolders(home: home, access: access).map { url -> CacheItem? in
-            guard DeletionSafetyPolicy.isOfferedForCleanup(url),
-                  !ExcludedPathsStore.isExcluded(url),
-                  !VNProjectScanPolicy.holdsExclusion(url.path, excluded: ExcludedPathsStore.allExcludedPaths()),
-                  let facts = VNProjectScanPolicy.facts(ofProject: url.path) else { return nil }
-            let edited = facts.edited ?? FolderSizing.contentModificationDate(at: url)
-            let title = VNProjectScanPolicy.title(edited: edited, clips: facts.clips)
-            return CacheItem(
-                definitionKey: nil,
-                location: CacheLocation(
-                    path: url,
-                    sizeBytes: 0,
-                    lastModified: edited,
-                    folderName: VNProjectScanPolicy.folderName
-                ),
-                appName: title,
-                // The level is fixed here, not read from the entry: a project is
-                // never Safe, whatever the file says.
-                safetyInfo: SafetyInfo(
-                    level: .medium,
-                    headline: title,
-                    explanation: base.explanation,
-                    recoverySteps: base.recoverySteps,
-                    reinstallCommand: nil
+            ContainerAccessGate.access(url.path) {
+                guard DeletionSafetyPolicy.isOfferedForCleanup(url),
+                      !ExcludedPathsStore.isExcluded(url),
+                      !VNProjectScanPolicy.holdsExclusion(url.path, excluded: ExcludedPathsStore.allExcludedPaths()),
+                      let identity = TrashedCopy.Identity(at: url),
+                      let facts = VNProjectScanPolicy.facts(ofProject: url.path) else { return nil }
+                return VNProjectScanPolicy.row(
+                    for: url,
+                    facts: facts,
+                    identity: identity,
+                    folderDate: FolderSizing.contentModificationDate(at: url),
+                    text: text
                 )
-            )
+            }
         }
         return claimInOrder(items, collectedPaths: &collectedPaths)
     }
@@ -659,9 +647,7 @@ nonisolated final class CacheScanner {
         let jobsByPath = Dictionary(jobs.map { ($0.path.standardizedFileURL.path, $0) }, uniquingKeysWith: { first, _ in first })
         _ = FolderSizing.walkedSizes(at: jobs.map(\.path)) { path, bytes in
             guard let job = jobsByPath[path] else { return }
-            // A VN project's date is its last edit in VN, not when a
-            // file in its folder changed (#591).
-            let modified = VNProjectScanPolicy.lastEdited(job.path) ?? FolderSizing.contentModificationDate(at: job.path)
+            let modified = FolderSizing.contentModificationDate(at: job.path)
             send(.sizeResolved(path: path, sizeBytes: bytes ?? 0, lastModified: modified))
         }
     }

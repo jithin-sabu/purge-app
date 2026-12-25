@@ -260,16 +260,20 @@ nonisolated final class FileDeleter: Sendable {
     /// its configs, `bin` links and `lsof`; for an Android build-tools or platform version (#467),
     /// its Gradle files, `bin` links and `lsof`; for an Xcode build folder outside DerivedData (#480),
     /// `lsof` and the LaunchAgents; for Claude's Cowork VM disk (#468), its cache, whether Claude
-    /// runs, and `lsof`; for a VN project (#591), whether VN runs, and `lsof`; and `lsof` for an
-    /// unfinished Vite+ install. True lets
+    /// runs, and `lsof`; and `lsof` for an unfinished Vite+ install. True lets
     /// the move go. Tests hand in a fake, since the real one only knows the real home's `~/.nvm`.
     private let immediateMoveCheck: @Sendable (URL) -> Bool
+
+    /// Why a VN project can't move, given the folder the user picked, or nil when
+    /// it may (#591). Apart from `immediateMoveCheck` because the skipped row
+    /// shows its reason, which one answer has to give. Tests hand in a fake.
+    private let vnProjectRefusal: @Sendable (URL, TrashedCopy.Identity?) -> String?
 
     /// The move check every real clean uses: nvm's rules, then Vite+'s, then
     /// rustup's, then uv's, then pyenv's, then an Android build-tools or platform version's (#467),
     /// then an Xcode build folder's (#480), then a finished worktree's (#483), then an orphaned agent
-    /// worktree's (#528), then Claude's Cowork VM disk's (#468), then a VN
-    /// project's (#591), then a browser cache's shape (#440). Tests pass a throwaway home and fake reads to prove each part runs.
+    /// worktree's (#528), then Claude's Cowork VM disk's (#468), then a browser
+    /// cache's shape (#440). Tests pass a throwaway home and fake reads to prove each part runs.
     static func defaultImmediateMoveCheck(
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
         nvm: NvmNodeVersionPolicy.Context? = nil,
@@ -280,8 +284,7 @@ nonisolated final class FileDeleter: Sendable {
         androidSDKVersions: AndroidSDKVersionPolicy.Context? = nil,
         openFiles: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         agentWorktreeLive: AgentWorktreeScanPolicy.LiveContext? = nil,
-        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil,
-        vnProject: VNProjectScanPolicy.Context? = nil
+        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil
     ) -> @Sendable (URL) -> Bool {
         { url in
             NvmNodeVersionPolicy.passesImmediateTrashBoundary(url, home: home, context: nvm)
@@ -294,7 +297,6 @@ nonisolated final class FileDeleter: Sendable {
                 && FinishedWorktreeScanPolicy.passesImmediateTrashBoundary(url, home: home, lister: openFiles)
                 && AgentWorktreeScanPolicy.passesMoveCheck(url, home: home, live: agentWorktreeLive)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
-                && VNProjectScanPolicy.passesImmediateTrashBoundary(url, home: home, context: vnProject)
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
         }
     }
@@ -386,9 +388,11 @@ nonisolated final class FileDeleter: Sendable {
         },
         listContents: @escaping ContentsLister = { try FileDeleter.visibleContents(of: $0) },
         fullDiskAccessGranted: @escaping @Sendable () -> Bool = { PermissionChecker().hasFullDiskAccess() },
-        immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck()
+        immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck(),
+        vnProjectRefusal: @escaping @Sendable (URL, TrashedCopy.Identity?) -> String? = { VNProjectScanPolicy.moveRefusal($0, reviewed: $1) }
     ) {
         self.immediateMoveCheck = immediateMoveCheck
+        self.vnProjectRefusal = vnProjectRefusal
         self.simulatorRuntimeRemover = simulatorRuntimeRemover
         self.simulatorDeviceRemover = simulatorDeviceRemover
         self.xcodeComponentRemover = xcodeComponentRemover
@@ -417,6 +421,8 @@ nonisolated final class FileDeleter: Sendable {
     ///   by the standardized path of their asset folder, with the component
     ///   `xcodebuild -deleteComponent` takes. Same rule: the path is Apple's asset
     ///   store, which only `xcodebuild` may change (#132).
+    /// - Parameter vnProjectsByPath: The folder each picked VN project's row stands for,
+    ///   keyed by standardized path (#591). A project that comes without one stays.
     /// - Parameter requireOnDisk: On retry, drop files that have already disappeared.
     /// - Parameter inUseCheck: Asked about each item right before it moves. Anything but
     ///   `.free` leaves the item where it is and says why. Only a scheduled clean passes one:
@@ -429,6 +435,7 @@ nonisolated final class FileDeleter: Sendable {
         pathToExpectedSizeBytes: [String: Int64] = [:],
         simulatorRuntimeIDsByPath: [String: String] = [:],
         xcodeComponentsByPath: [String: XcodeComponent.Kind] = [:],
+        vnProjectsByPath: [String: TrashedCopy.Identity] = [:],
         requireOnDisk: Bool = false,
         inUseCheck: InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
@@ -578,6 +585,18 @@ nonisolated final class FileDeleter: Sendable {
                 continue
             }
 
+            // First, so the row says why its project stayed: VN is open, or the
+            // folder is not the one the user picked (#591).
+            if let reason = vnProjectRefusal(url, vnProjectsByPath[standardizedPath]) {
+                skippedItems.append(SkippedDeletionItem(
+                    path: url.path,
+                    displayName: friendlyTitle,
+                    reason: reason,
+                    isUserVisible: true
+                ))
+                continue
+            }
+
             // The scan offered every row here, so a refusal now means the answer
             // changed since: Mail opened, Spotify downloaded music, a project
             // started holding state. The row says so instead of vanishing (#174).
@@ -619,7 +638,7 @@ nonisolated final class FileDeleter: Sendable {
                     skippedItems.append(SkippedDeletionItem(
                         path: url.path,
                         displayName: friendlyTitle,
-                        reason: VNProjectScanPolicy.moveRefusal(url) ?? "This file was skipped for safety",
+                        reason: "This file was skipped for safety",
                         isUserVisible: true
                     ))
                     continue
@@ -746,7 +765,17 @@ nonisolated final class FileDeleter: Sendable {
                         skippedItems.append(SkippedDeletionItem(
                             path: url.path,
                             displayName: friendlyTitle,
-                            reason: VNProjectScanPolicy.moveRefusal(url) ?? "This file was skipped for safety",
+                            reason: "This file was skipped for safety",
+                            isUserVisible: true
+                        ))
+                        continue
+                    }
+                    // VN could have opened while the project was measured (#591).
+                    if let reason = vnProjectRefusal(url, vnProjectsByPath[standardizedPath]) {
+                        skippedItems.append(SkippedDeletionItem(
+                            path: url.path,
+                            displayName: friendlyTitle,
+                            reason: reason,
                             isUserVisible: true
                         ))
                         continue
@@ -1634,7 +1663,8 @@ nonisolated final class FileDeleter: Sendable {
         expectedSizeBytes: Int64,
         route: DeletionRoute,
         simulatorRuntimeID: String? = nil,
-        xcodeComponent: XcodeComponent.Kind? = nil
+        xcodeComponent: XcodeComponent.Kind? = nil,
+        vnProject: TrashedCopy.Identity? = nil
     ) async -> RetryOutcome {
         let key = url.standardizedFileURL.path
         // A runtime, device or Xcode component row's path is only a handle for
@@ -1658,6 +1688,7 @@ nonisolated final class FileDeleter: Sendable {
                     pathToExpectedSizeBytes: sizes,
                     simulatorRuntimeIDsByPath: simulatorRuntimeID.map { [key: $0] } ?? [:],
                     xcodeComponentsByPath: xcodeComponent.map { [key: $0] } ?? [:],
+                    vnProjectsByPath: vnProject.map { [key: $0] } ?? [:],
                     requireOnDisk: !isToolHandle
                 )
             case .userSelected(let isAIModel, let privilegedEligible):

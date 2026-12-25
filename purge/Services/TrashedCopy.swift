@@ -16,7 +16,7 @@ nonisolated enum PermanentDeletionOffer {
 /// was then, so it can be told from anything else in the Trash later (#368).
 nonisolated struct TrashedCopy: Equatable, Sendable {
     /// What `lstat` says about a file that stays the same while it exists.
-    struct Identity: Equatable, Sendable {
+    struct Identity: Hashable, Sendable {
         let device: Int32
         let inode: UInt64
         let created: Timestamp
@@ -34,7 +34,7 @@ nonisolated struct TrashedCopy: Equatable, Sendable {
         }
     }
 
-    struct Timestamp: Comparable, Sendable {
+    struct Timestamp: Comparable, Hashable, Sendable {
         let seconds: Int
         let nanoseconds: Int
 
