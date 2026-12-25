@@ -24,6 +24,22 @@ struct OverviewBreakdownTests {
         #expect(breakdown.everythingElseBytes == 305 * gb)
     }
 
+    @Test func anAppKeepsOnlyWhatAppCachesDidNotCount() {
+        let breakdown = OverviewBreakdown(
+            totalBytes: 500 * gb,
+            freeBytes: 100 * gb,
+            sources: [
+                .appCaches: .live([item("/Users/a/Library/Caches/com.x", 2 * gb)]),
+                .apps: .live([
+                    item("/Applications/X.app", 1 * gb),
+                    item("/Users/a/Library/Caches/com.x", 2 * gb),
+                ]),
+            ]
+        )
+        #expect(breakdown.bytes(for: .appCaches) == 2 * gb)
+        #expect(breakdown.bytes(for: .apps) == 1 * gb)
+    }
+
     @Test func aFileInsideACountedFolderAddsNothing() {
         let breakdown = OverviewBreakdown(
             totalBytes: 500 * gb,

@@ -70,6 +70,28 @@ struct FileDeleterInstallLeftoverTests {
         #expect(report.failedItems.count == 1)
     }
 
+    @Test func helperThatTriedAndFailedOffersRetry() async throws {
+        let recorder = Recorder()
+        let deleter = deleter(recorder: recorder) { urls in
+            PrivilegedMoveResult(moved: [], failed: urls, indeterminate: [])
+        }
+        let report = try await deleter.deleteItems(at: [bundle], pathToExpectedSizeBytes: sizes([bundle], bytes: 900))
+
+        #expect(report.failedItems.map(\.reason) == [.unknown])
+    }
+
+    /// The helper timed out but the entry is gone from disk, so the move landed.
+    @Test func indeterminateEntryThatIsGoneCountsAsMoved() async throws {
+        let recorder = Recorder()
+        let deleter = deleter(recorder: recorder) { urls in
+            PrivilegedMoveResult(moved: [], failed: [], indeterminate: urls)
+        }
+        let report = try await deleter.deleteItems(at: [bundle], pathToExpectedSizeBytes: sizes([bundle], bytes: 900))
+
+        #expect(report.bytesMovedToTrash == 900)
+        #expect(report.failedItems.isEmpty)
+    }
+
     /// An update downloaded since the scan: nothing is sent to the helper.
     @Test func waitingUpdateIsSkippedAndNeverSent() async throws {
         let recorder = Recorder()

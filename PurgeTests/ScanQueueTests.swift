@@ -37,6 +37,15 @@ struct ScanQueueStateTests {
         #expect(queue.pending == [.apps])
     }
 
+    @Test func requeueingRunsTheRunningStepAgainNext() {
+        var queue = ScanQueueState()
+        queue.enqueue([.largeFiles, .apps])
+        _ = queue.startNext()
+        queue.prioritize([.largeFiles], requeueingActive: true)
+        #expect(queue.active == .largeFiles)
+        #expect(queue.pending == [.largeFiles, .apps])
+    }
+
     @Test func prioritizeAddsAStepThatWasNotWaiting() {
         var queue = ScanQueueState()
         queue.enqueue([.apps])
@@ -52,6 +61,22 @@ struct ScanQueueStateTests {
         #expect(queue.startNext() == nil)
         #expect(queue.active == nil)
         #expect(!queue.isRunning)
+    }
+
+    @Test func clearPendingKeepsTheRunningStep() {
+        var queue = ScanQueueState()
+        queue.enqueue([.largeFiles, .apps, .leftovers])
+        _ = queue.startNext()
+        queue.clearPending()
+        #expect(queue.active == .largeFiles)
+        #expect(queue.pending.isEmpty)
+    }
+
+    @Test func largeFilesAndAppScansNeedFullDiskAccess() {
+        #expect(!ScanStep.cachesAndDevTools.needsFullDiskAccess)
+        #expect(ScanStep.largeFiles.needsFullDiskAccess)
+        #expect(ScanStep.apps.needsFullDiskAccess)
+        #expect(ScanStep.leftovers.needsFullDiskAccess)
     }
 
     @Test func everyCategoryMapsBackToTheStepThatScansIt() {

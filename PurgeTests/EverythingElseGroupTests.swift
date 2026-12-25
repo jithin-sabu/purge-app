@@ -146,6 +146,11 @@ struct EverythingElseGroupTests {
 
     // MARK: Access gating
 
+    @Test func withFullDiskAccessNothingIsLocked() {
+        let plan = roots(access: .full, homeNames: ["Developer"])
+        #expect(plan.allSatisfy { !$0.isLockedWithoutAccess })
+    }
+
     @Test func aLimitedScanLocksTheProtectedRootsAndNothingElse() {
         let plan = roots(access: .limited, others: [users.appendingPathComponent("bob")], homeNames: ["Developer"])
         let locked = Set(plan.filter(\.isLockedWithoutAccess).map(\.path))
@@ -482,6 +487,19 @@ struct EverythingElseGroupTests {
         #expect(Array(breakdown.measuredGroupsBySize.dropFirst(2)) == [
             .otherApps, .mediaLibraries, .mailAndMessages, .protectedCaches, .developer, .otherUsers
         ])
+    }
+
+    @Test func anExcludedFolderLeavesTheBreakdown() {
+        var measurement = EverythingElseMeasurement(access: .full)
+        measurement.apply(.measured(EverythingElseMeasuredRoot(root: root(.appData, "/Users/alice/Library/Containers"), folders: [
+            OverviewSizedItem(path: "/Users/alice/Library/Containers/x", bytes: 70 * gb),
+            OverviewSizedItem(path: "/Users/alice/Library/Containers/y", bytes: 5 * gb)
+        ], looseFileBytes: 0)))
+        let exclusions = ScanExclusions(keys: ["/Users/alice/Library/Containers/x"])
+        let hidden = measurement.droppingFolders { exclusions.covers(path: $0) }
+        let breakdown = EverythingElseBreakdown(measurement: hidden, claimedFirst: [], everythingElseBytes: 200 * gb)
+        #expect(breakdown[.appData]?.bytes == 5 * gb)
+        #expect(breakdown[.appData]?.folders.map(\.name) == ["y"])
     }
 
     @Test func theSystemVolumeFigureComesFromDiskutil() {

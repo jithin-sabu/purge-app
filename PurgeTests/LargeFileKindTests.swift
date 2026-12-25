@@ -277,6 +277,16 @@ struct LargeFileKindTests {
         }
     }
 
+    @Test
+    func ordinaryFilesInAScanRootStayEligible() throws {
+        let home = try Home()
+        defer { home.remove() }
+        try home.write("Downloads/Xcode_26.xip")
+
+        let url = home.downloads.appendingPathComponent("Xcode_26.xip")
+        #expect(LargeFileScanPolicy.isEligibleForDeletion(url, home: home.url, isAppRunning: { _ in false }))
+    }
+
     // MARK: - Labels
 
     @Test

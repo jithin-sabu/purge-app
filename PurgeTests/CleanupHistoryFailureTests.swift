@@ -71,6 +71,15 @@ struct CleanupHistoryFailureTests {
         #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(removed), \(failures)"))
     }
 
+    @Test func aCleanWithNoFailuresReadsAsBefore() {
+        let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report(
+            deleted: [DeletedItem(path: cachePath, sizeBytes: 2_000)],
+            failed: []
+        ))
+
+        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(1) items"))
+    }
+
     @Test func failedItemsSurviveSavingAndLoading() throws {
         let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report(failed: [
             FailedDeletionItem(path: "/Applications/Pages.app", displayName: "Pages", reason: .needsAdministrator, sizeBytes: 600_000_000),

@@ -127,6 +127,39 @@ struct LargeFileScanSummaryTests {
     }
 
     @Test
+    func mediaLibraryIsMeasuredNotListed() async throws {
+        let root = try makeRoot("library")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = root.appendingPathComponent("Photos Library.photoslibrary", isDirectory: true)
+        try FileManager.default.createDirectory(at: library.appendingPathComponent("originals"), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 4096).write(to: library.appendingPathComponent("originals/IMG_0001.heic"))
+        try Data(repeating: 1, count: 4096).write(to: library.appendingPathComponent("originals/IMG_0002.heic"))
+
+        let run = await scan(roots: [root])
+        let summary = try #require(run.summary)
+
+        #expect(run.files.isEmpty)
+        let skipped = try #require(summary.skippedLibraries.first)
+        #expect(skipped.name == "Photos Library")
+        #expect(skipped.appName == "Photos")
+        #expect(skipped.bytes >= 8192)
+    }
+
+    /// A library under the threshold is nothing to explain.
+    @Test
+    func smallLibraryIsLeftOut() async throws {
+        let root = try makeRoot("smalllibrary")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = root.appendingPathComponent("Clips.imovielibrary", isDirectory: true)
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 100).write(to: library.appendingPathComponent("a.bin"))
+
+        let run = await scan(roots: [root], minBytes: 1024 * 1024)
+        let summary = try #require(run.summary)
+        #expect(summary.skippedLibraries.isEmpty)
+    }
+
+    @Test
     func rootThatCannotBeListedIsReported() async throws {
         let root = try makeRoot("unreadable")
         let fm = FileManager.default

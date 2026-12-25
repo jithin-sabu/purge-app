@@ -15,7 +15,17 @@ struct ProcessRunnerTests {
         ProcessRunner.run(executablePath: "/bin/sh", arguments: ["-c", script], timeout: timeout)
     }
 
-    /// A child can wedge on a full stdout buffer, or on a full *stderr* buffer while the
+    @Test("Output larger than the pipe buffer comes back whole")
+    func drainsLargeStdout() async throws {
+        let bytes = Self.floodBytes
+        let result = try #require(runShell("/usr/bin/head -c \(bytes) /dev/zero"))
+
+        #expect(!result.timedOut)
+        #expect(result.status == 0)
+        #expect(result.stdout.count == bytes)
+    }
+
+    /// The subtler half: a child can just as easily wedge on a full *stderr* buffer while the
     /// parent reads stdout. `du` does exactly this — one "Permission denied" line per
     /// unreadable directory — so both pipes have to drain concurrently.
     @Test("A child flooding both pipes at once still completes")

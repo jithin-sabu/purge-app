@@ -437,6 +437,14 @@ struct UvPythonVersionKeepTests {
         #expect(UV.offered(home, UV.context(recorded: context.recordedFiles(), mayRead: { $0 != inside })).isEmpty)
     }
 
+    @Test
+    func aPinNamingTheMinorKeepsNothing() throws {
+        let home = try UV.makeUv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try UV.write("3.12\n", home, ".python-version")
+        #expect(UV.offered(home) == [UV.oldest, UV.older])
+    }
+
     /// uv tool environments are always pinned to a patch folder.
     @Test
     func aToolEnvironmentKeepsItsVersion() throws {
@@ -714,6 +722,18 @@ struct UvPythonVersionOutsideTests {
             programFolders: [".cargo/bin"]
         )
         #expect(!UV.movable(home, UV.older, context))
+    }
+
+    @Test
+    func otherPathsPassTheMoveCheck() throws {
+        let home = try UV.makeUv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for path in [UV.minorLink, ".lock"] {
+            #expect(UV.movable(home, path, UV.context(uvIsRunning: true)), "\(path)")
+        }
+        #expect(UvPythonVersionPolicy.passesImmediateTrashBoundary(
+            home.appendingPathComponent("Library/Caches/Homebrew"), home: home.path, context: UV.context(lsof: nil)
+        ))
     }
 
     @Test

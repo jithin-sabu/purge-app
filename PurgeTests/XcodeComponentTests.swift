@@ -12,6 +12,16 @@ struct XcodeComponentTests {
 
     // MARK: Reading -showComponent
 
+    /// The output Xcode 27.0 printed on the dev Mac with the toolchain installed.
+    @Test func readsTheInstalledJSON() throws {
+        let json = FakeXcodebuild.installedJSON(assetData: Self.realAssetData)
+
+        let status = try #require(XcodeComponent.parseShowComponent(Data(json.utf8), kind: .metalToolchain, assetsRoot: Self.realRoot))
+
+        #expect(status.build == "27A266a")
+        #expect(status.installedAsset?.path == "/System/Library/AssetsV2/com_apple_MobileAsset_MetalToolchain/389a215aea89fda945178f9fb8bcdc6aa0e20570.asset")
+    }
+
     /// The plain text form, as older reports show it, reads the same.
     @Test func readsTheTextForm() throws {
         let text = """
@@ -26,6 +36,15 @@ struct XcodeComponentTests {
 
         #expect(status.build == "17C48")
         #expect(status.installedAsset?.lastPathComponent == "389a215aea89fda945178f9fb8bcdc6aa0e20570.asset")
+    }
+
+    @Test func uninstalledHasNoAsset() throws {
+        let json = FakeXcodebuild.uninstalledJSON()
+
+        let status = try #require(XcodeComponent.parseShowComponent(Data(json.utf8), kind: .metalToolchain, assetsRoot: Self.realRoot))
+
+        #expect(status.installedAsset == nil)
+        #expect(status.build == "27A266a")
     }
 
     /// Output that can't be read is "unknown", never "not installed".

@@ -32,6 +32,12 @@ struct CursorAgentLeftoverWhitelistTests {
     }
 
     @Test
+    func applicationSupportCursorIsNotSwept() {
+        let url = TestPaths.homeURL("Library", "Application Support", "Cursor")
+        #expect(DeletionSafetyPolicy.evaluate(url) != .allow)
+    }
+
+    @Test
     func realProjectNamespaceIsRefused() {
         let url = TestPaths.homeURL(
             ".cursor", "projects", "Users-jithinsabu-Documents-purge-purge"
@@ -67,6 +73,12 @@ struct CursorAgentLeftoverWhitelistTests {
     @Test
     func emptyWindowNamespaceIsNeverWhitelisted() {
         let url = TestPaths.homeURL(".cursor", "projects", "empty-window")
+        #expect(DeletionSafetyPolicy.evaluate(url) != .allow)
+    }
+
+    @Test
+    func nestedFileInsideWorktreeIsNotARow() {
+        let url = TestPaths.homeURL(".cursor", "worktrees", "purge", "abc", "src", "main.swift")
         #expect(DeletionSafetyPolicy.evaluate(url) != .allow)
     }
 }

@@ -140,6 +140,17 @@ struct StartupPreferenceStoreTests {
         #expect(updated.object(forKey: "startup.showMenuBarIcon") as? Bool == true)
     }
 
+    /// Runs on every launch, so it must never undo the user's choice.
+    @Test("A chosen mode survives later launches")
+    func resolutionKeepsTheChoice() {
+        let defaults = suite.defaults
+        defaults.set(false, forKey: "startup.showMenuBarIcon")
+
+        StartupPreferenceStore.resolvePersistedModes(isFreshInstall: false, userDefaults: defaults)
+
+        #expect(!StartupPreferenceStore.persistedShowsMenuBarIcon(userDefaults: defaults))
+    }
+
     @Test("A hidden Dock icon without the menu bar icon is repaired at launch")
     func resolutionRepairsAnUnreachableApp() {
         let defaults = suite.defaults

@@ -52,6 +52,13 @@ struct PackageManagerUninstallerTests {
     }
 
     @Test
+    func successWithTheToolStillThereIsNotRemoved() async throws {
+        let (tool, folder) = try makeTool()
+        defer { try? fm.removeItem(at: folder.deletingLastPathComponent().deletingLastPathComponent()) }
+        #expect(await PackageManagerUninstaller.uninstall(tool) { _, _, _ in output(0) } == .stillPresent)
+    }
+
+    @Test
     func timeoutAndLaunchFailureAreFailures() async throws {
         let (tool, folder) = try makeTool()
         defer { try? fm.removeItem(at: folder.deletingLastPathComponent().deletingLastPathComponent()) }

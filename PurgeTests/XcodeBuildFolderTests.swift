@@ -52,6 +52,15 @@ struct XcodeBuildFolderTests {
 
     // MARK: The mark
 
+    @Test("a folder xcodebuild made is known by what is in it, whatever its name")
+    func markReadsXcodesInfoPlist() throws {
+        let home = try Fixture.makeHome()
+        let folder = try Fixture.buildFolder(home, "Developer/dd-460.noindex")
+        let mark = try #require(Policy.mark(at: folder.path))
+        #expect(mark.workspacePath == home.appendingPathComponent("Developer/App/App.xcodeproj").path)
+        #expect(mark.lastAccessed == Date(timeIntervalSince1970: 1_793_000_000))
+    }
+
     @Test("a folder holding anything Xcode doesn't make is not a build folder")
     func extraFileRemovesTheMark() throws {
         let home = try Fixture.makeHome()
@@ -208,6 +217,19 @@ struct XcodeBuildFolderTests {
         #expect(Fixture.walk(home).isEmpty)
     }
 
+    @Test("a build folder inside another is never listed, and a link is never followed")
+    func walkStopsAtAFindAndSkipsLinks() throws {
+        let home = try Fixture.makeHome()
+        let outer = try Fixture.buildFolder(home, "Developer/outer")
+        let fm = FileManager.default
+        // Build/Products/Debug sits inside the found folder; no second row comes from it.
+        try fm.createDirectory(at: home.appendingPathComponent("Elsewhere"), withIntermediateDirectories: true)
+        let target = try Fixture.buildFolder(home, "Elsewhere/dd")
+        try fm.createSymbolicLink(at: home.appendingPathComponent("Developer/linked"), withDestinationURL: target)
+
+        #expect(Fixture.walk(home) == [outer.path])
+    }
+
     @Test("a root inside a listed build folder adds no nested row")
     func nestedRootIsDropped() throws {
         let home = try Fixture.makeHome()
@@ -319,6 +341,18 @@ struct XcodeBuildFolderTests {
         #expect(!check(folder))
         let free = FileDeleter.defaultImmediateMoveCheck(home: home.path, openFiles: Fixture.noOpenFiles)
         #expect(free(folder))
+    }
+
+    @Test("the move check holds a folder a LaunchAgent starts a program from")
+    func immediateBoundaryHoldsLaunchAgentFolder() throws {
+        let home = try Fixture.makeHome()
+        let folder = try Fixture.buildFolder(home, "Developer/dd")
+        let agents = home.appendingPathComponent("Library/LaunchAgents")
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let job: [String: Any] = ["Label": "x", "Program": folder.appendingPathComponent("Build/Products/Debug/App").path]
+        try PropertyListSerialization.data(fromPropertyList: job, format: .xml, options: 0)
+            .write(to: agents.appendingPathComponent("x.plist"))
+        #expect(!Policy.passesImmediateTrashBoundary(folder, home: home.path, lister: Fixture.noOpenFiles))
     }
 
     // MARK: Review of #482

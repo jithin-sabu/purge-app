@@ -59,6 +59,44 @@ struct LibraryCachesBrowserShapeTests {
 
     // MARK: - Safe
 
+    @Test
+    func yabLayoutIsSafe() throws {
+        let (caches, cleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: cleanup) }
+        let browser = caches.appendingPathComponent("NewBrowser", isDirectory: true)
+        try lay(browser, folders: Self.yabFolders)
+
+        #expect(CacheDiscoveryPaths.holdsOnlyChromiumDiskCaches(browser))
+        #expect(tier(browser) == .safe)
+    }
+
+    @Test
+    func chromeAndVivaldiLayoutsAreSafe() throws {
+        let (caches, cleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: cleanup) }
+        let chrome = caches.appendingPathComponent("SomeVendor", isDirectory: true)
+        try lay(chrome, folders: [
+            "Chrome/Default/Cache/Cache_Data", "Chrome/Default/Code Cache/js",
+            "Chrome/Profile 1/Cache/Cache_Data",
+        ])
+        let vivaldi = caches.appendingPathComponent("SomeBrowser", isDirectory: true)
+        try lay(vivaldi, folders: ["Default/Cache/Cache_Data", "Default/GPUCache"])
+
+        #expect(tier(chrome) == .safe)
+        #expect(tier(vivaldi) == .safe)
+    }
+
+    /// Chromium's older blockfile cache has `index` and `data_0` files in `Cache`.
+    @Test
+    func blockfileCacheLayoutIsSafe() throws {
+        let (caches, cleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: cleanup) }
+        let browser = caches.appendingPathComponent("OldBrowser", isDirectory: true)
+        try lay(browser, folders: ["Default/Cache"], files: ["Default/Cache/index", "Default/Cache/data_0"])
+
+        #expect(tier(browser) == .safe)
+    }
+
     /// Finder writes `.DS_Store` into any folder it shows.
     @Test
     func finderDSStoreIsAllowed() throws {
@@ -342,6 +380,37 @@ struct LibraryCachesBrowserShapeTests {
         #expect(FileDeleter.defaultImmediateMoveCheck(home: home)(updater))
     }
 
+    /// The move check holds nothing in memory (#452). A scan in one session
+    /// rates the folder Safe. The clean runs in another, from a saved row, an
+    /// App Intent or another process, where nothing rated it. Here that is a
+    /// second home this test process never rated. The folder there gains
+    /// profile data before the move, and the move is refused.
+    @Test
+    func moveReadsTheShapeForAFolderAnotherSessionRated() throws {
+        let (sessionOneCaches, sessionOneCleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: sessionOneCleanup) }
+        let rated = sessionOneCaches.appendingPathComponent("NewBrowser", isDirectory: true)
+        try lay(rated, folders: Self.yabFolders)
+        #expect(tier(rated) == .safe)
+
+        let (caches, cleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: cleanup) }
+        let home = cleanup.path
+        let check = FileDeleter.defaultImmediateMoveCheck(home: home)
+        let browser = caches.appendingPathComponent("NewBrowser", isDirectory: true)
+        try lay(browser, folders: Self.yabFolders)
+        #expect(SafetyTierList.dependsOnChromiumShape(browser, home: home))
+        #expect(check(browser))
+
+        try lay(browser, folders: [], files: ["Chromium/Default/Local State"])
+        #expect(!SafetyTierList.passesChromiumShapeBoundary(browser, home: home))
+        #expect(!check(browser))
+
+        // The folder session one rated is read again the same way.
+        try lay(rated, folders: ["Chromium/Default/Service Worker/CacheStorage"])
+        #expect(!SafetyTierList.passesChromiumShapeBoundary(rated, home: self.home(of: rated)))
+    }
+
     /// A folder directly in the home's Caches that no entry or rule knows can
     /// only have been rated Safe by its shape. Without the shape it never moves,
     /// whatever row asked for it.
@@ -419,6 +488,23 @@ struct LibraryCachesBrowserShapeTests {
         #expect(!check(filesOnly))
     }
 
+    /// An updater folder whose `pending` folder went before the move, and whose
+    /// own name no entry knows, can't be told apart from a folder the shape
+    /// rated. It stays, on purpose: the leftover is small, and the next scan no
+    /// longer lists it.
+    @Test
+    func updaterFolderThatLostPendingStays() throws {
+        let (caches, cleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: cleanup) }
+        let home = cleanup.path
+        let updater = caches.appendingPathComponent("t3code-updater", isDirectory: true)
+        try lay(updater, folders: [], files: ["current.blockmap"])
+
+        #expect(!CacheDiscoveryPaths.isElectronUpdaterCache(updater))
+        #expect(tier(updater) == nil)
+        #expect(!FileDeleter.defaultImmediateMoveCheck(home: home)(updater))
+    }
+
     /// The disk ignores case, so a `service worker` folder is a Service Worker
     /// folder, as the tier list already reads it.
     @Test
@@ -480,6 +566,23 @@ struct LibraryCachesBrowserShapeTests {
             folderName: "Yab", friendlyHeadline: "Yab", path: container, home: home
         )
         #expect(inContainer.level == .unknown)
+    }
+
+    /// Yab's entry is held to the shape before the move with no scan in this
+    /// process, as for a row read from `last-scan.json` (#452).
+    @Test
+    func yabEntryIsReadAgainWithoutAScan() throws {
+        let (caches, cleanup) = try makeCaches()
+        defer { try? FileManager.default.removeItem(at: cleanup) }
+        let home = cleanup.path
+        let yab = caches.appendingPathComponent("Yab", isDirectory: true)
+        try lay(yab, folders: Self.yabFolders)
+
+        #expect(SafetyTierList.dependsOnChromiumShape(yab, home: home))
+        #expect(SafetyTierList.passesChromiumShapeBoundary(yab, home: home))
+        try lay(yab, folders: [], files: ["Chromium/Default/Cookies"])
+        #expect(!SafetyTierList.passesChromiumShapeBoundary(yab, home: home))
+        #expect(!FileDeleter.defaultImmediateMoveCheck(home: home)(yab))
     }
 
     /// Only the shape lets Yab's entry rate a folder. A folder named Yab that

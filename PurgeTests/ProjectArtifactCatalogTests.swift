@@ -74,6 +74,16 @@ struct CatalogIntegrityTests {
             #expect(rule.level == .medium, "\(rule.kind.rawValue) must not be auto-cleanable")
         }
     }
+
+    @Test("Check First artifacts produce Check First safety info")
+    func checkFirstLevelReachesSafetyInfo() {
+        let info = SafetyInfo.forStaleProjectArtifact(
+            kind: .unityLibrary,
+            reinstallCommand: nil,
+            level: .medium
+        )
+        #expect(info.level == .medium)
+    }
 }
 
 @Suite("Generic folder names stay blocked without a project above them")
@@ -98,6 +108,13 @@ struct GenericFolderNameTests {
         let library = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library", isDirectory: true)
         #expect(DeletionSafetyPolicy.evaluate(library) == .blockedNeverDelete)
+    }
+
+    @Test("caches inside the home Library folder are still reachable")
+    func homeLibraryChildrenStillAllowed() {
+        let caches = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches", isDirectory: true)
+        #expect(DeletionSafetyPolicy.evaluate(caches) == .allow)
     }
 }
 
@@ -196,6 +213,15 @@ struct AnchoredArtifactTests {
             )
         )
     }
+
+    @Test("never-delete protections still beat a real project marker")
+    func neverDeleteBeatsAnchoring() {
+        // Simulated rather than written to disk: these are the user's real folders.
+        let base = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Pictures/my_game", isDirectory: true)
+        #expect(DeletionSafetyPolicy.evaluate(base.appendingPathComponent("Library")) == .blockedNeverDelete)
+        #expect(DeletionSafetyPolicy.evaluate(base.appendingPathComponent("vendor")) == .blockedNeverDelete)
+    }
 }
 
 @Suite("Reinstall safety reads from the catalog")
@@ -234,6 +260,16 @@ struct CatalogReinstallTests {
                 == .missingLockfile
         )
     }
+
+    @Test("artifacts that regenerate from local source need no lockfile")
+    func localRebuildNeedsNoLock() throws {
+        let fixture = try ProjectFixture(files: ["Cargo.toml"], folders: ["target"])
+        defer { fixture.cleanUp() }
+        #expect(
+            ReinstallSafetyEvaluator.evaluate(artifactKind: .target, artifactURL: fixture.url("target"))
+                == .reinstallable
+        )
+    }
 }
 
 // MARK: - Review follow-ups
@@ -255,6 +291,19 @@ struct TerraformStateTests {
                 ".terraform containing \(stateFile) was offered for deletion"
             )
         }
+    }
+
+    @Test("a .terraform folder with only providers is still offered")
+    func pluginOnlyFolderIsAllowed() throws {
+        let fixture = try ProjectFixture(
+            files: ["main.tf"], folders: [".terraform/providers"]
+        )
+        defer { fixture.cleanUp() }
+        #expect(
+            DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(
+                fixture.url(".terraform"), home: fixture.containingHome
+            )
+        )
     }
 
     @Test("Terraform is Check First, not Safe to Clean")
@@ -391,6 +440,13 @@ struct ArtifactCollectionTests {
         #expect(kinds.contains(.zigOut))
     }
 
+    @Test("a Composer project yields its vendor folder")
+    func composerProject() throws {
+        let fixture = try HomeScopedFixture(files: ["composer.json", "composer.lock"], folders: ["vendor"])
+        defer { fixture.cleanUp() }
+        #expect(collect(fixture, [.composer]).contains(.composerVendor))
+    }
+
     @Test("a rule whose marker is absent contributes nothing")
     func unmatchedRuleContributesNothing() throws {
         // Python markers present, but no tox.ini, so `.tox` must not be offered.
@@ -399,6 +455,15 @@ struct ArtifactCollectionTests {
         let kinds = collect(fixture, [.python])
         #expect(kinds.contains(.venv))
         #expect(!kinds.contains(.toxEnvironments))
+    }
+
+    @Test("a Terraform workspace holding state contributes nothing")
+    func terraformStateIsNotCollected() throws {
+        let fixture = try HomeScopedFixture(
+            files: ["main.tf", ".terraform/terraform.tfstate"], folders: [".terraform"]
+        )
+        defer { fixture.cleanUp() }
+        #expect(collect(fixture, [.terraform]).isEmpty)
     }
 
     private func gradleFolders(_ fixture: HomeScopedFixture) -> [String] {

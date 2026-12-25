@@ -122,6 +122,30 @@ struct FileDeleterPrivilegedFallbackTests {
         #expect(report.ownershipWarningPaths == [leftover.path])
     }
 
+    /// The helper is set up and tried, and the item is still there: a real failure
+    /// with Retry, not one-time setup again.
+    @Test func aMoveTheHelperTriedAndFailedKeepsItsReason() async throws {
+        let home = try Home()
+        defer { home.remove() }
+        let leftover = try home.leftover("com.purgetest.stuck.plist")
+        let key = leftover.standardizedFileURL.path
+        let trash = FakeTrash()
+        trash.failNextCalls(1)
+        let helper = Helper { PrivilegedMoveResult(moved: [], failed: $0, indeterminate: []) }
+
+        let report = try await deleter(home: home, helper: helper, trash: trash.trash).deleteUserSelectedFiles(
+            at: [leftover],
+            pathToExpectedSizeBytes: [key: 512],
+            privilegedEligiblePaths: [key]
+        )
+
+        #expect(helper.calls == [[key]])
+        #expect(report.deletedItems.isEmpty)
+        let failed = try #require(report.failedItems.first)
+        #expect(failed.reason == .unknown)
+        #expect(failed.reason.showsRetry)
+    }
+
     /// The helper timed out. An item gone from its place did move and is credited;
     /// one still there keeps its failure.
     @Test func anUnsettledHelperMoveCountsOnlyOnceTheItemIsGone() async throws {

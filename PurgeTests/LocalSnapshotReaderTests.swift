@@ -162,11 +162,43 @@ struct LocalSnapshotReaderTests {
         #expect(snapshots.all.map(\.uuid) == [SnapshotFixtures.uuid(4)])
     }
 
+    /// A snapshot macOS doesn't call purgeable, or says nothing about, is read as one
+    /// to keep.
+    @Test func aMissingPurgeableFlagIsReadAsNotPurgeable() throws {
+        let snapshots = try #require(parse([
+            SnapshotFixtures.entry("2026-10-06-100000.local", order: 1, purgeable: nil),
+            SnapshotFixtures.entry("2026-10-06-110000.local", order: 2, purgeable: false),
+            SnapshotFixtures.entry("2026-10-06-120000.local", order: 3, purgeable: true)
+        ]))
+        #expect(snapshots.all.map(\.isPurgeable) == [false, false, true])
+    }
+
+    /// The order is the order APFS made them in. A clock that went back, by hand or
+    /// by flying west, gives a later snapshot an earlier name.
+    @Test func theOrderIsTheOrderTakenNotTheNames() throws {
+        let snapshots = try #require(parse([
+            entry("2026-10-06-090000.local", order: 3),
+            entry("2026-10-06-200000.local", order: 1),
+            entry("2026-10-06-210000.local", order: 2)
+        ]))
+        #expect(snapshots.all.map(\.xid) == [15_380_001, 15_380_002, 15_380_003])
+        #expect(snapshots.all.last?.name == SnapshotFixtures.prefix + "2026-10-06-090000.local")
+    }
+
     /// The date is read in the time zone passed in, not one fixed when the app started.
     @Test func stampsAreReadInTheGivenTimeZone() {
         let utc = LocalSnapshotReader.date(fromStamp: "2026-10-06-120000", timeZone: TimeZone(identifier: "UTC")!)
         let kolkata = LocalSnapshotReader.date(fromStamp: "2026-10-06-120000", timeZone: TimeZone(identifier: "Asia/Kolkata")!)
         #expect(utc!.timeIntervalSince(kolkata!) == 5.5 * 3600)
+    }
+
+    @Test func aMountedSnapshotIsMarked() throws {
+        let name = SnapshotFixtures.prefix + "2026-10-06-112116.local"
+        let snapshots = try #require(parse(
+            [entry("2026-10-06-112116.local", order: 1), entry("2026-10-06-122116.local", order: 2)],
+            mounted: ["/dev/disk3s1s1", "devfs", "\(name)@/dev/disk3s5", "/dev/disk3s5"]
+        ))
+        #expect(snapshots.all.map(\.isMounted) == [true, false])
     }
 
     /// Only the whole name before the `@` counts: a longer name that starts the same
@@ -241,6 +273,11 @@ struct LocalSnapshotRemovableTests {
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
     }
 
+    @Test func aSingleSnapshotIsNeverRemovable() {
+        #expect(list(["2026-08-01-090000.backup"]).removable.isEmpty)
+        #expect(list(["2026-08-01-090000.local"]).removable.isEmpty)
+    }
+
     /// Time Machine keeps one snapshot for each backup disk until the next backup to
     /// that disk, and may compare against it. A Mac that backs up at home and at the
     /// office has two, and the office one can be weeks old.
@@ -272,6 +309,16 @@ struct LocalSnapshotRemovableTests {
         #expect(endings(snapshots.removable) == ["2026-10-05-110000.local"])
     }
 
+    /// A mounted snapshot is being read right now: by a backup, a restore in Time
+    /// Machine, or another backup tool.
+    @Test func aMountedSnapshotIsKept() {
+        let snapshots = list(
+            ["2026-10-05-090000.local", "2026-10-06-080000.local", "2026-10-06-110000.local"],
+            mounted: [SnapshotFixtures.prefix + "2026-10-05-090000.local"]
+        )
+        #expect(endings(snapshots.removable) == ["2026-10-06-080000.local"])
+    }
+
     /// Each snapshot is deleted by its own identifier, so one sharing the newest's
     /// date is judged by itself.
     @Test func aSnapshotSharingTheNewestDateIsJudgedByItself() {
@@ -298,8 +345,47 @@ struct LocalSnapshotRemovableTests {
 struct LocalSnapshotTargetTests {
     private let endings = ["2026-10-01-090000.backup", "2026-10-05-090000.local", "2026-10-06-080000.local", "2026-10-06-110000.local"]
 
+    @Test func plannedSnapshotsStillRemovableAreTargets() {
+        let reading = SnapshotFixtures.reading(endings: endings)
+        #expect(reading.targets(of: reading.removable) == reading.removable)
+        #expect(reading.targets(of: reading.all).map(\.uuid) == reading.removable.map(\.uuid))
+    }
+
     @Test func nothingPlannedNothingTargeted() {
         #expect(SnapshotFixtures.reading(endings: endings).targets(of: []).isEmpty)
+    }
+
+    @Test func aPlannedSnapshotThatHasGoneIsNotATarget() {
+        let before = SnapshotFixtures.reading(endings: endings)
+        let after = LocalSnapshots(all: before.all.filter { $0.uuid != SnapshotFixtures.uuid(2) })
+        #expect(after.targets(of: before.removable).map(\.uuid) == [SnapshotFixtures.uuid(3)])
+    }
+
+    /// The identifier and the name are both checked. An identifier that now carries
+    /// another name is not the snapshot the confirmation showed.
+    @Test func anIdentifierUnderAnotherNameIsNotATarget() {
+        let before = SnapshotFixtures.reading(endings: endings)
+        var changed = endings
+        changed[1] = "2026-10-05-093000.local"
+        let after = SnapshotFixtures.reading(endings: changed)
+        #expect(after.targets(of: before.removable).map(\.uuid) == [SnapshotFixtures.uuid(3)])
+    }
+
+    /// What the fresh reading says about a snapshot wins over what the confirmation
+    /// was built from.
+    @Test func theFreshReadingDecides() {
+        let before = SnapshotFixtures.reading(endings: endings)
+        let mountedNow = SnapshotFixtures.reading(endings: endings, mounted: [SnapshotFixtures.prefix + endings[1]])
+        let targets = mountedNow.targets(of: before.removable)
+        #expect(targets.map(\.uuid) == [SnapshotFixtures.uuid(3)])
+
+        let notPurgeableNow = SnapshotFixtures.reading([
+            SnapshotFixtures.entry(endings[0], order: 1),
+            SnapshotFixtures.entry(endings[1], order: 2),
+            SnapshotFixtures.entry(endings[2], order: 3, purgeable: false),
+            SnapshotFixtures.entry(endings[3], order: 4)
+        ])
+        #expect(notPurgeableNow.targets(of: before.removable).map(\.uuid) == [SnapshotFixtures.uuid(2)])
     }
 }
 
@@ -307,6 +393,11 @@ struct LocalSnapshotTargetTests {
 struct LocalSnapshotDeleteGateTests {
     private func snapshot(name: String, uuid: String) -> LocalSnapshot {
         LocalSnapshot(name: name, uuid: uuid, xid: 1, date: Date(timeIntervalSince1970: 0), isPurgeable: true, isMounted: false)
+    }
+
+    @Test func aTimeMachineSnapshotWithAUUIDIsDeletable() {
+        let good = snapshot(name: SnapshotFixtures.prefix + "2026-10-06-112116.local", uuid: SnapshotFixtures.uuid(1))
+        #expect(LocalSnapshotReader.isDeletable(good))
     }
 
     /// `diskutil` deletes any snapshot it is handed, so a name that isn't Time
@@ -489,6 +580,26 @@ struct SnapshotRemovalOutcomeTests {
     private var b: LocalSnapshot { all[1] }
     private var c: LocalSnapshot { all[2] }
 
+    @Test func targetsGoneReportsTheFreedSpace() {
+        let outcome = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [c]), freedBytes: 5_000_000_000)
+        #expect(outcome == .removed(count: 2, freedBytes: 5_000_000_000))
+    }
+
+    @Test func noSettledGainClaimsNoAmount() {
+        let outcome = SnapshotRemovalOutcome.judge(targeted: [a], after: LocalSnapshots(all: [c]), freedBytes: nil)
+        #expect(outcome == .removed(count: 1, freedBytes: nil))
+    }
+
+    @Test func someStillListedSaysHowMany() {
+        let outcome = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [b, c]), freedBytes: nil)
+        #expect(outcome == .someLeft(removed: 1, left: 1))
+    }
+
+    @Test func nothingRemovedIsNoneRemoved() {
+        let outcome = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [a, b, c]), freedBytes: nil)
+        #expect(outcome == .noneRemoved)
+    }
+
     /// A run that stopped because the backup phase couldn't be read never tried the
     /// rest, so they are not reported as ones that couldn't be removed. With nothing
     /// left, or nothing gone, the stop changes nothing.
@@ -506,6 +617,13 @@ struct SnapshotRemovalOutcomeTests {
     @Test func anUnreadableListIsUnverified() {
         let outcome = SnapshotRemovalOutcome.judge(targeted: [a], after: nil, freedBytes: 5_000_000_000)
         #expect(outcome == .unverified)
+    }
+
+    /// macOS took a new snapshot while the old ones went: the targets still count as
+    /// removed, and the new one doesn't count against them.
+    @Test func aNewSnapshotMidwayDoesNotCount() {
+        let outcome = SnapshotRemovalOutcome.judge(targeted: [a, b], after: LocalSnapshots(all: [c, all[3]]), freedBytes: nil)
+        #expect(outcome == .removed(count: 2, freedBytes: nil))
     }
 
     /// Judged by identifier: a new snapshot that reuses a removed one's name is not

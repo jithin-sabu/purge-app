@@ -33,6 +33,17 @@ struct SimulatorRuntimeExclusionTests {
         "/Library/Developer/CoreSimulator/Cryptex/Images/bundle/SimRuntimeBundle-\(id)/Restore/090-44334-323.dmg"
     }
 
+    @Test func excludedAtItsVolumeStaysExcludedAtItsImage() {
+        let mounted = runtime(id: "178E0001-0000-4000-8000-000000000001", build: "178EXCL1")
+        defer { ExcludedSimulatorRuntimesStore.remove(imageID: mounted.id) }
+        ExcludedSimulatorRuntimesStore.write(mounted)
+
+        let unmounted = runtime(id: mounted.id, build: mounted.build, at: imagePath(mounted.id))
+
+        #expect(ExcludedSimulatorRuntimesStore.isExcluded(mounted))
+        #expect(ExcludedSimulatorRuntimesStore.isExcluded(unmounted))
+    }
+
     /// Downloaded again, the runtime gets a new image id but keeps its build.
     @Test func theSameBuildUnderANewImageIDStaysExcluded() {
         let first = runtime(id: "178E0002-0000-4000-8000-000000000002", build: "178EXCL2")

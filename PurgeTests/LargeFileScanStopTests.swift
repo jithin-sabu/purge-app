@@ -10,6 +10,29 @@ import Testing
 @Suite("A stopped Large Files scan does not count as finished")
 struct LargeFileScanStopTests {
 
+    /// Stop during the first scan of a session: nothing finished, so nothing is recorded.
+    @Test
+    func aFirstScanStoppedMidStreamWritesNoRecord() async {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.holdsLargeFiles = true
+        fake.largeFileEvents = [.file(file("/Users/someone/Movies/wedding.mov", bytes: 4_000_000_000))]
+        let store = fake.makeStore()
+
+        let scan = Task { await store.scanLargeFiles() }
+        await fake.until { fake.largeFileScanCount == 1 }
+        #expect(store.isScanningLargeFiles)
+        scan.cancel()
+        await scan.value
+
+        #expect(!store.isScanningLargeFiles)
+        #expect(!store.hasSessionResults(for: .largeFiles))
+        #expect(!store.isSettled(.largeFiles))
+        #expect(store.scanRecords[.largeFiles] == nil)
+        #expect(fake.scanRecordStore.record(for: .largeFiles) == nil)
+    }
+
     /// The flag a finished scan sets used to stay set for every later scan, so a
     /// rescan that Stop cut short still read as finished, with a smaller total.
     @Test

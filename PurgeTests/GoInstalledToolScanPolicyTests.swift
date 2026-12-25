@@ -158,6 +158,27 @@ struct GoInstalledToolScanPolicyTests {
         }
     }
 
+    /// The Go that vouches for the files is never one of them: with `GOROOT`
+    /// set to `~/go`, Go's own `bin` is the folder being judged.
+    @Test
+    func aGoInsideTheFolderBeingJudgedIsNeverAsked() throws {
+        let (home, bin, prefix) = try makeHome()
+        defer { cleanUp(home) }
+        let gopls = bin.appendingPathComponent("gopls")
+        try makeProgram(gopls)
+        try makeProgram(bin.appendingPathComponent("go"))
+        try fm.removeItem(at: prefix.appendingPathComponent("bin/go"))
+        let calls = Calls()
+        let goRoot = home.appendingPathComponent("go").path
+        Policy.$testContext.withValue(context(prefix: prefix, environment: ["GOROOT": goRoot], calls: calls) { files in
+            files.map { self.installed($0) }.joined()
+        }) {
+            #expect(Policy.installs(home: home).isEmpty)
+            #expect(Policy.eligiblePaths(among: [gopls], home: home).isEmpty)
+        }
+        #expect(calls.all.isEmpty)
+    }
+
     /// The same, when the Go on the list is a link to one in that folder.
     @Test
     func aLinkToAGoInsideTheFolderBeingJudgedIsNeverAsked() throws {

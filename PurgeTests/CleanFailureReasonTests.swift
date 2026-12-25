@@ -100,12 +100,28 @@ struct CleanFailureReasonTests {
         )
     }
 
+    @Test func ordinaryFileIsNotTreatedAsProtected() throws {
+        let file = try Self.makeTemporaryFile()
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(!FileProtection.blocksRemoval(file))
+    }
+
     @Test func preservesNonPermissionReasonsWhenFullDiskAccessGranted() {
         let busy = NSError(domain: NSPOSIXErrorDomain, code: Int(EBUSY))
         #expect(
             CleanFailureReason.resolved(from: busy, path: "/tmp/none", fullDiskAccessGranted: true)
                 == .inUse
         )
+    }
+
+    @Test func safetySkipsAreNotDescribedAsSystemProtection() {
+        let skipped = SkippedDeletionItem(
+            path: "/tmp/example",
+            displayName: "example",
+            reason: "This file was skipped for safety",
+            isUserVisible: true
+        )
+        #expect(CleanFailureItem(skipped: skipped).reason == .safetySkipped)
     }
 
     private static func makeTemporaryFile() throws -> URL {

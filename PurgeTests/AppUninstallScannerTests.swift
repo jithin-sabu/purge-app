@@ -159,6 +159,13 @@ struct AppUninstallScannerTests {
         #expect(apps.allSatisfy { !$0.bundleURL.resolvingSymlinksInPath().path.hasPrefix("/System/") })
         #expect(apps.allSatisfy { $0.bundleID != "io.getpurge.app" })
     }
+
+    @Test
+    func spotlightLogicalSizeIgnoresMissingPaths() {
+        let missing = URL(fileURLWithPath: "/tmp/purge-missing-\(UUID().uuidString).app")
+        #expect(InstalledAppBundleSizing.spotlightLogicalSize(at: missing) == nil)
+        #expect(InstalledAppBundleSizing.spotlightLastOpened(at: missing) == nil)
+    }
 }
 
 @Suite("Uninstaller sort options")

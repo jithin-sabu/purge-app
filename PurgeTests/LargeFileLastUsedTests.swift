@@ -118,6 +118,26 @@ struct LargeFileLastUsedTests {
         #expect(daysSince(try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed) < 1)
     }
 
+    @Test("Once the user opens the file, its new Last used shows and the entry goes")
+    func userOpenShowsNewDate() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let file = try writeOldFile("report.pdf", in: root, daysAgo: 40)
+        let ledger = makeLedger(in: root)
+        defer { ledger.flush() }
+        try drawThumbnail(of: file, ledger: ledger)
+
+        // Any access time other than the one Quick Look left.
+        let opened = Date().addingTimeInterval(-2 * day)
+        let modification = try #require(FileAccessLedger.Times(url: file)).modification
+        setTimes(file, access: opened, modification: Date(timeIntervalSince1970: modification))
+
+        let rows = await scan(root, staleDays: 0, ledger: ledger)
+        let row = try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent })
+        #expect(abs(row.lastUsed.timeIntervalSince(opened)) < 0.001)
+        #expect(ledger.entry(for: file) == nil)
+    }
+
     @Test("A file written after the thumbnail shows its new date")
     func writtenFileShowsNewDate() async throws {
         let root = try makeRoot()
@@ -190,6 +210,26 @@ struct LargeFileLastUsedTests {
         let rows = await scan(root, staleDays: 30, ledger: ledger)
         let lastUsed = try #require(rows.first { $0.path.lastPathComponent == file.lastPathComponent }).lastUsed
         #expect(abs(lastUsed.timeIntervalSince1970 - opened) < 1)
+    }
+
+    @Test("A preview after a thumbnail keeps the user's date from before both")
+    func previewAfterThumbnailKeepsFirstDate() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let file = try writeOldFile("site.pdf", in: root, daysAgo: 40)
+        let modification = try #require(FileAccessLedger.Times(url: file)).modification
+        let ledger = makeLedger(in: root)
+        defer { ledger.flush() }
+        try drawThumbnail(of: file, ledger: ledger)
+        let userAccess = try #require(ledger.entry(for: file)).userAccess
+        let thumbnailAccess = try #require(ledger.entry(for: file)).causedAccess
+
+        ledger.watch(file, checks: [0.1, 0.3])
+        setTimes(file, access: Date().addingTimeInterval(5), modification: Date(timeIntervalSince1970: modification))
+        #expect(await eventually { ledger.entry(for: file)?.causedAccess != thumbnailAccess })
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(ledger.entry(for: file)?.userAccess == userAccess)
     }
 
     /// The walk reads a folder's times before it looks at each file. A Quick
@@ -352,6 +392,19 @@ struct LargeFileLastUsedTests {
         try await Task.sleep(for: .milliseconds(1_300))
 
         #expect(!FileManager.default.fileExists(atPath: ledger.fileURL.deletingLastPathComponent().path))
+    }
+
+    @Test("A read that left the access time alone is not kept")
+    func unmovedReadIsNotKept() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let file = try writeOldFile("plain.bin", in: root, daysAgo: 40)
+        let ledger = makeLedger(in: root)
+        defer { ledger.flush() }
+
+        let times = FileAccessLedger.Times(url: file)
+        ledger.record(url: file, before: times, after: times)
+        #expect(ledger.entry(for: file) == nil)
     }
 
     @Test("Past the cap the oldest entries go first")

@@ -56,6 +56,19 @@ struct ScanFoldersTests {
 
     // MARK: - What may be added
 
+    @Test("A whole drive may be added, though the uninstaller's list still refuses one")
+    func wholeDriveIsAllowed() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.folder("Volumes/T7/Media")
+
+        #expect(fixture.refusal("Volumes/T7") == nil)
+        #expect(AppFolders.refusal(
+            forPicked: fixture.url("Volumes/T7"), home: fixture.home, otherRoots: [],
+            volumes: fixture.volumes, isLocalDisk: { _ in true }
+        ) == .tooBroad)
+    }
+
     @Test(
         "A drive that holds a Mac or a Time Machine backup is refused, and so is a folder in it",
         arguments: ["System", "Users", "Backups.backupdb"]
@@ -466,6 +479,33 @@ struct ScanFoldersTests {
         ).map(\.path)
         #expect(!roots.contains { $0.hasSuffix("/Volumes/T7/Documents") })
         #expect(roots.contains { $0.hasSuffix("/home/Real/Movies") })
+    }
+
+    @Test("In a limited scan, a saved home folder that became a link out of home is refused without reading the drive")
+    func limitedScanRefusesSavedFolderLinkedOut() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let work = try fixture.folder("home/Work")
+        try fixture.folder("Volumes/T7/Code")
+        try withTemporaryHandoffRoot {
+            try AppFolders.$volumes.withValue(fixture.volumes) {
+                #expect(ScanFolders.add(work, home: fixture.home).refusal == nil)
+                try FileManager.default.removeItem(at: work)
+                try FileManager.default.createSymbolicLink(at: work, withDestinationURL: fixture.url("Volumes/T7/Code"))
+                let homePath = fixture.home.standardizedFileURL.path
+                // `isLocalDisk` is asked only once `refusal` reaches the disk
+                // checks; for this folder it must never be asked at all.
+                var askedAbout: [String] = []
+                let entries = ScanFolders.entries(
+                    home: fixture.home,
+                    isLocalDisk: { url in askedAbout.append(url.path); return true },
+                    including: { PathContainment.isInside($0, homePath) },
+                    insideHomeOnly: true
+                )
+                #expect(entries.map(\.refusal) == [.throughLink])
+                #expect(!askedAbout.contains { $0.contains("/Volumes/T7") })
+            }
+        }
     }
 
     @Test("A drive-top link, such as the startup disk under /Volumes, stays refused when whole drives are allowed")

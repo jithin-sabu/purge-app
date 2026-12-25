@@ -104,6 +104,14 @@ struct HelperReconcilerTests {
         #expect(helper.probes == 1)
     }
 
+    @Test("Only one reload per check, so a dead helper costs two probes at most")
+    func atMostOneReload() async {
+        let helper = FakeHelper(answers: [nil, nil, nil, nil])
+        _ = await reconcile(helper)
+        #expect(helper.reloads == 1)
+        #expect(helper.probes == 2)
+    }
+
     @Test("A copy that may not reload reports the problem and leaves the helper alone")
     func noReloadWhenNotAllowed() async {
         let silent = FakeHelper(answers: [nil, "7"])

@@ -73,6 +73,16 @@ struct GitWorktreeRegistrationTests {
     }
 
     @Test
+    func deletedRepositoryLeavesAnOrphanThatIsListedEvenWhenNew() throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        try FileManager.default.removeItem(at: fixture.repo)
+
+        #expect(GitWorktreeRegistration.state(of: fixture.worktree) == .orphaned)
+        #expect(listed(fixture) == ["abc"])
+    }
+
+    @Test
     func droppedRegistrationIsAnOrphan() throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }

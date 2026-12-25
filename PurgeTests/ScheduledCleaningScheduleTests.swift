@@ -95,6 +95,14 @@ struct ScheduledCleaningScheduleTests {
     }
 
     // 2. Presets still gate on their own interval — the seam didn't disturb them.
+    @Test("Preset frequency still gates the due date")
+    func presetGatesDueDate() {
+        let h = makeHarness(enabledAt: enabledAt)
+
+        h.prefs.frequency = .monthly
+        #expect(h.registrar.dueDate(referenceDate: enabledAt) == enabledAt.addingTimeInterval(30 * 86_400))
+    }
+
     // 3. Before the interval elapses, the activation sweep must not clean anything.
     @Test("No clean fires before the interval elapses")
     func noCleanBeforeDue() async {
@@ -113,7 +121,43 @@ struct ScheduledCleaningScheduleTests {
     }
 
     // 4. At the due moment the sweep runs exactly one clean and records it.
+    @Test("A clean fires once when the interval has elapsed")
+    func cleanFiresWhenDue() async {
+        let h = makeHarness(enabledAt: enabledAt)
+
+        h.prefs.frequency = .custom
+        h.prefs.customIntervalAmount = 3
+        h.prefs.customIntervalUnit = .day
+
+        let due = enabledAt.addingTimeInterval(3 * 86_400)
+        await h.registrar.runGracefulActivationSweepIfPastDue(referenceDate: due)
+
+        #expect(h.clean.callCount == 1)
+        #expect(anchor(h) == due)
+        #expect(h.registrar.lastOutcome?.deletedCount == 3)
+        #expect(h.registrar.lastOutcome?.bytesMovedToTrash == 4_096)
+    }
+
     // 5. After a clean the schedule steps forward one interval — it doesn't refire.
+    @Test("The anchor advances one interval after a clean")
+    func anchorAdvancesByOneInterval() async {
+        let h = makeHarness(enabledAt: enabledAt)
+
+        h.prefs.frequency = .custom
+        h.prefs.customIntervalAmount = 3
+        h.prefs.customIntervalUnit = .day
+
+        let firstDue = enabledAt.addingTimeInterval(3 * 86_400)
+        await h.registrar.runGracefulActivationSweepIfPastDue(referenceDate: firstDue)
+
+        // Immediately re-running at the same moment must not clean again…
+        await h.registrar.runGracefulActivationSweepIfPastDue(referenceDate: firstDue)
+        #expect(h.clean.callCount == 1)
+
+        // …and the next due date is now one full interval past the clean.
+        #expect(h.registrar.dueDate(referenceDate: firstDue) == firstDue.addingTimeInterval(3 * 86_400))
+    }
+
     // 6. An overdue schedule never surfaces a past date to the UI.
     @Test("Next clean date clamps an overdue schedule to now")
     func nextCleanDateClampsOverdue() {
@@ -464,6 +508,36 @@ struct ScheduledCleaningScheduleTests {
         #expect(h.clean.callCount == 2)
     }
 
+    /// A failed Run now on a schedule that is already due starts the retry gap,
+    /// like a failed sweep: otherwise the next switch into Purge runs the clean
+    /// again at once, with a second failure notification.
+    @Test("A failed Run now on an overdue schedule starts the retry gap")
+    func failedRunNowOnOverdueScheduleStartsTheGap() async {
+        let h = makeHarness(enabledAt: enabledAt)
+        h.prefs.frequency = .custom
+        h.prefs.customIntervalAmount = 3
+        h.prefs.customIntervalUnit = .day
+        h.clean.summary = PurgeStore.ScheduledCleaningSummary(
+            deletedCount: 0,
+            bytesMovedToTrash: 0,
+            failed: true
+        )
+        let gap = ScheduledCleaningRegistrar.retryGapAfterFailure
+        let overdue = enabledAt.addingTimeInterval(3 * 86_400 + 600)
+
+        let summary = await h.registrar.runScheduledCleanNow(referenceDate: overdue)
+        #expect(summary?.failed == true)
+        #expect(h.clean.callCount == 1)
+        #expect(anchor(h) == nil)
+        #expect(h.registrar.dueDate(referenceDate: overdue) == overdue.addingTimeInterval(gap))
+
+        await h.registrar.runGracefulActivationSweepIfPastDue(referenceDate: overdue.addingTimeInterval(60))
+        #expect(h.clean.callCount == 1)
+
+        await h.registrar.runGracefulActivationSweepIfPastDue(referenceDate: overdue.addingTimeInterval(gap))
+        #expect(h.clean.callCount == 2)
+    }
+
     /// A failed Run now inside an existing retry gap refreshes the gap. Judged
     /// against the retry-adjusted due date it would stamp nothing, and the gap's
     /// end a minute later would run the clean again.
@@ -743,6 +817,28 @@ struct ScheduledCleanReviewHoldTests {
     // The cleanup overlay in its cleaning phase. Each path that shows it also sets
     // `isDeleting` or claims the Overview's rows in the same step, so the overlay
     // never holds the schedule alone. This checks that it holds at all.
+    @Test("The cleanup overlay holds the schedule while it cleans")
+    func cleaningOverlayHoldsTheSchedule() {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+
+        let started = store.beginInteractiveSafeCleanup(
+            candidates: [Self.candidate()],
+            reduceMotion: true,
+            presentsLiveSession: true
+        )
+
+        #expect(started)
+        #expect(store.isManualCleaningInProgress)
+        #expect(store.isReviewingOrCleaning)
+
+        store.cancelInteractiveSafeCleanup()
+
+        #expect(!store.isManualCleaningInProgress)
+        #expect(!store.isReviewingOrCleaning)
+    }
+
     // The sweep checks before the clean's rescan. A review that opens during the
     // rescan stops the scheduled clean right before it claims `isDeleting`. A
     // manual clean is the user's own click and only waits for another clean.

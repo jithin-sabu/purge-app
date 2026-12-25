@@ -45,6 +45,25 @@ struct SafetyAllowlistSummaryTests {
         }
     }
 
+    /// DaVinci Resolve's `~/Movies/CacheClip` is allowlisted and Safe, so the
+    /// line must not say cleaning never touches movies.
+    @Test
+    func moviesIsNotNamedWhileCacheClipIsCleaned() {
+        #expect(DeletionSafetyPolicy.evaluate(URL(fileURLWithPath: "\(home)/Movies/CacheClip")) == .allow)
+        #expect(!namedFolders.contains("Movies"))
+    }
+
+    /// These are refused as folders only. Cleaning reaches inside them, so the
+    /// line must not name them.
+    @Test
+    func foldersCleaningReachesInsideAreNotNamed() {
+        let reachedInto = ["Documents", "Desktop", "Downloads", "Library/Application Support"]
+        for folder in reachedInto {
+            #expect(DeletionSafetyPolicy.evaluate(URL(fileURLWithPath: "\(home)/\(folder)")) == .blockedNeverDelete)
+        }
+        #expect(Set(namedFolders).isDisjoint(with: reachedInto))
+    }
+
     @Test
     func lineSaysLargeFilesAndTheUninstallerAreSeparate() {
         let line = SafetyAllowlistSummary.boundaryLine

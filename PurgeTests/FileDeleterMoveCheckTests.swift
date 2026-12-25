@@ -65,4 +65,15 @@ struct FileDeleterMoveCheckTests {
         #expect(trash.trashedPaths.isEmpty)
         #expect(outcome == .failed(.safetySkipped))
     }
+
+    /// The check lets every other row through, so a clean that passes it moves.
+    @Test func aRowTheMoveCheckAllowsMoves() async throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let terraform = try terraformFolder(folders)
+        let trash = FakeTrash()
+        let report = try await FileDeleter(trash: trash.trash).deleteItems(at: [terraform])
+        #expect(trash.trashedPaths == [terraform.standardizedFileURL.path])
+        #expect(report.skippedItems.isEmpty)
+    }
 }

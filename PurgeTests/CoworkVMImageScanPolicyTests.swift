@@ -357,6 +357,14 @@ struct CoworkVMImageScanPolicyTests {
         #expect(Policy.entry(at: "/Users/someone/\(relative)", home: "/Users/someone") == nil, "\(relative)")
     }
 
+    @Test
+    func onlyTheTwoFilesAreEntries() {
+        let home = "/Users/someone"
+        let bundle = Policy.bundleFolder(home: home)
+        #expect(Policy.entry(at: "\(bundle)/rootfs.img", home: home) == .image)
+        #expect(Policy.entry(at: "\(bundle)/.rootfs.img.origin", home: home) == .imageOrigin)
+    }
+
     // MARK: Gates in the app
 
     /// `evaluate` allows the two files by shape, and nothing else in the bundle.
@@ -510,6 +518,17 @@ struct CoworkVMImageScanPolicyTests {
     func anOfferedOrMissingDiskHasNoHeldRow() {
         #expect(Policy.hold(for: .offered, home: "/Users/someone", offered: Self.offeredInfo) == nil)
         #expect(Policy.hold(for: .notListed, home: "/Users/someone", offered: Self.offeredInfo) == nil)
+    }
+
+    /// Claude 18 adds a `warm` folder next to the bundle for its update deltas.
+    @Test(arguments: [
+        "Library/Application Support/Claude/vm_bundles/warm",
+        "Library/Application Support/Claude/vm_bundles/warm/rootfs.img",
+        "Library/Application Support/Claude/vm_bundles/warm/.rootfs.img.origin",
+        "Library/Application Support/Claude/vm_bundles/claudevm.bundle/warm/rootfs.img",
+    ])
+    func claudesWarmFolderIsNeverAnEntry(relative: String) {
+        #expect(Policy.entry(at: "/Users/someone/\(relative)", home: "/Users/someone") == nil, "\(relative)")
     }
 
     /// No alias or bundle id, so the row never joins the Safe "Claude AI App" row.

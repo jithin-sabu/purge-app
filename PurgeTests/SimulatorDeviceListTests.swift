@@ -36,6 +36,17 @@ struct SimulatorDeviceListTests {
         #expect(device.dataPath?.hasSuffix("/data") == true)
     }
 
+    /// A device the list names without a UDID still counts toward its runtime,
+    /// so a runtime is never shown with fewer simulators than it has.
+    @Test func countsEveryDevicePerRuntime() throws {
+        let list = try #require(SimulatorDeviceList.parse(Data(Self.json.utf8)))
+
+        #expect(list.countsByRuntime == [
+            "com.apple.CoreSimulator.SimRuntime.iOS-26-3": 2,
+            "com.apple.CoreSimulator.SimRuntime.iOS-26-5": 0,
+        ])
+    }
+
     @Test func findsAUDIDInAnyCase() throws {
         let list = try #require(SimulatorDeviceList.parse(Data(Self.json.utf8)))
 

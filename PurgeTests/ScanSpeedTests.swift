@@ -88,6 +88,13 @@ struct ScanSpeedTests {
 
     // MARK: Concurrent reads
 
+    @Test(arguments: [1, 3, 64])
+    func concurrentMapKeepsTheItemsOrder(width: Int) {
+        let items = Array(0..<500)
+        #expect(ConcurrentMap.values(items, width: width) { $0 * 2 } == items.map { $0 * 2 })
+        #expect(ConcurrentMap.values([Int](), width: width) { $0 }.isEmpty)
+    }
+
     // MARK: Nested code
 
     /// Walking several apps together finds what walking each alone finds, in

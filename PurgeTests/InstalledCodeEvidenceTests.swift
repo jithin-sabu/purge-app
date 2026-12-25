@@ -19,6 +19,20 @@ struct InstalledCodeEvidenceTests {
         #expect(found == ["Share.appex", "Downloader.xpc", "Fake Helper.app", "Inner.app"])
     }
 
+    @Test
+    func bundleIdentifierReadsBothPlistLayouts() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mac = root.appendingPathComponent("Mac.app")
+        let iOS = root.appendingPathComponent("Phone.app")
+        try makeBundle(at: mac, id: "com.vendor.mac")
+        try makeBundle(at: iOS, id: "com.vendor.phone", iOSLayout: true)
+
+        #expect(InstalledCodeEvidence.bundleIdentifier(of: mac) == "com.vendor.mac")
+        #expect(InstalledCodeEvidence.bundleIdentifier(of: iOS) == "com.vendor.phone")
+        #expect(InstalledCodeEvidence.bundleIdentifier(of: root.appendingPathComponent("None.app")) == nil)
+    }
+
     // MARK: Gathering
 
     /// Every source adds its claims: the app and its nested code, an app
@@ -122,6 +136,14 @@ struct InstalledCodeEvidenceTests {
         try #require(FileManager.default.fileExists(atPath: calculator.path))
         let signature = try #require(CodeSignature.read(at: calculator))
         #expect(signature.identifier == "com.apple.calculator")
+    }
+
+    @Test
+    func signatureReaderReadsAppGroupEntitlements() throws {
+        let podcasts = URL(fileURLWithPath: "/System/Applications/Podcasts.app")
+        try #require(FileManager.default.fileExists(atPath: podcasts.path))
+        let signature = try #require(CodeSignature.read(at: podcasts))
+        #expect(!signature.appGroups.isEmpty)
     }
 
     @Test

@@ -337,6 +337,15 @@ struct TrashedCopyTests {
         let c = try #require(fixture.copy(at: elsewhere, item: "/logs"))
         #expect(await fixture.remover.offered([a, c, b]) == [b])
     }
+
+    @Test func theEngineRecordsWhereAnItemLanded() async throws {
+        defer { fixture.cleanUp() }
+        let movie = root.appendingPathComponent("home/Movies/old.mov")
+        try fixture.write(movie)
+        let report = try await fixture.deleter().deleteUserSelectedFiles(at: [movie])
+        #expect(report.trashedCopies.map(\.url) == [trash.appendingPathComponent("old.mov")])
+        #expect(await fixture.remover.offered(report.trashedCopies).count == 1)
+    }
 }
 
 @MainActor

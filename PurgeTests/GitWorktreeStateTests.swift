@@ -28,6 +28,20 @@ struct GitWorktreeVerdictTests {
         #expect(try verdict(fixture, worktree) == .offered(.merged(.contained)))
     }
 
+    @Test func anUnmergedBranchIsOfferedAsNotMerged() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
+        try fixture.commit("other.txt", "main moved on\n")
+
+        #expect(try verdict(fixture, worktree) == .offered(.notMerged))
+        // `finish` still says it isn't finished.
+        let repository = try #require(Inspector.repository(at: fixture.repo.path))
+        let entry = try #require(Inspector.worktrees(ofRepository: fixture.repo.path)?.last)
+        #expect(Inspector.finish(of: entry, in: repository) == nil)
+    }
+
     /// No branch keeps a detached commit outside the default branch: its only
     /// record is the worktree's own HEAD, which goes to the Trash with it.
     @Test func aDetachedCommitOutsideTheHistoryStays() throws {
@@ -244,6 +258,14 @@ struct GitWorktreeStateTextTests {
         #expect(Policy.state(of: facts(.notMerged, .init(number: 1, state: .merged))) == .notMerged)
         #expect(Policy.state(of: facts(.notMerged, .init(number: 1, state: .closed))) == .closed)
         #expect(Policy.state(of: facts(.notMerged)) == .noPullRequest)
+    }
+
+    /// With Settings' switch off, GitHub isn't asked, and git alone says
+    /// merged or not merged.
+    @Test func withoutGitHubOnlyGitsAnswerCounts() {
+        #expect(Policy.state(of: facts(.merged(.contained), known: false)) == .merged)
+        #expect(Policy.state(of: facts(.notMerged, known: false)) == .notMerged)
+        #expect(Policy.state(of: facts(nil, known: false)) == .notMerged)
     }
 
     @Test func theRowSaysWhatHappened() {

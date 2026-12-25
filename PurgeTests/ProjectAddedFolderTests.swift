@@ -316,6 +316,18 @@ struct AddedFolderSafeCleanTests {
         #expect(store.manualSafeCleanupCandidates().isEmpty)
     }
 
+    @Test("A path in a saved folder stays out, even with its drive unplugged")
+    func savedFolderPathStaysOut() {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = store(with: artifact(under: drive, reason: nil), scans)
+        // Control: without the saved folder the same Safe row is a candidate.
+        #expect(store.manualSafeCleanupCandidates().count == 1)
+        ScanFolders.$snapshotOverride.withValue(.init(walked: [], saved: [drive.path])) {
+            #expect(store.manualSafeCleanupCandidates().isEmpty)
+        }
+    }
+
     @Test("A folder added inside home doesn't keep its projects out")
     func homeSavedFolderDoesNotFilter() {
         let scans = FakeScans()

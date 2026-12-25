@@ -235,6 +235,7 @@ struct CargoTargetDirScanPolicyTests {
         Config(name: "include", text: "include = [\"more.toml\"]\n", value: .unclear),
         Config(name: "given twice", text: "[build]\ntarget-dir = \"/a\"\ntarget-dir = \"/b\"\n", value: .unclear),
         Config(name: "a control escape", text: "[build]\ntarget-dir = \"/a\\nb\"\n", value: .unclear),
+        Config(name: "LF lines", text: "[build]\ntarget-dir = \"/t\"\n", value: .value("/t")),
         Config(name: "CRLF lines", text: "[build]\r\ntarget-dir = \"/t\"\r\n", value: .value("/t")),
         Config(
             name: "a line separator inside a comment",
@@ -256,7 +257,22 @@ struct CargoTargetDirScanPolicyTests {
         #expect(CargoTargetDirScanPolicy.buildTargetDir(inConfig: config.text) == config.value)
     }
 
+    @Test
+    func theConfigFileIsReadFromDisk() throws {
+        let (home, root) = try Self.makeTarget(at: "shared/target")
+        defer { Self.cleanUp(home) }
+        try Self.write(home, files: [".cargo/config.toml": "[build]\ntarget-dir = \"shared/target\"\n"])
+        #expect(Self.read(home, [:])?.root == root.path)
+    }
+
     // MARK: Judging the folder
+
+    @Test
+    func aRealTargetFolderIsOffered() throws {
+        let (home, root) = try Self.makeTarget()
+        defer { Self.cleanUp(home) }
+        #expect(Self.read(home, Self.env(root)) == .init(root: root.path, limited: false))
+    }
 
     @Test
     func theLockProbeCreatesNothing() throws {
@@ -467,6 +483,34 @@ struct CargoTargetDirScanPolicyTests {
         }
     }
 
+    /// Cargo hands a `..` step to the kernel, which follows a link before it
+    /// steps up. Text alone can't tell where that lands, so such a path
+    /// finds nothing, for the folder and for Cargo's home.
+    @Test
+    func aParentStepInTheConfiguredPathFindsNothing() throws {
+        let home = try Self.makeHome()
+        defer { Self.cleanUp(home) }
+        // Cargo would build in home/rust-target, through the link.
+        try Self.lay(home.appendingPathComponent("rust-target"))
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("real"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("elsewhere"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: home.appendingPathComponent("elsewhere/link"), withDestinationURL: home.appendingPathComponent("real")
+        )
+        // Collapsed as text, the path would name this folder instead.
+        try Self.lay(home.appendingPathComponent("elsewhere/rust-target"))
+        let configured = home.path + "/elsewhere/link/../rust-target"
+
+        let state = CargoTargetDirScanPolicy.readState(
+            environment: ["CARGO_TARGET_DIR": configured], home: home, excludedPaths: [], insideHomeOnly: false
+        )
+        #expect(state.snapshot == nil)
+        #expect(state.configuredRoot == nil)
+        #expect(CargoTargetDirScanPolicy.configFile(
+            environment: ["CARGO_HOME": home.path + "/elsewhere/link/../.cargo"], home: home
+        ) == nil)
+    }
+
     @Test
     func aLinkAnywhereOnThePathIsRefused() throws {
         let (home, root) = try Self.makeTarget(at: "real/rust-target")
@@ -481,6 +525,16 @@ struct CargoTargetDirScanPolicyTests {
         let linkedParent = home.appendingPathComponent("linked")
         try fm.createSymbolicLink(at: linkedParent, withDestinationURL: home.appendingPathComponent("real"))
         #expect(Self.read(home, Self.env(linkedParent.appendingPathComponent("rust-target"))) == nil)
+    }
+
+    @Test
+    func homeAndAboveAreRefused() throws {
+        let home = try Self.makeHome()
+        defer { Self.cleanUp(home) }
+        try Self.lay(home)
+        #expect(Self.read(home, Self.env(home)) == nil)
+        #expect(!CargoTargetDirScanPolicy.acceptsLocation(home.deletingLastPathComponent(), home: home))
+        #expect(!CargoTargetDirScanPolicy.acceptsLocation(URL(fileURLWithPath: "/"), home: home))
     }
 
     @Test(arguments: [
@@ -542,6 +596,19 @@ struct CargoTargetDirScanPolicyTests {
         try #require(mkfifo(cargoHome.appendingPathComponent("config.toml").path, 0o600) == 0)
         #expect(CargoTargetDirScanPolicy.configFile(environment: [:], home: home) == nil)
         #expect(CargoTargetDirScanPolicy.configuredRoot(environment: [:], home: home) == nil)
+    }
+
+    /// A target folder inside a folder another rule offers, such as
+    /// `~/Library/Caches`, gets no row: that rule's row is Safe. By spelling
+    /// alone, through `evaluate`.
+    @Test
+    func aFolderInsideAnotherOfferedFolderIsNoticed() {
+        // `evaluate` judges by the real home, so these name folders that
+        // can't be there: nothing of the user's is read.
+        let home = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath)
+        let name = "purge-test-cargo-\(UUID().uuidString)"
+        #expect(CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("Library/Caches/\(name)")))
+        #expect(!CargoTargetDirScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("\(name)/rust-target")))
     }
 
     /// `evaluate` allows a folder named `target` anywhere in home, with no
@@ -980,5 +1047,16 @@ struct CargoTargetDirSafeCleanTests {
         let store = try await scanned(fake, checkFirst)
         #expect(store.safeCleanupSummary.devToolBytes == 0)
         #expect(store.manualSafeCleanupCandidates().isEmpty)
+    }
+
+    /// The control: with every other input the same, a Safe rating would put
+    /// it on the list, so the test above fails if the row ever turns Safe.
+    @Test func theSameRowRatedSafeWouldBeTaken() async throws {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        let safe = tool(level: .safe)
+        let store = try await scanned(fake, safe)
+        #expect(store.safeCleanupSummary.devToolBytes == 5_000)
+        #expect(store.manualSafeCleanupCandidates().map { $0.path.standardizedFileURL.path } == safe.standardizedPaths)
     }
 }

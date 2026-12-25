@@ -136,6 +136,14 @@ struct AppLanguagePreferenceTests {
 @MainActor
 @Suite("Relaunch waits for scans")
 struct RelaunchWaitsForScansTests {
+    @Test("An idle store has no scan running")
+    func idleStoreIsNotScanning() {
+        let fake = FakeScans()
+        let store = fake.makeStore()
+        #expect(!store.isAnyScanRunning)
+        fake.cleanUp()
+    }
+
     @Test("A Large Files scan counts, though it is not the full cache scan")
     func largeFilesScanCounts() async {
         let fake = FakeScans()

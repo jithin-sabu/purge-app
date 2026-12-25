@@ -33,6 +33,14 @@ struct AppSuiteGroupingTests {
     }
 
     @Test
+    func keyInsideUtilitiesIsTheSecondFolder() {
+        #expect(AppSuiteGrouping.groupKey(
+            appPath: "/Applications/Utilities/Adobe Creative Cloud/Utils/Creative Cloud Installer.app",
+            roots: roots
+        ) == "/Applications/Utilities/Adobe Creative Cloud")
+    }
+
+    @Test
     func appsDirectlyInARootOrInUtilitiesHaveNoKey() {
         #expect(AppSuiteGrouping.groupKey(appPath: "/Applications/Xcode.app", roots: roots) == nil)
         #expect(AppSuiteGrouping.groupKey(appPath: "/Applications/Utilities/Rectangle.app", roots: roots) == nil)
@@ -43,6 +51,14 @@ struct AppSuiteGroupingTests {
     func appOutsideEveryRootHasNoKey() {
         #expect(AppSuiteGrouping.groupKey(appPath: "/Applicationsish/Vendor/A.app", roots: roots) == nil)
         #expect(AppSuiteGrouping.groupKey(appPath: "/opt/Vendor/A.app", roots: roots) == nil)
+    }
+
+    @Test
+    func driveAndHomeRootsGroupTheSameWay() {
+        #expect(AppSuiteGrouping.groupKey(appPath: "/Volumes/SSD/Applications/Suite/A.app", roots: roots)
+            == "/Volumes/SSD/Applications/Suite")
+        #expect(AppSuiteGrouping.groupKey(appPath: "/Users/me/Applications/Suite/A.app", roots: roots)
+            == "/Users/me/Applications/Suite")
     }
 
     @Test
@@ -85,6 +101,20 @@ struct AppSuiteGroupingTests {
     }
 
     @Test
+    func oneTeamNeverJoinsTwoFolders() {
+        let apps = resolve + raw
+        let groups = AppSuiteGrouping.groups(apps: apps, roots: roots, teamID: teams(sameTeam(apps)))
+        #expect(groups.map(\.name) == ["Blackmagic RAW", "DaVinci Resolve"])
+        #expect(groups.first?.uninstallerID == nil)
+    }
+
+    @Test
+    func oneAppInAFolderIsNoGroup() {
+        let lone = [app("/Applications/Utilities/Adobe Sync/CoreSync/Core Sync.app")]
+        #expect(AppSuiteGrouping.groups(apps: lone, roots: roots, teamID: teams(sameTeam(lone))).isEmpty)
+    }
+
+    @Test
     func mixedTeamsStayFlat() {
         let games = [app("/Applications/Games/Alpha.app"), app("/Applications/Games/Beta.app")]
         let map = [games[0].bundleURL.path: "AAAAAAAAAA", games[1].bundleURL.path: "BBBBBBBBBB"]
@@ -107,6 +137,17 @@ struct AppSuiteGroupingTests {
         var map = sameTeam(resolve)
         map[resolve[0].bundleURL.path] = "9zgfbwlsyp"
         #expect(AppSuiteGrouping.groups(apps: resolve, roots: roots, teamID: teams(map)).count == 1)
+    }
+
+    @Test
+    func teamIsAskedOnlyForAppsWithAKey() {
+        var asked: [String] = []
+        let apps = [app("/Applications/Xcode.app"), app("/Applications/Utilities/Rectangle.app")] + raw
+        _ = AppSuiteGrouping.groups(apps: apps, roots: roots) { url in
+            asked.append(url.path)
+            return "T"
+        }
+        #expect(Set(asked) == Set(raw.map(\.bundleURL.path)))
     }
 
     @Test

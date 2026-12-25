@@ -63,6 +63,22 @@ struct UninstallPlanTests {
         #expect(plan.totalSelectedBytes == 3_050)
     }
 
+    @Test
+    func uniquePathsAreAllCounted() {
+        let appA = UninstallAppPlan(
+            app: makeApp(bundlePath: "/Applications/Xcode.app"),
+            items: [item(path: "/Applications/Xcode.app", bytes: 1_000, reason: .appBundle)]
+        )
+        let appB = UninstallAppPlan(
+            app: makeApp(bundlePath: "/Applications/Other.app"),
+            items: [item(path: "/Applications/Other.app", bytes: 2_000, reason: .appBundle)]
+        )
+        let plan = UninstallPlan(id: "y", apps: [appA, appB])
+
+        #expect(plan.totalSelectedItems == 2)
+        #expect(plan.totalSelectedBytes == 3_000)
+    }
+
     /// The review says a running app "will be quit first" only when its bundle
     /// is ticked, the only case the removal quits it (#176).
     @Test

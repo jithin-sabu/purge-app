@@ -113,6 +113,35 @@ struct DuplicateFileDetectorTests {
         #expect(index.isEmpty)
     }
 
+    @Test
+    func filesOfDifferentSizesAreNeverGrouped() async throws {
+        let root = try makeSandbox()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let a = try write(filler(64 * 1024), to: root.appendingPathComponent("a.zip"))
+        let b = try write(filler(65 * 1024), to: root.appendingPathComponent("b.zip"))
+
+        let index = await DuplicateFileDetector().findDuplicates(in: [largeFile(at: a), largeFile(at: b)])
+
+        #expect(index.isEmpty)
+    }
+
+    /// Two names for one inode are one file. Deleting either frees nothing, so
+    /// calling them duplicates would promise space that isn't there.
+    @Test
+    func hardLinkedPathsAreNotReportedAsDuplicates() async throws {
+        let root = try makeSandbox()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let a = try write(filler(96 * 1024), to: root.appendingPathComponent("original.iso"))
+        let b = root.appendingPathComponent("hardlink.iso")
+        try FileManager.default.linkItem(at: a, to: b)
+
+        let index = await DuplicateFileDetector().findDuplicates(in: [largeFile(at: a), largeFile(at: b)])
+
+        #expect(index.isEmpty)
+    }
+
     /// The harder case: an ordinary file whose contents match a hard-linked pair.
     /// Pairing it with either link would offer space that trashing that link
     /// cannot free, because the inode survives under the other name — so the
@@ -151,6 +180,22 @@ struct DuplicateFileDetectorTests {
         let index = await DuplicateFileDetector().findDuplicates(in: [
             largeFile(at: manifestA, componentPaths: [manifestA, blob]),
             largeFile(at: manifestB, componentPaths: [manifestB, blob]),
+        ])
+
+        #expect(index.isEmpty)
+    }
+
+    @Test
+    func missingFilesAreSkippedRatherThanGrouped() async throws {
+        let root = try makeSandbox()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let real = try write(filler(48 * 1024), to: root.appendingPathComponent("present.pdf"))
+        let ghost = root.appendingPathComponent("deleted-since-the-scan.pdf")
+
+        let index = await DuplicateFileDetector().findDuplicates(in: [
+            largeFile(at: real),
+            LargeFile(path: ghost, sizeBytes: 48 * 1024, lastUsed: Date(), category: .pdf),
         ])
 
         #expect(index.isEmpty)

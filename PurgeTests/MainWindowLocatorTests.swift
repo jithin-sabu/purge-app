@@ -9,6 +9,19 @@ import Testing
 @Suite("MainWindowLocator finds the app window in every state")
 struct MainWindowLocatorTests {
 
+    /// Regression: the previous implementation filtered on `canBecomeMain`.
+    /// A window that is not on screen reports `canBecomeMain == false` — which
+    /// is exactly the state after the user closes the window — so the filter
+    /// matched nothing and "Open Purge" did nothing at all. `.titled` holds in
+    /// both states.
+    @Test
+    func offScreenAppWindowIsStillFoundEvenThoughItCannotBecomeMain() {
+        let window = WindowFixtures.appWindow()
+        #expect(!window.isVisible)
+        #expect(!window.canBecomeMain, "precondition: this is the state that broke the old filter")
+        #expect(MainWindowLocator.isAppWindow(window))
+    }
+
     /// `.titled` alone let Sparkle's update window or an alert stand in for
     /// Purge's own window (#183).
     @Test

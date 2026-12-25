@@ -69,6 +69,20 @@ struct CacheLocationLabelTests {
         #expect(store.manualSafeCleanupCandidates().map(\.subtitle) == ["Crashpad/completed"])
     }
 
+    @Test func libraryCachesFolderKeepsItsFolderName() {
+        let label = PurgeStore.DeletionCandidate.cacheLocationLabel(
+            location("Library/Caches/com.example.app", folderName: "com.example.app")
+        )
+        #expect(label == "com.example.app")
+    }
+
+    @Test func containerCacheKeepsItsBundleID() {
+        let label = PurgeStore.DeletionCandidate.cacheLocationLabel(
+            location("Library/Containers/com.example.app/Data/Library/Caches", folderName: "com.example.app")
+        )
+        #expect(label == "com.example.app")
+    }
+
     /// Known cache entries pass their catalog key as the folder name, not the app
     /// folder, so they keep the label they had.
     @Test func knownEntryUnderApplicationSupportKeepsItsKey() {

@@ -368,6 +368,20 @@ struct AppleIntelligenceDownloadBlockTests {
         #expect(!FileManager.default.fileExists(atPath: path.path))
     }
 
+    /// Only keys with Purge's URL count; another profile's redirect is not Purge's.
+    @Test func installedBlocksComeFromTheManagedPreferences() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("purge-ai-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let managed: [String: Any] = [
+            "DownloadServerBaseURLOverride-com.apple.MobileAsset.UAF.FM.Visual": AppleIntelligenceDownloadBlock.blockedURL,
+            "DownloadServerBaseURLOverride-com.apple.MobileAsset.Other": "https://example.com/",
+            "Unrelated": true,
+        ]
+        try PropertyListSerialization.data(fromPropertyList: managed, format: .xml, options: 0).write(to: file)
+        #expect(AppleIntelligenceDownloadBlock.installedBlocks(path: file.path) == ["com.apple.MobileAsset.UAF.FM.Visual"])
+        #expect(AppleIntelligenceDownloadBlock.installedBlocks(path: file.path + ".missing") == [])
+    }
+
     /// A profile an earlier version installed still counts as Purge's block, so
     /// Download Again still waits for it to go, and it is the only one marked
     /// outdated (#570).

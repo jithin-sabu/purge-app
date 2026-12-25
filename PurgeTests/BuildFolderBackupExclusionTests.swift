@@ -159,6 +159,24 @@ struct BuildFolderBackupExclusionTests {
         #expect(try Data(contentsOf: ledger.fileURL) == garbage)
     }
 
+    @Test("When the list can't be saved, nothing is marked")
+    func unsavedListMarksNothing() throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        // A file where the list's folder should be, so the write fails.
+        let blocker = "blocker-\(UUID().uuidString)"
+        let blockerURL = AppSupportFolder.url().appendingPathComponent(blocker)
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        try Data().write(to: blockerURL)
+        defer { try? FileManager.default.removeItem(at: blockerURL) }
+        let ledger = BuildFolderBackupExclusion.ledger(fileName: "\(blocker)/list.json")
+
+        let marked = BuildFolderBackupExclusion.mark([modules.path], ledger: ledger)
+        #expect(marked.saveFailed)
+        #expect(marked.marked == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
+    }
+
     @Test("The switch row hears when the list can't be read")
     func controllerReportsUnreadableList() async throws {
         let fixture = try Fixture()
@@ -198,6 +216,21 @@ struct BuildFolderBackupExclusionTests {
         #expect(cleared == .init(cleared: 1, failedPaths: [], saveFailed: false))
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
         #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 0)
+    }
+
+    @Test("A folder the user excluded is never listed, so clearing leaves it excluded")
+    func usersOwnMarkStays() throws {
+        let fixture = try Fixture()
+        let modules = try fixture.folder("app/node_modules")
+        try setExcluded(true, modules)
+        let ledger = ledger()
+
+        let marked = BuildFolderBackupExclusion.mark([modules.path], ledger: ledger)
+        #expect(marked.marked == 0)
+        #expect(marked.listed == 0)
+
+        _ = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
     }
 
     @Test("A folder replaced since it was marked is dropped from the list untouched")
@@ -419,6 +452,34 @@ struct BuildFolderBackupExclusionTests {
         await controller.turnOffForUninstall()
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == false)
         #expect(await controller.needsTurningOffForUninstall() == false)
+    }
+
+    @Test("A list that can't be read stops Uninstall Purge before anything moves, and is left alone")
+    func uninstallStopsOnUnreadableList() async throws {
+        let ledger = ledger()
+        try FileManager.default.createDirectory(at: AppSupportFolder.url(), withIntermediateDirectories: true)
+        let unreadable = Data("not json".utf8)
+        try unreadable.write(to: ledger.fileURL)
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger)
+
+        let mover = RecordingMover()
+        let model = SelfUninstaller(parts: [TimeMachineMarksPart(controller: controller)], mover: mover)
+        await model.load()
+        #expect(model.partsOn == [.timeMachineMarks])
+        model.movesData = true
+        await model.start()
+
+        #expect(model.phase == .stepFailed)
+        #expect(model.failedSteps.map(\.kind) == [.part(.timeMachineMarks)])
+        #expect(mover.dataMoves == 0)
+        #expect(mover.appMoves == 0)
+        #expect(try Data(contentsOf: ledger.fileURL) == unreadable)
+
+        // The user's own call: the rest goes ahead.
+        await model.uninstallAnyway()
+        #expect(model.phase == .done)
+        #expect(mover.dataMoves == 1)
     }
 
     @Test("A marked folder that can't be read stops Uninstall Purge, and Try Again clears it once it can")
@@ -721,6 +782,25 @@ struct BuildFolderBackupLedgerTests {
         #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
     }
 
+    @Test("A mark is confirmed on the list once Purge's own write succeeds")
+    func markIsConfirmed() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let candidates = BuildFolderBackupExclusion.candidates([
+            artifact(at: modules, root: modules.deletingLastPathComponent()),
+        ], addedFolders: [])
+        let now = Date(timeIntervalSince1970: 1_800_000_000.75)
+        #expect(BuildFolderBackupExclusion.mark(candidates, ledger: ledger, now: now).marked == 1)
+        let entry = try #require(ledger.reload()?[modules.standardizedFileURL.path])
+        #expect(entry.provisional == nil)
+        #expect(entry.markedAt == Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(BuildFolderBackupExclusion.clearAll(ledger: ledger).cleared == 1)
+    }
+
     @Test("Another app's mark set mid-pass drops Purge's entry, at any time of the second")
     func markSetMidPassDropsTheEntry() throws {
         let base = try base()
@@ -780,6 +860,34 @@ struct BuildFolderBackupLedgerTests {
 
         let cleared = BuildFolderBackupExclusion.clearAll(ledger: ledger)
         #expect(cleared.cleared == 0)
+        #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
+        #expect(ledger.reload()?.isEmpty == true)
+        #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
+    }
+
+    @Test("A mark Purge never confirmed is left on the folder when the switch goes off")
+    func unconfirmedMarkIsNotCleared() throws {
+        let base = try base()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let modules = base.appendingPathComponent("app/node_modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        let identity = try #require(BuildFolderBackupExclusion.folderIdentity(modules.path))
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        // The entry was saved, then another app set the mark first and the
+        // save that would drop the entry failed.
+        let saved = ledger.update { entries in
+            entries[modules.standardizedFileURL.path] = .init(
+                device: identity.device, inode: identity.inode, markedAt: .distantPast, provisional: true
+            )
+            return true
+        }
+        try #require(saved)
+        #expect(BuildFolderBackupExclusion.setExcluded(true, path: modules.path, identity: identity) == .done)
+
+        let result = BuildFolderBackupExclusion.clearAll(ledger: ledger)
+        #expect(result.cleared == 0)
+        #expect(result.failedPaths.isEmpty)
         #expect(BuildFolderBackupExclusion.isExcluded(modules.path) == true)
         #expect(ledger.reload()?.isEmpty == true)
         #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)

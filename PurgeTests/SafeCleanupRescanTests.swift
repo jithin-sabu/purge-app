@@ -131,6 +131,32 @@ struct SafeCleanupRescanTests {
         #expect(store.manualSafeCleanupCandidates(includingProjects: false).isEmpty)
     }
 
+    /// A project worked on recently is Check First (#194). Waiting for discovery
+    /// must not bring it into the scheduled clean beside a stale one.
+    @Test
+    func checkFirstProjectStaysOut() async throws {
+        let fixture = Fixture()
+        defer { fixture.remove() }
+        let stale = try fixture.project("stale")
+        let active = try fixture.project("active")
+        var activeArtifact = artifact(at: active, level: .medium)
+        activeArtifact.checkFirstReason = .usedRecently
+
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.projectEvents = [
+            .projectGroupFound(group(artifact(at: stale))),
+            .projectGroupFound(group(activeArtifact))
+        ]
+        let store = fake.makeStore()
+
+        #expect(await store.rescanBeforeSafeCleanup())
+
+        #expect(Set(store.projectGroups.flatMap(\.artifacts).map(\.path)) == [stale, active])
+        #expect(store.manualSafeCleanupCandidates().map(\.path) == [stale])
+    }
+
     /// The git check marks a PHP project with uncommitted changes dirty. The list
     /// is built after that check, so the project stays out.
     @Test

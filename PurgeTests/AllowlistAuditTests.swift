@@ -329,8 +329,15 @@ struct AllowlistExplanationDataTests {
         #expect(ExplanationDatabase.definitionKey(forFolderName: "ai.perplexity.CometUpdater") == "perplexity-updater")
     }
 
-    /// An old allow rule for unused extensions let through any folder directly
-    /// inside the extensions folder, installed ones included, and its tier rule
+    /// The rows picked the "newest" extension by folder name alone and never
+    /// resolved to a tier, so they were sized on every scan and never shown (#183).
+    @Test(arguments: ["obsolete-cursor-extension", "obsolete-vscode-extension"])
+    func obsoleteExtensionEntriesAreGone(key: String) {
+        #expect(ExplanationDatabase.record(forKey: key) == nil)
+    }
+
+    /// Their allow rule went too. It let through any folder directly inside the
+    /// extensions folder, installed extensions included, and its tier rule
     /// called them Safe (#183).
     @Test(arguments: [".vscode/extensions/ms-python.python-2026.1.0", ".cursor/extensions/esbenp.prettier-vscode-11.0.0"])
     func installedExtensionsAreNeverAllowed(relative: String) {
@@ -641,6 +648,30 @@ struct AllowlistAdditionTests {
 
     // The allowlist accepts `.cache/prek/repos` by its text, so a store that is a link
     // to another folder is caught only by this recheck.
+    @Test(arguments: [true, false])
+    func prekStoreReachedThroughALinkIsRefused(storeIsLink: Bool) throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("prek-link-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let store = home.appendingPathComponent(".cache/prek", isDirectory: true)
+        let elsewhere = base.appendingPathComponent("Developer", isDirectory: true)
+        let folders = ["repos", "hooks", "tools", "cache"]
+        if storeIsLink {
+            try fm.createDirectory(at: home.appendingPathComponent(".cache", isDirectory: true), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: store, withDestinationURL: elsewhere)
+        }
+        for folder in folders {
+            try fm.createDirectory(at: (storeIsLink ? elsewhere : store).appendingPathComponent(folder, isDirectory: true),
+                                   withIntermediateDirectories: true)
+        }
+        for folder in folders {
+            let url = store.appendingPathComponent(folder, isDirectory: true)
+            #expect(fm.fileExists(atPath: url.path))
+            #expect(DeletionSafetyPolicy.prekStoreLinkRefusesDeletion(url, home: home.path) == storeIsLink, "\(folder)")
+        }
+    }
+
     @Test(arguments: [
         ("Device Software Updates", SafetyLevel.safe),
         ("CacheClip", .safe),
@@ -1097,6 +1128,130 @@ struct DotCacheLinkTests {
         }
         #expect(entries.allSatisfy { $0.hasPrefix(".cache/") })
     }
+
+    @Test
+    func everyEntryIsRefusedWhenDotCacheIsALink() throws {
+        let fm = FileManager.default
+        let (base, home, elsewhere) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".cache"), withDestinationURL: elsewhere)
+        let entries = Self.entries(home)
+        #expect(!entries.isEmpty)
+        for relative in entries {
+            // The folder a move would really take.
+            let behind = elsewhere.appendingPathComponent(String(relative.dropFirst(".cache/".count)), isDirectory: true)
+            try fm.createDirectory(at: behind.appendingPathComponent("inner", isDirectory: true), withIntermediateDirectories: true)
+            for path in [relative, "\(relative)/inner"] {
+                #expect(fm.fileExists(atPath: home.appendingPathComponent(path).path))
+                #expect(Self.refuses(path, home: home), "\(path)")
+            }
+        }
+    }
+
+    @Test
+    func everyEntryIsRefusedWhenItsOwnFolderIsALink() throws {
+        let fm = FileManager.default
+        let (base, home, elsewhere) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        for (index, relative) in Self.entries(home).enumerated() {
+            let entry = home.appendingPathComponent(relative)
+            let behind = elsewhere.appendingPathComponent("target-\(index)", isDirectory: true)
+            try fm.createDirectory(at: behind.appendingPathComponent("inner", isDirectory: true), withIntermediateDirectories: true)
+            try fm.createDirectory(at: entry.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: entry, withDestinationURL: behind)
+            for path in [relative, "\(relative)/inner"] {
+                #expect(fm.fileExists(atPath: home.appendingPathComponent(path).path))
+                #expect(Self.refuses(path, home: home), "\(path)")
+            }
+        }
+    }
+
+    @Test
+    func aLinkedFolderRefusesOnlyItsOwnRow() throws {
+        let fm = FileManager.default
+        let (base, home, elsewhere) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        try fm.createDirectory(at: home.appendingPathComponent(".cache/giget/inner", isDirectory: true), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".cache/uv"), withDestinationURL: elsewhere)
+        #expect(Self.refuses(".cache/uv", home: home))
+        #expect(!Self.refuses(".cache/giget", home: home))
+        #expect(!Self.refuses(".cache/giget/inner", home: home))
+    }
+
+    @Test(arguments: [
+        (".cache/firebase", ".cache/firebase/emulators"),
+        (".cache/node", ".cache/node/corepack"),
+        (".cache/prek", ".cache/prek/repos"),
+    ])
+    func aLinkedFolderOnTheWayRefusesTheEntry(link: String, entry: String) throws {
+        let fm = FileManager.default
+        let (base, home, elsewhere) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        try fm.createDirectory(at: elsewhere.appendingPathComponent((entry as NSString).lastPathComponent, isDirectory: true),
+                               withIntermediateDirectories: true)
+        try fm.createDirectory(at: home.appendingPathComponent(".cache/uv", isDirectory: true), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent(link), withDestinationURL: elsewhere)
+        #expect(fm.fileExists(atPath: home.appendingPathComponent(entry).path))
+        #expect(Self.refuses(entry, home: home))
+        #expect(!Self.refuses(".cache/uv", home: home))
+    }
+
+    /// An unlinked `~/.cache` offers what it did before, whether or not the
+    /// folders are on disk.
+    @Test(arguments: [true, false])
+    func nothingIsRefusedWithoutALink(foldersExist: Bool) throws {
+        let fm = FileManager.default
+        let (base, home, _) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        let entries = Self.entries(home)
+        #expect(!entries.isEmpty)
+        for relative in entries {
+            if foldersExist {
+                try fm.createDirectory(at: home.appendingPathComponent("\(relative)/inner", isDirectory: true),
+                                       withIntermediateDirectories: true)
+            }
+            for path in [relative, "\(relative)/inner"] {
+                #expect(!Self.refuses(path, home: home), "\(path)")
+            }
+        }
+    }
+
+    /// A link inside the cache moves to the Trash as a link, so it refuses nothing.
+    @Test
+    func aLinkInsideTheFolderRefusesNothing() throws {
+        let fm = FileManager.default
+        let (base, home, elsewhere) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        try fm.createDirectory(at: home.appendingPathComponent(".cache/uv/archive-v0", isDirectory: true), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".cache/uv/archive-v0/link"), withDestinationURL: elsewhere)
+        for path in [".cache/uv", ".cache/uv/archive-v0", ".cache/uv/archive-v0/link"] {
+            #expect(!Self.refuses(path, home: home), "\(path)")
+        }
+    }
+
+    /// The guard answers only for the allowlist's `~/.cache` entries. Every other
+    /// path is left to `evaluate` and the other guards, linked or not.
+    @Test(arguments: [true, false])
+    func otherPathsAreLeftAlone(dotCacheIsLink: Bool) throws {
+        let fm = FileManager.default
+        let (base, home, elsewhere) = try Self.makeHome()
+        defer { try? fm.removeItem(at: base) }
+        if dotCacheIsLink {
+            try fm.createSymbolicLink(at: home.appendingPathComponent(".cache"), withDestinationURL: elsewhere)
+        } else {
+            try fm.createDirectory(at: home.appendingPathComponent(".cache", isDirectory: true), withIntermediateDirectories: true)
+        }
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".npm"), withDestinationURL: elsewhere)
+        try fm.createSymbolicLink(at: home.appendingPathComponent(".cache-link"), withDestinationURL: elsewhere)
+        for path in [
+            ".cache", ".cache/uv-old", ".cache/unknown", ".cache/unknown/inner", ".cache/firebase", ".cache/prek/patches",
+            ".cachette/uv", ".nvm/.cache", ".npm", ".npm/_cacache", ".cache-link", ".cache-link/uv",
+            "Developer/app/.cache", "Library/Caches/uv",
+        ] {
+            #expect(!Self.refuses(path, home: home), "\(path)")
+        }
+        #expect(!DeletionSafetyPolicy.dotCacheLinkRefusesDeletion(elsewhere.appendingPathComponent(".cache/uv"), home: home.path))
+    }
 }
 
 // MARK: - opencode's cache
@@ -1162,6 +1317,57 @@ struct OpencodeCacheTests {
     ])
     func dataSettingsAndInstallStayOut(relative: String) {
         #expect(AuditPaths.evaluate(relative) != .allow, "\(relative)")
+    }
+
+    /// The allowlist accepts `.cache/opencode` by its text. With `~/.cache` or the
+    /// folder itself a link to `~/Developer`, a move would take
+    /// `~/Developer/opencode`, so only this recheck catches it.
+    @Test(arguments: ["none", ".cache", ".cache/opencode"])
+    func cacheReachedThroughALinkIsRefused(link: String) throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("opencode-link-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let cache = home.appendingPathComponent(".cache/opencode", isDirectory: true)
+        let elsewhere = base.appendingPathComponent("Developer", isDirectory: true)
+        switch link {
+        case ".cache":
+            try fm.createDirectory(at: elsewhere.appendingPathComponent("opencode/bin", isDirectory: true), withIntermediateDirectories: true)
+            try fm.createDirectory(at: home, withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: home.appendingPathComponent(".cache"), withDestinationURL: elsewhere)
+        case ".cache/opencode":
+            try fm.createDirectory(at: elsewhere.appendingPathComponent("bin", isDirectory: true), withIntermediateDirectories: true)
+            try fm.createDirectory(at: home.appendingPathComponent(".cache", isDirectory: true), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: cache, withDestinationURL: elsewhere)
+        default:
+            try fm.createDirectory(at: cache.appendingPathComponent("bin", isDirectory: true), withIntermediateDirectories: true)
+        }
+        for url in [cache, cache.appendingPathComponent("bin", isDirectory: true)] {
+            #expect(fm.fileExists(atPath: url.path))
+            #expect(DeletionSafetyPolicy.dotCacheLinkRefusesDeletion(url, home: home.path) == (link != "none"), "\(url.path)")
+        }
+    }
+
+    /// A link inside the cache moves to the Trash as a link, so it refuses
+    /// nothing, and the guard refuses no unlinked folder beside it.
+    @Test
+    func linkGuardCoversOnlyTheWayDownToTheCache() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("opencode-inner-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let cache = home.appendingPathComponent(".cache/opencode", isDirectory: true)
+        try fm.createDirectory(at: cache.appendingPathComponent("npm", isDirectory: true), withIntermediateDirectories: true)
+        let inner = cache.appendingPathComponent("npm/link")
+        try fm.createSymbolicLink(at: inner, withDestinationURL: base)
+        #expect(!DeletionSafetyPolicy.dotCacheLinkRefusesDeletion(cache, home: home.path))
+        #expect(!DeletionSafetyPolicy.dotCacheLinkRefusesDeletion(inner, home: home.path))
+
+        let other = home.appendingPathComponent(".cache-link", isDirectory: false)
+        try fm.createSymbolicLink(at: other, withDestinationURL: base)
+        for url in [other, home.appendingPathComponent(".cache/uv"), home.appendingPathComponent(".cache/opencode-old")] {
+            #expect(!DeletionSafetyPolicy.dotCacheLinkRefusesDeletion(url, home: home.path), "\(url.path)")
+        }
     }
 }
 

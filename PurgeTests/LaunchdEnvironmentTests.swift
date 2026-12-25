@@ -10,6 +10,15 @@ struct LaunchdEnvironmentTests {
         { _, _ in ProcessRunner.Output(status: status, stdout: Data(stdout.utf8), stderr: Data(), timedOut: false) }
     }
 
+    @Test("launchctl getenv's answer is read, and an unset name reads as nil")
+    func readsValue() {
+        #expect(LaunchdEnvironment.value(of: "OLLAMA_MODELS", runner: runner(stdout: "/Volumes/T7/models\n"))
+            == "/Volumes/T7/models")
+        #expect(LaunchdEnvironment.value(of: "OLLAMA_MODELS", runner: runner(stdout: "\n")) == nil)
+        #expect(LaunchdEnvironment.value(of: "OLLAMA_MODELS", runner: runner(status: 1, stdout: "x")) == nil)
+        #expect(LaunchdEnvironment.value(of: "OLLAMA_MODELS", runner: { _, _ in nil }) == nil)
+    }
+
     @Test("A read that failed is told apart from an unset name (#406)")
     func aFailedReadIsNotUnset() {
         let name = "RUSTUP_TOOLCHAIN"

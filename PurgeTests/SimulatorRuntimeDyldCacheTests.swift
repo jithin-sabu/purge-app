@@ -71,6 +71,18 @@ struct SimulatorRuntimeDyldCacheTests {
 
     // MARK: - Finding and measuring the folder
 
+    @Test func theFolderNamedAfterTheRuntimeIsMeasured() throws {
+        let fake = try FakeDyldRoot()
+        defer { fake.cleanUp() }
+        try fake.addFolder(Self.folderName)
+        let row = runtime()
+
+        let sizes = SimulatorRuntime.dyldCacheSizes(for: [row], root: fake.root, osBuild: Self.osBuild)
+
+        let bytes = try #require(sizes[row.id])
+        #expect(bytes >= 256 * 1024)
+    }
+
     @Test func eachRuntimeGetsOnlyItsOwnFolder() throws {
         let fake = try FakeDyldRoot()
         defer { fake.cleanUp() }

@@ -59,6 +59,33 @@ struct NestedChromiumCacheTests {
             .sorted()
     }
 
+    /// Figma keeps one Chromium folder per version in `DesktopProfile/vNN`.
+    @Test
+    func figmaProfileCachesAreListed() throws {
+        let support = try MissedPaths.makeFolder()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let figma = support.appendingPathComponent("Figma", isDirectory: true)
+        try MissedPaths.lay(figma, folders: [
+            "DesktopProfile/v43/Cache/Cache_Data", "DesktopProfile/v43/Code Cache/js",
+            "DesktopProfile/v43/GPUCache", "DesktopProfile/v43/DawnWebGPUCache",
+            "DesktopProfile/v43/Service Worker/CacheStorage", "DesktopProfile/v43/Service Worker/Database",
+            "DesktopProfile/v43/IndexedDB", "DesktopProfile/v43/Local Storage/leveldb",
+            "DesktopProfile/v42/Code Cache", "DesktopProfile/v42/IndexedDB",
+            "FigmaAgent.app/Contents",
+        ], files: [
+            "DesktopProfile/v43/Local State", "DesktopProfile/v43/Cookies", "DesktopProfile/v43/Preferences",
+            "DesktopProfile/v42/Local State", "settings.json",
+        ])
+
+        let expected = [
+            "DesktopProfile/v42/Code Cache",
+            "DesktopProfile/v43/Cache", "DesktopProfile/v43/Code Cache", "DesktopProfile/v43/DawnWebGPUCache",
+            "DesktopProfile/v43/GPUCache",
+        ]
+        #expect(listed(figma) == expected)
+        #expect(try everythingAllowed(figma) == expected)
+    }
+
     /// Chrome keeps its data folder inside `Google`, with profiles inside that.
     @Test
     func chromeDataFolderAndProfileCachesAreListed() throws {
@@ -124,6 +151,23 @@ struct NestedChromiumCacheTests {
         #expect(listedPaths.contains(data + "Default/Code Cache"))
         let codeCache = appRoot.appendingPathComponent(data + "Default/Code Cache", isDirectory: true)
         #expect(SafetyTierList.evaluate(folderName: app, path: codeCache) == .safe)
+    }
+
+    /// An Electron session partition holds its own caches next to its storage.
+    @Test
+    func partitionCachesNeedTheirOwnMarker() throws {
+        let support = try MissedPaths.makeFolder()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let cursor = support.appendingPathComponent("Cursor", isDirectory: true)
+        try MissedPaths.lay(cursor, folders: [
+            "Partitions/cursor-browser/Cache/Cache_Data", "Partitions/cursor-browser/Code Cache",
+            "Partitions/cursor-browser/IndexedDB", "Partitions/plain/Cache/Cache_Data",
+            "Partitions/plain/Code Cache", "User/globalStorage",
+        ], files: ["Local State", "Partitions/cursor-browser/Network Persistent State"])
+
+        let expected = ["Partitions/cursor-browser/Cache", "Partitions/cursor-browser/Code Cache"]
+        #expect(listed(cursor) == expected)
+        #expect(try everythingAllowed(cursor) == expected)
     }
 
     /// The app folder's own Service Worker caches are not offered either.
@@ -525,6 +569,18 @@ struct QuickLookThumbnailCacheTests {
             #expect(!AIModelScanPolicy.isEligibleForDeletion(url), "\(path)")
         }
     }
+
+    /// The uninstaller looks for leftovers only in Library folders, so it never
+    /// lists the per-user cache folder or anything in it.
+    @Test
+    func theUninstallerNeverSearchesThePerUserCacheFolder() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        for root in AppUninstallScanPolicy.leftoverSearchRoots(home: home) {
+            let path = root.url.standardizedFileURL.path
+            #expect(!path.hasPrefix("/var/"), "\(path)")
+            #expect(!path.hasPrefix("/private/var/"), "\(path)")
+        }
+    }
 }
 
 // MARK: - Download caches, CLI versions and Caches entries
@@ -613,6 +669,25 @@ struct MissedCacheAllowlistTests {
     @Test
     func visualIntelligenceModelHasNoEntry() {
         #expect(ExplanationDatabase.matchBundledDatabase(folderName: "com.apple.VisualIntelligenceCore") == nil)
+    }
+
+    /// Grok points its command at a file in `downloads` with a relative link.
+    @Test
+    func grokKeepsTheLinkedDownloadAndTheNewest() throws {
+        let base = try MissedPaths.makeFolder()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let downloads = base.appendingPathComponent(".grok/downloads", isDirectory: true)
+        try MissedPaths.lay(base, folders: [".grok/bin"], files: [
+            ".grok/downloads/grok-1.0.5-macos-aarch64", ".grok/downloads/grok-1.0.13-macos-aarch64",
+            ".grok/downloads/grok-1.0.14-macos-aarch64",
+        ])
+        let command = base.appendingPathComponent(".grok/bin/grok")
+        try FileManager.default.createSymbolicLink(
+            atPath: command.path,
+            withDestinationPath: "../downloads/grok-1.0.13-macos-aarch64"
+        )
+        let kept = DeletionSafetyPolicy.keptCLIVersions(versionsRoot: downloads.path, command: command.path)
+        #expect(kept == ["grok-1.0.13-macos-aarch64", "grok-1.0.14-macos-aarch64"])
     }
 
     /// `~/.grok/downloads` is a generic downloads folder. A manifest, a partial

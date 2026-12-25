@@ -8,6 +8,25 @@ import Testing
 @MainActor
 @Suite("Removal sheets call only permanent deletes freed")
 struct RemovalSizeLineTests {
+    @Test
+    func trashOnlyIsNotFreed() {
+        let line = RemovalSizeLine.text(toTrash: 2_000_000)
+        #expect(line == String(localized: "Moving \(formatBytes(2_000_000)) to Trash"))
+        #expect(!line.contains("Freeing"))
+    }
+
+    @Test
+    func permanentOnlyIsFreed() {
+        #expect(RemovalSizeLine.text(toTrash: nil, permanently: 3_000_000)
+            == String(localized: "Freeing \(formatBytes(3_000_000))"))
+    }
+
+    @Test
+    func mixedNamesBoth() {
+        #expect(RemovalSizeLine.text(toTrash: 2_000_000, permanently: 3_000_000)
+            == String(localized: "Moving \(formatBytes(2_000_000)) to Trash, freeing \(formatBytes(3_000_000))"))
+    }
+
     /// A pick with no measured size still goes somewhere, so an empty total is
     /// `nil` only when nothing goes that way.
     @Test

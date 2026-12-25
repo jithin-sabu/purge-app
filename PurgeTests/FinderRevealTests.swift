@@ -12,6 +12,14 @@ struct FinderRevealTests {
         FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
     }
 
+    @Test func pathOutsideHomeStaysAbsolute() {
+        let title = FinderReveal.menuTitle(
+            for: ScanRowLocation(url: URL(fileURLWithPath: "/Library/Caches/com.example.app"))
+        )
+
+        #expect(title == "/Library/Caches/com.example.app")
+    }
+
     @Test func knownSizeIsAppended() {
         let url = home.appendingPathComponent("go/pkg/mod")
         let title = FinderReveal.menuTitle(for: ScanRowLocation(url: url, sizeBytes: 4_200_000_000))

@@ -55,6 +55,24 @@ struct IntentRouterTests {
         fake.cleanUp()
     }
 
+    @Test("A scan already running is joined, not started again")
+    func scanJoinsRunningScan() async {
+        let fake = FakeScans()
+        let store = fake.makeStore()
+        let router = Self.makeRouter(store: store, reveals: RevealCounter())
+        fake.holdsGeneral = true
+        store.startLaunchScans()
+        #expect(await eventually { fake.generalAccesses.count == 1 })
+
+        let answer = Task { await router.scanMac() }
+        // Give the intent a chance to queue anything it wrongly would.
+        try? await Task.sleep(for: .milliseconds(50))
+        fake.cleanUp()
+
+        #expect(await answer.value == .scanned(safeBytes: 0))
+        #expect(fake.generalAccesses.count == 1)
+    }
+
     /// With Scan when Purge opens off, a running queue can be one tab's scan (#366).
     @Test("Joining one tab's scan still scans every category")
     func scanJoinsOneTabsScan() async {
@@ -254,6 +272,17 @@ struct IntentRouterTests {
         #expect(fake.generalAccesses.count == 2)
         // Large Files, apps and leftovers are not part of a clean.
         #expect(fake.log.isEmpty)
+        fake.cleanUp()
+    }
+
+    @Test("With no results yet it scans once before cleaning")
+    func cleanScansWhenNoResults() async {
+        let fake = FakeScans()
+        let store = fake.makeStore()
+        let router = Self.makeRouter(store: store, reveals: RevealCounter())
+
+        #expect(await router.cleanSafeJunk(reduceMotion: true) == .nothingToClean)
+        #expect(fake.generalAccesses.count == 1)
         fake.cleanUp()
     }
 

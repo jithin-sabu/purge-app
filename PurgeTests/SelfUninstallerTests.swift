@@ -92,6 +92,16 @@ struct SelfUninstallerTests {
         #expect(model.partsOn == [.deletedAppsWatcher, .adminHelper, .loginItem])
     }
 
+    @Test func readingDoesNotTurnAnythingOffOrHoldTheStore() async {
+        let part = FakePart(.adminHelper)
+        let gate = Gate()
+        let model = make([part], gate: gate)
+        await model.load()
+        #expect(part.turnOffCalls == 0)
+        #expect(part.on)
+        #expect(gate.history.isEmpty)
+    }
+
     // MARK: Everything works
 
     @Test func turnsEveryPartOffThenMovesTheApp() async {
@@ -133,6 +143,15 @@ struct SelfUninstallerTests {
         #expect(model.steps.map(\.kind) == [.part(.loginItem), .data, .app])
         #expect(mover.dataMoves == 1)
         #expect(model.movedData)
+    }
+
+    @Test func anAppAlreadyInTheTrashCountsAsDone() async {
+        let mover = FakeMover()
+        mover.appResult = .refused(.alreadyInTrash)
+        let model = make([], mover: mover)
+        await model.load()
+        await model.start()
+        #expect(model.phase == .done)
     }
 
     // MARK: Another copy on this Mac

@@ -35,6 +35,16 @@ struct LargeFileChipFallbackTests {
         #expect(video.isEmpty)
     }
 
+    /// A value no chip uses, such as one an older or newer version wrote.
+    @Test
+    func anUnknownValueShowsEverything() {
+        #expect(LargeFileCategoryFilter.activeRawValue(rawValue: "spreadsheets", files: rows, duplicates: .empty)
+            == LargeFileCategoryFilter.all)
+        #expect(LargeFileCategoryFilter.visibleIndices(
+            in: rows, rawValue: "spreadsheets", query: "", duplicates: .empty
+        ) == [0, 1])
+    }
+
     @Test
     func theDuplicatesAndICloudChipsFallBackWhenEmpty() {
         #expect(LargeFileCategoryFilter.activeRawValue(

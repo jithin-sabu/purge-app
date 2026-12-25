@@ -174,6 +174,13 @@ private typealias Counter = CallCounter
 struct PyenvPythonVersionShapeTests {
     private let home = "/Users/someone"
 
+    @Test(arguments: ["3.11.9", "3.12.10", "2.7.18", "3.9.0", "3.14.0"])
+    func plainReleasesAreTheShape(name: String) {
+        let path = "\(home)/.pyenv/versions/\(name)"
+        #expect(OldToolVersionScanPolicy.kind(of: path, home: home) == .pyenvPythonVersion, "\(name)")
+        #expect(OldToolVersionScanPolicy.isWhitelistedPath(path, home: home), "\(name)")
+    }
+
     @Test(arguments: [
         ".pyenv", ".pyenv/versions", ".pyenv/version", ".pyenv/shims", ".pyenv/shims/python", ".pyenv/cache",
         ".pyenv/plugins", ".pyenv/plugins/pyenv-virtualenv",
@@ -320,6 +327,13 @@ struct PyenvPythonVersionKeepTests {
         #expect(rows.allSatisfy { $0.paths.count == 1 })
     }
 
+    @Test
+    func noPyenvOffersNothing() throws {
+        let home = try PY.makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(PY.offered(home).isEmpty)
+    }
+
     @Test(arguments: [
         ".pyenv/version", ".pyenv/global", ".pyenv/default", ".python-version",
     ])
@@ -335,6 +349,27 @@ struct PyenvPythonVersionKeepTests {
         let home = try PY.makePyenv()
         defer { try? FileManager.default.removeItem(at: home) }
         #expect(PY.offered(home, PY.context(environment: [value])).isEmpty, "\(value)")
+    }
+
+    @Test
+    func aMinorPinKeepsOnlyTheNewestOfItsMinor() throws {
+        let home = try PY.makePyenv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try PY.write("3.11\n", home, ".pyenv/version")
+        #expect(PY.offered(home) == [PY.old])
+    }
+
+    @Test
+    func aProjectPinAndOneAboveItCount() throws {
+        let home = try PY.makePyenv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let context = PY.context(recorded: PY.recorded(home, project: "code/app"))
+        #expect(PY.offered(home, context) == [PY.old])
+        try PY.write("3.11.9\n", home, "code/app/.python-version")
+        #expect(PY.offered(home, context).isEmpty)
+        try FileManager.default.removeItem(at: home.appendingPathComponent("code/app/.python-version"))
+        try PY.write("3.11.9\n", home, "code/.python-version")
+        #expect(PY.offered(home, context).isEmpty)
     }
 
     @Test
@@ -360,6 +395,13 @@ struct PyenvPythonVersionKeepTests {
         let home = try PY.makePyenv()
         defer { try? FileManager.default.removeItem(at: home) }
         #expect(PY.offered(home, PY.context(recorded: nil)).isEmpty)
+    }
+
+    @Test
+    func anEnvironmentPurgeCouldNotReadKeepsEverything() throws {
+        let home = try PY.makePyenv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(PY.offered(home, PY.context(environment: nil)).isEmpty)
     }
 
     @Test
@@ -502,6 +544,20 @@ struct PyenvPythonVersionKeepTests {
             accessed: Date().addingTimeInterval(-PY.day), changed: Date().addingTimeInterval(-200 * PY.day)
         )
         #expect(PY.offered(home).isEmpty, "\(relative)")
+    }
+
+    @Test
+    func aVersionWithNothingToTellItsLastRunStays() throws {
+        let home = try PY.makePyenv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let base = home.appendingPathComponent("\(PY.root)/\(PY.old)")
+        for relative in ["bin/python3.11", "bin/python3.11-config", "lib/libpython3.11.dylib",
+                         "lib/python3.11/lib-dynload/_json.cpython-311-darwin.so"] {
+            try FileManager.default.removeItem(at: base.appendingPathComponent(relative))
+        }
+        try PY.link(home, "\(PY.root)/\(PY.old)/bin/python3.11", to: "/usr/bin/true")
+        PY.settle(home, PY.old)
+        #expect(PY.offered(home).isEmpty)
     }
 
     @Test
@@ -849,5 +905,33 @@ struct PyenvPythonVersionMoveTests {
         try PY.write("3.11.9\n", home, ".pyenv/version")
         let later = Date().addingTimeInterval(NvmNodeVersionPolicy.recentReadLifetime + 1)
         #expect(!PY.gateKeeps(home, PY.old, now: later))
+    }
+
+    @Test
+    func otherPathsPassTheMoveCheck() throws {
+        let home = try PY.makePyenv()
+        defer { try? FileManager.default.removeItem(at: home) }
+        // Not this rule's to judge: other rules refuse them.
+        for relative in [".pyenv", ".pyenv/versions", "\(PY.root)/3.13.0t", "Library/Caches/x", ".nvm/versions/node/v20.0.0"] {
+            #expect(PyenvPythonVersionPolicy.passesImmediateTrashBoundary(
+                home.appendingPathComponent(relative), home: home.path, context: PY.context(lsof: nil)
+            ), "\(relative)")
+        }
+    }
+
+    @Test
+    func aFailedSaveSetsAsideIntoItsOwnFile() throws {
+        let folder = try PY.makeHome()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let ledger = NvmrcLedger(
+            fileURL: folder.appendingPathComponent("pyenv-files.json"),
+            write: { data, url in
+                if url.lastPathComponent == "pyenv-files.json" { throw CocoaError(.fileWriteOutOfSpace) }
+                try data.write(to: url, options: .atomic)
+            }
+        )
+        ledger.record(["/Users/me/code/app/.python-version"], home: "/Users/me", fullAccess: true, mayRead: { _ in true })
+        #expect(ledger.files() == nil)
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("pyenv-files.unsaved.json").path))
     }
 }
