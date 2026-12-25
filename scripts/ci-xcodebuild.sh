@@ -10,6 +10,11 @@
 # Coverage put profiling counters in every target and took 17 to 23 s per
 # test run to collect afterwards. Neither changes what the tests check.
 #
+# Test diagnostics are off too. xcodebuild gathered them after the tests had
+# ended, also when every test passed, and two of the three test runs sat idle
+# for 10 to 15 s each. Failures, their messages and the test times are still in
+# the result bundle.
+#
 # Usage: scripts/ci-xcodebuild.sh <log file> <xcodebuild action and arguments...>
 # Needs DERIVED_DATA in the environment.
 set -uo pipefail
@@ -29,6 +34,11 @@ case "$1" in
   build-for-testing | test | test-without-building) coverage=(-enableCodeCoverage NO) ;;
 esac
 
+diagnostics=()
+case "$1" in
+  test | test-without-building) diagnostics=(-collect-test-diagnostics never) ;;
+esac
+
 # -disableAutomaticPackageResolution builds with exactly the Sparkle version
 # in Package.resolved, and fails if the project asks for another.
 xcodebuild "$@" \
@@ -38,6 +48,7 @@ xcodebuild "$@" \
   -derivedDataPath "$DERIVED_DATA" \
   -disableAutomaticPackageResolution \
   ${coverage[@]+"${coverage[@]}"} \
+  ${diagnostics[@]+"${diagnostics[@]}"} \
   COMPILATION_CACHE_ENABLE_CACHING=YES \
   COMPILER_INDEX_STORE_ENABLE=NO \
   CODE_SIGN_IDENTITY="" \
