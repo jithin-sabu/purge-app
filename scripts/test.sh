@@ -28,19 +28,35 @@
 # PURGE_TEST_LIMIT       stops the run after this many seconds. Default 900.
 set -uo pipefail
 
+limit=${PURGE_TEST_LIMIT:-900}
+case "$limit" in
+  '' | *[!0-9]*) echo "PURGE_TEST_LIMIT is a whole number of seconds, not \"$limit\"." >&2; exit 2 ;;
+esac
+
+# A relative build folder starts from where the script was called.
+dd=${PURGE_TEST_BUILD_DIR:-}
+case "$dd" in
+  '' | /*) ;;
+  *) dd=$PWD/$dd ;;
+esac
+
 cd "$(dirname "$0")/.." || exit 1
 root=$PWD
 scripts=$root/scripts
 
-key=$(basename "$root")-$(printf '%s' "$root" | shasum | cut -c1-8)
-dd=${PURGE_TEST_BUILD_DIR:-$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex/$key}
-limit=${PURGE_TEST_LIMIT:-900}
+if [ -z "$dd" ]; then
+  key=$(basename "$root")-$(printf '%s' "$root" | shasum | cut -c1-8)
+  dd=$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex/$key
+fi
+# One spelling of the path, with no link and no trailing slash. The time limit
+# below looks for it on the compilers' command lines.
+mkdir -p "$dd/purge-runs" && dd=$(cd "$dd" && pwd -P) || exit 1
 
 only=()
 suites=()
 for name in "$@"; do
   case "$name" in
-    -*) sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
+    -*) sed -n '2,/^set /p' "$scripts/test.sh" | sed -e '/^set /d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
   esac
   name=${name#PurgeTests/}
   # A Swift Testing function needs its parentheses here, or 0 tests run and
@@ -74,13 +90,12 @@ else
 fi
 only+=('TARGET_TEMP_DIR=$(PURGE_TEST_TEMP_$(TARGET_NAME):default=$(CONFIGURATION_TEMP_DIR)/$(TARGET_NAME).build)')
 
-mkdir -p "$dd/purge-runs"
 stamp=$(date +%Y%m%d-%H%M%S)-$$
 log=$dd/purge-runs/$stamp.log
 result=$dd/purge-runs/$stamp.xcresult
 
-# Keep the last 10 runs.
-ls -1td "$dd"/purge-runs/*.log 2>/dev/null | tail -n +11 | while IFS= read -r old; do
+# Keep the last 10 runs: nine old ones and this one.
+ls -1td "$dd"/purge-runs/*.log 2>/dev/null | tail -n +10 | while IFS= read -r old; do
   rm -rf "$old" "${old%.log}.xcresult"
 done
 
@@ -117,7 +132,8 @@ build=$!
       # Only this build's jobs have its build folder on their command line,
       # where Xcode writes /private/tmp as /tmp.
       sleep 2
-      pkill -f "swift-frontend .*${dd#/private}/"
+      folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
+      pkill -f "swift-frontend .*$folder/"
       exit
     fi
     sleep 1
