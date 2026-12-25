@@ -152,36 +152,16 @@ jobs:
           key: compile-cache-test-${{ steps.xcode.outputs.build }}-${{ github.sha }}
           restore-keys: compile-cache-test-${{ steps.xcode.outputs.build }}-
 
-      # Built once. The three runs below reuse the build, so none of them
-      # checks the build again.
       - name: Build for testing
         timeout-minutes: 20
         run: scripts/ci-xcodebuild.sh "$RUNNER_TEMP/build-for-testing.log" build-for-testing
 
-      # These two suites deliberately exhaust Swift's worker pool. Run them
-      # separately so unrelated async tests can finish before their deadlines.
+      # Runs the suites in several processes at once on this machine. The two
+      # stress suites, which exhaust Swift's worker pool on purpose, each get a
+      # process of their own.
       - name: Run unit tests
-        timeout-minutes: 20
-        run: |
-          mkdir -p TestResults
-          scripts/ci-xcodebuild.sh "$RUNNER_TEMP/unit-tests.log" test-without-building \
-            -skip-testing:PurgeTests/ProcessRunnerTests \
-            -skip-testing:PurgeTests/FolderSizingConcurrencyTests \
-            -resultBundlePath TestResults/UnitTests.xcresult
-
-      - name: Run process stress tests
-        timeout-minutes: 10
-        run: |
-          scripts/ci-xcodebuild.sh "$RUNNER_TEMP/process-stress-tests.log" test-without-building \
-            -only-testing:PurgeTests/ProcessRunnerTests \
-            -resultBundlePath TestResults/ProcessStressTests.xcresult
-
-      - name: Run folder sizing stress tests
-        timeout-minutes: 10
-        run: |
-          scripts/ci-xcodebuild.sh "$RUNNER_TEMP/folder-sizing-stress-tests.log" test-without-building \
-            -only-testing:PurgeTests/FolderSizingConcurrencyTests \
-            -resultBundlePath TestResults/FolderSizingStressTests.xcresult
+        timeout-minutes: 25
+        run: scripts/ci-run-tests.py TestResults
 
       - name: Count compilation cache hits
         if: ${{ !cancelled() }}
