@@ -5,13 +5,12 @@ name: Build
 # the tests read lives there: the app's own images are in purge/ and
 # purge.icon/. The same goes for appcast.xml, the update feed, which Sparkle
 # reads from main. The repo weight check still runs on those changes, in
-# repo-weight.yml.
-#
-# Release tags don't build. A tag is put on the version bump after the bump is
-# pushed to main, so that push has already built and tested the same commit.
+# repo-weight.yml. GitHub never applies paths-ignore to a tag, so a release
+# tag always starts this workflow.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -28,7 +27,8 @@ on:
       - "appcast.xml"
 
 # A new push to a pull request cancels the run before it. Each push to main
-# gets its own group, so none is cancelled or left waiting behind another.
+# or a tag gets its own group, so none is cancelled or left waiting behind
+# another.
 concurrency:
   group: build-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -53,6 +53,47 @@ env:
   DERIVED_DATA: /Users/runner/purge-ci/DerivedData
 
 jobs:
+  # A release tag goes on the version bump moments after the bump is pushed to
+  # main, so main's run is already building and testing that commit. This waits
+  # for that run. The two Mac jobs below skip the tag only when both of them ran
+  # and passed there. In every other case the tag builds and tests as usual:
+  # main's run failed or was cancelled, the commit was never pushed to main, the
+  # wait ran out, or GitHub didn't answer.
+  passed-on-main:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - name: Wait for main's run of this commit
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTIONS: repos/${{ github.repository }}/actions
+        run: |
+          for _ in $(seq 100); do
+            run=$(gh api -X GET "$ACTIONS/workflows/build.yml/runs" -f head_sha="$GITHUB_SHA" -f branch=main -f event=push \
+              --jq '.workflow_runs[0] | if . == null then "none" else "\(.id) \(.status) \(.conclusion)" end') || run=unknown
+            echo "Main's run of $GITHUB_SHA: $run"
+            case "$run" in
+              none | *" completed "*) break ;;
+              *) sleep 30 ;;
+            esac
+          done
+          case "$run" in
+            *" completed success") ;;
+            *) exit 0 ;;
+          esac
+          jobs=$(gh api "$ACTIONS/runs/${run%% *}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "success") | .name | select(. == "build" or . == "test")] | sort | join(" ")') || exit 0
+          if [ "$jobs" = "build test" ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "Main built and tested this commit, so the tag doesn't repeat it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # The checks that need no Xcode run on Linux, on every event, so a pull
   # request still gets them without the Release build.
   checks:
@@ -72,11 +113,11 @@ jobs:
       - name: Test the translation check
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
-  # The Release build runs only on pushes to main. Pull requests skip it: the
-  # test job's Debug build compiles the same targets and stops on the same type
-  # errors, and on a pull request that changed Swift the optimized whole-module
-  # compile took 6 to 7.5 min of this job's 7 to 10. Making a dSYM took about
-  # 4 s.
+  # The Release build runs only on pushes to main and on v* tags. Pull
+  # requests skip it: the test job's Debug build compiles the same targets
+  # and stops on the same type errors, and on a pull request that changed
+  # Swift the optimized whole-module compile took 6 to 7.5 min of this job's
+  # 7 to 10. Making a dSYM took about 4 s.
   #
   # What pull requests no longer check is the optimizer, which a Debug build
   # never runs. It crashed three times on pull requests in November 2026
@@ -87,7 +128,8 @@ jobs:
   # merge instead. Before merging such a class, run a local
   # `xcodebuild -configuration Release build`.
   build:
-    if: github.event_name == 'push'
+    needs: passed-on-main
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.passed-on-main.outputs.passed != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -135,6 +177,8 @@ jobs:
   # The tests build the app again in Debug, so they can't reuse the Release
   # build above. Running them as their own job lets both builds run at once.
   test:
+    needs: passed-on-main
+    if: ${{ !cancelled() && needs.passed-on-main.outputs.passed != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
