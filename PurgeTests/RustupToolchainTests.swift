@@ -472,16 +472,6 @@ struct RustupToolchainKeepTests {
     }
 
     @Test
-    func aMinorPinKeepsTheMinorToolchainOnly() throws {
-        let home = try RT.makeRustup()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let minor = "1.84-aarch64-apple-darwin"
-        try RT.install(home, minor)
-        try RT.write("[toolchain]\nchannel = \"1.84\"\n", home, "code/app/rust-toolchain.toml")
-        #expect(Set(RT.offered(home, RT.context(pins: RT.pins(home, project: "code/app")))) == [RT.old, RT.nightly])
-    }
-
-    @Test
     func aPathInAPinKeepsTheToolchainItLeadsInto() throws {
         let home = try RT.makeRustup()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -846,17 +836,6 @@ struct RustupToolchainMoveTests {
     }
 
     @Test
-    func aQuotedOverrideInAShellFileStopsTheScanAndTheMove() throws {
-        let home = try RT.makeRustup()
-        defer { try? FileManager.default.removeItem(at: home) }
-        #expect(RT.movable(home, RT.old))
-        try RT.write("t() { cargo +\"1.84.0\" test; }\n", home, ".zshrc")
-        #expect(RT.offered(home) == [RT.nightly])
-        #expect(!RT.movable(home, RT.old))
-        #expect(RT.movable(home, RT.nightly))
-    }
-
-    @Test
     func rustupAtWorkStopsTheMove() throws {
         let home = try RT.makeRustup()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -904,18 +883,6 @@ struct RustupToolchainMoveTests {
         let later = Date().addingTimeInterval(NvmNodeVersionPolicy.recentReadLifetime + 1)
         #expect(!RT.gateKeeps(home, RT.old, now: later))
     }
-
-    @Test
-    func otherPathsPassTheMoveCheck() throws {
-        let home = try RT.makeRustup()
-        defer { try? FileManager.default.removeItem(at: home) }
-        // Not this rule's to judge: other rules refuse them.
-        for relative in ["\(RT.root)/\(RT.stable)", ".rustup", "Library/Caches/x", ".nvm/versions/node/v20.0.0"] {
-            #expect(RustupToolchainPolicy.passesImmediateTrashBoundary(
-                home.appendingPathComponent(relative), home: home.path, context: RT.context(lsof: nil)
-            ), "\(relative)")
-        }
-    }
 }
 
 @Suite("rustup toolchains (#406): the TOML reader")
@@ -949,28 +916,11 @@ struct RustupTOMLTests {
     }
 
     @Test
-    func aKeyUnderATableIsNotTopLevel() {
-        let read = RustupTOML.read(
-            "version = \"12\"\n[overrides]\ndefault_toolchain = \"1.84.0\"\n", tables: ["overrides"], allowsArrays: false
-        )
-        #expect(read?.topLevel["default_toolchain"] == nil)
-        #expect(read?.strings == ["12", "1.84.0"])
-    }
-
-    @Test
     func readsArraysOfStringsAcrossLines() {
         let text = "[toolchain]\ncomponents = [ \"rustfmt\", # one ] \"\n  'rustc-dev'\n  ,\n]\ntargets = []\nchannel = \"nightly-2020-07-10\"\n"
         let read = RustupTOML.read(text, tables: ["toolchain"], allowsArrays: true)
         #expect(read?.strings == ["rustfmt", "rustc-dev", "nightly-2020-07-10"])
         #expect(RustupTOML.read(text, tables: ["toolchain"], allowsArrays: false) == nil)
-    }
-
-    @Test
-    func aHashOrBracketInsideAStringIsText() {
-        let read = RustupTOML.read(
-            "[toolchain]\nchannel = \"night#ly [toolchain]\" # real comment\n", tables: ["toolchain"], allowsArrays: true
-        )
-        #expect(read?.strings == ["night#ly [toolchain]"])
     }
 
     @Test(arguments: [

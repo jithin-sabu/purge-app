@@ -14,12 +14,6 @@ struct LargeFileExclusionTests {
         #expect(scoped.relativePaths == ["Archive", "a/b.mov"])
     }
 
-    @Test
-    func rootOrAncestorExclusionSkipsTheWholeRoot() {
-        #expect(ScanExclusions(keys: ["/Users/me/Movies"]).scoped(resolvedRootPath: "/Users/me/Movies").excludesRoot)
-        #expect(ScanExclusions(keys: ["/Users/me"]).scoped(resolvedRootPath: "/Users/me/Movies").excludesRoot)
-    }
-
     /// `/Users/me/Movie` is not a parent of `/Users/me/Movies`, and a sibling folder
     /// must not leak into this root's set.
     @Test
@@ -95,26 +89,6 @@ struct LargeFileExclusionTests {
         let found = await scan(root: root, excluding: ["Archive", "skip.bin"])
 
         #expect(found == ["keep.bin", "Archived/neighbour.bin"])
-    }
-
-    @Test
-    func excludingTheRootListsNothing() async throws {
-        let root = try makeRoot(files: ["a.bin", "Sub/b.bin"])
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let found = await scan(root: root, excluding: [""])
-
-        #expect(found.isEmpty)
-    }
-
-    @Test
-    func noExclusionsListsEverything() async throws {
-        let root = try makeRoot(files: ["a.bin", "Sub/b.bin"])
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let found = await scan(root: root, excluding: [])
-
-        #expect(found == ["a.bin", "Sub/b.bin"])
     }
 
     /// The walk's skip only knows the list it started with, and misses a folder

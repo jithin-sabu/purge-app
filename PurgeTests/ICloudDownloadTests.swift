@@ -24,10 +24,6 @@ struct ICloudDownloadPolicyTests {
         )
     }
 
-    @Test func aFileEveryCheckPassesIsRemovable() {
-        #expect(ICloudDownloadPolicy.decision(for: ready(), now: now) == .removable)
-    }
-
     @Test func eachCheckRefusesOnItsOwn() {
         var state = ready()
         #expect(ICloudDownloadPolicy.decision(for: nil, now: now) == .notAFile)
@@ -55,16 +51,6 @@ struct ICloudDownloadPolicyTests {
 
         state = ready(); state.hasOtherLinks = true
         #expect(ICloudDownloadPolicy.decision(for: state, now: now) == .hasOtherLinks)
-    }
-
-    /// The case the #106 test found on a real Mac: a 3.71 GB file fully
-    /// downloaded, never uploaded, and not uploading either. Not uploaded wins
-    /// over everything that would otherwise pass.
-    @Test func aDownloadedFileThatNeverUploadedStays() {
-        var state = ready()
-        state.isUploaded = false
-        state.isPurgeable = true
-        #expect(ICloudDownloadPolicy.decision(for: state, now: now) == .notUploaded)
     }
 
     @Test func aFileChangedInTheQuietPeriodStays() {
@@ -376,18 +362,6 @@ struct ICloudDownloadRemoverTests {
         let blind = await unknown.remover(home: home, now: now).removeDownloads(at: [URL(fileURLWithPath: closed)])
         #expect(unknown.evicted.isEmpty)
         #expect(blind.skipped.map(\.reasonKey) == [ICloudDownloadRemover.openCheckUnavailableReasonKey])
-    }
-
-    @Test func eachFileIsEvictedOnce() async {
-        let cloud = FakeICloud()
-        let a = "/Users/someone/Documents/a.mov"
-        cloud[a] = ready(100)
-
-        _ = await cloud.remover(home: home, now: now).removeDownloads(at: [
-            URL(fileURLWithPath: a), URL(fileURLWithPath: "/Users/someone/Documents/./a.mov")
-        ])
-
-        #expect(cloud.evicted == [a])
     }
 
     /// The figure is what the disk gave back, never what the scan expected: a

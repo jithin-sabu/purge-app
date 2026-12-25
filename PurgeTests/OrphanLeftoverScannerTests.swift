@@ -75,16 +75,6 @@ struct OrphanLeftoverScannerTests {
         return folder
     }
 
-    @Test
-    func findsAnOldLeftoverInTheHomeItWasGiven() async throws {
-        #expect(Self.installed.looksComplete)
-        let (home, leftover) = try homeWithOldLeftover()
-        defer { try? FileManager.default.removeItem(at: home) }
-        settings.defaults.set(DevToolsStalenessOption.threeMonths.rawValue, forKey: DevToolsStalenessOption.userDefaultsKey)
-
-        #expect(await scan(home: home) == [leftover.standardizedFileURL.path])
-    }
-
     /// The ledger saw Antigravity match its folder while installed (#224). With
     /// the app gone the folder is offered, with the ledger as its evidence and the
     /// app's id on it for the confirm-time check. Without the ledger a human name

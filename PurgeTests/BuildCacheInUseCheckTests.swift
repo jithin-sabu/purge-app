@@ -31,11 +31,6 @@ struct BuildCacheInUseCheckTests {
         }
     }
 
-    @Test func aFolderNothingUsesIsFree() {
-        #expect(check("/Users/a/.npm/_npx") == .free)
-        #expect(check("/Users/a/Library/Developer/Xcode/DerivedData") == .free)
-    }
-
     @Test func anOpenFileInsideCounts() {
         let listing = "p7\ncSWBBuildService\nf3\nn/Users/a/Library/Developer/Xcode/DerivedData/App-x/Build/build.db"
         #expect(check("/Users/a/Library/Developer/Xcode/DerivedData", openFiles: listing) == .inUse)

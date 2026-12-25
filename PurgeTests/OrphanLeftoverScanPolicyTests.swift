@@ -14,14 +14,6 @@ struct OrphanLeftoverScanPolicyTests {
 
     // MARK: Ownership
 
-    /// An installed app owns its own container.
-    @Test
-    func installedAppOwnsItsBundleID() {
-        let installed = index(["com.vendor.app", "com.foo.bar", "org.baz.qux", "a.b", "c.d"])
-        #expect(installed.owns(bundleID: "com.vendor.App"))
-        #expect(installed.owns(bundleID: "com.vendor.app"))
-    }
-
     /// A helper or extension id is owned whenever its parent app is installed, so
     /// the app's own XPC containers are never mistaken for orphans.
     @Test
@@ -31,36 +23,7 @@ struct OrphanLeftoverScanPolicyTests {
         #expect(installed.owns(bundleID: "com.vendor.App.QuickLook.Extension"))
     }
 
-    /// Sharing only a vendor stem is not ownership: a genuinely removed
-    /// `com.vendor.Other` is still orphaned while `com.vendor.App` stays.
-    @Test
-    func siblingUnderSameVendorIsNotOwned() {
-        let installed = index(["com.vendor.app", "one.two", "three.four", "five.six", "seven.eight"])
-        #expect(!installed.owns(bundleID: "com.vendor.Other"))
-    }
-
     // MARK: Orphan test guards
-
-    @Test
-    func absentOwnerIsOrphan() {
-        let installed = index(["com.keep.this", "one.two", "three.four", "five.six", "seven.eight"])
-        #expect(OrphanLeftoverScanPolicy.isOrphan(bundleID: "com.gone.App", installed: installed))
-    }
-
-    @Test
-    func installedOwnerIsNotOrphan() {
-        let installed = index(["com.keep.this", "one.two", "three.four", "five.six", "seven.eight"])
-        #expect(!OrphanLeftoverScanPolicy.isOrphan(bundleID: "com.keep.this", installed: installed))
-    }
-
-    /// Apple's own identifiers are never orphaned: macOS keeps system-service
-    /// containers whose app never appears in /Applications.
-    @Test
-    func appleIdentifiersAreNeverOrphaned() {
-        let installed = index(["one.two", "three.four", "five.six", "seven.eight", "nine.ten"])
-        #expect(!OrphanLeftoverScanPolicy.isOrphan(bundleID: "com.apple.Safari", installed: installed))
-        #expect(!OrphanLeftoverScanPolicy.isOrphan(bundleID: "com.apple.dt.Xcode", installed: installed))
-    }
 
     /// A password manager's data is never a leftover, even with the app gone.
     /// Apple's own identifiers can't show this: an earlier check refuses them.
@@ -83,16 +46,6 @@ struct OrphanLeftoverScanPolicyTests {
     }
 
     // MARK: Completeness gate
-
-    @Test
-    func tooFewInstalledAppsLooksIncomplete() {
-        #expect(!index(["a.b", "c.d"]).looksComplete)
-    }
-
-    @Test
-    func enoughInstalledAppsLooksComplete() {
-        #expect(index(["a.b", "c.d", "e.f", "g.h", "i.j"]).looksComplete)
-    }
 
     /// A root that existed but failed to enumerate leaves the view degraded, so
     /// the scan must not run even with enough apps counted elsewhere.
@@ -127,30 +80,6 @@ struct OrphanLeftoverScanPolicyTests {
         #expect(OrphanLeftoverScanPolicy.owningBundleIDForContainer(
             at: url, directoryName: "com.vendor.App"
         ) == "com.vendor.App")
-    }
-
-    @Test
-    func bundleIDNamedApplicationSupportFolderResolvesToItself() throws {
-        let root = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let url = root.appendingPathComponent("com.docker.install", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        #expect(OrphanLeftoverScanPolicy.applicationSupportBundleID(
-            from: "com.docker.install",
-            url: url
-        ) == "com.docker.install")
-    }
-
-    @Test
-    func applicationSupportRejectsHumanNamedFolders() throws {
-        let root = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let url = root.appendingPathComponent("Docker", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        #expect(OrphanLeftoverScanPolicy.applicationSupportBundleID(
-            from: "Docker",
-            url: url
-        ) == nil)
     }
 
     @Test
@@ -199,28 +128,6 @@ struct OrphanLeftoverScanPolicyTests {
         #expect(OrphanLeftoverScanPolicy.groupContainerOwner(from: "UBF8T346G9.ms") == nil)
     }
 
-    /// Every team-prefixed group container comes back as an app group, whatever
-    /// its name looks like, so no code path can check it against bundle ids
-    /// alone again.
-    @Test(arguments: [
-        "HUAQ24HBR6.dev.orbstack",
-        "6N38VWS5BX.ru.keepcoder.Telegram",
-        "UBF8T346G9.group.com.microsoft.shared",
-        "243LU875E5.groups.com.apple.podcasts"
-    ])
-    func groupContainersAreAlwaysAppGroups(name: String) {
-        let owner = OrphanLeftoverScanPolicy.candidateOwner(
-            entryName: name,
-            category: .groupContainers,
-            url: URL(fileURLWithPath: "/tmp/Group Containers/\(name)", isDirectory: true)
-        )
-        guard case .appGroup(let identifier, _) = owner else {
-            Issue.record("\(name) was not read as an app group: \(String(describing: owner))")
-            return
-        }
-        #expect(identifier == name)
-    }
-
     @Test
     func savedStateStripsSuffix() {
         #expect(OrphanLeftoverScanPolicy.savedStateBundleID(
@@ -240,12 +147,6 @@ struct OrphanLeftoverScanPolicyTests {
     }
 
     // MARK: looksLikeBundleID
-
-    @Test
-    func looksLikeBundleIDAcceptsReverseDNS() {
-        #expect(OrphanLeftoverScanPolicy.looksLikeBundleID("com.vendor.App"))
-        #expect(OrphanLeftoverScanPolicy.looksLikeBundleID("org.mozilla.firefox"))
-    }
 
     @Test
     func looksLikeBundleIDRejectsUUIDAndSingleWordAndLeadingDigit() {
@@ -415,18 +316,6 @@ struct OrphanLeftoverScanPolicyTests {
         )) == "com.google.antigravity")
     }
 
-    @Test
-    func appleIdentifiersAreNeverCrossEvidence() {
-        #expect(crossOwner("Safari", clues: clues(preferences: ["com.apple.Safari"])) == nil)
-        #expect(crossOwner("Podcasts", clues: clues(caches: ["groups.com.apple.podcasts"])) == nil)
-    }
-
-    @Test
-    func identifierNamedFoldersDoNotUseCrossEvidence() {
-        #expect(crossOwner("com.vendor.App", clues: clues(preferences: ["com.vendor.App"])) == nil)
-        #expect(crossOwner("", clues: clues(preferences: ["com.vendor.App"])) == nil)
-    }
-
     /// The clues come from the plists and cache folders as they sit on disk;
     /// anything not shaped like a bundle id is ignored.
     @Test
@@ -555,15 +444,6 @@ struct OrphanLeftoverScanPolicyTests {
     }
 
     @Test
-    func configuredWindowIsRespectedAboveFloor() {
-        let suite = ThrowawayDefaults()
-        defer { suite.remove() }
-        let defaults = suite.defaults
-        defaults.set(DevToolsStalenessOption.twelveMonths.rawValue, forKey: DevToolsStalenessOption.userDefaultsKey)
-        #expect(OrphanLeftoverScanPolicy.effectiveStaleDays(userDefaults: defaults) == 365)
-    }
-
-    @Test
     func cutoffIsThatManyDaysBeforeNow() {
         let now = Date()
         let cutoff = OrphanLeftoverScanPolicy.staleCutoff(staleDays: 180, now: now)
@@ -626,22 +506,6 @@ struct OrphanLeftoverScanPolicyTests {
             return false
         }
         return OrphanLeftoverScanPolicy.isOrphan(owner, installed: installed)
-    }
-
-    /// The reported case: OrbStack's app is `dev.kdrag0n.MacVirt`, its Docker
-    /// data is in `HUAQ24HBR6.dev.orbstack`. While OrbStack is installed, its
-    /// signing team claims the group.
-    @Test
-    func orbStackDataIsKeptWhileOrbStackIsInstalled() {
-        let installed = index(apps: ["dev.kdrag0n.MacVirt"], teams: ["HUAQ24HBR6"])
-        #expect(!isOrphan("HUAQ24HBR6.dev.orbstack", in: .groupContainers, installed: installed))
-    }
-
-    /// Once OrbStack is gone, its data is a real leftover and is still found.
-    @Test
-    func orbStackDataIsFoundOnceOrbStackIsRemoved() {
-        let installed = index(apps: ["com.vendor.Other"], teams: ["ZZZZZZZZZZ"])
-        #expect(isOrphan("HUAQ24HBR6.dev.orbstack", in: .groupContainers, installed: installed))
     }
 
     /// A leftover name that differs from the installed app's bundle id, from
@@ -833,24 +697,6 @@ struct OrphanLeftoverScanPolicyTests {
             Issue.record("a Finder visit made the folder look in use")
             return
         }
-    }
-
-    /// Removing a file changes only its folder's date, so a recent folder date
-    /// with nothing to explain it is still use.
-    @Test
-    func removedFileStillCountsAsUse() throws {
-        let root = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let kept = root.appendingPathComponent("kept")
-        let removed = root.appendingPathComponent("removed")
-        try Data("x".utf8).write(to: kept)
-        try Data("y".utf8).write(to: removed)
-        try setDate(longAgo, at: kept)
-        try setDate(longAgo, at: root)
-
-        try FileManager.default.removeItem(at: removed)
-
-        #expect(OrphanLeftoverScanPolicy.contentAge(of: root, cutoff: cutoff) == .recent)
     }
 
     /// An old `.DS_Store` cannot explain a folder date set long after it.

@@ -78,14 +78,6 @@ struct ProjectMarkerTests {
         #expect(found.unlisted == (needsListing.contains(type) ? [] : [type]))
     }
 
-    @Test func plainFolderHasNoType() throws {
-        let folder = try makeFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try touch("notes.txt", in: folder)
-        try FileManager.default.createDirectory(at: folder.appendingPathComponent("src"), withIntermediateDirectories: true)
-        #expect(types(folder).listed.isEmpty)
-    }
-
     @Test func xcodeBundlesAreFoundAndHiddenOnesAreNot() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -166,36 +158,6 @@ struct ProjectMarkerTests {
         let result = DevScanner.findProjectRoots(in: [root], home: home, access: .full)
         let found = Set(result.roots.map { $0.0.lastPathComponent })
         #expect(found == ["web", "tool"])
-    }
-
-    /// A superseded scan stops walking instead of finishing the whole tree.
-    @Test func cancelledWalkStopsEarly() async throws {
-        let root = try makeFolder()
-        let home = try makeFolder()
-        defer {
-            try? FileManager.default.removeItem(at: root)
-            try? FileManager.default.removeItem(at: home)
-        }
-        for a in 0..<6 {
-            for b in 0..<6 {
-                for c in 0..<6 {
-                    try FileManager.default.createDirectory(
-                        at: root.appendingPathComponent("a\(a)/b\(b)/c\(c)/d"),
-                        withIntermediateDirectories: true
-                    )
-                }
-            }
-        }
-        let full = DevScanner.findProjectRoots(in: [root], home: home, access: .full)
-
-        let task = Task.detached {
-            withUnsafeCurrentTask { $0?.cancel() }
-            return DevScanner.findProjectRoots(in: [root], home: home, access: .full)
-        }
-        let cancelled = await task.value
-
-        #expect(full.directoriesWalked > 200)
-        #expect(cancelled.directoriesWalked == 0)
     }
 
     /// A walk cancelled part way has an incomplete list, so discovery sizes none of

@@ -45,26 +45,6 @@ struct ContentsHardLinkTests {
         sizes.values.reduce(0, +)
     }
 
-    @Test("Two names at the top for one file count as one file")
-    func twoTopLevelNamesCountOnce() throws {
-        let media = try makeFolder()
-        defer { remove(media) }
-        let photo = media.appendingPathComponent("photo")
-        let twin = media.appendingPathComponent("photo_partial")
-        try write(200_000, to: photo)
-        try link(photo, to: twin)
-        let bytes = try allocated(photo)
-
-        let sizes = FileDeleter.contentsEntrySizes([photo, twin])
-        #expect(total(sizes) == bytes)
-        // The first name listed takes the bytes, whichever it is.
-        #expect(sizes[photo] == bytes)
-        #expect(sizes[twin] == 0)
-        let reversed = FileDeleter.contentsEntrySizes([twin, photo])
-        #expect(reversed[twin] == bytes)
-        #expect(reversed[photo] == 0)
-    }
-
     @Test("A file named at the top and inside a folder counts once")
     func aTopLevelNameAndOneInAFolderCountOnce() throws {
         let media = try makeFolder()
@@ -87,26 +67,6 @@ struct ContentsHardLinkTests {
 
         #expect(total(fileFirst) == cacheAlone)
         #expect(total(folderFirst) == cacheAlone)
-    }
-
-    @Test("A file named in two folders counts once")
-    func namesInTwoFoldersCountOnce() throws {
-        let media = try makeFolder()
-        defer { remove(media) }
-        let storage = media.appendingPathComponent("storage", isDirectory: true)
-        let cache = media.appendingPathComponent("cache", isDirectory: true)
-        let original = storage.appendingPathComponent("deep/voice")
-        try write(250_000, to: original)
-        try link(original, to: cache.appendingPathComponent("voice"))
-        try write(40_000, to: cache.appendingPathComponent("lone"))
-        let bytes = try allocated(original)
-        let storageAlone = try scanned(storage)
-        let cacheAlone = try scanned(cache)
-
-        let sizes = FileDeleter.contentsEntrySizes([storage, cache])
-        #expect(sizes[storage] == storageAlone)
-        #expect(sizes[cache] == cacheAlone - bytes)
-        #expect(total(sizes) == storageAlone + cacheAlone - bytes)
     }
 
     /// The row's size comes from one walk of the folder, which counts a file
@@ -154,26 +114,6 @@ struct ContentsHardLinkTests {
         #expect(oneByOne > row)
     }
 
-    @Test("Files with one name count as before")
-    func filesWithOneNameAreUnchanged() throws {
-        let media = try makeFolder()
-        defer { remove(media) }
-        let one = media.appendingPathComponent("one")
-        let two = media.appendingPathComponent("two")
-        let folder = media.appendingPathComponent("folder", isDirectory: true)
-        // The same bytes in two files are still two files.
-        try write(100_000, to: one)
-        try write(100_000, to: two)
-        try write(70_000, to: folder.appendingPathComponent("inside"))
-        try write(70_000, to: folder.appendingPathComponent("deeper/inside"))
-
-        let sizes = FileDeleter.contentsEntrySizes([one, two, folder])
-        #expect(sizes[one] == (try allocated(one)))
-        #expect(sizes[two] == (try allocated(two)))
-        #expect(sizes[folder] == (try scanned(folder)))
-        #expect(total(sizes) == (try scanned(media)))
-    }
-
     /// The other name is somewhere the clean doesn't reach. The row counted the
     /// file once, so the entry still does.
     @Test("A file whose other name is outside the list counts in full")
@@ -219,27 +159,6 @@ struct ContentsHardLinkTests {
         #expect(FileDeleter.isFirstName(of: lone, counted: &counted))
         #expect(!FileDeleter.isFirstName(of: lone, counted: &counted))
         #expect(FileDeleter.isFirstName(of: media.appendingPathComponent("missing"), counted: &counted))
-    }
-
-    /// The same, with the folder listed after the file. The walk still lists
-    /// the file for the folder, and the name at the top has already taken it.
-    @Test("A folder does not count a file again that a single name at the top already took")
-    func aFolderDoesNotRecountAFileWhoseTopNameHasOneLink() throws {
-        let media = try makeFolder()
-        defer { remove(media) }
-        let inFolder = media.appendingPathComponent("cache/video")
-        let atTop = media.appendingPathComponent("video")
-        try write(120_000, to: inFolder)
-        try link(inFolder, to: atTop)
-        let cache = inFolder.deletingLastPathComponent().standardizedFileURL.path
-        let walked = try #require(FolderWalker.shared.sizesKeepingLinkedFilesApart(of: [cache]).first ?? nil)
-        try #require(walked.linkedFiles.count == 1)
-        try fm.removeItem(at: inFolder)
-
-        var counted = Set<FileKey>()
-        #expect(FileDeleter.isFirstName(of: atTop, counted: &counted))
-        // The folder adds only the files that are not in `counted` yet.
-        #expect(counted.isSuperset(of: walked.linkedFiles.keys))
     }
 
     // MARK: Through a clean

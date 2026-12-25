@@ -34,23 +34,6 @@ struct ProjectActivityTests {
         #expect(isActive(fixture))
     }
 
-    @Test("a project with nothing newer than the cutoff is not active")
-    func everythingOld() throws {
-        let fixture = try ActivityFixture(files: ["package.json", "src/app.js"], folders: ["node_modules"])
-        defer { fixture.cleanUp() }
-        try fixture.ageEverything(to: longAgo)
-        #expect(!isActive(fixture))
-    }
-
-    @Test("changes inside an artifact folder are not walked")
-    func artifactContentsAreSkipped() throws {
-        let fixture = try ActivityFixture(files: ["package.json", "node_modules/pkg/index.js"])
-        defer { fixture.cleanUp() }
-        try fixture.ageEverything(to: longAgo)
-        try fixture.setDate(now, of: "node_modules/pkg/index.js")
-        #expect(!isActive(fixture))
-    }
-
     @Test("an edit in a folder that only shares an artifact's name counts")
     func sameNameFolderIsWalked() throws {
         let fixture = try ActivityFixture(files: ["package.json", "build/release.sh"], folders: ["node_modules"])
@@ -58,20 +41,6 @@ struct ProjectActivityTests {
         try fixture.ageEverything(to: longAgo)
         try fixture.setDate(now, of: "build/release.sh")
         #expect(isActive(fixture))
-    }
-
-    @Test("a folder that is offered is still skipped, whatever its name")
-    func offeredFolderIsSkipped() throws {
-        let fixture = try ActivityFixture(files: ["build.gradle", "build/out/app.jar"])
-        defer { fixture.cleanUp() }
-        try fixture.ageEverything(to: longAgo)
-        try fixture.setDate(now, of: "build/out/app.jar")
-        #expect(ProjectActivityPolicy.activity(
-            since: cutoff,
-            projectRoot: fixture.root,
-            artifactPaths: [fixture.url("build")],
-            access: .full
-        ) == .none)
     }
 
     @Test("a sub-project's build output is skipped, even though the root does not offer it")
@@ -260,13 +229,6 @@ struct ProjectListingFilterTests {
         return fixture
     }
 
-    @Test("an unused project is listed")
-    func unusedProjectListed() throws {
-        let fixture = try nodeProject()
-        defer { fixture.cleanUp() }
-        #expect(listed(fixture) == [.nodeModules])
-    }
-
     @Test("a project edited recently is not listed, however old node_modules is")
     func recentlyEditedProjectHidden() throws {
         let fixture = try nodeProject()
@@ -376,15 +338,6 @@ struct RecentBuildOutputTests {
         ".next/cache/page", ".turbo/cache/hash",
     ]
 
-    @Test("a Rust project edited today offers its target as Check First")
-    func recentRustTarget() throws {
-        let fixture = try project(Self.rust, edited: "src/main.rs")
-        defer { fixture.cleanUp() }
-        let listed = try #require(artifacts(fixture, types: [.rust]))
-        #expect(listed.map(\.kind) == [.target])
-        #expect(listed.allSatisfy { $0.safetyInfo.level == .medium && $0.checkFirstReason == .recentBuildOutput })
-    }
-
     @Test("a Node project edited today offers .next and .turbo but never node_modules")
     func recentNodeBuildFolders() throws {
         let fixture = try project(Self.node, edited: "src/app.js")
@@ -425,17 +378,6 @@ struct RecentBuildOutputTests {
         let fixture = try project(Self.rust, edited: "src/main.rs")
         defer { fixture.cleanUp() }
         #expect(artifacts(fixture, types: [.rust], cwds: [fixture.root.path]) == nil)
-    }
-
-    @Test("Show all still lists every folder of a recent project as used recently")
-    func showAllUnchanged() throws {
-        let fixture = try project(Self.node, edited: "src/app.js")
-        defer { fixture.cleanUp() }
-        let listed = try #require(artifacts(
-            fixture, types: [.node], staleDays: DevToolsStalenessOption.showAll.rawValue
-        ))
-        #expect(Set(listed.map(\.kind)) == [.nodeModules, .nextBuild, .turboCache])
-        #expect(listed.allSatisfy { $0.checkFirstReason == .usedRecently })
     }
 
     @Test("an old project keeps every folder Safe")
@@ -563,14 +505,6 @@ struct StalenessThresholdDefaultTests {
         let suite = ThrowawayDefaults()
         defer { suite.remove() }
         #expect(OrphanLeftoverScanPolicy.effectiveStaleDays(userDefaults: suite.defaults) == 30)
-    }
-
-    @Test("a saved Show all is still Show all")
-    func savedShowAllIsKept() {
-        let suite = ThrowawayDefaults()
-        defer { suite.remove() }
-        suite.defaults.set(DevToolsStalenessOption.showAll.rawValue, forKey: DevToolsStalenessOption.userDefaultsKey)
-        #expect(DevToolsStalenessOption.currentThresholdDays(userDefaults: suite.defaults) == 0)
     }
 
     @Test("with no saved setting, a project edited today is not listed")

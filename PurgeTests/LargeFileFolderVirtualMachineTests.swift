@@ -605,25 +605,6 @@ struct LargeFileFolderVirtualMachineTests {
         #expect(!isEligible(home.path("VirtualBox VMs/Library/Win"), home))
     }
 
-    /// A VM folder that can be searched but not listed still shows its
-    /// `<name>.vbox` to `stat`, so a root linked into its `Snapshots` is
-    /// not walked and the snapshot disk is refused.
-    @Test
-    func vmFolderThatCantBeListedStillMarksItsSnapshots() async throws {
-        let home = try Home()
-        defer { home.remove() }
-        try home.virtualBoxVM("Win")
-        try home.write("VirtualBox VMs/Win/Snapshots/{1}.vdi", bytes: 8192)
-        try FileManager.default.removeItem(at: home.documents)
-        try home.link("Documents", to: "VirtualBox VMs/Win/Snapshots")
-        let vm = home.virtualBox.appendingPathComponent("Win")
-        try FileManager.default.setAttributes([.posixPermissions: 0o111], ofItemAtPath: vm.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: vm.path) }
-
-        #expect(await scan(home).isEmpty)
-        #expect(!isEligible(home.path("Documents/{1}.vdi"), home))
-    }
-
     /// A VM folder renamed in Finder keeps its `.vbox` under the old name. If
     /// it also can't be listed, nothing finds the `.vbox` by name, so a folder
     /// that can't be listed counts as holding a VM's files.

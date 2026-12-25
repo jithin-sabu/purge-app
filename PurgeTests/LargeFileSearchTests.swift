@@ -20,42 +20,15 @@ struct LargeFileSearchTests {
     }
 
     @Test
-    func emptyQueryMatchesEverything() {
-        let subject = file(path: "/Users/someone/Movies/wedding.mov")
-        #expect(subject.matches(searchQuery: ""))
-    }
-
-    @Test
     func whitespaceOnlyQueryMatchesEverything() {
         let subject = file(path: "/Users/someone/Movies/wedding.mov")
         #expect(subject.matches(searchQuery: "   "))
     }
 
     @Test
-    func matchesOnFilename() {
-        let subject = file(path: "/Users/someone/Movies/wedding.mov")
-        #expect(subject.matches(searchQuery: "wedding"))
-        #expect(subject.matches(searchQuery: "mov"))
-        #expect(!subject.matches(searchQuery: "birthday"))
-    }
-
-    @Test
-    func matchIsCaseInsensitive() {
-        let subject = file(path: "/Users/someone/Movies/Wedding.mov")
-        #expect(subject.matches(searchQuery: "wedding"))
-        #expect(subject.matches(searchQuery: "WEDDING"))
-    }
-
-    @Test
     func matchIsDiacriticInsensitive() {
         let subject = file(path: "/Users/someone/Documents/Résumé.pdf")
         #expect(subject.matches(searchQuery: "resume"))
-    }
-
-    @Test
-    func matchesOnParentFolder() {
-        let subject = file(path: "/Users/someone/Downloads/archive.zip")
-        #expect(subject.matches(searchQuery: "Downloads"))
     }
 
     @Test

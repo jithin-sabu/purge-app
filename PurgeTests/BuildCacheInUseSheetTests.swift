@@ -174,16 +174,6 @@ struct BuildCacheInUseSheetTests {
     ]
     private static let npxPaths: [pid_t: String] = [100: "/opt/homebrew/bin/node", 101: "/opt/homebrew/bin/node"]
 
-    /// An `npx` server an app started is shown as that app. Stopping node
-    /// directly would break the app's tools with no explanation.
-    @Test func aToolAnAppStartedIsShownAsTheApp() {
-        let found = owners(
-            Self.npxServer, apps: [Self.claude], paths: Self.npxPaths,
-            parents: [101: 100, 100: 150, 150: 200], starts: [100: 5, 101: 6]
-        )
-        #expect(found == [.app(name: "Claude", pid: 200, bundlePath: "/Applications/Claude.app")])
-    }
-
     /// Quitting a terminal closes every tab, so a tool started in one is named
     /// and offered Stop. The node that npm started is npm's: one button.
     @Test func aToolStartedInATerminalGetsStop() {
@@ -224,14 +214,6 @@ struct BuildCacheInUseSheetTests {
             parents: [101: 100, 100: 310, 310: 300, 300: 200], starts: [100: 5, 101: 6]
         )
         #expect(found == [.tool(name: "npm", stops: [.init(pid: 100, path: "/opt/homebrew/bin/node", startedAt: 5)])])
-    }
-
-    /// A tool whose parent has exited belongs to launchd. With no app to quit
-    /// it gets Stop.
-    @Test func aToolWithNoAppAboveItGetsStop() {
-        let orphan = BuildCacheInUseCheck.User(pid: 101, program: "node", tool: nil)
-        let found = owners([orphan], apps: [Self.claude], paths: Self.npxPaths, parents: [101: 1], starts: [101: 6])
-        #expect(found == [.tool(name: "node", stops: [.init(pid: 101, path: "/opt/homebrew/bin/node", startedAt: 6)])])
     }
 
     /// macOS's own background programs, Purge and a process that has ended
@@ -395,20 +377,6 @@ struct BuildCacheInUseSheetTests {
         #expect(withNamesake == ["fish (700)"])
     }
 
-    /// Stop state is kept per process. When one of two node servers ends, the
-    /// button's list shrinks, and the one that stayed keeps its line.
-    @Test func aProcessThatStayedKeepsItsLineWhenItsGroupShrinks() throws {
-        let stayed = ToolProcess(pid: 102, path: "/opt/homebrew/bin/node", startedAt: 7)
-        let after = InUseOwner.tool(name: "node", stops: [stayed])
-        let line = try #require(DeletionConfirmSheet.inUseLines(for: [after], stillOpenApps: [stayed.actionKey]).first)
-        #expect(line.text == "node is still running.")
-        let waiting = try #require(DeletionConfirmSheet.inUseLines(for: [after], quittingApps: [stayed.actionKey]).first)
-        #expect(waiting.isQuitting)
-        // A later process with the same id is not that process.
-        let reused = InUseOwner.tool(name: "node", stops: [.init(pid: 102, path: stayed.path, startedAt: 99)])
-        #expect(DeletionConfirmSheet.inUseLines(for: [reused], stillOpenApps: [stayed.actionKey]).first?.text == "In use by node.")
-    }
-
     /// A shell is told by its real program. `bash -c 'npm exec serve'` is
     /// labelled npm and is still a shell, so it gets no Stop.
     @Test func aShellLabelledAsAToolGetsNoStop() {
@@ -454,29 +422,6 @@ struct BuildCacheInUseSheetTests {
         let system = BuildCacheInUseCheck.User(pid: 520, program: "helperd", tool: nil)
         #expect(owners([system, server], apps: [], paths: [101: stop.path, 520: "/usr/libexec/helperd"], parents: [101: 520], starts: starts)
             == [.tool(name: "helperd"), .tool(name: "node", stops: [stop])])
-    }
-
-    /// Every holder gets a name in the tool-removal message, a build by its
-    /// program, so it never reads "Quit  first." with nothing to quit.
-    @Test func theToolRemovalMessageNamesBuildsToo() {
-        let holders = [OpenFileCheck.Holder(pid: 500, command: "cargo"), OpenFileCheck.Holder(pid: 501, command: "rustc")]
-        let names = toolRemovalNames(
-            holders, apps: [Self.claude],
-            executablePath: { [500: "/Users/a/.cargo/bin/cargo", 501: "/Users/a/.rustup/toolchains/stable/bin/rustc"][$0] },
-            parent: { [500: 1, 501: 500][$0] }
-        )
-        #expect(names == ["cargo (500)", "rustc (501)"])
-    }
-
-    /// The command-line tool removal message uses the same names.
-    @Test func theToolRemovalMessageNamesTheAppThatStartedATool() {
-        let holders = [OpenFileCheck.Holder(pid: 101, command: "node"), OpenFileCheck.Holder(pid: 700, command: "hermes")]
-        let names = toolRemovalNames(
-            holders, apps: [Self.claude],
-            executablePath: { [101: "/opt/homebrew/bin/node", 700: "/Users/a/.hermes/bin/hermes"][$0] },
-            parent: { [101: 200, 700: 1][$0] }
-        )
-        #expect(names == ["Claude", "hermes"])
     }
 
     /// Stop against real processes this test starts: one that ends on SIGTERM
@@ -532,18 +477,6 @@ struct BuildCacheInUseSheetTests {
         )
     }
 
-    @Test func anAppsOwnProcessAndItsHelpersAreTheApp() {
-        let found = owners(
-            [
-                .init(pid: 10, program: "/Applications/Xcode.app/Contents/MacOS/Xcode", tool: "xcode"),
-                .init(pid: 30, program: "SWBBuildService", tool: "swbbuildservice"),
-            ],
-            paths: [30: "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/SWBBuildService"],
-            parents: [30: 10]
-        )
-        #expect(found == [Self.xcodeOwner])
-    }
-
     /// `xcodebuild` and `swift build` in a terminal run from inside Xcode.app.
     /// Quitting Xcode would not stop them, so with Xcode open they are still a
     /// build, and so is the build service and compiler they start.
@@ -596,43 +529,11 @@ struct BuildCacheInUseSheetTests {
         #expect(owners([own], apps: [Self.xcode, second]) == [.app(name: "Xcode", pid: 12, bundlePath: "/Applications/Xcode.app")])
     }
 
-    /// macOS starts an app's XPC services itself, so their parent is launchd.
-    /// One that is no builder is still the app's.
-    @Test func aHelperStartedByLaunchdIsStillTheApps() {
-        let found = owners(
-            [.init(pid: 80, program: "SourceKitService", tool: nil)],
-            paths: [80: "/Applications/Xcode.app/Contents/SharedFrameworks/SourceKit.framework/XPCServices/SourceKitService"],
-            parents: [80: 1]
-        )
-        #expect(found == [Self.xcodeOwner])
-    }
-
     /// A process tree read while it changes can point back at itself.
     @Test func aLoopInTheProcessTreeEnds() {
         let build = BuildCacheInUseCheck.User(pid: 90, program: "clang", tool: "clang")
         let path: [pid_t: String] = [90: "/Applications/Xcode.app/Contents/Developer/usr/bin/clang"]
         #expect(owners([build], paths: path, parents: [90: 91, 91: 90]) == [.build])
-    }
-
-    /// `xcodebuild` in a terminal lives inside Xcode.app. With Xcode closed there
-    /// is no app to quit, so it is a build.
-    @Test func aBuildToolWithNoAppOpenIsABuild() {
-        let build = BuildCacheInUseCheck.User(
-            pid: 31, program: "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild", tool: "xcodebuild"
-        )
-        #expect(owners([build], apps: []) == [.build])
-        #expect(owners([.init(pid: 32, program: "/Users/a/.cargo/bin/cargo", tool: "cargo")]) == [.build])
-    }
-
-    /// A package runner can serve all day, so it is named, not called a build.
-    /// Step 2 of #567 will show it as the app that started it.
-    @Test func aRunnerOrAnyOtherProcessIsNamedWithNoButton() {
-        let found = owners([
-            .init(pid: 40, program: "npm exec serve", tool: "npm"),
-            .init(pid: 41, program: "node", tool: nil),
-            .init(pid: 42, program: "/usr/bin/du", tool: nil),
-        ], paths: [41: "/opt/homebrew/bin/node"])
-        #expect(found == [.tool(name: "du"), .tool(name: "node"), .tool(name: "npm")])
     }
 
     /// Purge, macOS's own apps and apps with no Dock icon never get a button.

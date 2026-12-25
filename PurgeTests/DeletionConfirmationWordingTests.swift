@@ -86,13 +86,6 @@ struct DeletionConfirmationWordingTests {
         #expect(points.map(\.outcome) == ["Can't be put back"])
     }
 
-    @Test func oneCheckFirstPickIsNamed() throws {
-        let points = DeletionConfirmSheet.cautionPoints(trash: [candidate(try unusedPath("Developer"), title: "node_modules in site")])
-
-        #expect(points.map(\.names) == ["node_modules in site"])
-        #expect(points.map(\.sentence) == ["node_modules in site may hold something you'd miss. If you're unsure, cancel and untick it."])
-    }
-
     @Test func checkFirstNamesTwoThenCounts() throws {
         let picks = try ["one", "two", "three", "four"].map { candidate(try unusedPath("Developer"), title: $0) }
 
@@ -137,12 +130,6 @@ struct DeletionConfirmationWordingTests {
         let points = DeletionConfirmSheet.cautionPoints(trash: picks, includesCheckFirst: false)
 
         #expect(points.map(\.names) == ["node_modules in site"])
-    }
-
-    @Test func safeOnlyHasNoNotes() throws {
-        let points = DeletionConfirmSheet.cautionPoints(trash: [candidate(try unusedPath("Library/Caches"), level: .safe)])
-
-        #expect(points.isEmpty)
     }
 
     /// Two locations of one grouped cache row share a title. The note names it

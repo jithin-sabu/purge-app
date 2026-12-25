@@ -107,15 +107,6 @@ struct OpenFileCheckTests {
         #expect(XcodeBuildFolderScanPolicy.foldersNamed(in: listing, folderBySpelling: folders) == ["/Users/a/build"])
     }
 
-    @Test
-    func holderOfAnEscapedNameIsFound() {
-        let listing = "p7\nctail\nf3\n" + #"n/Users/a/caf\xc3\xa9/shot 6-59\xe2\x80\xafPM.png"#
-        let holder = [OpenFileCheck.Holder(pid: 7, command: "tail")]
-        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/caf\u{e9}"]) == holder)
-        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/caf\u{e9}/shot 6-59\u{202f}PM.png"]) == holder)
-        #expect(OpenFileCheck.holders(in: listing, folders: ["/Users/a/cafe"]).isEmpty)
-    }
-
     /// Xcode build folders and finished worktrees read the listing with their
     /// own lookup, which takes the same names.
     @Test

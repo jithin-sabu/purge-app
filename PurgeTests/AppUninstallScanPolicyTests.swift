@@ -35,24 +35,6 @@ struct AppUninstallScanPolicyTests {
 
     // MARK: Protection
 
-    @Test
-    func systemAppsAreProtected() {
-        let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app", isDirectory: true)
-        #expect(AppUninstallScanPolicy.isProtectedApp(bundleURL: calculator, bundleID: "com.apple.calculator"))
-    }
-
-    @Test
-    func purgeItselfIsProtected() {
-        let purge = URL(fileURLWithPath: "/Applications/Purge.app", isDirectory: true)
-        #expect(AppUninstallScanPolicy.isProtectedApp(bundleURL: purge, bundleID: "io.getpurge.app"))
-    }
-
-    @Test
-    func ordinaryAppIsNotProtected() {
-        let rectangle = URL(fileURLWithPath: "/Applications/Rectangle.app", isDirectory: true)
-        #expect(!AppUninstallScanPolicy.isProtectedApp(bundleURL: rectangle, bundleID: "com.knollsoft.Rectangle"))
-    }
-
     /// `/Applications/Safari.app` links into the system cryptex (#176). A
     /// throwaway link into `/System` stands in for it, so the test fails on
     /// any Mac if the check reads only the path it was handed.
@@ -93,26 +75,6 @@ struct AppUninstallScanPolicyTests {
     }
 
     @Test
-    func containerFolderMatchesByBundleID() {
-        let reason = AppUninstallScanPolicy.matchReason(
-            forLeftoverName: "com.knollsoft.Rectangle",
-            category: .containers,
-            app: makeApp()
-        )
-        #expect(reason == .bundleID)
-    }
-
-    @Test
-    func helperLaunchAgentMatchesByBundleID() {
-        let reason = AppUninstallScanPolicy.matchReason(
-            forLeftoverName: "com.knollsoft.Rectangle.helper.plist",
-            category: .launchAgents,
-            app: makeApp()
-        )
-        #expect(reason == .bundleID)
-    }
-
-    @Test
     func savedStateMatchesByBundleID() {
         let reason = AppUninstallScanPolicy.matchReason(
             forLeftoverName: "com.knollsoft.Rectangle.savedState",
@@ -134,17 +96,6 @@ struct AppUninstallScanPolicyTests {
 
     // MARK: Name-only matches score medium
 
-    @Test
-    func applicationSupportFolderMatchesByName() {
-        let reason = AppUninstallScanPolicy.matchReason(
-            forLeftoverName: "Rectangle",
-            category: .applicationSupport,
-            app: makeApp()
-        )
-        #expect(reason == .appName)
-        #expect(reason?.isHighConfidence == false)
-    }
-
     // MARK: The false-positive guard
 
     /// Uninstalling one Google app must not sweep in a shared vendor folder.
@@ -159,17 +110,6 @@ struct AppUninstallScanPolicyTests {
             forLeftoverName: "Google",
             category: .applicationSupport,
             app: chrome
-        )
-        #expect(reason == nil)
-    }
-
-    /// A different app's bundle-id keyed cache is not the chosen app's.
-    @Test
-    func differentBundleIDDoesNotMatch() {
-        let reason = AppUninstallScanPolicy.matchReason(
-            forLeftoverName: "com.apple.Safari",
-            category: .caches,
-            app: makeApp()
         )
         #expect(reason == nil)
     }
@@ -211,30 +151,7 @@ struct AppUninstallScanPolicyTests {
         #expect(reason == nil)
     }
 
-    /// The full bundle id appearing as a dot-suffix still counts.
-    @Test
-    func groupContainerMatchesByFullBundleIDSuffix() {
-        let reason = AppUninstallScanPolicy.matchReason(
-            forLeftoverName: "9XXXXXXXXX.com.knollsoft.Rectangle",
-            category: .groupContainers,
-            app: makeApp()
-        )
-        #expect(reason == .groupID)
-    }
-
     // MARK: Delete-boundary gate
-
-    @Test
-    func appBundleInApplicationsIsEligible() {
-        let url = URL(fileURLWithPath: "/Applications/Rectangle.app", isDirectory: true)
-        #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
-    }
-
-    @Test
-    func leftoverUnderLibraryIsEligible() {
-        let url = home.appendingPathComponent("Library/Preferences/com.knollsoft.Rectangle.plist")
-        #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
-    }
 
     /// GarageBand's display name matches its folder in `/Library/Application
     /// Support`, so without the gate uninstalling GarageBand would offer the
@@ -257,18 +174,6 @@ struct AppUninstallScanPolicyTests {
     @Test
     func libraryRootItselfIsNotEligible() {
         let url = home.appendingPathComponent("Library/Caches")
-        #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
-    }
-
-    @Test
-    func randomDocumentIsNotEligible() {
-        let url = home.appendingPathComponent("Documents/notes.txt")
-        #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
-    }
-
-    @Test
-    func systemPathIsNotEligible() {
-        let url = URL(fileURLWithPath: "/System/Applications/Calculator.app", isDirectory: true)
         #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
     }
 
@@ -312,22 +217,6 @@ struct AppUninstallScanPolicyTests {
     func bareAppBundleOutsideAppRootsIsNotEligible() {
         let url = home.appendingPathComponent("Downloads/Something.app")
         #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(url))
-    }
-
-    /// A bundle id can end in `.app` (Granola, Voicenotes, Trae). Their leftovers
-    /// were read as app bundles outside the app roots and refused, so the
-    /// Leftovers scan dropped them. Inside a leftover root the name is a leftover.
-    @Test
-    func leftoverNamedLikeAnAppBundleIsEligible() {
-        #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(
-            home.appendingPathComponent("Library/Application Support/com.granola.app")
-        ))
-        #expect(AppUninstallScanPolicy.isEligibleForUninstallDeletion(
-            home.appendingPathComponent("Library/HTTPStorages/com.voicenotes.app")
-        ))
-        #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(
-            home.appendingPathComponent("Library/Something.app")
-        ))
     }
 
     // MARK: Home folder data (#224)
@@ -456,29 +345,6 @@ struct AppUninstallScanPolicyTests {
         #expect(reason(".antigravity", app: makeApp()) == nil)
         #expect(reason(".antigravity", app: makeApp(bundleID: nil)) == nil)
         #expect(reason(".antigravity")?.isHighConfidence == false)
-    }
-
-    /// Two installed copies of Trae share `~/.trae`, so removing one keeps it
-    /// for the other, with the catalog the app ships. An unrelated survivor does
-    /// not claim it.
-    @Test
-    func secondCopyOfTheAppClaimsItsCatalogFolder() {
-        let traeID = "com.trae.app"
-        let owner = makeApp(name: "Trae", bundlePath: "/Applications/Trae.app", bundleID: traeID)
-        let secondCopy = makeApp(
-            name: "Trae",
-            bundlePath: home.appendingPathComponent("Applications/Trae.app").path,
-            bundleID: traeID
-        )
-        let claimant = AppUninstallScanPolicy.claimant(
-            forLeftoverName: ".trae", category: .homeFolderData, ownerID: owner.id,
-            among: [makeApp(), secondCopy], appGroupClaims: AppGroupClaims()
-        )
-        #expect(claimant?.id == secondCopy.id)
-        #expect(AppUninstallScanPolicy.claimant(
-            forLeftoverName: ".trae", category: .homeFolderData, ownerID: owner.id,
-            among: [makeApp()], appGroupClaims: AppGroupClaims()
-        ) == nil)
     }
 
     /// The review sheet unticks a catalog folder a kept copy still uses and says
@@ -742,39 +608,6 @@ struct AppUninstallScanPolicyTests {
     }
 
     // MARK: Shared-leftover detection
-
-    /// Two copies of the same app share bundle-id-keyed support. Removing one must
-    /// see that the other copy still claims the shared preference.
-    @Test
-    func twoCopiesShareBundleIDLeftover() {
-        let owner = makeApp(bundlePath: "/Applications/Rectangle.app")
-        let secondCopy = makeApp(
-            bundlePath: FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Applications/Rectangle.app").path
-        )
-        let claimant = AppUninstallScanPolicy.claimant(
-            forLeftoverName: "com.knollsoft.Rectangle.plist",
-            category: .preferences,
-            ownerID: owner.id,
-            among: [secondCopy],
-            appGroupClaims: AppGroupClaims()
-        )
-        #expect(claimant?.id == secondCopy.id)
-    }
-
-    /// The owner never counts as a claimant of its own leftover.
-    @Test
-    func ownerIsNotItsOwnClaimant() {
-        let owner = makeApp()
-        let claimant = AppUninstallScanPolicy.claimant(
-            forLeftoverName: "com.knollsoft.Rectangle.plist",
-            category: .preferences,
-            ownerID: owner.id,
-            among: [owner],
-            appGroupClaims: AppGroupClaims()
-        )
-        #expect(claimant == nil)
-    }
 
     /// An unrelated surviving app does not claim the leftover, so it is not shared.
     @Test

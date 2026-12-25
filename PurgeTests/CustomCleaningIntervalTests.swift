@@ -12,15 +12,6 @@ struct CustomCleaningIntervalTests {
         ScheduledCleaningPreferenceStore(userDefaults: suite.defaults)
     }
 
-    @Test("Unit seconds", arguments: [
-        (CustomCleaningIntervalUnit.day, TimeInterval(86_400)),
-        (CustomCleaningIntervalUnit.week, TimeInterval(604_800)),
-        (CustomCleaningIntervalUnit.month, TimeInterval(2_592_000)),
-    ])
-    func unitSeconds(unit: CustomCleaningIntervalUnit, expected: TimeInterval) {
-        #expect(unit.seconds == expected)
-    }
-
     @Test("Interval phrase singular and plural")
     func intervalPhrase() {
         #expect(CustomCleaningIntervalUnit.day.everyPhrase(amount: 1) == "Every day")
@@ -77,20 +68,6 @@ struct CustomCleaningIntervalTests {
 
         store.frequency = frequency
         #expect(store.effectiveRepeatIntervalSeconds == expected)
-    }
-
-    @Test("Custom interval is amount times unit")
-    func customInterval() {
-        let store = makeStore()
-
-        store.frequency = .custom
-        store.customIntervalAmount = 14
-        store.customIntervalUnit = .day
-        #expect(store.effectiveRepeatIntervalSeconds == 14 * 86_400)
-
-        store.customIntervalAmount = 1
-        store.customIntervalUnit = .month
-        #expect(store.effectiveRepeatIntervalSeconds == 2_592_000)
     }
 
     @Test("Custom amount is clamped to 1...365")

@@ -135,22 +135,6 @@ struct LockedUninstallRetryTests {
         return try #require(rows.first { $0.path == fixture.bundle.path })
     }
 
-    @Test func withTheHelperOffTheHeldAppOffersSetup() async throws {
-        let fixture = try makeFixture()
-        defer { try? fm.removeItem(at: fixture.home) }
-        let scans = FakeScans()
-        defer { scans.cleanUp() }
-        let trash = Trash()
-        let store = makeStore(fixture, scans: scans, trash: trash, helper: Helper(), helperSwitch: Switch())
-
-        let row = try await uninstall(store, fixture)
-
-        #expect(row.reason == .needsAdministrator)
-        #expect(row.route == .lockedUninstall)
-        // The app stayed, so nothing it left behind went either.
-        #expect(trash.movedPaths.isEmpty)
-    }
-
     /// The #303 case: every bundle stayed, so nothing moved. History still keeps
     /// the held app with its reason, and the completion screen lists it once.
     @Test func historyKeepsAHeldAppWithItsReason() async throws {

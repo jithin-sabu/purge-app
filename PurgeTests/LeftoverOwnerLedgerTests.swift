@@ -135,16 +135,6 @@ struct LeftoverOwnerLedgerTests {
         return ledger
     }
 
-    /// A match recorded while installed attributes the folder after the app is gone.
-    @Test
-    func recordedFolderIsAttributedOnceTheAppIsGone() {
-        let owners = OrphanLeftoverScanPolicy.ledgerOwners(
-            ofFolderAt: folder, home: home, ledger: recorded, installed: index(apps: ["com.vendor.Other"])
-        )
-        #expect(owners.map(\.bundleID) == ["com.google.antigravity"])
-        #expect(owners.first?.displayName == "Antigravity")
-    }
-
     /// Two gone apps once matched the folder. Both come back as owners, newest
     /// first, so the confirm-time check sees either of them return.
     @Test

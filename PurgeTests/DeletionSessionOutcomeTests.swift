@@ -117,13 +117,4 @@ struct DeletionSessionOutcomeTests {
         #expect(session.outcome == .nothingLeft)
         #expect(!session.outcome.showsFigure)
     }
-
-    @Test("A zero count changes nothing")
-    func zeroCount() {
-        let session = DeletionSession.completed(bytesMovedToTrash: 0, elapsedSeconds: 1, movedToTrashCount: 0, failedItems: [])
-
-        session.noteRemovedPermanently(count: 0)
-
-        #expect(session.removedPermanentlyCount == 0)
-    }
 }

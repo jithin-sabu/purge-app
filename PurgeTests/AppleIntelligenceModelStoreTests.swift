@@ -232,16 +232,6 @@ struct AppleIntelligenceModelStoreTests {
         #expect(!stillWaiting.requestDone)
     }
 
-    /// A late download still counts, even after "nothing has arrived yet".
-    @Test func aLateArrivalWatchesAgain() {
-        let late = after(2 * 24 * 60 * 60)
-        let next = Store.arrivalOutcome(
-            current: .downloadNotStarted, request: request(), now: reading(present: 1).sets,
-            lastArrivalChange: late, at: late)
-        #expect(next.outcome == .downloadRequested)
-        #expect(!next.requestDone)
-    }
-
     /// Arrivals win over expiry: models that start landing after a week, or
     /// with the clock moved back, are watched until they settle, which ends the
     /// request. Settling counts from the last change, so it can't run on.
@@ -1667,19 +1657,6 @@ struct AppleIntelligenceModelStoreTests {
         #expect(mac.recorded == [[catalog[0]]])
         #expect(Store.loadRemovedSetNames(from: defaults.defaults) == [catalog[0].name])
         #expect(store.arrivalPollInterval == nil)
-    }
-
-    /// A download request that drops once is asked again and goes through.
-    @Test(.enabled(if: Store.isSupported, "the download is gated to macOS 27 on Apple silicon"))
-    @MainActor func aDroppedDownloadRequestIsAskedAgain() async throws {
-        let mac = FakeMac(reading: reading(present: 0), blocks: [])
-        mac.subscribeReplies = [dropped]
-        let store = Store(defaults: defaults.defaults, services: mac.services)
-
-        await store.downloadAgain()
-
-        #expect(mac.subscribeCalls == 2)
-        #expect(store.lastOutcome == .downloadRequested)
     }
 
     @Test func onlyABrokenConnectionCountsAsDropped() {

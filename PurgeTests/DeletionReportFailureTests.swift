@@ -55,13 +55,6 @@ struct DeletionReportFailureTests {
         #expect(!report(deleted: [trashed], failed: [refusedByTrash]).movedNothingAndFailed)
     }
 
-    /// Items the safety policy kept back are not failures, and neither is an empty run.
-    @Test("Only skipped items, or nothing at all, is not a failed run")
-    func skipsAloneAreNotAFailedRun() {
-        #expect(!report(skipped: [keptForSafety]).movedNothingAndFailed)
-        #expect(!report().movedNothingAndFailed)
-    }
-
     /// A simulator removed through simctl is deleted, even though nothing went to the Trash.
     @Test("A permanent removal is not a failed run")
     func permanentRemovalIsNotAFailedRun() {

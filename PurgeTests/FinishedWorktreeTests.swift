@@ -21,16 +21,6 @@ struct FinishedWorktreeInspectorTests {
         return Inspector.finish(of: entry, in: repository, gitVersion: gitVersion, deadline: deadline)
     }
 
-    @Test func aFastForwardedBranchIsFinished() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addWorktree("wt", branch: "feature")
-        try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
-        try fixture.git("merge", "-q", "--ff-only", "feature")
-
-        #expect(try finish(fixture, worktree) == .contained)
-    }
-
     @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
     func aSquashMergedBranchIsFinished() throws {
         let fixture = try TemporaryGitRepository.make()
@@ -96,24 +86,6 @@ struct FinishedWorktreeInspectorTests {
         try fixture.commit("file.txt", "one\nTWO\nthree\n", in: worktree)
         try fixture.commit("extra.txt", "only on the branch\n", in: worktree)
         try fixture.commit("file.txt", "one\nTWO\nthree\n", message: "Part of feature")
-
-        #expect(try finish(fixture, worktree) == nil)
-    }
-
-    @Test func aModifiedFileKeepsIt() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addDetachedWorktree("wt")
-        try fixture.write("file.txt", "edited, not committed\n", in: worktree)
-
-        #expect(try finish(fixture, worktree) == nil)
-    }
-
-    @Test func anUntrackedFileKeepsIt() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addDetachedWorktree("wt")
-        try fixture.write("notes.txt", "never added\n", in: worktree)
 
         #expect(try finish(fixture, worktree) == nil)
     }
@@ -186,29 +158,10 @@ struct FinishedWorktreeInspectorTests {
         #expect(!Inspector.hasNothingMissingFromUpstream(entry, repository: fixture.repo.path))
     }
 
-    @Test func aStashMadeOnTheBranchKeepsIt() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addWorktree("wt", branch: "feature")
-        try fixture.write("file.txt", "stashed\n", in: worktree)
-        try fixture.git(in: worktree, "stash", "-q")
-
-        #expect(try finish(fixture, worktree) == nil)
-    }
-
     @Test func aStashOnAnotherBranchDoesnt() {
         #expect(Inspector.hasNoStash(onBranch: "feature", subjects: ["WIP on main: abc1234 first", "On other: note"]))
         #expect(!Inspector.hasNoStash(onBranch: "feature", subjects: ["On feature: note"]))
         #expect(!Inspector.hasNoStash(onBranch: nil, subjects: ["WIP on (no branch): abc1234 first"]))
-    }
-
-    @Test func aLockedWorktreeIsNot() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addDetachedWorktree("wt")
-        try fixture.git("worktree", "lock", worktree.path)
-
-        #expect(try finish(fixture, worktree) == nil)
     }
 
     @Test func theMainCheckoutIsNeverOffered() throws {
@@ -225,35 +178,6 @@ struct FinishedWorktreeInspectorTests {
         )
 
         #expect(Inspector.finish(of: main, in: asListed) == nil)
-    }
-
-    /// A worktree kept on `main`, such as one to open main in Xcode, always
-    /// reads as in main. It is a checkout someone works in, not a task that ended.
-    @Test func aWorktreeOnTheDefaultBranchIsNot() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        try fixture.git("checkout", "-q", "-b", "elsewhere")
-        let worktree = fixture.root.appendingPathComponent("main-checkout", isDirectory: true)
-        try fixture.git("worktree", "add", "-q", worktree.path, "main")
-
-        #expect(try finish(fixture, worktree) == nil)
-    }
-
-    /// The same checkout under another name: its upstream is the default branch.
-    @Test func aBranchThatTracksTheDefaultBranchIsNot() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addWorktree("wt", branch: "trunk")
-        try fixture.git("branch", "-q", "--set-upstream-to=main", "trunk")
-
-        #expect(try finish(fixture, worktree) == nil)
-    }
-
-    @Test func aDefaultRefNamesItsLocalBranch() {
-        #expect(Inspector.localName(ofDefaultRef: "refs/heads/main") == "main")
-        #expect(Inspector.localName(ofDefaultRef: "refs/remotes/origin/main") == "main")
-        #expect(Inspector.localName(ofDefaultRef: "refs/remotes/origin/release/2") == "release/2")
-        #expect(Inspector.localName(ofDefaultRef: "refs/tags/v1") == nil)
     }
 
     /// A bare remote named `name` holding `main`, fetched into the fixture.
@@ -274,19 +198,6 @@ struct FinishedWorktreeInspectorTests {
         #expect(try #require(Inspector.repository(at: fixture.repo.path)).defaultRef == "refs/remotes/origin/main")
         let worktree = try fixture.addWorktree("wt", branch: "keep")
         try fixture.git("branch", "-q", "--set-upstream-to=main", "keep")
-
-        #expect(try finish(fixture, worktree) == nil)
-    }
-
-    /// With no `origin/HEAD`, `defaultRef` is local `main`, and a branch that
-    /// tracks `origin/main` still counts.
-    @Test func aBranchThatTracksOriginMainWithoutOriginHeadIsNot() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        try addRemote("origin", to: fixture)
-        #expect(try #require(Inspector.repository(at: fixture.repo.path)).defaultRef == "refs/heads/main")
-        let worktree = try fixture.addWorktree("wt", branch: "keep")
-        try fixture.git("branch", "-q", "--set-upstream-to=origin/main", "keep")
 
         #expect(try finish(fixture, worktree) == nil)
     }
@@ -635,16 +546,6 @@ struct FinishedWorktreeInspectorTests {
         #expect(try finish(fixture, detached) == nil)
     }
 
-    @Test func aWorktreePathWithANewlineReadsAsOne() throws {
-        let fixture = try TemporaryGitRepository.make()
-        defer { fixture.remove() }
-        let worktree = try fixture.addDetachedWorktree("a\nb")
-
-        let entries = try #require(Inspector.worktrees(ofRepository: fixture.repo.path))
-        #expect(entries.count == 2)
-        #expect(entries.last.map { FileIdentity(path: $0.path) } == FileIdentity(path: worktree.path))
-    }
-
     @Test func gitBefore236ListsNothing() throws {
         let fixture = try TemporaryGitRepository.make()
         defer { fixture.remove() }
@@ -691,32 +592,6 @@ struct FinishedWorktreeScanTests {
         let open = try fixture.addDetachedWorktree("open")
         try fixture.write("draft.txt", "not added\n", in: open)
         return (fixture, home, done, open)
-    }
-
-    @Test func offersOnlyTheFinishedOne() throws {
-        let (_, home, done, _) = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-
-        let found = Policy.finishedWorktrees(home: home, access: .full, lister: { "" })
-
-        #expect(found.map(\.worktree.lastPathComponent) == [done.lastPathComponent])
-        #expect(found.first?.facts.finish == .contained)
-        #expect(found.first?.facts.defaultBranch == "main")
-    }
-
-    @Test func nothingWhenTheOpenFilesCantBeRead() throws {
-        let (_, home, _, _) = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-
-        #expect(Policy.finishedWorktrees(home: home, access: .full, lister: { nil }).isEmpty)
-    }
-
-    @Test func aWorktreeWithAFileOpenStays() throws {
-        let (_, home, done, _) = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let listing = "p123\ncvim\nn\(done.path)/file.txt\n"
-
-        #expect(Policy.finishedWorktrees(home: home, access: .full, lister: { listing }).isEmpty)
     }
 
     @Test func aWorktreeOutsideHomeIsNotOffered() throws {

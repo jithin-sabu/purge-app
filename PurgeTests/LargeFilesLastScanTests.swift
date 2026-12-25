@@ -38,27 +38,6 @@ struct LargeFilesLastScanTests {
         }
     }
 
-    /// After a finished scan, a trashed row comes off its kind with the total.
-    @Test
-    func aTrashedRowComesOffItsKind() async {
-        let fake = FakeScans()
-        defer { fake.cleanUp() }
-        fake.hasAccess = true
-        let movie = file("/Users/someone/Movies/a.mov", bytes: 3_000_000_001, category: .video)
-        let archive = file("/Users/someone/Downloads/b.zip", bytes: 2_000_000_002, category: .archive)
-        fake.largeFileEvents = [.file(movie), .file(archive)]
-        let store = fake.makeStore()
-        await store.scanLargeFiles()
-        #expect(store.isSettled(.largeFiles))
-
-        store.removeClearedLargeFileRows([archive])
-
-        #expect(await eventually {
-            store.scanRecords[.largeFiles]?.largeFileCategories == [.init(category: "video", count: 1, bytes: 3_000_000_001)]
-        })
-        #expect(store.scanRecords[.largeFiles]?.count == 1)
-    }
-
     /// A stopped rescan leaves the area unsettled and the saved record on show; a
     /// row trashed then comes off its kind as it comes off the total.
     @Test

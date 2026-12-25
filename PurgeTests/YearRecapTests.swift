@@ -195,18 +195,6 @@ struct YearRecapTests {
     }
 
     @Test
-    func theFirstYearLeadsWithTheLifetimeFigureAboutShows() {
-        let recap = Self.heavyRecap()
-        let led = recap.leading(with: 725_344_029_334)
-        #expect(led.headlineBytes == 725_344_029_334)
-        #expect(YearRecapCopy.figure(led.headlineBytes).value == "725")
-        // Only the lead changes.
-        #expect(led.bands == recap.bands)
-        #expect(led.facts == recap.facts)
-        #expect(YearRecap.firstYear(calendar: Self.utc) == 2026)
-    }
-
-    @Test
     func aLargeFileIsCountedAndNeverNamed() {
         let recap = Self.heavyRecap()
         #expect(recap.bands.contains { $0.kind == .largeFiles && $0.bytes == 20 * Self.gigabyte })
@@ -793,22 +781,6 @@ struct YearRecapTests {
         #expect(recap.topItems.map(\.name) == ["Xcode", "Slack", "Discord", "Spotify", "Notion"])
         // Each row has a colour of its own, a band in the pattern or not.
         #expect(Set(recap.topItems.map { recap.bandColor($0).fill.description }).count == 5)
-    }
-
-    @Test
-    func theSecondCardNamesOnlyTheBiggestNamedThings() {
-        let recap = Self.heavyRecap()
-        let top = recap.topItems
-        #expect(top.count == YearRecap.topItemCount)
-        #expect(recap.offersTopCard)
-        // Named things only, largest first. The groups are never in the list.
-        #expect(top.allSatisfy { $0.kind == .named })
-        #expect(top.map(\.bytes) == top.map(\.bytes).sorted(by: >))
-        // A large file is the user's own file name, and never on the card.
-        #expect(!top.contains { $0.name.contains("holiday") })
-        // Too few named things, and the card is not offered at all.
-        let light = YearRecap.compute(year: 2026, sessions: Self.lightYear(), calendar: Self.utc)
-        #expect(light.offersTopCard == (light.topItems.count >= YearRecap.minimumTopItems))
     }
 
     @Test

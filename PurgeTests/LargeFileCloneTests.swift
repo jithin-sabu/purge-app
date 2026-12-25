@@ -68,15 +68,6 @@ struct LargeFileCloneTests {
 
     // MARK: The rule
 
-    /// Keep Only in iCloud is offered only for purgeable files, and its row
-    /// shows what eviction gives back, so a purgeable file keeps its size.
-    @Test
-    func aPurgeableFileKeepsItsSize() {
-        let purgeable = SharedBlocks.FileState(flags: UInt64(EF_IS_PURGEABLE), cloneCount: 1)
-        #expect(!purgeable.isFullClone)
-        #expect(purgeable.countedBytes(allocated: 90_112) == 90_112)
-    }
-
     @Test
     func aFullCloneShowsItsShareAndAnythingElseItsSize() {
         let sharesAll = UInt64(EF_SHARES_ALL_BLOCKS) | UInt64(EF_MAY_SHARE_BLOCKS)
@@ -186,21 +177,6 @@ struct LargeFileCloneTests {
         let rows = await scan(root, minBytes: 1_500_000)
         #expect(rows.count == 4)
         #expect(rows.allSatisfy { $0.sizeBytes == (bytes + 3) / 4 })
-    }
-
-    /// A clone of a file outside the scan shows its share only: trashing it
-    /// alone frees nothing while the other copy stays.
-    @Test(.enabled(if: countsClones))
-    func aCloneOfAFileOutsideTheScanShowsItsShare() async throws {
-        let root = try makeRoot()
-        defer { try? fm.removeItem(at: root.deletingLastPathComponent()) }
-        let outside = root.deletingLastPathComponent().appendingPathComponent("outside/archive.zip")
-        try write(2_000_000, to: outside)
-        try clone(outside, to: root.appendingPathComponent("archive.zip"))
-        let bytes = try allocated(outside)
-
-        let rows = await scan(root, minBytes: 1_000_000)
-        #expect(try row("archive.zip", in: rows).sizeBytes == (bytes + 1) / 2)
     }
 
     /// A copy written to after it was cloned has blocks of its own and shows

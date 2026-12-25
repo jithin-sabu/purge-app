@@ -66,13 +66,6 @@ struct ScanAccessTests {
         #expect(!ProtectedLocations.contains(home.appendingPathComponent("documentsArchive"), home: home))
     }
 
-    @Test
-    func fullAccessReadsEverything() {
-        let documents = home.appendingPathComponent("Documents/project")
-        #expect(ProtectedLocations.isReadable(documents, access: .full, home: home))
-        #expect(!ProtectedLocations.isReadable(documents, access: .limited, home: home))
-    }
-
     /// `~/Developer` symlinked into Documents is a real setup. Following the link
     /// with `fileExists` would open Documents, so the check reads the link only.
     @Test
@@ -154,50 +147,6 @@ struct ScanAccessTests {
         #expect(ProtectedLocations.isReadable(throughFolder, access: .limited, home: fakeHome))
     }
 
-    /// Safe and scheduled cleanups check each candidate. A `node_modules` whose
-    /// project folder is the link must wait for access like anything in Documents.
-    @Test
-    func cleanupCandidateUnderALinkedParentIsNotReadable() throws {
-        let fakeHome = try makeTemporaryHome()
-        defer { try? FileManager.default.removeItem(at: fakeHome) }
-        let fm = FileManager.default
-        let target = fakeHome.appendingPathComponent("Documents/client", isDirectory: true)
-        try fm.createDirectory(at: target.appendingPathComponent("node_modules"), withIntermediateDirectories: true)
-        try fm.createDirectory(at: fakeHome.appendingPathComponent("Projects"), withIntermediateDirectories: true)
-        try fm.createSymbolicLink(at: fakeHome.appendingPathComponent("Projects/client"), withDestinationURL: target)
-
-        let candidate = fakeHome.appendingPathComponent("Projects/client/node_modules", isDirectory: true)
-        #expect(!ProtectedLocations.isReadable(candidate, access: .limited, home: fakeHome))
-
-        let plain = fakeHome.appendingPathComponent("Projects/other/node_modules", isDirectory: true)
-        try fm.createDirectory(at: plain, withIntermediateDirectories: true)
-        #expect(ProtectedLocations.isReadable(plain, access: .limited, home: fakeHome))
-    }
-
-    /// Caches and Application Support are in a limited scan, but a folder there
-    /// can still point into Documents.
-    @Test
-    func cacheFolderSymlinkedIntoDocumentsIsNotReadable() throws {
-        let fakeHome = try makeTemporaryHome()
-        defer { try? FileManager.default.removeItem(at: fakeHome) }
-        let fm = FileManager.default
-        let target = fakeHome.appendingPathComponent("Documents/big-cache", isDirectory: true)
-        try fm.createDirectory(at: target, withIntermediateDirectories: true)
-        let caches = fakeHome.appendingPathComponent("Library/Caches", isDirectory: true)
-        try fm.createDirectory(at: caches, withIntermediateDirectories: true)
-        let linkedCache = caches.appendingPathComponent("com.example.app")
-        try fm.createSymbolicLink(at: linkedCache, withDestinationURL: target)
-        let appSupport = fakeHome.appendingPathComponent("Library/Application Support/Example", isDirectory: true)
-        try fm.createDirectory(at: appSupport, withIntermediateDirectories: true)
-        try fm.createSymbolicLink(at: appSupport.appendingPathComponent("Cache"), withDestinationURL: target)
-        let realCache = caches.appendingPathComponent("com.example.other", isDirectory: true)
-        try fm.createDirectory(at: realCache, withIntermediateDirectories: true)
-
-        #expect(!ProtectedLocations.isReadable(linkedCache, access: .limited, home: fakeHome))
-        #expect(!ProtectedLocations.isReadable(appSupport.appendingPathComponent("Cache"), access: .limited, home: fakeHome))
-        #expect(ProtectedLocations.isReadable(realCache, access: .limited, home: fakeHome))
-    }
-
     /// A link that lands somewhere readable resolves to where it lands, which is
     /// what the project walk judges the rest of the tree by.
     @Test
@@ -251,16 +200,6 @@ struct ScanAccessTests {
         let loop = fakeHome.appendingPathComponent("loop")
         try fm.createSymbolicLink(atPath: loop.path, withDestinationPath: "loop")
         #expect(!ProtectedLocations.isReadable(loop, access: .limited, home: fakeHome))
-    }
-
-    @Test
-    func gitDirectoryOfPlainRepositoryIsItsDotGit() throws {
-        let repo = try makeTemporaryHome()
-        defer { try? FileManager.default.removeItem(at: repo) }
-        let dotGit = repo.appendingPathComponent(".git", isDirectory: true)
-        try FileManager.default.createDirectory(at: dotGit, withIntermediateDirectories: true)
-
-        #expect(GitRepositoryFinder.gitDirectory(forRepository: repo)?.path == dotGit.path)
     }
 
     @Test

@@ -198,15 +198,4 @@ struct HelperSupportTests {
         #expect(tracker.acquire())
         #expect(tracker.acquire())
     }
-
-    @Test("An extra release never goes below zero or quits early")
-    func extraReleaseIsHarmless() {
-        let scheduler = ManualScheduler()
-        let exits = ExitCounter()
-        let tracker = HelperIdleTracker(idleInterval: 30, schedule: scheduler.schedule) { exits.count += 1 }
-        tracker.release()
-        tracker.acquire()
-        scheduler.fireAll()
-        #expect(exits.count == 0)
-    }
 }

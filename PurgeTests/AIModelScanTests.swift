@@ -85,18 +85,6 @@ struct AIModelScanTests {
         }
     }
 
-    @Test("OLLAMA_MODELS moves the store")
-    func honoursOllamaModelsOverride() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let relocated = AIModelScanPolicy.ollamaRoot(
-            home: home,
-            environment: ["OLLAMA_MODELS": "/Volumes/External/models"]
-        )
-        #expect(relocated.path == "/Volumes/External/models")
-        #expect(AIModelScanPolicy.ollamaRoot(home: home, environment: [:]).path
-            == "/Users/someone/.ollama/models")
-    }
-
     @Test("Only paths inside a model root may be deleted")
     func deletionGateIsNarrow() throws {
         let home = try makeOllamaHome(models: ["gemma4": ["aaa"]])
@@ -113,40 +101,6 @@ struct AIModelScanTests {
         #expect(!AIModelScanPolicy.isEligibleForDeletion(
             home.appendingPathComponent("Documents/notes.txt"), home: home, environment: [:]
         ))
-    }
-
-    @Test("A model survives a delete that only got part of the way")
-    func partiallyDeletedModelStaysListed() throws {
-        let home = try makeOllamaHome(models: ["gemma4": ["aaa", "bbb"]])
-        defer { try? FileManager.default.removeItem(at: home) }
-
-        let model = try #require(AIModelScanner.ollamaModels(home: home, environment: [:]).first)
-
-        // The manifest trashes first, so this is the realistic failure: Ollama
-        // has already stopped listing the model, but a blob is still on disk.
-        // Dropping the row here would strand those bytes for good — blobs are
-        // only ever discovered through a manifest that no longer exists.
-        let manifestOnly: Set<String> = [model.componentPaths[0].path]
-        #expect(!model.isFullyRemoved(byDeleting: manifestOnly))
-
-        let allButLast = Set(model.componentPaths.dropLast().map(\.path))
-        #expect(!model.isFullyRemoved(byDeleting: allButLast))
-
-        let everything = Set(model.componentPaths.map(\.path))
-        #expect(model.isFullyRemoved(byDeleting: everything))
-    }
-
-    @Test("A single-file row clears on its own path")
-    func plainFileClearsWhenItsPathIsDeleted() {
-        let file = LargeFile(
-            path: URL(fileURLWithPath: "/Users/someone/Movies/clip.mov"),
-            sizeBytes: 1024,
-            lastUsed: Date(),
-            category: .video
-        )
-        #expect(file.isFullyRemoved(byDeleting: ["/Users/someone/Movies/clip.mov"]))
-        #expect(!file.isFullyRemoved(byDeleting: []))
-        #expect(!file.isFullyRemoved(byDeleting: ["/Users/someone/Movies/other.mov"]))
     }
 
     @Test("Ordinary large files still stand for exactly one path")

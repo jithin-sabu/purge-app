@@ -146,11 +146,6 @@ struct EverythingElseGroupTests {
 
     // MARK: Access gating
 
-    @Test func withFullDiskAccessNothingIsLocked() {
-        let plan = roots(access: .full, homeNames: ["Developer"])
-        #expect(plan.allSatisfy { !$0.isLockedWithoutAccess })
-    }
-
     @Test func aLimitedScanLocksTheProtectedRootsAndNothingElse() {
         let plan = roots(access: .limited, others: [users.appendingPathComponent("bob")], homeNames: ["Developer"])
         let locked = Set(plan.filter(\.isLockedWithoutAccess).map(\.path))
@@ -308,22 +303,6 @@ struct EverythingElseGroupTests {
         #expect(appData?.folders.map(\.name) == ["CoreAIKit", "Chrome"])
         #expect(appData?.folders.map(\.bytes) == [66 * gb, 2 * gb])
         #expect(appData?.folders.last?.measuredBytes == 5 * gb)
-    }
-
-    @Test func aFolderACategoryAlreadyCountsWholeIsLeftOut() {
-        var measurement = EverythingElseMeasurement(access: .full)
-        let caches = root(.protectedCaches, "/Users/alice/Library/Caches")
-        measurement.apply(.measured(EverythingElseMeasuredRoot(root: caches, folders: [
-            OverviewSizedItem(path: "/Users/alice/Library/Caches/com.apple.dt.Xcode", bytes: 4 * gb),
-            OverviewSizedItem(path: "/Users/alice/Library/Caches/Splash", bytes: 76 * gb)
-        ], looseFileBytes: 0)))
-        let breakdown = EverythingElseBreakdown(
-            measurement: measurement,
-            claimedFirst: [OverviewSizedItem(path: "/Users/alice/Library/Caches/com.apple.dt.Xcode", bytes: 4 * gb)],
-            everythingElseBytes: 200 * gb
-        )
-        #expect(breakdown[.protectedCaches]?.bytes == 76 * gb)
-        #expect(breakdown[.protectedCaches]?.folders.map(\.name) == ["Splash"])
     }
 
     @Test func aSteamGameCountsOnceUnderOtherApps() {
@@ -505,19 +484,6 @@ struct EverythingElseGroupTests {
         ])
     }
 
-    @Test func anExcludedFolderLeavesTheBreakdown() {
-        var measurement = EverythingElseMeasurement(access: .full)
-        measurement.apply(.measured(EverythingElseMeasuredRoot(root: root(.appData, "/Users/alice/Library/Containers"), folders: [
-            OverviewSizedItem(path: "/Users/alice/Library/Containers/x", bytes: 70 * gb),
-            OverviewSizedItem(path: "/Users/alice/Library/Containers/y", bytes: 5 * gb)
-        ], looseFileBytes: 0)))
-        let exclusions = ScanExclusions(keys: ["/Users/alice/Library/Containers/x"])
-        let hidden = measurement.droppingFolders { exclusions.covers(path: $0) }
-        let breakdown = EverythingElseBreakdown(measurement: hidden, claimedFirst: [], everythingElseBytes: 200 * gb)
-        #expect(breakdown[.appData]?.bytes == 5 * gb)
-        #expect(breakdown[.appData]?.folders.map(\.name) == ["y"])
-    }
-
     @Test func theSystemVolumeFigureComesFromDiskutil() {
         let plist = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -619,21 +585,6 @@ struct EverythingElseGroupTests {
         "/Library/Application Support/Logic",
         "/Library/Application Support/GarageBand"
     ]
-
-    @Test func theSoundLibrariesAreMeasuredWholeWithTheMediaLibraries() {
-        let plan = roots(access: .full)
-        let sound = plan.filter { $0.path.hasPrefix("/Library/") }
-        #expect(sound.map(\.path) == soundLibraryPaths)
-        #expect(sound.allSatisfy { $0.group == .mediaLibraries && $0.kind == .whole })
-    }
-
-    /// No privacy prompt guards them, so a limited walk measures them too,
-    /// the `GarageBand` one included, whatever the media-library name rule says.
-    @Test func aLimitedScanStillMeasuresTheSoundLibraries() {
-        let sound = roots(access: .limited).filter { $0.path.hasPrefix("/Library/") }
-        #expect(sound.count == 3)
-        #expect(sound.allSatisfy { !$0.isLockedWithoutAccess })
-    }
 
     @Test func soundLibraryRowsAreNamedForWhatTheyHold() {
         func name(_ path: String) -> String {

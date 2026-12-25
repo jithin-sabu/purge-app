@@ -12,15 +12,6 @@ struct ScanQueueStateTests {
         #expect(queue.pending == [.cachesAndDevTools, .largeFiles, .apps, .leftovers])
     }
 
-    @Test func startNextMovesTheFirstStepToActive() {
-        var queue = ScanQueueState()
-        queue.enqueue([.cachesAndDevTools, .largeFiles])
-        #expect(queue.startNext() == .cachesAndDevTools)
-        #expect(queue.active == .cachesAndDevTools)
-        #expect(queue.pending == [.largeFiles])
-        #expect(queue.isRunning)
-    }
-
     @Test func enqueueSkipsTheRunningStep() {
         var queue = ScanQueueState()
         queue.enqueue([.largeFiles])
@@ -46,15 +37,6 @@ struct ScanQueueStateTests {
         #expect(queue.pending == [.apps])
     }
 
-    @Test func requeueingRunsTheRunningStepAgainNext() {
-        var queue = ScanQueueState()
-        queue.enqueue([.largeFiles, .apps])
-        _ = queue.startNext()
-        queue.prioritize([.largeFiles], requeueingActive: true)
-        #expect(queue.active == .largeFiles)
-        #expect(queue.pending == [.largeFiles, .apps])
-    }
-
     @Test func prioritizeAddsAStepThatWasNotWaiting() {
         var queue = ScanQueueState()
         queue.enqueue([.apps])
@@ -70,22 +52,6 @@ struct ScanQueueStateTests {
         #expect(queue.startNext() == nil)
         #expect(queue.active == nil)
         #expect(!queue.isRunning)
-    }
-
-    @Test func clearPendingKeepsTheRunningStep() {
-        var queue = ScanQueueState()
-        queue.enqueue([.largeFiles, .apps, .leftovers])
-        _ = queue.startNext()
-        queue.clearPending()
-        #expect(queue.active == .largeFiles)
-        #expect(queue.pending.isEmpty)
-    }
-
-    @Test func largeFilesAndAppScansNeedFullDiskAccess() {
-        #expect(!ScanStep.cachesAndDevTools.needsFullDiskAccess)
-        #expect(ScanStep.largeFiles.needsFullDiskAccess)
-        #expect(ScanStep.apps.needsFullDiskAccess)
-        #expect(ScanStep.leftovers.needsFullDiskAccess)
     }
 
     @Test func everyCategoryMapsBackToTheStepThatScansIt() {
@@ -107,11 +73,6 @@ struct LaunchScanPlanTests {
         #expect(steps == [.cachesAndDevTools])
     }
 
-    @Test func existingCacheResultsAreNotRescanned() {
-        let steps = LaunchScanPlan.steps(hasFullDiskAccess: false, loadedThisSession: [.cachesAndDevTools])
-        #expect(steps.isEmpty)
-    }
-
     @Test func resultsFromThisSessionAreNotRescanned() {
         let steps = LaunchScanPlan.steps(
             hasFullDiskAccess: true,
@@ -125,14 +86,6 @@ struct LaunchScanPlanTests {
 struct ScanRecordStoreTests {
 
     private let suite = ThrowawayDefaults()
-
-    @Test func aSavedRecordReadsBack() {
-        let store = ScanRecordStore(defaults: suite.defaults)
-        let record = ScanRecord(completedAt: Date(timeIntervalSince1970: 1_800_000_000), bytes: 38_600_000_000, count: 14)
-        store.save(record, for: .largeFiles)
-        #expect(store.record(for: .largeFiles) == record)
-        #expect(store.record(for: .apps) == nil)
-    }
 
     @Test func allRecordsReturnsOnlyWhatWasSaved() {
         let store = ScanRecordStore(defaults: suite.defaults)

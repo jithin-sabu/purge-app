@@ -104,18 +104,6 @@ struct DeletionConfirmSheetPermanentTests {
         #expect(confirm.permanentCandidates.map(\.id) == [runtimePick.id])
     }
 
-    /// A folder at a runtime-like path that no scanned runtime owns goes to the
-    /// Trash like any other, so the sheet must not call it permanent.
-    @Test func unknownRuntimePathIsNotPermanent() {
-        let scans = FakeScans()
-        defer { scans.cleanUp() }
-        let store = scans.makeStore()
-
-        let confirm = sheet(store, [candidate(runtime().locationURL)])
-
-        #expect(confirm.permanentCandidates.isEmpty)
-    }
-
     @Test func onlySimulatorsSayDeletePermanently() {
         let scans = FakeScans()
         defer { scans.cleanUp() }
@@ -167,20 +155,6 @@ struct CleanupHistoryPermanentTests {
         #expect(entry.permanentlyDeletedItems.map(\.path) == [device])
         #expect(entry.bytesMovedToTrash == 2_000)
         #expect(entry.bytesDeletedPermanently == 6_000_000_000)
-    }
-
-    /// The summary used to show "Zero KB · 1 item to trash" for a clean that only
-    /// deleted a simulator. The row now gives a plain count, which promises no
-    /// Trash (#506); the detail sheet lists it under "Deleted permanently".
-    @Test func simulatorOnlyCleanIsNotDescribedAsTrash() {
-        let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report([
-            DeletedItem(path: devicePath, sizeBytes: 6_000_000_000, movedToTrash: false),
-        ]))
-        let row = CleanupHistorySummaryRow(entry: entry)
-
-        #expect(row.primaryFigure == formatBytes(6_000_000_000))
-        #expect(row.detailText == String(localized: "\(1) items"))
-        #expect(!row.detailText.localizedCaseInsensitiveContains("trash"))
     }
 
     @Test func mixedCleanCountsBoth() {

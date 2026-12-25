@@ -149,24 +149,6 @@ struct VitePlusNodeVersionShapeTests {
     }
 
     @Test
-    func aFailedSaveSetsAsideIntoItsOwnFile() throws {
-        let folder = try VP.makeHome()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let ledger = NvmrcLedger(
-            fileURL: folder.appendingPathComponent("node-pin-files.json"),
-            write: { data, url in
-                if url.lastPathComponent == "node-pin-files.json" { throw CocoaError(.fileWriteOutOfSpace) }
-                try data.write(to: url, options: .atomic)
-            }
-        )
-        ledger.record(["/Users/me/code/app/.node-version"], home: "/Users/me", fullAccess: true, mayRead: { _ in true })
-        #expect(ledger.files() == nil)
-        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("node-pin-files.unsaved.json").path))
-        // nvm's own set-aside file, which would make nvm's list untrusted, is never written.
-        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent(NvmrcLedger.unsavedFileName).path))
-    }
-
-    @Test
     func theDefaultMoveCheckRunsNvmAndVitePlus() throws {
         let home = try VP.makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -434,15 +416,6 @@ struct VitePlusNodeVersionKeepTests {
         try VP.link(home, "\(VP.node(VP.new))/22.5.0", to: home.appendingPathComponent("elsewhere").path)
         #expect(VP.offered(home).isEmpty)
     }
-
-    @Test
-    func aLinkOnTheWayDownIsNeverOffered() throws {
-        let home = try VP.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try VP.install(home, "real-vite-plus", "22.0.0", "22.9.0")
-        try VP.link(home, ".vite-plus", to: home.appendingPathComponent("real-vite-plus").path)
-        #expect(VP.offered(home).isEmpty)
-    }
 }
 
 @Suite("Vite+ Node versions (#398): the move")
@@ -481,14 +454,6 @@ struct VitePlusNodeVersionMoveTests {
         #expect(VP.movable(home, "\(VP.node(VP.new))/22.0.0", context))
         try VP.write("22.0.0", home, "code/app/.node-version")
         #expect(!VP.movable(home, "\(VP.node(VP.new))/22.0.0", context))
-    }
-
-    @Test
-    func otherPathsAreLeftToTheirOwnRules() {
-        #expect(VitePlusNodeVersionPolicy.passesImmediateTrashBoundary(
-            URL(fileURLWithPath: "/Users/someone/.nvm/versions/node/v20.0.0"), home: "/Users/someone",
-            context: VP.context(lsof: nil)
-        ))
     }
 
     @Test

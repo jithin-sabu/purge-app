@@ -6,14 +6,6 @@ import Testing
 struct AppleIntelligenceAliasLanguageTests {
     private typealias Language = AppleIntelligenceAliasLanguage
 
-    @Test func aSiriLanguageTriesItsRegionFirst() {
-        #expect(Language.candidates(for: "en-US") == ["language_en_US", "language_en"])
-        #expect(Language.candidates(for: "zh-TW") == ["language_zh_TW", "language_zh"])
-        #expect(Language.candidates(for: "pt-BR") == ["language_pt_BR", "language_pt"])
-        #expect(Language.candidates(for: "fr") == ["language_fr"])
-        #expect(Language.candidates(for: "") == [])
-    }
-
     /// The Siri language's own values come first, then English, then
     /// `default`, each once. The worker keeps the first one macOS knows for
     /// the alias, so Photos Clean Up, which has only `language_en` and

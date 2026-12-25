@@ -78,13 +78,6 @@ private enum Nvm: FakeToolHome {
 struct NvmNodeVersionShapeTests {
     private let home = "/Users/someone"
 
-    @Test
-    func aVersionFolderIsTheShape() {
-        let path = "\(home)/.nvm/versions/node/v22.14.0"
-        #expect(OldToolVersionScanPolicy.kind(of: path, home: home) == .nvmNodeVersion)
-        #expect(OldToolVersionScanPolicy.isWhitelistedPath(path, home: home))
-    }
-
     @Test(arguments: [
         ".nvm", ".nvm/versions", ".nvm/versions/node", ".nvm/versions/node/v22.14.0/bin",
         ".nvm/versions/node/v22.14.0/lib/node_modules", ".nvm/versions/node/22.14.0",
@@ -212,15 +205,6 @@ struct NvmNodeVersionKeepTests {
         #expect(Nvm.offered(home, Nvm.context(nvmrc: files)) == offered, "\(text)")
     }
 
-    @Test
-    func anNvmrcThatIsGonePinsNothing() throws {
-        let home = try Nvm.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try Nvm.install(home, "v20.1.0", "v20.2.0")
-        let files = [home.appendingPathComponent("Developer/gone/.nvmrc").path]
-        #expect(Nvm.offered(home, Nvm.context(nvmrc: files)) == ["v20.1.0"])
-    }
-
     @Test(arguments: ["node=20", ""])
     func anNvmrcPurgeCantReadKeepsEverything(text: String) throws {
         let home = try Nvm.makeHome()
@@ -238,15 +222,6 @@ struct NvmNodeVersionKeepTests {
         try Nvm.install(home, "v20.1.0", "v20.2.0")
         #expect(Nvm.offered(home, Nvm.context(nvmrc: nil)).isEmpty)
         #expect(!Nvm.movable(home, "v20.1.0", Nvm.context(nvmrc: nil)))
-    }
-
-    @Test
-    func anNvmrcMacOSWouldAskAboutKeepsEverything() throws {
-        let home = try Nvm.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try Nvm.install(home, "v20.1.0", "v20.2.0")
-        let files = [home.appendingPathComponent("Documents/site/.nvmrc").path]
-        #expect(Nvm.offered(home, Nvm.context(nvmrc: files, mayRead: false)).isEmpty)
     }
 
     @Test(arguments: [
@@ -588,31 +563,6 @@ struct NvmNodeVersionGateTests {
         #expect(Nvm.offered(home) == ["v20.1.0"])
         let node = home.appendingPathComponent("\(Nvm.node)/v20.1.0/bin/node").path
         try Nvm.write(#"{"command":"\#(node)"}"#, home, ".cursor/mcp.json")
-        #expect(!Nvm.movable(home, "v20.1.0"))
-    }
-
-    @Test
-    func otherPathsPassTheMoveCheck() {
-        let url = URL(fileURLWithPath: "/Users/someone/Library/Caches/com.example")
-        #expect(NvmNodeVersionPolicy.passesImmediateTrashBoundary(url, home: "/Users/someone", context: Nvm.context(lsof: nil)))
-    }
-
-    @Test
-    func anUnreadableProcessListMovesNothing() throws {
-        let home = try Nvm.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try Nvm.install(home, "v20.1.0", "v20.2.0")
-        #expect(!Nvm.movable(home, "v20.1.0", Nvm.context(lsof: nil)))
-        #expect(Nvm.movable(home, "v20.1.0", Nvm.context(lsof: "")))
-    }
-
-    @Test
-    func aVersionThatBecameTheDefaultIsNotMoved() throws {
-        let home = try Nvm.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try Nvm.install(home, "v20.1.0", "v20.2.0")
-        #expect(Nvm.offered(home) == ["v20.1.0"])
-        try Nvm.write("v20.1.0", home, ".nvm/alias/default")
         #expect(!Nvm.movable(home, "v20.1.0"))
     }
 

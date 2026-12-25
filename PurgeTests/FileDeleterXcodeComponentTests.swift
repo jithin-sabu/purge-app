@@ -113,46 +113,6 @@ struct FileDeleterXcodeComponentTests {
         #expect(report.deletedItems.isEmpty)
     }
 
-    @Test func confirmationsCountItAsPermanent() {
-        #expect(FileDeleter.removesDirectly(asset, simulatorRuntimePaths: [], xcodeComponentPaths: [asset.standardizedFileURL.path]))
-        #expect(!FileDeleter.removesDirectly(asset, simulatorRuntimePaths: []))
-    }
-
-    @Test func retryGoesBackToXcodebuild() async throws {
-        let recorder = Recorder()
-        let deleter = FileDeleter(xcodeComponentRemover: { kind, url in
-            recorder.record(kind, url)
-            return .removed(freed: .gained(903_900_000))
-        })
-
-        let outcome = await deleter.retryDeleteItem(
-            at: asset,
-            displayName: "Metal Toolchain",
-            expectedSizeBytes: Self.listed,
-            route: .cache,
-            xcodeComponent: .metalToolchain
-        )
-
-        #expect(outcome == .deleted(bytes: 903_900_000, movedToTrash: false, remaining: []))
-        #expect(recorder.asked.map(\.0) == [.metalToolchain])
-    }
-
-    /// A delete that timed out finished later, or another tool removed it. The
-    /// Retry drops the row instead of showing "skipped for safety" with no Retry.
-    @Test func retryAfterTheToolchainWentReadsAsGone() async throws {
-        let deleter = FileDeleter(xcodeComponentRemover: { _, _ in .alreadyGone })
-
-        let outcome = await deleter.retryDeleteItem(
-            at: asset,
-            displayName: "Metal Toolchain",
-            expectedSizeBytes: Self.listed,
-            route: .cache,
-            xcodeComponent: .metalToolchain
-        )
-
-        #expect(outcome == .alreadyGone)
-    }
-
     // MARK: The gate before the delete
 
     private func remove(

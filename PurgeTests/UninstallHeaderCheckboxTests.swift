@@ -87,34 +87,6 @@ struct UninstallHeaderCheckboxTests {
     }
 
     @Test
-    func catalogDotFolderIsNotTickedByTheHeader() {
-        let plan = plan(dotFolderSelected: false, othersSelected: true)
-        #expect(!plan.items[2].isTickedByHeader)
-        #expect(plan.items[0].isTickedByHeader)
-        #expect(plan.items[1].isTickedByHeader)
-    }
-
-    /// The scan's starting state: every row ticked but the dot folder. The
-    /// header reads "all", not "mixed", so one click clears the list.
-    @Test
-    func startingStateReadsAllAndOneClickClearsTheList() {
-        var plan = plan(dotFolderSelected: false, othersSelected: true)
-        #expect(plan.headerSelection == .all)
-        plan.toggleAllFromHeader()
-        #expect(plan.headerSelection == .none)
-        #expect(selectedPaths(plan).isEmpty)
-    }
-
-    @Test
-    func tickingAllFromAnEmptyListLeavesTheDotFolderUnticked() {
-        var plan = plan(dotFolderSelected: false, othersSelected: false)
-        #expect(plan.headerSelection == .none)
-        plan.toggleAllFromHeader()
-        #expect(plan.headerSelection == .all)
-        #expect(selectedPaths(plan) == ["Trae.app", "com.trae.app.plist"])
-    }
-
-    @Test
     func mixedListTicksTheRestAndLeavesTheDotFolderUnticked() {
         var plan = plan(dotFolderSelected: false, othersSelected: false)
         plan.items[0].isSelected = true

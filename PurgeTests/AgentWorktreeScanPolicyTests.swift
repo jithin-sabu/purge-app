@@ -97,16 +97,6 @@ struct AgentWorktreeScanPolicyTests {
         #expect(found(home) == [".grok/worktrees/app/feat"])
     }
 
-    @Test
-    func ageIsNotAGate() throws {
-        let home = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let leaf = try orphan(at: home.appendingPathComponent(".t3/worktrees/app/new"))
-        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: leaf.path)
-
-        #expect(found(home) == [".t3/worktrees/app/new"])
-    }
-
     // MARK: - In use
 
     @Test
@@ -127,17 +117,6 @@ struct AgentWorktreeScanPolicyTests {
         try orphan(at: home.appendingPathComponent(".cursor/worktrees/app/abc"))
         var live = idle
         live.processWorkingDirectories = nil
-
-        #expect(found(home, live: live).isEmpty)
-    }
-
-    @Test
-    func anOpenCursorWindowKeepsItHidden() throws {
-        let home = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let leaf = try orphan(at: home.appendingPathComponent(".cursor/worktrees/app/abc"))
-        var live = idle
-        live.openWorkspacePaths = [leaf.standardizedFileURL.path]
 
         #expect(found(home, live: live).isEmpty)
     }

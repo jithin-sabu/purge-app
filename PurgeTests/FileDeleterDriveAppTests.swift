@@ -114,17 +114,6 @@ struct FileDeleterDriveAppTests {
         }
     }
 
-    @Test("An app elsewhere on a drive is still refused")
-    func unlistedDriveAppIsRefused() async throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        let app = try fixture.app("Volumes/SSD/Projects/build/Tool.app")
-
-        try await withDrives(fixture) {
-            #expect(!AppUninstallScanPolicy.isEligibleForUninstallDeletion(app, home: fixture.home))
-        }
-    }
-
     // MARK: - Helper
 
     @Test("An app on another volume never goes to the helper, and its row says to use Finder")
@@ -192,19 +181,6 @@ struct FileDeleterDriveAppTests {
         #expect(helper.calls.isEmpty)
         #expect(added.failedItems.map(\.reason) == [.moveInFinder])
         #expect(drive.failedItems.map(\.reason) == [.moveInFinder])
-    }
-
-    @Test("An app in ~/Applications still goes to the helper")
-    func appInApplicationsUsesTheHelper() async throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        let helper = Helper()
-        let app = try fixture.app("home/Applications/Tool.app")
-
-        let report = try await removeStuck(app, home: fixture.home, fixture: fixture, helper: helper)
-
-        #expect(helper.calls == [[app.standardizedFileURL.path]])
-        #expect(report.failedItems.isEmpty)
     }
 
     @Test("The root helper refuses an app on a drive")

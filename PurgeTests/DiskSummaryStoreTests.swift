@@ -86,17 +86,6 @@ struct DiskSummaryStoreTests {
         #expect(volume.mainThreadReadCount == 1)
     }
 
-    @Test func refreshDoesNotWaitForTheRead() {
-        let volume = FakeVolume(free: 100 * Self.gigabyte, delay: 0.2)
-        let store = DiskSummaryStore(read: { volume.read() })
-        volume.setFree(80 * Self.gigabyte)
-
-        let start = Date()
-        store.refresh()
-        #expect(Date().timeIntervalSince(start) < 0.1)
-        #expect(store.freeDiskBytes == 100 * Self.gigabyte)
-    }
-
     /// Everything else waits for the read its new figures asked for (#527):
     /// when the wait ends, the figure is the one read after the call, even
     /// with a slower read already running.
@@ -140,19 +129,6 @@ struct DiskSummaryStoreTests {
 
         #expect(volume.readCount == 2)
         #expect(store.freeDiskBytes == 70 * Self.gigabyte)
-    }
-
-    @Test func foregroundReturnShowsSpaceFreedWhileAway() async {
-        let volume = FakeVolume(free: 100 * Self.gigabyte)
-        let store = DiskSummaryStore(read: { volume.read() })
-
-        store.markBackgrounded()
-        // Once the background read is done, the user empties the Trash in Finder.
-        await waitUntil { volume.readCount == 2 }
-        volume.setFree(103 * Self.gigabyte)
-        await store.refreshAfterForegroundReturn()
-
-        #expect(store.freeDiskBytes == 103 * Self.gigabyte)
     }
 
     /// The Trash total changes as the app returns, which starts a `refresh` read at

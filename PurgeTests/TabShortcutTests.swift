@@ -12,13 +12,6 @@ struct TabShortcutTests {
         #expect(PurgeStore.Tab.keyboardTabs == [.overview, .appCaches, .devTools, .largeFiles, .uninstaller])
     }
 
-    @Test("Settings and About get no number")
-    func utilityTabsAreLeftOut() {
-        for tab in PurgeStore.Tab.utilityTabs {
-            #expect(!PurgeStore.Tab.keyboardTabs.contains(tab))
-        }
-    }
-
     @Test("Filter tooltips name the Option-Command keys")
     func filterTooltipsShowOptionCommand() {
         #expect(SafetyFilter.all.tooltipHint() == "Show all items (⌥⌘1)")

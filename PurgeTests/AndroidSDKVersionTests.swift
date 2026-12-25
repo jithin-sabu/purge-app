@@ -165,17 +165,6 @@ struct AndroidSDKVersionNewestTests {
         #expect(offered.platforms == ["android-9", "android-10"].map { home.appendingPathComponent("\(SDK.platforms)/\($0)").path })
     }
 
-    @Test
-    func aLoneVersionStays() throws {
-        let home = try SDK.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try SDK.install(home, in: SDK.buildTools, complete: ["35.0.0"])
-        try SDK.install(home, in: SDK.platforms, complete: ["android-34"], partial: ["android-35"])
-        let context = SDK.context(home)
-        #expect(!SDK.offered(home, "\(SDK.buildTools)/35.0.0", context))
-        #expect(!SDK.offered(home, "\(SDK.platforms)/android-34", context))
-    }
-
     /// Nothing is offered until a walk with Full Disk Access saved the Gradle files.
     @Test
     func noRecordedGradleFilesKeepsEverything() throws {

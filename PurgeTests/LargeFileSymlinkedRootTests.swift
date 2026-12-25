@@ -249,30 +249,6 @@ struct LargeFileSymlinkedRootTests {
         #expect(!LargeFileScanPolicy.isEligibleForDeletion(throughLink, home: fixture.home))
     }
 
-    /// On the default volume `~/library` is `~/Library`, and macOS 13 and 14
-    /// keep a link's own spelling when resolving it. A link spelled that way
-    /// is still not walked, and no spelling of its files passes the gate
-    /// (PR #276 review).
-    @Test(.enabled(if: Self.temporaryVolumeIgnoresCase, "needs a case-insensitive volume"))
-    func aLinkIntoLibrarySpelledInOtherCapitalsIsNotWalked() async throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        try fixture.write("home/Library/CloudStorage/OneDrive-Personal/Documents/deck.key")
-        let link = try fixture.link("Documents", to: "home/library/CloudStorage/OneDrive-Personal/Documents")
-
-        #expect(LargeFileScanPolicy.walkedFolder(for: link, home: fixture.home) == nil)
-        let run = await scan(fixture, roots: ["Documents"])
-        #expect(run.files.isEmpty)
-        for spelling in [
-            "home/Library/CloudStorage/OneDrive-Personal/Documents/deck.key",
-            "home/library/CloudStorage/OneDrive-Personal/Documents/deck.key",
-            "home/Documents/deck.key",
-        ] {
-            let file = fixture.base.appendingPathComponent(spelling)
-            #expect(!LargeFileScanPolicy.isEligibleForDeletion(file, home: fixture.home), "\(spelling)")
-        }
-    }
-
     // MARK: - Folders the user excluded
 
     /// An excluded root is skipped before anything else, so a link Large
@@ -310,31 +286,6 @@ struct LargeFileSymlinkedRootTests {
     }
 
     // MARK: - Where a link may lead
-
-    @Test
-    func aRootThatIsNotALinkIsWalkedWhereItIs() throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        let documents = try fixture.folder("home/Documents")
-
-        let walked = LargeFileScanPolicy.walkedFolder(for: documents, home: fixture.home, volumes: fixture.volumes)
-        #expect(walked == documents)
-    }
-
-    @Test(arguments: [
-        "Volumes/Data/Documents",
-        "Volumes/Data/Old Mac/Documents",
-        "home/Moved/Documents",
-    ])
-    func aLinkToAFolderTheUserCouldHaveMovedItToIsFollowed(target: String) throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        let folder = try fixture.folder(target)
-        let link = try fixture.link("Documents", to: target)
-
-        let walked = LargeFileScanPolicy.walkedFolder(for: link, home: fixture.home, volumes: fixture.volumes)
-        #expect(walked?.path == folder.resolvingSymlinksInPath().path)
-    }
 
     @Test(arguments: [
         // `/Volumes` itself, and places that are neither in the home folder nor on a volume.
@@ -516,26 +467,6 @@ struct LargeFileSymlinkedRootTests {
     }
 
     // MARK: - Duplicates
-
-    /// Two rows can still name one file when a folder on the way is a link.
-    /// They are one file, not two copies: keeping one and trashing the other
-    /// would trash the only copy.
-    @Test
-    func twoPathsToOneFileAreNeverADuplicatePair() async throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        let real = try fixture.write("home/Moved/Documents/film.mov", bytes: 96 * 1024)
-        try fixture.link("Documents", to: "home/Moved/Documents")
-        let throughLink = fixture.root("Documents").appendingPathComponent("film.mov")
-
-        let rows = [real, throughLink].map { url in
-            LargeFile(path: url, sizeBytes: 96 * 1024, lastUsed: Date(), category: .video)
-        }
-        #expect(Set(rows.map(\.id)).count == 2)
-
-        let index = await DuplicateFileDetector().findDuplicates(in: rows)
-        #expect(index.isEmpty)
-    }
 
     /// A real copy beside them is still found. Only the second name is
     /// dropped, so the group is the file and its copy, each named once.

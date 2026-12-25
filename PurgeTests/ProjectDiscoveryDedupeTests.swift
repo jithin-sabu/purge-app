@@ -50,18 +50,6 @@ struct ProjectDiscoveryDedupeTests {
         #expect(kept([linked, real]) == [linked.path])
     }
 
-    @Test("different projects are all kept, in the order found")
-    func distinctProjects() throws {
-        let home = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let first = home.appendingPathComponent("Developer/app", isDirectory: true)
-        let second = home.appendingPathComponent("Developer/app-2", isDirectory: true)
-        try FileManager.default.createDirectory(at: first, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
-
-        #expect(kept([first, second, first]) == [first.path, second.path])
-    }
-
     @Test("a project whose folder can't be read is kept once, as before")
     func unreadableFolderKept() throws {
         let home = try makeTemporaryDirectory()

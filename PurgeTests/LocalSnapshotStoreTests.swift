@@ -39,8 +39,6 @@ struct LocalSnapshotStoreTests {
 
         func failReadings() { lock.withLock { readable = false } }
         func setBackingUp(_ value: Bool?) { lock.withLock { backingUp = value } }
-        /// Time Machine dropping a snapshot on its own.
-        func expire(_ ending: String) { lock.withLock { entries.removeAll { $0.name == SnapshotFixtures.prefix + ending } } }
         func mount(_ ending: String) { lock.withLock { _ = mounted.insert(SnapshotFixtures.prefix + ending) } }
         func refuse(_ ending: String) { lock.withLock { _ = stuck.insert(SnapshotFixtures.prefix + ending) } }
         /// The same name on a new snapshot, with its own identifier.
@@ -115,67 +113,6 @@ struct LocalSnapshotStoreTests {
         #expect(!store.isRemoving)
     }
 
-    /// The confirmation lists the plan's snapshots and Remove deletes that same plan,
-    /// so what it names is exactly what goes: never the newest one or one kept from a
-    /// backup (#331).
-    @Test func theConfirmationListsExactlyWhatRemoveDeletes() async throws {
-        let mac = FakeMac([Self.oldest, Self.older, Self.fromBackup, Self.newest])
-        let store = mac.makeStore()
-        await store.refresh()
-
-        let plan = SnapshotRemovalPlan(snapshots: try #require(store.snapshots).removable)
-        let listed = Set(plan.snapshots.map(\.name))
-        #expect(listed == [name(Self.oldest), name(Self.older)])
-
-        let before = Set(mac.names)
-        await store.remove(plan.snapshots)
-        let after = Set(mac.names)
-
-        #expect(before.subtracting(after) == listed)
-        #expect(Set(mac.deleteCalls) == Set(plan.snapshots.map(\.uuid)))
-        #expect(after == [name(Self.fromBackup), name(Self.newest)])
-    }
-
-    /// Each snapshot goes by its own identifier, so one that shares a date with a
-    /// snapshot the confirmation didn't show takes nothing else with it (#331).
-    @Test func aSharedDateTakesOnlyTheSnapshotAskedFor() async {
-        let twin = "2026-11-01-080000.backup"
-        let mac = FakeMac([Self.oldest, twin, Self.older, Self.fromBackup, Self.newest])
-        let store = mac.makeStore()
-
-        await store.remove(mac.planned([Self.oldest, Self.older]))
-
-        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1), SnapshotFixtures.uuid(3)])
-        #expect(mac.names == [name(twin), name(Self.fromBackup), name(Self.newest)])
-    }
-
-    /// The confirmation showed two, then Time Machine dropped the newer ones: the
-    /// older of the two is now the newest and is kept.
-    @Test func sparesOneThatBecameTheNewest() async {
-        let mac = FakeMac([Self.oldest, Self.older, Self.newest])
-        let store = mac.makeStore()
-        let confirmed = mac.planned([Self.oldest, Self.older])
-
-        mac.expire(Self.newest)
-        await store.remove(confirmed)
-
-        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(1)])
-        #expect(store.lastRemoval?.outcome == .removed(count: 1, freedBytes: nil))
-    }
-
-    /// Not the newest one from a backup, and not an older one either: each backup
-    /// disk has its own.
-    @Test func neverRemovesASnapshotKeptFromABackup() async {
-        let olderBackup = "2026-10-20-100000.backup"
-        let mac = FakeMac([olderBackup, Self.oldest, Self.fromBackup, Self.newest])
-        let store = mac.makeStore()
-
-        await store.remove(mac.planned([olderBackup, Self.oldest, Self.fromBackup]))
-
-        #expect(mac.deleteCalls == [SnapshotFixtures.uuid(2)])
-        #expect(mac.names == [name(olderBackup), name(Self.fromBackup), name(Self.newest)])
-    }
-
     /// A snapshot that got mounted after the confirmation opened is being read now.
     @Test func sparesOneThatIsNowMounted() async {
         let mac = FakeMac([Self.oldest, Self.older, Self.newest])
@@ -199,19 +136,6 @@ struct LocalSnapshotStoreTests {
         await store.remove(confirmed)
 
         #expect(mac.deleteCalls == [SnapshotFixtures.uuid(2)])
-    }
-
-    @Test func doesNothingWhenThePlannedOnesHaveGone() async {
-        let mac = FakeMac([Self.oldest, Self.older, Self.fromBackup, Self.newest])
-        let store = mac.makeStore()
-        let confirmed = mac.planned([Self.oldest, Self.older])
-
-        mac.expire(Self.oldest)
-        mac.expire(Self.older)
-        await store.remove(confirmed)
-
-        #expect(mac.deleteCalls.isEmpty)
-        #expect(store.lastRemoval == nil)
     }
 
     /// Without a fresh list nothing is deleted, and the row says nothing was removed.

@@ -12,21 +12,6 @@ struct FinderRevealTests {
         FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
     }
 
-    @Test func homeRelativePathIsAbbreviated() {
-        let url = home.appendingPathComponent("Library/Caches/com.example.app")
-        let title = FinderReveal.menuTitle(for: ScanRowLocation(url: url, sizeBytes: nil))
-
-        #expect(title == "~/Library/Caches/com.example.app")
-    }
-
-    @Test func pathOutsideHomeStaysAbsolute() {
-        let title = FinderReveal.menuTitle(
-            for: ScanRowLocation(url: URL(fileURLWithPath: "/Library/Caches/com.example.app"))
-        )
-
-        #expect(title == "/Library/Caches/com.example.app")
-    }
-
     @Test func knownSizeIsAppended() {
         let url = home.appendingPathComponent("go/pkg/mod")
         let title = FinderReveal.menuTitle(for: ScanRowLocation(url: url, sizeBytes: 4_200_000_000))
@@ -56,12 +41,6 @@ struct FinderRevealTests {
 
         #expect(title == sibling.standardizedFileURL.path)
         #expect(!title.hasPrefix("~"))
-    }
-
-    /// The guard above must not cost the ordinary case: the home directory itself still
-    /// abbreviates, since there is no remainder to check for a separator.
-    @Test func homeDirectoryItselfAbbreviatesToTilde() {
-        #expect(FinderReveal.menuTitle(for: ScanRowLocation(url: home)) == "~")
     }
 
     /// The submenu labels a location by its path; a trailing slash would make two

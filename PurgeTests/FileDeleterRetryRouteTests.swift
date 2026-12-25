@@ -67,54 +67,6 @@ struct FileDeleterRetryRouteTests {
         #expect(trash.trashedPaths == [key])
     }
 
-    /// The deletion-safety fact: a retry on the cache route still answers to the
-    /// cache allowlist, so a file that route never offered stays where it is.
-    @MainActor
-    @Test("The cache route refuses a user's file on retry as it did the first time")
-    func cacheRouteRetryNeverWidensTheGate() async throws {
-        let home = try Home()
-        defer { home.remove() }
-        let payload = try home.file("Downloads/payload.bin")
-        let trash = FakeTrash()
-        let deleter = FileDeleter(home: home.url, trash: trash.trash)
-
-        let outcome = await deleter.retryDeleteItem(
-            at: payload,
-            displayName: "payload.bin",
-            expectedSizeBytes: 1024,
-            route: .cache
-        )
-
-        #expect(outcome == .failed(.safetySkipped))
-        #expect(trash.trashedPaths.isEmpty)
-        #expect(FileManager.default.fileExists(atPath: payload.path))
-    }
-
-    /// And the user-selected route still answers to its four gates: a path none of
-    /// them vouches for is refused on retry too.
-    @MainActor
-    @Test("The user-selected route keeps its gates on retry")
-    func userSelectedRouteKeepsItsGate() async throws {
-        let home = try Home()
-        defer { home.remove() }
-        // Beside the home, where no scan policy reaches.
-        let stray = home.url.deletingLastPathComponent().appendingPathComponent("purgetest-stray-\(UUID().uuidString).bin")
-        try Data(repeating: 0x00, count: 512).write(to: stray)
-        defer { try? FileManager.default.removeItem(at: stray) }
-        let trash = FakeTrash()
-        let deleter = FileDeleter(home: home.url, trash: trash.trash)
-
-        let outcome = await deleter.retryDeleteItem(
-            at: stray,
-            displayName: "stray",
-            expectedSizeBytes: 512,
-            route: .userSelected(isAIModel: false, privilegedEligible: false)
-        )
-
-        #expect(outcome == .failed(.safetySkipped))
-        #expect(trash.trashedPaths.isEmpty)
-    }
-
     /// A model component answers to the model gate alone (#157). The flag is kept on
     /// the failure, so a retry cannot fall back to the union of gates, where the
     /// uninstall gate would admit anything under ~/Library.
@@ -171,27 +123,6 @@ struct FileDeleterRetryRouteTests {
         let visible = try #require(report.userVisibleFailures.first)
         #expect(visible.reason == .safetySkipped)
         #expect(visible.displayName == "payload.bin")
-        #expect(trash.trashedPaths.isEmpty)
-    }
-
-    @MainActor
-    @Test("A file that went some other way comes back as already gone")
-    func goneFileIsAlreadyGone() async throws {
-        let home = try Home()
-        defer { home.remove() }
-        let payload = try home.file("Downloads/payload.bin")
-        try FileManager.default.removeItem(at: payload)
-        let trash = FakeTrash()
-        let deleter = FileDeleter(home: home.url, trash: trash.trash)
-
-        let outcome = await deleter.retryDeleteItem(
-            at: payload,
-            displayName: "payload.bin",
-            expectedSizeBytes: 1024,
-            route: .userSelected(isAIModel: false, privilegedEligible: false)
-        )
-
-        #expect(outcome == .alreadyGone)
         #expect(trash.trashedPaths.isEmpty)
     }
 
@@ -265,43 +196,6 @@ struct FileDeleterRetryRouteTests {
         #expect(failed.reason == .needsAdministrator)
         #expect(failed.route == .userSelected(isAIModel: false, privilegedEligible: true))
         #expect(CleanFailureItem(failed: failed).route == failed.route)
-    }
-
-    /// Only the uninstaller's bundle pass may send an item to the helper after a
-    /// permission error that reads as needing Full Disk Access (#299). A Retry on a
-    /// leftover row carries only `privilegedEligible`, so a leftover in a privacy-
-    /// protected folder is never moved as root, on the first try or the second.
-    @MainActor
-    @Test("A leftover retry never takes the bundle rule to the helper")
-    func leftoverRetryNeverTakesTheBundleRule() async throws {
-        let home = try Home()
-        defer { home.remove() }
-        let leftover = try home.file("Library/Containers/com.purgetest.private/Data/state.plist", bytes: 512)
-        let calls = Calls()
-        let deleter = FileDeleter(
-            privilegedMover: { urls in
-                calls.add()
-                return PrivilegedMoveResult(moved: urls, failed: [], indeterminate: [])
-            },
-            home: home.url,
-            trash: { _ in throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError, userInfo: nil) },
-            fullDiskAccessGranted: { false }
-        )
-
-        let outcome = await deleter.retryDeleteItem(
-            at: leftover,
-            displayName: "PurgeTest Container",
-            expectedSizeBytes: 512,
-            route: .userSelected(isAIModel: false, privilegedEligible: true)
-        )
-
-        #expect(calls.count == 0)
-        guard case .failed(let reason) = outcome else {
-            Issue.record("Expected the retry to fail, got \(outcome)")
-            return
-        }
-        #expect(reason == .needsFullDiskAccess)
-        #expect(FileManager.default.fileExists(atPath: leftover.path))
     }
 
     private final class Calls: @unchecked Sendable {

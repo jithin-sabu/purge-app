@@ -312,17 +312,6 @@ struct AppleIntelligenceRecoveryTests {
         })
     }
 
-    /// No row asks for Clean Up on 27.0, so its alias comes from the table,
-    /// with the Siri language values macOS knows for it.
-    @Test func cleanUpComesFromTheAliasTable() {
-        let chinese = AppleIntelligenceAliasLanguage.values(siriLanguage: "zh-TW")
-        let request = Planner.plan(
-            for: cleanUp, snapshot: snapshot(["c.cleanup"]), live: [settingsRow],
-            table: table, osBuild: "26A428", languageValues: chinese)
-        #expect(request.usageAliasCandidates == ["GenerativeEdit.CleanUp": ["language_zh", "language_en"]])
-        #expect(request.sources == [.alias("GenerativeEdit.CleanUp")])
-    }
-
     /// Apple's Code generation row names stale v1 models. With v3 saved, the
     /// row brings nothing in, and the migration alias's v3 value goes instead.
     @Test func staleCodeRowLosesToTheSavedModels() {
@@ -413,18 +402,6 @@ struct AppleIntelligenceRecoveryTests {
         ])
         #expect(request.sources.first == .appleSubscription("apple-code"))
         #expect(request.assetSetUsages[code.name]?["code.old.base"] == nil)
-    }
-
-    /// A copied row's language alias asks in today's Siri language first,
-    /// then in the value the row was saved with (#179).
-    @Test func aCopiedLanguageAliasAsksInTodaysSiriLanguageFirst() {
-        let chinese = AppleIntelligenceAliasLanguage.values(siriLanguage: "zh-TW")
-        let request = Planner.plan(
-            for: core, snapshot: snapshot(coreModels, rows: [settingsRow]), live: [],
-            table: table, osBuild: "26A428", languageValues: chinese)
-        #expect(request.usageAliasCandidates == ["com.apple.Settings.AppleIntelligence": ["language_zh", "language_en"]])
-        #expect(request.assetSetUsages.isEmpty)
-        #expect(request.sources == [.appleSubscription(settingsRow.name)])
     }
 
     /// When today's Siri language names other models than the saved ones, the

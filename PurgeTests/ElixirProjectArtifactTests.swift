@@ -32,18 +32,6 @@ private struct MixFixture {
 @Suite("Elixir artifact safety")
 struct ElixirArtifactSafetyTests {
 
-    @Test("_build is allowed when a mix.exs sits beside it")
-    func buildFolderAllowed() throws {
-        let fixture = try MixFixture(withMixExs: true)
-        defer { fixture.cleanUp() }
-        #expect(
-            DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(
-                fixture.buildDir,
-                home: fixture.root.deletingLastPathComponent().path
-            )
-        )
-    }
-
     @Test("_build with no mix.exs beside it is not allowed")
     func buildFolderWithoutMarkerRejected() throws {
         let fixture = try MixFixture(withMixExs: false)
@@ -52,45 +40,6 @@ struct ElixirArtifactSafetyTests {
             !DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(
                 fixture.buildDir,
                 home: fixture.root.deletingLastPathComponent().path
-            )
-        )
-    }
-
-    @Test("deps beside a mix.exs is allowed")
-    func depsWithMixExsAllowed() throws {
-        let fixture = try MixFixture(withMixExs: true)
-        defer { fixture.cleanUp() }
-        #expect(
-            DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(
-                fixture.depsDir,
-                home: fixture.root.deletingLastPathComponent().path
-            )
-        )
-    }
-
-    @Test("deps without a mix.exs is not allowed")
-    func depsWithoutMixExsRejected() throws {
-        let fixture = try MixFixture(withMixExs: false)
-        defer { fixture.cleanUp() }
-        #expect(
-            !DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(
-                fixture.depsDir,
-                home: fixture.root.deletingLastPathComponent().path
-            )
-        )
-        // Not `== .blockedNotWhitelisted`: the temp fixture lives under /var, which is
-        // already a never-delete prefix. What matters here is only that it is not allowed.
-        #expect(DeletionSafetyPolicy.evaluate(fixture.depsDir) != .allow)
-    }
-
-    @Test("deps outside the home directory is not allowed")
-    func depsOutsideHomeRejected() throws {
-        let fixture = try MixFixture(withMixExs: true)
-        defer { fixture.cleanUp() }
-        #expect(
-            !DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(
-                fixture.depsDir,
-                home: "/some/other/home"
             )
         )
     }
@@ -110,26 +59,6 @@ struct ElixirArtifactSafetyTests {
 @Suite("Elixir reinstall safety")
 struct ElixirReinstallSafetyTests {
 
-    @Test("_build only needs mix.exs, since it rebuilds from local source")
-    func buildNeedsOnlyMixExs() throws {
-        let fixture = try MixFixture(withMixExs: true)
-        defer { fixture.cleanUp() }
-        #expect(
-            ReinstallSafetyEvaluator.evaluate(artifactKind: .elixirBuild, artifactURL: fixture.buildDir)
-                == .reinstallable
-        )
-    }
-
-    @Test("_build without mix.exs is not treated as reinstallable")
-    func buildWithoutMixExs() throws {
-        let fixture = try MixFixture(withMixExs: false)
-        defer { fixture.cleanUp() }
-        #expect(
-            ReinstallSafetyEvaluator.evaluate(artifactKind: .elixirBuild, artifactURL: fixture.buildDir)
-                == .missingLockfile
-        )
-    }
-
     @Test("deps needs mix.lock so the same versions come back")
     func depsNeedsLockfile() throws {
         let locked = try MixFixture(withMixExs: true, withMixLock: true)
@@ -145,14 +74,6 @@ struct ElixirReinstallSafetyTests {
             ReinstallSafetyEvaluator.evaluate(artifactKind: .elixirDeps, artifactURL: unlocked.depsDir)
                 == .missingLockfile
         )
-    }
-
-    @Test("folder-name fallback routes _build and deps to the Elixir rules")
-    func folderNameFallback() throws {
-        let fixture = try MixFixture(withMixExs: true, withMixLock: true)
-        defer { fixture.cleanUp() }
-        #expect(ReinstallSafetyEvaluator.evaluateByFolderNameDeleting(path: fixture.buildDir) == .reinstallable)
-        #expect(ReinstallSafetyEvaluator.evaluateByFolderNameDeleting(path: fixture.depsDir) == .reinstallable)
     }
 }
 

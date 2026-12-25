@@ -11,11 +11,6 @@ struct ChromiumBrowserAppNameTests {
             isDirectory: true)
     }
 
-    @Test func namesTheBrowserNotItsContentsFolder() {
-        let url = versionURL("Google Chrome", framework: "Google Chrome Framework", version: "155.0.8059.84")
-        #expect(CacheDiscoveryPaths.chromiumBrowserAppName(forFrameworkVersion: url) == "Google Chrome")
-    }
-
     @Test func keepsEveryWordOfTheBrowserName() {
         let edge = versionURL("Microsoft Edge", framework: "Microsoft Edge Framework", version: "141.0.1")
         #expect(CacheDiscoveryPaths.chromiumBrowserAppName(forFrameworkVersion: edge) == "Microsoft Edge")

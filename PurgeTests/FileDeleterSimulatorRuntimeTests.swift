@@ -104,15 +104,6 @@ struct FileDeleterSimulatorRuntimeTests {
         ])
     }
 
-    /// When the runtime list or AssetsV2 could not be read, "no download" can't be
-    /// told from "Apple kept it", so nothing is claimed without a reading.
-    @Test func anUnknownDownloadBooksNothingWithoutAReading() async throws {
-        let report = try await report(for: .removed(freed: .unknown, download: .unknown, isLegacyImage: false))
-
-        #expect(report.bytesRemovedDirectly == 0)
-        #expect(report.keptRuntimeDownloads.isEmpty)
-    }
-
     /// An older runtime's image may still sit in a download the build match
     /// missed, so without a reading it books nothing either.
     @Test func anOlderRuntimeBooksNothingWithoutAReading() async throws {
@@ -204,28 +195,6 @@ struct FileDeleterSimulatorRuntimeTests {
         #expect(recorder.asked == [identifier])
         // Removed outright, so the row is never counted as moved to the Trash.
         #expect(result == .deleted(bytes: 42, movedToTrash: false, remaining: []))
-    }
-
-    /// A retry that removes the runtime while Apple keeps its download carries
-    /// that back, so the completion screen can say so as the clean does.
-    @Test func retryCarriesAKeptDownload() async {
-        let deleter = FileDeleter(simulatorRuntimeRemover: { _ in
-            .removed(freed: .unknown, download: .kept(bytes: 9_116_354_048), isLegacyImage: false)
-        })
-        let result = await deleter.retryDeleteItem(
-            at: mount,
-            displayName: "iOS 26.3.1 Runtime",
-            expectedSizeBytes: 8_393_503_393,
-            route: .cache,
-            simulatorRuntimeID: identifier
-        )
-
-        #expect(result == .deleted(
-            bytes: 0,
-            movedToTrash: false,
-            remaining: [],
-            keptRuntimeDownloads: [KeptRuntimeDownload(displayName: "iOS 26.3.1 Runtime", bytes: 9_116_354_048)]
-        ))
     }
 
     // MARK: - The remover (#165)

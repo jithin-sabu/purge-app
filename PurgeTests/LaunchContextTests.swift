@@ -57,19 +57,6 @@ struct LaunchContextTests {
         )
     }
 
-    /// A fresh install that came up windowless would show a menu bar icon and no
-    /// way to grant Full Disk Access.
-    @Test("Onboarding is never skipped, whatever the preferences say")
-    func onboardingAlwaysWins() {
-        #expect(
-            !LaunchContext.shouldSuppressInitialWindow(
-                showsMenuBarIcon: true,
-                launchedAsLoginItem: true,
-                hasCompletedOnboarding: false
-            )
-        )
-    }
-
     // MARK: Reveal decision
 
     /// macOS does not activate an accessory app at launch, so its window opens

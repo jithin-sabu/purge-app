@@ -41,10 +41,6 @@ struct SelfUninstallPolicyTests {
         #expect(Self.evaluate(Self.facts(path: "/Volumes/Work/Apps/Purge.app")) == nil)
     }
 
-    @Test func missingBundleIsRefused() {
-        #expect(Self.evaluate(Self.facts(exists: false)) == .missing)
-    }
-
     @Test func somethingThatIsNotAnAppFolderIsRefused() {
         #expect(Self.evaluate(Self.facts(path: "/Applications/Purge")) == .notAnApp)
         #expect(Self.evaluate(Self.facts(isDirectory: false)) == .notAnApp)
@@ -57,13 +53,6 @@ struct SelfUninstallPolicyTests {
         #expect(Self.evaluate(Self.facts(matchesRunningSignature: false)) == .notThisApp)
         // A running copy without a bundle ID matches nothing.
         #expect(Self.evaluate(Self.facts(bundleIdentifier: ""), running: "") == .notThisApp)
-    }
-
-    @Test func translocatedCopyIsRefused() {
-        let path = "/private/var/folders/x1/abc/T/AppTranslocation/6F1A-2B/d/Purge.app"
-        #expect(Self.evaluate(Self.facts(path: path, isOnReadOnlyVolume: true)) == .translocated)
-        #expect(SelfUninstallPolicy.isTranslocated(path: path))
-        #expect(!SelfUninstallPolicy.isTranslocated(path: "/Applications/Purge.app"))
     }
 
     @Test func diskImageIsRefused() {

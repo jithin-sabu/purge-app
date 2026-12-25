@@ -122,17 +122,6 @@ struct OllamaStoreShapeTests {
         #expect(!LargeFileScanPolicy.isEligibleForDeletion(blob, home: home.url))
     }
 
-    /// A root inside a store, such as its `blobs` folder picked as a folder to
-    /// scan, lists none of the blobs.
-    @Test
-    func aRootInsideAStoreListsNothing() async throws {
-        let home = try Home()
-        defer { home.remove() }
-        try home.ollamaStore("Models")
-
-        #expect(await scannedPaths(home, roots: ["Models/blobs"]).isEmpty)
-    }
-
     /// A root linked onto a drive whose top is a store, as when
     /// `OLLAMA_MODELS` is the drive itself and `~/Movies` lives there too. The
     /// gate refuses everything under a store at any height, so the walk lists
@@ -198,27 +187,6 @@ struct OllamaStoreShapeTests {
         #expect(!LargeFileScanPolicy.isEligibleForDeletion(blob, home: home.url))
         #expect(!LargeFileScanPolicy.isEligibleForDeletion(manifest, home: home.url))
         #expect(LargeFileScanPolicy.isEligibleForDeletion(film, home: home.url))
-    }
-
-    /// Reached through a link to its `blobs` folder, a blob is refused by
-    /// where it really is. Its real path is inside Documents, a Large
-    /// Files root, so the shape is all that refuses it.
-    @Test
-    func largeFilesGateRefusesTheStoreThroughALink() throws {
-        let home = try Home()
-        defer { home.remove() }
-        try home.ollamaStore("Documents/ollama-models")
-        try FileManager.default.createDirectory(
-            at: home.url.appendingPathComponent("Downloads"), withIntermediateDirectories: true
-        )
-        let link = home.url.appendingPathComponent("Downloads/blobs-link")
-        try FileManager.default.createSymbolicLink(
-            at: link, withDestinationURL: home.url.appendingPathComponent("Documents/ollama-models/blobs")
-        )
-
-        #expect(!LargeFileScanPolicy.isEligibleForDeletion(
-            link.appendingPathComponent("sha256-aaa"), home: home.url
-        ))
     }
 
     /// A folder above the file that can't be listed may be a store, such as

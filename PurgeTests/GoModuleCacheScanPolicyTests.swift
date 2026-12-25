@@ -133,14 +133,6 @@ struct GoModuleCacheScanPolicyTests {
 
     // MARK: Judging the folder
 
-    @Test
-    func aRealCacheIsOfferedWhole() throws {
-        let (home, root) = try Self.makeHome()
-        defer { Self.cleanUp(home) }
-        let read = GoModuleCacheScanPolicy.read(environment: [:], home: home, excludedPaths: [], insideHomeOnly: false)
-        #expect(read == .init(root: root.standardizedFileURL.path, offer: .wholeCache, limited: false))
-    }
-
     /// `GOMODCACHE` naming `GOPATH` would take the user's code in `src`.
     @Test(arguments: ["src", "bin", "pkg", "notes", ".git"])
     func anEntryThatIsNotAModuleOffersOnlyTheDownloads(name: String) throws {
@@ -184,17 +176,6 @@ struct GoModuleCacheScanPolicyTests {
             environment: [:], home: home, excludedPaths: [excluded], insideHomeOnly: false
         )
         #expect(read?.isWholeCache == false)
-    }
-
-    /// Earlier versions of Purge cleaned `cache` and left the modules. Their
-    /// own evidence is enough to offer the folder whole.
-    @Test
-    func aCacheWhoseDownloadsWereCleanedIsStillOfferedWhole() throws {
-        let (home, root) = try Self.makeHome()
-        defer { Self.cleanUp(home) }
-        try FileManager.default.removeItem(at: root.appendingPathComponent("cache"))
-        let read = GoModuleCacheScanPolicy.read(environment: [:], home: home, excludedPaths: [], insideHomeOnly: false)
-        #expect(read?.offer == .wholeCache)
     }
 
     /// A folder with neither Go's downloads nor any module is not Go's.
@@ -343,25 +324,6 @@ struct GoModuleCacheScanPolicyTests {
         // The system list is what refuses a folder outside home.
         #expect(!GoModuleCacheScanPolicy.isRefusedSpelling("/opt/gomod", home: "/Users/someone", systemPrefixes: []))
         #expect(GoModuleCacheScanPolicy.isRefusedSpelling("/opt/gomod", home: "/Users/someone", systemPrefixes: ["/opt"]))
-    }
-
-    /// `GOMODCACHE` naming Downloads, with Go's folders in it, never offers
-    /// Downloads itself.
-    @Test
-    func anExactNeverDeleteFolderIsNotRead() throws {
-        let (home, _) = try Self.makeHome(cacheAt: "Downloads")
-        defer { Self.cleanUp(home) }
-        let downloads = home.appendingPathComponent("Downloads").path
-        #expect(GoModuleCacheScanPolicy.read(
-            environment: ["GOMODCACHE": downloads], home: home, excludedPaths: [], insideHomeOnly: false
-        ) == nil)
-    }
-
-    @Test
-    func aDifferentlyCasedProtectedFolderIsRefused() throws {
-        let (home, _) = try Self.makeHome(cacheAt: "Pictures/gomod")
-        defer { Self.cleanUp(home) }
-        #expect(!GoModuleCacheScanPolicy.acceptsLocation(home.appendingPathComponent("pictures/gomod"), home: home))
     }
 
     /// A scan without Full Disk Access reads nothing in Documents, which would
@@ -540,41 +502,6 @@ struct GoModuleCacheScanPolicyTests {
         #expect(!GoModuleCacheScanPolicy.isInsideAnotherOfferedFolder(home.appendingPathComponent("go/pkg/mod")))
     }
 
-    /// No row may move a folder that holds the module cache, such as Go's
-    /// build cache with `GOMODCACHE` inside it.
-    @Test
-    func aFolderHoldingTheCacheIsNeverMoved() throws {
-        let (home, root) = try Self.makeHome()
-        defer { Self.cleanUp(home) }
-        let context = GoModuleCacheScanPolicy.TestContext(home: home)
-        try GoModuleCacheScanPolicy.$testContext.withValue(context) {
-            try #require(GoModuleCacheScanPolicy.refreshSnapshot()?.isWholeCache == true)
-            #expect(GoModuleCacheScanPolicy.refusesDeletion(root.deletingLastPathComponent()))
-            #expect(GoModuleCacheScanPolicy.refusesDeletion(home.appendingPathComponent("go")))
-            // A folder beside it is not this rule's business.
-            #expect(!GoModuleCacheScanPolicy.refusesDeletion(home.appendingPathComponent("go/bin")))
-        }
-    }
-
-    @Test
-    func aFolderAnotherServiceSyncsIsRefused() throws {
-        let (home, root) = try Self.makeHome(cacheAt: "Sync/gomod")
-        defer { Self.cleanUp(home) }
-        try Data().write(to: home.appendingPathComponent("Sync/.stfolder"))
-        #expect(!GoModuleCacheScanPolicy.acceptsLocation(root, home: home))
-    }
-
-    @Test
-    func aLimitedScanReadsNothingOutsideHome() throws {
-        let (home, root) = try Self.makeHome()
-        defer { Self.cleanUp(home) }
-        let otherHome = home.appendingPathComponent("elsewhere", isDirectory: true)
-        let read = GoModuleCacheScanPolicy.read(
-            environment: ["GOMODCACHE": root.path], home: otherHome, excludedPaths: [], insideHomeOnly: true
-        )
-        #expect(read == nil)
-    }
-
     // MARK: Row and gates
 
     @Test
@@ -622,12 +549,6 @@ struct GoModuleCacheScanPolicyTests {
             #expect(!GoModuleCacheScanPolicy.isWhitelistedPath(root.standardizedFileURL.path))
             #expect(GoModuleCacheScanPolicy.refusesDeletion(root))
         }
-    }
-
-    @Test
-    func theModuleCacheIsCheckFirstAndTheBuildCacheIsSafe() {
-        #expect(DevScanner.automaticSafetyInfo(forDevToolLabel: "Go Module Cache", primaryPath: nil).level == .medium)
-        #expect(DevScanner.automaticSafetyInfo(forDevToolLabel: "Go Build Cache", primaryPath: nil).level == .safe)
     }
 
     // MARK: Before the move

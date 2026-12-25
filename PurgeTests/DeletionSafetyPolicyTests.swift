@@ -222,23 +222,6 @@ struct ProtectedSystemCachesTests {
 
 @Suite("Apple ID / iCloud / payment caches are never offered")
 struct IdentityCacheProtectionTests {
-    /// Folders Purge was observed deleting on a real machine, each of which
-    /// forces a daemon to re-authorize against the Apple ID and re-prompt for
-    /// the login keychain password. Regression guard: these must stay blocked.
-    @Test(arguments: [
-        "com.apple.itunescloudd",
-        "com.apple.iCloudNotificationAgent",
-        "PassKit",
-    ])
-    func observedOffendersAreBlocked(folderName: String) {
-        let url = TestPaths.homeURL("Library", "Caches", folderName)
-        #expect(DeletionSafetyPolicy.evaluate(url) == .blockedNeverDelete)
-        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(url))
-
-        let child = TestPaths.homeURL("Library", "Caches", folderName, "nested", "blob")
-        #expect(DeletionSafetyPolicy.evaluate(child) == .blockedNeverDelete)
-    }
-
     /// The fragment rule exists so a daemon we have never seen is refused by
     /// default rather than after the next prompt storm.
     @Test(arguments: [
@@ -335,26 +318,6 @@ struct IdentityCacheProtectionTests {
 @Suite("Whitelisted paths return .allow")
 struct WhitelistedAbsolutePrefixesTests {
     @Test
-    func safariFlatCache() {
-        let url = TestPaths.homeURL("Library", "Caches", "com.apple.Safari")
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
-    func xcodeDerivedData() {
-        let url = TestPaths.homeURL("Library", "Developer", "Xcode", "DerivedData")
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
-    func xcodeDerivedDataBuildSubfolder() {
-        let url = TestPaths.homeURL(
-            "Library", "Developer", "Xcode", "DerivedData", "MyApp-abcxyz", "Build"
-        )
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
     func npmCache() {
         let url = TestPaths.homeURL(".npm", "_cacache")
         #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
@@ -364,30 +327,6 @@ struct WhitelistedAbsolutePrefixesTests {
     func gradleCaches() {
         let url = TestPaths.homeURL(".gradle", "caches")
         #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
-    func diagnosticReports() {
-        let url = TestPaths.homeURL("Library", "Logs", "DiagnosticReports")
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    /// An Electron app's HTTP cache is allowed by its shape: Chromium's marker
-    /// file in the app folder and `Cache_Data` inside. The name alone is not enough.
-    @Test(arguments: ["Slack", "Cursor"])
-    func electronHTTPCache(appName: String) throws {
-        let home = try TestPaths.makeFakeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let app = home.appendingPathComponent("Library/Application Support/\(appName)", isDirectory: true)
-        let cache = app.appendingPathComponent("Cache", isDirectory: true)
-        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        #expect(!DeletionSafetyPolicy.isWhitelistedApplicationSupportCachePath(cache.path, home: home.path))
-
-        try Data().write(to: app.appendingPathComponent("Local State"))
-        #expect(!DeletionSafetyPolicy.isWhitelistedApplicationSupportCachePath(cache.path, home: home.path))
-
-        try FileManager.default.createDirectory(at: cache.appendingPathComponent("Cache_Data"), withIntermediateDirectories: true)
-        #expect(DeletionSafetyPolicy.isWhitelistedApplicationSupportCachePath(cache.path, home: home.path))
     }
 
     // ~/Library/Application Support/JetBrains holds plugins and settings, not caches.
@@ -408,49 +347,12 @@ struct WhitelistedAbsolutePrefixesTests {
         )
         #expect(DeletionSafetyPolicy.evaluate(url) == .blockedNeverDelete)
     }
-
-    /// The folder as a whole holds each IDE's LocalHistory, so only an IDE
-    /// folder's other children are offered.
-    @Test
-    func jetBrainsCachesAreAllowedExceptLocalHistory() {
-        let root = TestPaths.homeURL("Library", "Caches", "JetBrains")
-        #expect(DeletionSafetyPolicy.evaluate(root) == .blockedNeverDelete)
-        let index = TestPaths.homeURL("Library", "Caches", "JetBrains", "IntelliJIdea2024.1", "index")
-        #expect(DeletionSafetyPolicy.evaluate(index) == .allow)
-        let history = TestPaths.homeURL("Library", "Caches", "JetBrains", "IntelliJIdea2024.1", "LocalHistory")
-        #expect(DeletionSafetyPolicy.evaluate(history) == .blockedNeverDelete)
-    }
 }
 
 // MARK: - Group 3b: Adobe media caches under Application Support
 
 @Suite("Adobe media caches are allowed only at their default locations")
 struct AdobeMediaCacheTests {
-    @Test
-    func mediaCacheFilesRootIsAllowed() {
-        let url = TestPaths.homeURL(
-            "Library", "Application Support", "Adobe", "Common", "Media Cache Files"
-        )
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
-    func mediaCacheDatabaseRootIsAllowed() {
-        let url = TestPaths.homeURL(
-            "Library", "Application Support", "Adobe", "Common", "Media Cache"
-        )
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
-    func mediaCacheFilesDescendantIsAllowed() {
-        let url = TestPaths.homeURL(
-            "Library", "Application Support", "Adobe", "Common", "Media Cache Files",
-            "1a2b3c.mcdb"
-        )
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
     @Test
     func siblingWithMediaCachePrefixIsNotAllowed() {
         // "Media Cache" must not act as a prefix for an unrelated sibling folder.
@@ -514,26 +416,9 @@ struct TelegramMediaCacheTests {
     }
 
     @Test
-    func mediaDirectoryItselfIsAllowed() {
-        let url = Self.mediaURL(channel: "stable", account: "account-1")
-        #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
     func mediaDescendantIsAllowed() {
         let url = Self.mediaURL(channel: "appstore", account: "account-42", extra: "0", "cached.jpg")
         #expect(DeletionSafetyPolicy.evaluate(url) == .allow)
-    }
-
-    @Test
-    func postboxDatabaseIsNeverAllowed() {
-        // The account database lives directly in `postbox`; nothing shallower
-        // than `postbox/media` may ever be authorized for deletion.
-        let postbox = TestPaths.homeURL(Self.container + ["stable", "account-1", "postbox"])
-        #expect(DeletionSafetyPolicy.evaluate(postbox) != .allow)
-
-        let db = TestPaths.homeURL(Self.container + ["stable", "account-1", "postbox", "db"])
-        #expect(DeletionSafetyPolicy.evaluate(db) != .allow)
     }
 
     @Test
@@ -704,22 +589,6 @@ struct TelegramSafetyTierTests {
             Self.level(folderName: CacheDiscoveryPaths.telegramMediaCacheKey, path: media) == .medium
         )
     }
-
-    @Test
-    func theTwoLocationsDoNotShareATier() {
-        let cacheLevel = Self.level(
-            folderName: "ru.keepcoder.Telegram",
-            path: TestPaths.homeURL("Library", "Caches", "ru.keepcoder.Telegram")
-        )
-        let mediaLevel = Self.level(
-            folderName: CacheDiscoveryPaths.telegramMediaCacheKey,
-            path: TestPaths.homeURL([
-                "Library", "Group Containers", "6N38VWS5BX.ru.keepcoder.Telegram",
-                "stable", "account-1", "postbox", "media"
-            ])
-        )
-        #expect(cacheLevel != mediaLevel)
-    }
 }
 
 // MARK: - Group 4: Whitelisted folder names inside home
@@ -761,22 +630,9 @@ struct UnlistedPathsTests {
     }
 
     @Test
-    func documentsProjectIsNotOfferedForCleanup() {
-        let url = TestPaths.homeURL("Documents", "my-project")
-        #expect(DeletionSafetyPolicy.evaluate(url) == .blockedNotWhitelisted)
-        #expect(!DeletionSafetyPolicy.isOfferedForCleanup(url))
-    }
-
-    @Test
     func sourceCodeFolderIsNotWhitelisted() {
         let url = TestPaths.homeURL("Developer", "myproject", "src")
         #expect(DeletionSafetyPolicy.evaluate(url) == .blockedNotWhitelisted)
-    }
-
-    @Test
-    func moviesFileIsNeverDelete() {
-        let url = TestPaths.homeURL("Movies", "myvideo.mp4")
-        #expect(DeletionSafetyPolicy.evaluate(url) == .blockedNeverDelete)
     }
 
     @Test

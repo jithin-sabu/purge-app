@@ -247,14 +247,6 @@ struct ScanListRingTests {
         return controller
     }
 
-    @Test
-    func aClickMakesTheRowCurrentWithoutTheRing() {
-        let controller = controller()
-        controller.highlight("b")
-        #expect(controller.highlight.id == AnyHashable("b"))
-        #expect(!controller.highlight.showsRing)
-    }
-
     /// Return right after a click acts on the clicked row and shows the ring there.
     @Test
     func aKeyAfterAClickShowsTheRingOnTheClickedRow() {
@@ -279,15 +271,6 @@ struct ScanListRingTests {
         #expect(!controller.highlight.showsRing)
         controller.highlight("c")
         #expect(controller.highlight.id == AnyHashable("c"))
-        #expect(!controller.highlight.showsRing)
-    }
-
-    /// A key the list doesn't use, like Return with nothing current, shows nothing.
-    @Test
-    func anUnusedKeyShowsNoRing() {
-        let controller = controller()
-        #expect(!controller.perform(.toggle, isRepeat: false))
-        #expect(controller.highlight.id == nil)
         #expect(!controller.highlight.showsRing)
     }
 

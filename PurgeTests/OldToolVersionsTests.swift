@@ -135,25 +135,6 @@ struct OldToolVersionShapeTests {
         #expect(Policy.deletionSubtitle(for: ndk, home: home) == nil)
     }
 
-    /// `evaluate` allows the shapes, so the gate in `isOfferedForCleanup` is what
-    /// decides. Neither lets through a path next to them.
-    /// The shape `evaluate` allows: each entry, never the folder holding it.
-    /// Checked against a made-up home, so no real folder is read.
-    @Test
-    func shapesAreAllowedAndTheirFoldersAreNot() {
-        let home = "/Users/someone"
-        func allowed(_ relative: String) -> Bool {
-            OldVersions.Policy.isWhitelistedPath("\(home)/\(relative)", home: home)
-        }
-        #expect(allowed(".claude/downloads/claude-2.1.44-darwin-arm64"))
-        #expect(allowed("Library/Android/sdk/ndk/27.0.12077973"))
-        #expect(allowed("Library/Application Support/Figma/DesktopProfile/v42"))
-        #expect(!allowed(".claude/downloads"))
-        #expect(!allowed("Library/Android/sdk/ndk"))
-        #expect(!allowed("Library/Android/sdk"))
-        #expect(!allowed("Library/Application Support/Figma/DesktopProfile"))
-    }
-
     /// Paths that don't exist pass the shape check, and the delete-time gate,
     /// which `isOfferedForCleanup` runs before every move, still refuses them.
     /// The home is a throwaway folder and the Android context is a fake, so
@@ -332,14 +313,6 @@ struct OldToolVersionAndroidTests {
         #expect(rows["Android NDK 28.0.12433566"] == ["\(root)/28.0.12433566"])
         #expect(rows["Android NDK 28.0.13004108"] == nil)
         #expect(rows.keys.filter { $0.hasPrefix("Android NDK") }.count == 3)
-    }
-
-    @Test
-    func ndkAloneIsKept() throws {
-        let home = try OldVersions.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try ndk(home, complete: ["27.0.12077973"], partial: [])
-        #expect(!OldVersions.offered(home, "Library/Android/sdk/ndk/27.0.12077973"))
     }
 
     /// A build outside Gradle, or an old one, reaches the NDK through

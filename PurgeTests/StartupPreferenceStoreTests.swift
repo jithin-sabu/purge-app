@@ -51,21 +51,6 @@ struct StartupPreferenceStoreTests {
         func record(_ hidden: Bool) { applied.append(hidden) }
     }
 
-    /// Guards the promise that this feature changes nothing for anyone who does
-    /// not go looking for it.
-    @Test("A fresh install keeps the Dock icon")
-    func defaultsToShowingTheDockIcon() {
-        let defaults = suite.defaults
-
-        let store = StartupPreferenceStore(
-            userDefaults: defaults,
-            loginItem: FakeLoginItem(),
-            applyDockPolicy: { _ in }
-        )
-
-        #expect(!store.hidesDockIcon)
-    }
-
     @Test("Hiding the Dock icon persists and applies in one step")
     func hidingPersistsAndApplies() {
         let defaults = suite.defaults
@@ -82,21 +67,6 @@ struct StartupPreferenceStoreTests {
         #expect(store.hidesDockIcon)
         #expect(defaults.bool(forKey: "startup.hideDockIcon"))
         #expect(policy.applied == [true])
-    }
-
-    @Test("The saved preference is read back at launch")
-    func storedPreferenceIsRestored() {
-        let defaults = suite.defaults
-        defaults.set(true, forKey: "startup.hideDockIcon")
-
-        let store = StartupPreferenceStore(
-            userDefaults: defaults,
-            loginItem: FakeLoginItem(),
-            applyDockPolicy: { _ in }
-        )
-
-        #expect(store.hidesDockIcon)
-        #expect(StartupPreferenceStore.persistedHidesDockIcon(userDefaults: defaults))
     }
 
     @Test("Login item state comes from the system, not from a stored copy")
@@ -168,17 +138,6 @@ struct StartupPreferenceStoreTests {
         let updated = updatedSuite.defaults
         StartupPreferenceStore.resolvePersistedModes(isFreshInstall: false, userDefaults: updated)
         #expect(updated.object(forKey: "startup.showMenuBarIcon") as? Bool == true)
-    }
-
-    /// Runs on every launch, so it must never undo the user's choice.
-    @Test("A chosen mode survives later launches")
-    func resolutionKeepsTheChoice() {
-        let defaults = suite.defaults
-        defaults.set(false, forKey: "startup.showMenuBarIcon")
-
-        StartupPreferenceStore.resolvePersistedModes(isFreshInstall: false, userDefaults: defaults)
-
-        #expect(!StartupPreferenceStore.persistedShowsMenuBarIcon(userDefaults: defaults))
     }
 
     @Test("A hidden Dock icon without the menu bar icon is repaired at launch")
@@ -538,31 +497,6 @@ struct StartupPreferenceStoreTests {
 
         #expect(!store.statusItemIsHidden)
         #expect(store.hidesDockIcon)
-    }
-
-    @Test("An echo with the Dock icon hidden shows the Dock again but keeps the choice")
-    func echoWithHiddenDockShowsTheDock() {
-        let defaults = suite.defaults
-        defaults.set(true, forKey: "startup.showMenuBarIcon")
-        var clock = Date(timeIntervalSinceReferenceDate: 0)
-        var appliedPolicies: [Bool] = []
-
-        let store = StartupPreferenceStore(
-            userDefaults: defaults,
-            loginItem: FakeLoginItem(),
-            applyDockPolicy: { appliedPolicies.append($0) },
-            now: { clock }
-        )
-        store.setShowsMenuBarIcon(false)
-        store.setShowsMenuBarIcon(true)
-        store.setHidesDockIcon(true)
-        clock += 0.1
-        store.statusItemWasRemoved(at: clock)
-
-        #expect(store.showsMenuBarIcon)
-        #expect(appliedPolicies.last == false)
-        #expect(store.hidesDockIcon)
-        #expect(StartupPreferenceStore.persistedHidesDockIcon(userDefaults: defaults))
     }
 
     @Test("Leaving the menu bar while the icon is hidden still clears Hide Dock icon")

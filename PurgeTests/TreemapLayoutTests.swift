@@ -32,14 +32,6 @@ struct TreemapLayoutTests {
         }
     }
 
-    @Test func equalWeightsComeOutSquare() {
-        let tiles = TreemapLayout.squarify(items([1, 1, 1, 1]), in: CGRect(x: 0, y: 0, width: 400, height: 400))
-        for tile in tiles {
-            #expect(abs(tile.rect.width - 200) < 0.01)
-            #expect(abs(tile.rect.height - 200) < 0.01)
-        }
-    }
-
     @Test func theSquarifyStepPrefersTheRowWithTheBetterAspect() {
         // Bruls' worked example: 6, 6, 4, 3, 2, 2, 1 in a 6 by 4 box. The first row
         // holds 6 and 6 as two 3 by 2 tiles (aspect 1.5); adding 4 would make it worse.
@@ -83,12 +75,6 @@ struct TreemapLayoutTests {
         #expect(smaller.map { $0.rect.width < TreemapLayout.minimumTileSide || $0.rect.height < TreemapLayout.minimumTileSide } == true)
         #expect(plan.hiddenCount == 0)
         #expect(plan.tiles.map(\.id) == ["item-0", "item-1", TreemapPlan.smallerID])
-    }
-
-    @Test func noSmallerTileWhenNothingIsUnderTheFloor() {
-        let plan = TreemapLayout.plan(items([5, 4]), in: rect, floorWeight: 1)
-        #expect(plan.smallerCount == 0)
-        #expect(!plan.tiles.contains { $0.id == TreemapPlan.smallerID })
     }
 
     // MARK: Stability

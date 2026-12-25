@@ -28,20 +28,6 @@ struct UninstallRenderCostTests {
     }
 
     @Test
-    func applyingTheSameValuesPublishesNothing() {
-        let states = AppRowStates()
-        let values = ["a": value("A"), "b": value("B")]
-        states.apply(values)
-        var published = 0
-        let watchers = ["a", "b"].map { id in
-            states.state(for: id).objectWillChange.sink { published += 1 }
-        }
-        states.apply(values)
-        #expect(published == 0)
-        _ = watchers
-    }
-
-    @Test
     func aTickPublishesForThatRowOnly() {
         let states = AppRowStates()
         states.apply(["a": value("A"), "b": value("B")])

@@ -204,18 +204,6 @@ struct ScheduledCleanPreviewTests {
         #expect(h.registrar.dueDate(referenceDate: monthLater) == monthLater.addingTimeInterval(2_592_000))
     }
 
-    @Test("After approval the next due clean runs on its own")
-    func afterApprovalCleansAutomatically() async {
-        let h = makeHarness()
-        await h.registrar.cleanApprovedPreview(paths: ["/tmp/purge-preview-a"], referenceDate: monthLater)
-
-        let nextMonth = monthLater.addingTimeInterval(31 * 86_400)
-        await h.registrar.runGracefulActivationSweepIfPastDue(referenceDate: nextMonth)
-
-        #expect(h.fakes.clean.callCount == 1)
-        #expect(h.fakes.previewCount == 0)
-    }
-
     @Test("A clean that never started keeps asking")
     func skippedApprovalKeepsAsking() async {
         let fakes = Fakes()

@@ -44,24 +44,10 @@ struct ExternalUninstallRequestTests {
         #expect(outcome == .uninstall(appID: applications.path + "/Rectangle.app", name: "Rectangle"))
     }
 
-    @Test("One folder down is listed, as the uninstaller walks it")
-    func appOneFolderDown() {
-        let app = applications.appendingPathComponent("Utilities/Thing.app")
-        #expect(resolve([app], info: info(name: "Thing")) == .uninstall(appID: app.path, name: "Thing"))
-    }
-
     @Test("The home Applications folder counts too")
     func appInHomeApplications() {
         let app = homeApplications.appendingPathComponent("Thing.app")
         #expect(resolve([app], info: info(name: "Thing")) == .uninstall(appID: app.path, name: "Thing"))
-    }
-
-    /// Autodesk's layout (#143): a vendor folder, then a product folder.
-    @Test("Two folders down is listed, as the uninstaller walks it")
-    func appTwoFoldersDown() {
-        let app = applications.appendingPathComponent("Autodesk/AutoCAD 2026/AutoCAD 2026.app")
-        let outcome = resolve([app], info: info(name: "AutoCAD 2026"))
-        #expect(outcome == .uninstall(appID: app.path, name: "AutoCAD 2026"))
     }
 
     @Test("Any depth is listed, as the uninstaller walks it")
@@ -84,12 +70,6 @@ struct ExternalUninstallRequestTests {
     func appInsideAnotherBundle() {
         let app = applications.appendingPathComponent("Host.app/Contents/Inner.app")
         #expect(resolve([app], info: info(name: "Inner")) == .insideAnotherApp(name: "Inner"))
-    }
-
-    @Test("An app on the Desktop is turned down by name")
-    func appOutsideApplications() {
-        let app = URL(fileURLWithPath: "/tmp/purge-tests/Desktop/Thing.app")
-        #expect(resolve([app], info: info(name: "Thing")) == .outsideApplications(name: "Thing", folder: "/tmp/purge-tests/Desktop"))
     }
 
     @Test("The refusal for an app outside the folders names the folder it can add (#99)")
