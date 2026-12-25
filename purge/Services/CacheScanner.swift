@@ -147,6 +147,7 @@ nonisolated final class CacheScanner {
             DiscoveryPass(claimsPaths: true) { self.applicationSupportCacheItems(home: home, access: access, collectedPaths: &$0) },
             DiscoveryPass(claimsPaths: true) { self.knownCacheItems(home: home, access: access, collectedPaths: &$0) },
             DiscoveryPass(claimsPaths: true) { self.adobeMediaCacheItems(home: home, access: access, collectedPaths: &$0) },
+            DiscoveryPass(claimsPaths: true) { self.chatAppCacheItems(home: home, access: access, collectedPaths: &$0) },
         ]
         // Everything in these lives in other apps' containers. Without Full Disk
         // Access macOS asks the user about each one, so a limited scan leaves them alone.
@@ -360,6 +361,25 @@ nonisolated final class CacheScanner {
                 entry.url,
                 headline: entry.headline,
                 folderName: entry.key,
+                access: access,
+                collectedPaths: &collectedPaths
+            ) else { continue }
+            items.append(item)
+        }
+        return items
+    }
+
+    private func chatAppCacheItems(
+        home: URL,
+        access: ScanAccess,
+        collectedPaths: inout Set<String>
+    ) -> [CacheItem] {
+        var items: [CacheItem] = []
+        for target in ChatAppScanPolicy.discoverTargets(home: home, access: access) {
+            guard let item = cacheItemAtDiscoveredPath(
+                target.url,
+                headline: target.headline,
+                folderName: target.explanationKey,
                 access: access,
                 collectedPaths: &collectedPaths
             ) else { continue }

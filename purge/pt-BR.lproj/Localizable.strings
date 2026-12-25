@@ -1862,3 +1862,13 @@
 "%@ is still running, so %@ stays." = "%1$@ ainda está em execução, então %2$@ fica.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "Parar encerra a ferramenta na hora. O trabalho que ela não salvou pode se perder.";
 "Stop %@ (%lld)" = "Parar %1$@ (%2$lld)";
+"WeChat" = "WeChat";
+"WeCom" = "WeCom";
+"DingTalk" = "DingTalk";
+"Feishu / Lark" = "Feishu / Lark";
+"Cache" = "Cache";
+"Media" = "Mídia";
+"Files" = "Arquivos";
+"Chat Apps" = "Apps de Conversa";
+"Show only messaging app caches, media, and received files" = "Mostrar apenas caches, mídias e arquivos de apps de mensagens";
+"Skipped while open: %@. Quit them and rescan to include their caches and media." = "Ignorados enquanto abertos: %@. Feche-os e faça uma nova verificação para incluir seus caches e mídias.";
