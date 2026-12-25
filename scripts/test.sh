@@ -41,6 +41,21 @@
 #                        Stopping and reporting can add up to two minutes.
 set -uo pipefail
 
+# Waits until no other run holds the open file $1, and says $2 if it has to. The
+# lock lasts until every process that has the file open is gone.
+take_lock() {
+  python3 - "$1" "$2" <<'PY'
+import fcntl, sys
+
+file = int(sys.argv[1])
+try:
+    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    print(sys.argv[2], flush=True)
+    fcntl.flock(file, fcntl.LOCK_EX)
+PY
+}
+
 limit=${PURGE_TEST_LIMIT:-900}
 case "$limit" in
   '' | *[!0-9]*) echo "PURGE_TEST_LIMIT is a whole number of seconds, not \"$limit\"." >&2; exit 2 ;;
@@ -56,6 +71,7 @@ esac
 cd "$(dirname "$0")/.." || exit 1
 root=$PWD
 scripts=$root/scripts
+
 builds=$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex
 
 side=branch
@@ -68,10 +84,7 @@ if [ "${1:-}" = --main ]; then
   # One --main run at a time, because they share the checkout. The lock goes
   # away with this script.
   exec 9>"$builds/main.lock"
-  if ! lockf -s -t 0 9; then
-    echo "Waiting for another --main run to finish."
-    lockf -s 9
-  fi
+  take_lock 9 "Waiting for another --main run to finish." || exit 1
   git fetch -q origin main || echo "Can't reach GitHub, so this uses the last fetched main." >&2
 
   if [ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" = "$root" ]; then
@@ -162,6 +175,12 @@ else
 fi
 only+=('TARGET_TEMP_DIR=$(PURGE_TEST_TEMP_$(TARGET_NAME):default=$(CONFIGURATION_TEMP_DIR)/$(TARGET_NAME).build)')
 
+# One run at a time in a build folder. Xcode refuses two builds there, clearing
+# old runs mustn't touch one that is still going, and stopping a run mustn't
+# reach the compile jobs of the next.
+exec 8>"$dd/purge-runs/lock"
+take_lock 8 "Waiting for another run in this build folder to finish." || exit 1
+
 stamp=$(date +%Y%m%d-%H%M%S)-$$
 log=$dd/purge-runs/$stamp.log
 result=$dd/purge-runs/$stamp.xcresult
@@ -193,7 +212,7 @@ xcodebuild test \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGNING_ALLOWED=NO \
-  >"$log" 2>&1 9>&- &
+  >"$log" 2>&1 8>&- 9>&- &
 build=$!
 
 # Stops xcodebuild and the compile jobs it leaves behind.
@@ -220,12 +239,13 @@ stop_build() {
 # macOS has no timeout command, and a type check can run without end: on
 # December 8 one was still at full speed after 33 minutes. This tells the script
 # when time is up. If someone force-kills the script, nobody will read the
-# result and nothing else would stop the build, so this does.
-# It keeps the --main lock until then, so no new run starts on a build that is
-# still stopping.
+# result and nothing else would stop the build, so this does. It holds the lock
+# until then, so the next run can't start on a build that is still stopping.
+#
+# The first reason to stop is the one that counts.
 stop=
-trap 'stop=cancelled' INT TERM
-trap 'stop=limit' USR1
+trap 'stop=${stop:-cancelled}' INT TERM
+trap 'stop=${stop:-limit}' USR1
 (
   trap - INT TERM USR1
   told=
@@ -238,15 +258,13 @@ trap 'stop=limit' USR1
       told=1
       kill -USR1 $$
     fi
-    sleep 1 9>&-
+    sleep 1 8>&- 9>&-
   done
 ) >/dev/null 2>&1 &
 watchdog=$!
 
 wait "$build"
 status=$?
-# This ends before the script does, so it can't stop the jobs of a run started
-# right after.
 [ -z "$stop" ] || stop_build
 kill "$watchdog" 2>/dev/null
 took=$((SECONDS - start))
