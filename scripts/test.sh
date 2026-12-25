@@ -96,8 +96,10 @@ stamp=$(date +%Y%m%d-%H%M%S)-$$
 log=$dd/purge-runs/$stamp.log
 result=$dd/purge-runs/$stamp.xcresult
 
-# Keep the last 10 runs: nine old ones and this one.
-ls -1td "$dd"/purge-runs/*.log 2>/dev/null | tail -n +10 | while IFS= read -r old; do
+# Keep the last 10 runs: nine old ones and this one. Only files named the way
+# this script names them can go.
+day='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+ls -1td "$dd"/purge-runs/$day-[0-9][0-9][0-9][0-9][0-9][0-9]-*.log 2>/dev/null | tail -n +10 | while IFS= read -r old; do
   rm -rf "$old" "${old%.log}.xcresult"
 done
 
@@ -141,13 +143,14 @@ status=$?
 took=$((SECONDS - start))
 
 if [ -n "$cancelled" ] || { [ "$status" -ne 0 ] && [ "$took" -ge "$limit" ]; }; then
-  # Compile jobs outlive xcodebuild, and the endless one never finishes. Only
-  # this folder's jobs have it on their command line, where Xcode writes
-  # /private/tmp as /tmp. This ends before the script does, so it can't stop the
-  # jobs of a run started right after.
+  # Compile jobs outlive xcodebuild, and the endless one never finishes. This
+  # stops only jobs that name the Build folder inside this build folder, so a
+  # broad folder such as the home folder can't match another project's jobs.
+  # Xcode writes /private/tmp as /tmp there. This ends before the script does,
+  # so it can't stop the jobs of a run started right after.
   sleep 2
   folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
-  pkill -f "swift-frontend .*$folder/"
+  pkill -f "swift-frontend .*$folder/Build/"
   if [ -n "$cancelled" ]; then
     echo "Cancelled after $took s. Log: $log"
     exit "$status"
@@ -203,6 +206,8 @@ if total and names:
         if not any(i == name or i.startswith(name + "/") for i in ran):
             print(f"No test matched {name}. A test that takes arguments needs their labels, like test(path:).")
             status = status or 1
+if names:
+    print("Only the suites or tests you named ran. Before you push, run scripts/test.sh with no names.")
 print(f"Log: {log}")
 sys.exit(status or (0 if total else 1))
 PY
