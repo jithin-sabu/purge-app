@@ -3,18 +3,21 @@ name: Build
 # A change that only touches markdown, docs/, README and DMG art in Assets/,
 # or LICENSE builds nothing, so it skips this workflow. Nothing the build or
 # the tests read lives there: the app's own images are in purge/ and
-# purge.icon/. The repo weight check still runs on those changes, in
-# repo-weight.yml. GitHub never applies paths-ignore to a tag, so a release
-# tag always builds.
+# purge.icon/. The same goes for appcast.xml, the update feed, which Sparkle
+# reads from main. The repo weight check still runs on those changes, in
+# repo-weight.yml.
+#
+# Release tags don't build. A tag is put on the version bump after the bump is
+# pushed to main, so that push has already built and tested the same commit.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
       - "Assets/**"
       - "LICENSE"
+      - "appcast.xml"
   pull_request:
     branches: [main]
     paths-ignore:
@@ -22,10 +25,10 @@ on:
       - "docs/**"
       - "Assets/**"
       - "LICENSE"
+      - "appcast.xml"
 
 # A new push to a pull request cancels the run before it. Each push to main
-# or a tag gets its own group, so none is cancelled or left waiting behind
-# another.
+# gets its own group, so none is cancelled or left waiting behind another.
 concurrency:
   group: build-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -69,11 +72,11 @@ jobs:
       - name: Test the translation check
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
-  # The Release build runs only on pushes to main and on v* tags. Pull
-  # requests skip it: the test job's Debug build compiles the same targets
-  # and stops on the same type errors, and on a pull request that changed
-  # Swift the optimized whole-module compile took 6 to 7.5 min of this job's
-  # 7 to 10. Making a dSYM took about 4 s.
+  # The Release build runs only on pushes to main. Pull requests skip it: the
+  # test job's Debug build compiles the same targets and stops on the same type
+  # errors, and on a pull request that changed Swift the optimized whole-module
+  # compile took 6 to 7.5 min of this job's 7 to 10. Making a dSYM took about
+  # 4 s.
   #
   # What pull requests no longer check is the optimizer, which a Debug build
   # never runs. It crashed three times on pull requests in November 2026
