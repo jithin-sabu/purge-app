@@ -127,13 +127,13 @@ nonisolated enum VNProjectScanPolicy {
 
     /// For `isOfferedForCleanup`. False for every path that isn't shaped like a
     /// project. The on-screen filter asks on the main thread on every scan flush,
-    /// so it passes `reuseRecentRead` and takes the scan's own answer from the
-    /// last few seconds instead of reading VN's container again. A move always
-    /// reads it.
+    /// so there it takes the scan's own answer from the last few seconds instead
+    /// of reading VN's container again. A move asks off the main thread and
+    /// always reads it.
     static func refusesDeletion(
         _ url: URL,
         home: String = DeletionSafetyPolicy.cachedHomePath,
-        reuseRecentRead: Bool = false
+        reuseRecentRead: Bool = Thread.isMainThread
     ) -> Bool {
         let path = url.standardizedFileURL.path
         guard isProjectPath(path, home: home) else { return false }

@@ -157,7 +157,7 @@ struct VNProjectScanPolicyTests {
         let home = try Self.makeHome()
         defer { try? Self.fm.removeItem(at: home) }
         let project = try Self.makeProject("10", in: home)
-        #expect(!Policy.refusesDeletion(project, home: home.path))
+        #expect(!Policy.refusesDeletion(project, home: home.path, reuseRecentRead: false))
         #expect(Self.moves(project, home))
         #expect(!Self.moves(project, home, Self.context(running: true)))
         #expect(!Self.moves(project, home, Self.context(lsof: nil)))
@@ -175,7 +175,7 @@ struct VNProjectScanPolicyTests {
         defer { try? Self.fm.removeItem(at: home) }
         let project = try Self.makeProject("10", in: home)
         try Self.fm.removeItem(at: project.appendingPathComponent("brief.json"))
-        #expect(Policy.refusesDeletion(project, home: home.path))
+        #expect(Policy.refusesDeletion(project, home: home.path, reuseRecentRead: false))
         #expect(!Self.moves(project, home))
     }
 
@@ -244,10 +244,10 @@ struct VNProjectScanPolicyTests {
         let home = try Self.makeHome()
         defer { try? Self.fm.removeItem(at: home) }
         let project = try Self.makeProject("10", in: home)
-        #expect(!Policy.refusesDeletion(project, home: home.path))
+        #expect(!Policy.refusesDeletion(project, home: home.path, reuseRecentRead: false))
         try Self.fm.removeItem(at: project)
         #expect(!Policy.refusesDeletion(project, home: home.path, reuseRecentRead: true))
-        #expect(Policy.refusesDeletion(project, home: home.path))
+        #expect(Policy.refusesDeletion(project, home: home.path, reuseRecentRead: false))
         #expect(Policy.refusesDeletion(project, home: home.path, reuseRecentRead: true))
     }
 
