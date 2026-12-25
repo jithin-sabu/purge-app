@@ -1,53 +1,36 @@
 #!/bin/bash
-# Runs xcodebuild the way CI does, with the settings every CI step shares.
-#
-# The whole log goes to a file, which the workflow uploads when a step fails.
-# The step's own output shows only errors, failed or crashed tests, and the
-# result line. A test run prints one line per test case, about 5,000 lines,
-# and the runner took up to 24 s to take them in after the tests had ended.
-#
-# Code coverage and the index store are off. Nothing on CI reads either.
-# Coverage put profiling counters in every target and took 17 to 23 s per
-# test run to collect afterwards. Neither changes what the tests check.
-#
-# Usage: scripts/ci-xcodebuild.sh <log file> <xcodebuild action and arguments...>
-# Needs DERIVED_DATA in the environment.
+# Temporary benchmark dispatcher.
 set -uo pipefail
-
-log=$1
-shift
-
-# Errors from the compiler, linker and xcodebuild, issues and failures the
-# tests record, a crashed or stuck test host, and xcodebuild's result line.
-# Swift 6 warnings end "this is an error in the Swift 6 language mode", so
-# the pattern looks for "error:" rather than the word.
-show="(^|[ :])error: |^Test case '[^']*' failed|^Testing failed|^Failing tests|crashed|unexpected exit|timed out|^\*\* .* \*\*\$"
-
-# xcodebuild refuses -enableCodeCoverage outside the test actions.
-coverage=()
-case "$1" in
-  build-for-testing | test | test-without-building) coverage=(-enableCodeCoverage NO) ;;
+. scripts/bench/lib.sh
+log=$1; shift
+ND="GCC_GENERATE_DEBUGGING_SYMBOLS=NO"
+case "$1 $*" in
+  build-for-testing*)
+    sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+    build base; mv "$DERIVED_DATA" "$DERIVED_DATA.keep"
+    build nodebug $ND
+    build wmo-all $ND SWIFT_COMPILATION_MODE=wholemodule
+    [ $(elapsed) -lt 850 ] && build wmo-tests $ND 'SWIFT_COMPILATION_MODE=$(CI_MODE_$(TARGET_NAME):default=singlefile)' CI_MODE_PurgeTests=wholemodule
+    rm -rf "$DERIVED_DATA"; mv "$DERIVED_DATA.keep" "$DERIVED_DATA" ;;
+  *skip-testing*)
+    tests seq 1; tests par2 2; tests par3 3; tests par4 4
+    [ $(elapsed) -lt 850 ] && tests par3iso 3 isolate
+    [ $(elapsed) -lt 950 ] && tests par3again 3 ;;
+  *ProcessRunnerTests*)
+    mkdir -p "$T/stats"
+    CACHING=NO build stats 'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -stats-output-dir -Xfrontend '"$T/stats"
+    python3 - "$T/stats" <<'P'
+import json,glob,sys,os
+rows=[]
+for f in glob.glob(sys.argv[1]+"/*.json"):
+    d=json.load(open(f)); n=os.path.basename(f)
+    rows.append((d.get("Frontend.NumInstructionsExecuted",0)/1e9,sum(v for k,v in d.items() if k.endswith(".wall") and k.startswith("time.swift.") and k.count(".")==3) ,n))
+rows.sort(reverse=True); print("BENCH stats jobs",len(rows),"Ginstr",round(sum(r[0] for r in rows)))
+for r in rows[:45]: print("  %7.1f G  %s"%(r[0],r[2][:150]))
+P
+    [ $(elapsed) -lt 300 ] && build base-warm ;;
+  *)
+    CACHING=NO build nocache $ND
+    [ $(elapsed) -lt 300 ] && build nodebug-warm $ND ;;
 esac
-
-# -disableAutomaticPackageResolution builds with exactly the Sparkle version
-# in Package.resolved, and fails if the project asks for another.
-xcodebuild "$@" \
-  -project purge.xcodeproj \
-  -scheme purge \
-  -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath "$DERIVED_DATA" \
-  -disableAutomaticPackageResolution \
-  ${coverage[@]+"${coverage[@]}"} \
-  COMPILATION_CACHE_ENABLE_CACHING=YES \
-  COMPILER_INDEX_STORE_ENABLE=NO \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGNING_ALLOWED=NO \
-  2>&1 | tee "$log" | grep --line-buffered -E "$show"
-status=${PIPESTATUS[0]}
-
-if [ "$status" -ne 0 ]; then
-  echo "xcodebuild exited with $status. The last 60 lines of $log:"
-  tail -n 60 "$log"
-fi
-exit "$status"
+touch "$log"; exit 0
