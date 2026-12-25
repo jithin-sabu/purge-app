@@ -260,15 +260,16 @@ nonisolated final class FileDeleter: Sendable {
     /// its configs, `bin` links and `lsof`; for an Android build-tools or platform version (#467),
     /// its Gradle files, `bin` links and `lsof`; for an Xcode build folder outside DerivedData (#480),
     /// `lsof` and the LaunchAgents; for Claude's Cowork VM disk (#468), its cache, whether Claude
-    /// runs, and `lsof`; and `lsof` for an unfinished Vite+ install. True lets
+    /// runs, and `lsof`; for a VN project (#591), whether VN runs, and `lsof`; and `lsof` for an
+    /// unfinished Vite+ install. True lets
     /// the move go. Tests hand in a fake, since the real one only knows the real home's `~/.nvm`.
     private let immediateMoveCheck: @Sendable (URL) -> Bool
 
     /// The move check every real clean uses: nvm's rules, then Vite+'s, then
     /// rustup's, then uv's, then pyenv's, then an Android build-tools or platform version's (#467),
     /// then an Xcode build folder's (#480), then a finished worktree's (#483), then an orphaned agent
-    /// worktree's (#528), then Claude's Cowork VM disk's (#468), then a browser
-    /// cache's shape (#440). Tests pass a throwaway home and fake reads to prove each part runs.
+    /// worktree's (#528), then Claude's Cowork VM disk's (#468), then a VN
+    /// project's (#591), then a browser cache's shape (#440). Tests pass a throwaway home and fake reads to prove each part runs.
     static func defaultImmediateMoveCheck(
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
         nvm: NvmNodeVersionPolicy.Context? = nil,
@@ -279,7 +280,8 @@ nonisolated final class FileDeleter: Sendable {
         androidSDKVersions: AndroidSDKVersionPolicy.Context? = nil,
         openFiles: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         agentWorktreeLive: AgentWorktreeScanPolicy.LiveContext? = nil,
-        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil
+        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil,
+        vnProject: VNProjectScanPolicy.Context? = nil
     ) -> @Sendable (URL) -> Bool {
         { url in
             NvmNodeVersionPolicy.passesImmediateTrashBoundary(url, home: home, context: nvm)
@@ -292,6 +294,7 @@ nonisolated final class FileDeleter: Sendable {
                 && FinishedWorktreeScanPolicy.passesImmediateTrashBoundary(url, home: home, lister: openFiles)
                 && AgentWorktreeScanPolicy.passesMoveCheck(url, home: home, live: agentWorktreeLive)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
+                && VNProjectScanPolicy.passesImmediateTrashBoundary(url, home: home, context: vnProject)
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
         }
     }
@@ -616,7 +619,7 @@ nonisolated final class FileDeleter: Sendable {
                     skippedItems.append(SkippedDeletionItem(
                         path: url.path,
                         displayName: friendlyTitle,
-                        reason: "This file was skipped for safety",
+                        reason: VNProjectScanPolicy.moveRefusal(url) ?? "This file was skipped for safety",
                         isUserVisible: true
                     ))
                     continue
@@ -743,7 +746,7 @@ nonisolated final class FileDeleter: Sendable {
                         skippedItems.append(SkippedDeletionItem(
                             path: url.path,
                             displayName: friendlyTitle,
-                            reason: "This file was skipped for safety",
+                            reason: VNProjectScanPolicy.moveRefusal(url) ?? "This file was skipped for safety",
                             isUserVisible: true
                         ))
                         continue

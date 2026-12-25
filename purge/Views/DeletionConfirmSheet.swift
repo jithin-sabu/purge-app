@@ -28,8 +28,9 @@ struct DeletionConfirmSheet: View {
     ///
     /// It counts what the main button moves. When every pick is in use that
     /// button is gone and Clean Anyway leads, so it counts every pick (#567).
+    /// With no Clean Anyway either, as for a VN project (#591), nothing moves yet.
     var sizeLine: String {
-        let moving = freeCandidates.isEmpty ? candidates : freeCandidates
+        let moving = freeCandidates.isEmpty && offersCleanAnyway ? candidates : freeCandidates
         return RemovalSizeLine.text(
             toTrash: RemovalSizeLine.total(moving.filter { !permanentIDs.contains($0.id) }, \.sizeBytes),
             permanently: RemovalSizeLine.total(moving.filter { permanentIDs.contains($0.id) }, \.sizeBytes)
@@ -115,6 +116,11 @@ struct DeletionConfirmSheet: View {
     private var benignCandidates: [PurgeStore.DeletionCandidate] {
         trashCandidates.filter { $0.safetyInfo.level == .safe || $0.safetyInfo.level == .medium }
             .sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    /// A project in the VN video editor, which holds the user's own clips (#591).
+    static func isVNProject(_ item: PurgeStore.DeletionCandidate) -> Bool {
+        VNProjectScanPolicy.isProjectPath(item.path.standardizedFileURL.path, home: DeletionSafetyPolicy.cachedHomePath)
     }
 
     /// A git worktree (#483, #530), whose git entry goes to the Trash with it
@@ -507,6 +513,7 @@ struct DeletionConfirmSheet: View {
     static func rowNotes(for item: PurgeStore.DeletionCandidate) -> [String] {
         var notes: [String] = []
         if isFinishedWorktree(item) { notes.append(finishedWorktreeRowNote) }
+        if isVNProject(item) { notes.append(String(localized: "The clips in it may be your only copies")) }
         if item.needsUncommittedGitFriction { notes.append(String(localized: "Changes not committed to git")) }
         if item.needsReinstallFriction { notes.append(String(localized: "No lockfile")) }
         return notes
@@ -520,13 +527,20 @@ struct DeletionConfirmSheet: View {
         permanent.isEmpty && !trash.contains { $0.needsUncommittedGitFriction || $0.needsReinstallFriction }
     }
 
+    /// Clean Anyway moves a build cache that is in use. A VN project never moves
+    /// while VN is open (#591), so with nothing else in use the button would do
+    /// nothing.
+    var offersCleanAnyway: Bool {
+        busyCandidates.contains { !Self.isVNProject($0) }
+    }
+
     private func footer(primaryTitle: String) -> some View {
         RemovalSheetFooter(
             sizeLine: sizeLine,
             confirmTitle: primaryTitle,
             itemCount: freeCandidates.count,
             returnConfirms: Self.returnConfirms(permanent: permanentCandidates, trash: trashCandidates),
-            alternateTitle: inUse.isEmpty ? nil : String(localized: "Clean Anyway"),
+            alternateTitle: offersCleanAnyway ? String(localized: "Clean Anyway") : nil,
             onAlternate: onCleanAnyway,
             onCancel: onCancel,
             onConfirm: onConfirm

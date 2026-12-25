@@ -960,3 +960,6 @@
 /* cargo-target-dir */
 "Shared Cargo Target Folder" = "Paylaşılan Cargo Target Klasörü";
 "Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Rust projelerinin paylaştığı Cargo derleme çıktısı. cargo build yeniden oluşturur, ama her proje sıfırdan derlenir ve buradaki programlar o zamana dek çalışmaz.";
+/* vn-project */
+"VN Project" = "VN Projesi";
+"A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "VN'deki bir video projesi ve VN'nin içine kopyaladığı, tek kopyanız olabilecek klipler. Çöp Sepeti'nden geri koymadıkça VN onu açamaz.";

@@ -261,6 +261,11 @@ final class PurgeStore: ObservableObject {
         /// (#367), so theirs starts with the app's folder: `Codex/Crashpad/pending`.
         /// Every other location keeps its folder key.
         static func cacheLocationLabel(_ location: CacheLocation) -> String {
+            // A VN project goes to the Trash under its folder's name, a plain number,
+            // so its line gives that name for finding it there (#591).
+            if location.folderName == VNProjectScanPolicy.folderName {
+                return VNProjectScanPolicy.sheetLabel(location.path)
+            }
             let components = location.path.pathComponents
             guard let index = components.indices.dropLast(2).first(where: {
                 components[$0] == "Library"

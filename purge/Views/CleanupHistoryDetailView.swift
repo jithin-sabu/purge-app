@@ -274,7 +274,9 @@ struct CleanupHistoryDetailView: View {
     /// The file or folder's name. An Xcode component's asset folder is named by
     /// a hash, so it shows as the component instead (#132).
     private func itemName(_ fileURL: URL) -> String {
-        XcodeComponent.Kind(assetFolder: fileURL)?.displayName ?? fileURL.lastPathComponent
+        XcodeComponent.Kind(assetFolder: fileURL)?.displayName
+            ?? VNProjectScanPolicy.historyTitle(path: fileURL.path)
+            ?? fileURL.lastPathComponent
     }
 
     /// The item's folder, with iCloud Drive's own folder named as Finder names it.

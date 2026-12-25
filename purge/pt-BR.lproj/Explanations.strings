@@ -641,3 +641,6 @@
 /* cargo-target-dir */
 "Shared Cargo Target Folder" = "Pasta target Compartilhada do Cargo";
 "Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Build que o Cargo compartilha entre projetos Rust. cargo build a refaz, mas cada projeto recompila do zero e os programas rodados dela somem até lá.";
+/* vn-project */
+"VN Project" = "Projeto do VN";
+"A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Um projeto de vídeo do VN e os clipes copiados para ele, que podem ser suas únicas cópias. O VN só o abre de novo se você o devolver do Lixo.";

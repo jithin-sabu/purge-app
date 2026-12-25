@@ -1936,3 +1936,9 @@
 "%@ is still running, so %@ stays." = "%1$@ 仍在运行，因此“%2$@”会保留。";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "“停止”会立即结束工具，尚未保存的工作可能会丢失。";
 "Stop %@ (%lld)" = "停止 %1$@（%2$lld）";
+
+/* VN projects (#591) */
+"VN Project %@" = "VN 项目 %@";
+"VN Project, edited %@" = "VN 项目，编辑于 %@";
+"VN Project, edited %@ (%lld clips)" = "VN 项目，编辑于 %1$@（%2$lld 个片段）";
+"The clips in it may be your only copies" = "其中的片段可能是你仅有的副本";

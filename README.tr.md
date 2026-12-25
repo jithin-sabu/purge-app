@@ -93,6 +93,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 - `~/Library/Caches` içindeki ve sandbox'lı uygulamaların kapsayıcılarındaki uygulama başına önbellek klasörleri. Her biri uygulamanın adı, simgesi ve kısa bir açıklamayla gösterilir.
 - Sistem gereksizleri: uygulama günlükleri, çökme raporları, eski macOS yükleyicileri ve artakalan macOS güncelleme dosyaları.
 - Premiere Pro ve After Effects gibi uygulamaların büyük medya önbellekleri.
+- VN video düzenleyicisindeki projeler: her biri, VN'nin içine kopyaladığı kliplerle birlikte ayrı bir Önce Kontrol Et satırıdır. Purge bir projeyi yalnızca VN kapalıyken taşır.
 - Bir uygulama önbelleklerini birkaç yerde tutuyorsa bunlar tek satır olarak görünür.
 
 ### Geliştirici Araçları

@@ -1517,5 +1517,25 @@
 			<string>Будут удалены %1$lld элемента (%2$@), которые эта очистка переместила в Корзину. Вернуть их будет нельзя.</string>
 		</dict>
 	</dict>
+	<key>VN Project, edited %@ (%lld clips)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Проект VN, изменён %@ (%#@n@)</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld клип</string>
+			<key>few</key>
+			<string>%lld клипа</string>
+			<key>many</key>
+			<string>%lld клипов</string>
+			<key>other</key>
+			<string>%lld клипа</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

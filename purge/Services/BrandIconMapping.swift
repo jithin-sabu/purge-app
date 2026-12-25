@@ -238,6 +238,7 @@ enum BrandIconMapping {
         "gamed": ["com.apple.games"],
         "gamekit": ["com.apple.games"],
         "davinci-cacheclip": ["com.blackmagic-design.DaVinciResolve"],
+        VNProjectScanPolicy.explanationKey: [VNProjectScanPolicy.bundleID],
     ]
 
   // MARK: - Project artifact kinds

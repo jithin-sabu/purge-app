@@ -549,6 +549,8 @@ enum DeletionSafetyPolicy {
         if mailRunningRefusesDeletion(url) { return false }
         // Claude can start Cowork at any time, and then the VM has its disk open (#468).
         if CoworkVMImageScanPolicy.refusesDeletion(url) { return false }
+        // A VN project must still look like one (#591).
+        if VNProjectScanPolicy.refusesDeletion(url) { return false }
         // A daemon's log stays while it runs, and a temp file until it is old.
         if gradleLeftoverRefusesDeletion(url) { return false }
 
@@ -861,6 +863,7 @@ enum DeletionSafetyPolicy {
     /// | `isWhitelistedEditorWorkspaceStorageEntry` | the entry in `workspaceStorage` |
     /// | `isWhitelistedOldCLIVersionPath` | the version entry |
     /// | `gradleLeftover` | the folder |
+    /// | `VNProjectScanPolicy.isProjectPath` | the project folder |
     ///
     /// The first two rules read the disk, so they are matched here by their
     /// names. The rest are text and are asked themselves.
@@ -892,6 +895,7 @@ enum DeletionSafetyPolicy {
         if isWhitelistedEditorWorkspaceStorageEntry(path, home: home) { return path }
         if let match = cliVersion(containing: path, home: home) { return "\(match.versionsRoot)/\(match.version)" }
         if gradleLeftover(at: path, home: home) != nil { return path }
+        if VNProjectScanPolicy.isProjectPath(path, home: home) { return path }
         return nil
     }
 
@@ -2068,6 +2072,12 @@ enum DeletionSafetyPolicy {
         // or anything else is using it, is checked by `CoworkVMImageScanPolicy`
         // before every move (#468).
         if CoworkVMImageScanPolicy.isWhitelistedPath(path, home: home) {
+            return .allow
+        }
+        // Shape only: one numbered project folder. Whether it is still a project,
+        // and whether VN is closed, is checked by `VNProjectScanPolicy` before
+        // every move. Always Check First, since nothing rebuilds it (#591).
+        if VNProjectScanPolicy.isProjectPath(path, home: home) {
             return .allow
         }
         if gradleLeftover(at: path, home: home) != nil {

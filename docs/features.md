@@ -27,6 +27,7 @@ Scans `~/Library/Caches`, sandbox container caches (these need Full Disk Access)
 - Per-app cache folders with friendly names, brand icons, and a plain-language explanation if you want to read it
 - System Junk like application logs, crash reports, macOS installers, and leftover macOS update files
 - Large media caches from creative apps like Premiere Pro and After Effects
+- **VN projects**: each project in the VN video editor is its own Check First row, with the day it was last edited, its clip count and its size. VN copies the clips a project uses into it, so the row says they may be your only copies. Projects are never ticked for you and never part of Clean Safe Items or a scheduled clean. A project moves to the Trash only while VN is closed, and the confirmation sheet offers **Quit VN** when it's open. VN's material folders aren't listed, because Purge can't tell which project still uses them. This needs Full Disk Access
 - Duplicate cache locations for the same app merged into a single row
 - Results stream in as they are found
 

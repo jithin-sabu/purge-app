@@ -93,6 +93,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 - Pastas de cache de cada app em `~/Library/Caches` e nos contêineres de apps em sandbox, cada uma com o nome do app, o ícone e uma explicação curta.
 - Tralha do sistema: logs de apps, relatórios de falhas, instaladores antigos do macOS e restos de arquivos de atualização do macOS.
 - Grandes caches de mídia de apps como Premiere Pro e After Effects.
+- Projetos do editor de vídeo VN, cada um em uma linha Verifique Antes, com os clipes que o VN copiou para ele. O Purge só move um projeto com o VN fechado.
 - Quando um app guarda caches em vários lugares, eles aparecem em uma só linha.
 
 ### Ferramentas Dev

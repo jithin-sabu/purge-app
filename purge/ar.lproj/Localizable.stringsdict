@@ -1821,5 +1821,29 @@
 			<string>سيُحذف %1$lld عنصر (%2$@) نقلتها عملية التنظيف هذه إلى سلة المهملات. لن تتمكن من استعادتها.</string>
 		</dict>
 	</dict>
+	<key>VN Project, edited %@ (%lld clips)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>مشروع VN، عُدّل في %@ (%#@n@)</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld مقطع</string>
+			<key>one</key>
+			<string>%lld مقطع</string>
+			<key>two</key>
+			<string>%lld مقطعان</string>
+			<key>few</key>
+			<string>%lld مقاطع</string>
+			<key>many</key>
+			<string>%lld مقطعًا</string>
+			<key>other</key>
+			<string>%lld مقطع</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
