@@ -32,7 +32,7 @@ Before you start, read the newest entries in `docs/safety-notes.md`. They show t
 
 Add or extend a test in `PurgeTests/` that fails if the key safety fact is wrong. Put it in `DeletionSafetyPolicyTests.swift` or `AllowlistAuditTests.swift`, or in the test file for the scan policy you changed. For example: "`~/.gem` is never `.safe`".
 
-Run it with `xcodebuild -project purge.xcodeproj -scheme purge -destination 'platform=macOS' test`. If you can't run it (for example, in a Linux cloud session), write "not run here" and leave it to CI or a Mac.
+Run it with `scripts/test.sh`. If you can't run it (for example, in a Linux cloud session), write "not run here" and leave it to CI or a Mac.
 
 ## Report
 
