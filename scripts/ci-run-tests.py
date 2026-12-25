@@ -108,6 +108,7 @@ def run(name, arguments, xctestrun, results, temp, report):
             status = subprocess.run(
                 ["xcodebuild", "test-without-building", "-xctestrun", xctestrun,
                  "-destination", "platform=macOS,arch=arm64",
+                 "-collect-test-diagnostics", "never",
                  "-derivedDataPath", temp / f"DerivedData-{name}",
                  "-resultBundlePath", bundle, *arguments],
                 stdout=output, stderr=subprocess.STDOUT, timeout=TIMEOUT,
