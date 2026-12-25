@@ -906,10 +906,14 @@ struct YearRecapTests {
         ]
     }
 
-    @Test
+    /// Where the two tests below save their images, or nil to skip them.
+    nonisolated static let snapshotFolder = ProcessInfo.processInfo.environment["PURGE_RECAP_SNAPSHOT_DIR"]
+        .map { URL(fileURLWithPath: $0) }
+
+    @Test(.enabled(if: YearRecapTests.snapshotFolder != nil, "Draws only when PURGE_RECAP_SNAPSHOT_DIR is set"))
     func drawsTheEdgeCases() throws {
         AppFonts.register()
-        guard let folder = ProcessInfo.processInfo.environment["PURGE_RECAP_SNAPSHOT_DIR"].map({ URL(fileURLWithPath: $0) }) else { return }
+        let folder = try #require(Self.snapshotFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, sessions, disk) in Self.edgeYears() {
             let recap = YearRecap.compute(year: 2026, sessions: sessions, calendar: Self.utc)
@@ -971,10 +975,10 @@ struct YearRecapTests {
 
     /// Every screen of both years and the in-between states, saved for review
     /// when `PURGE_RECAP_SNAPSHOT_DIR` is set. Without it this draws nothing.
-    @Test
+    @Test(.enabled(if: YearRecapTests.snapshotFolder != nil, "Draws only when PURGE_RECAP_SNAPSHOT_DIR is set"))
     func savesEveryScreenForReview() throws {
         AppFonts.register()
-        guard let folder = ProcessInfo.processInfo.environment["PURGE_RECAP_SNAPSHOT_DIR"].map({ URL(fileURLWithPath: $0) }) else { return }
+        let folder = try #require(Self.snapshotFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, recap, disk) in Self.snapshotRecaps() {
             for screen in 0..<YearRecapView.screenCount(for: recap) {

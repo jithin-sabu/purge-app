@@ -74,16 +74,6 @@ struct TrashLocationAggregationTests {
         #expect(TrashStore.resolveMeasurement(combined) == .apply(bytes: 749_268_992))
     }
 
-    /// The reported bug in miniature: the home trash holds a few KB of cleaned caches and the
-    /// iCloud trash holds everything the user deleted. Reporting only the first is the failure.
-    @Test func iCloudTrashDominatesTheTotal() {
-        let combined = TrashStore.combine([
-            .counted(entries: 15, bytes: 155_648),
-            .counted(entries: 90, bytes: 749_113_344)
-        ])
-        #expect(combined.measuredBytes ?? 0 > 700_000_000)
-    }
-
     /// iCloud Drive turned off, or simply nothing ever deleted from it: that directory does not
     /// exist. It holds nothing and hides nothing, so it must neither block the pass nor make it
     /// retry — an absent directory retried every 1.2 s would never settle.

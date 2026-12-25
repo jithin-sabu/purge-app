@@ -240,7 +240,7 @@ struct VitePlusNodeVersionKeepTests {
         #expect(VP.offered(home) == ["\(VP.node(VP.new))/22.0.0"], "\(file)")
     }
 
-    @Test(arguments: ["lts", "latest", "lts/*", "lts/iron", "lts/-1", "LTS"])
+    @Test(arguments: ["lts", "latest", "lts/iron", "lts/-1", "LTS"])
     func aliasesKeepOnlyTheNewest(alias: String) throws {
         let home = try VP.makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

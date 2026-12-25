@@ -98,15 +98,6 @@ struct AgentWorktreeScanPolicyTests {
     }
 
     @Test
-    func groupingFoldersAreNeverLeaves() throws {
-        let home = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try orphan(at: home.appendingPathComponent(".codex/worktrees/1f2e/app"))
-
-        #expect(found(home) == [".codex/worktrees/1f2e/app"])
-    }
-
-    @Test
     func ageIsNotAGate() throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

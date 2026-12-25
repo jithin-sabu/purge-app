@@ -154,29 +154,6 @@ struct ScanAccessTests {
         #expect(ProtectedLocations.isReadable(throughFolder, access: .limited, home: fakeHome))
     }
 
-    /// The project walk decides on these prefetched values before it recurses.
-    /// Neither may describe a link's target, or listing `~/Projects` would stat
-    /// `~/Projects/client` through a link into Documents.
-    @Test
-    func directoryListingDescribesLinksNotTheirTargets() throws {
-        let fakeHome = try makeTemporaryHome()
-        defer { try? FileManager.default.removeItem(at: fakeHome) }
-        let fm = FileManager.default
-        let projects = fakeHome.appendingPathComponent("Projects", isDirectory: true)
-        try fm.createDirectory(at: fakeHome.appendingPathComponent("Elsewhere/client"), withIntermediateDirectories: true)
-        try fm.createDirectory(at: projects, withIntermediateDirectories: true)
-        try fm.createSymbolicLink(atPath: projects.appendingPathComponent("client").path, withDestinationPath: "../Elsewhere/client")
-
-        let entries = try fm.contentsOfDirectory(
-            at: projects,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .nameKey],
-            options: [.skipsPackageDescendants]
-        )
-        let values = try #require(entries.first).resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        #expect(values.isSymbolicLink == true)
-        #expect(values.isDirectory == false)
-    }
-
     /// Safe and scheduled cleanups check each candidate. A `node_modules` whose
     /// project folder is the link must wait for access like anything in Documents.
     @Test

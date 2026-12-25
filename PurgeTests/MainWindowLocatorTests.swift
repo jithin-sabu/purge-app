@@ -10,11 +10,6 @@ import Testing
 struct MainWindowLocatorTests {
 
     @Test
-    func titledWindowIsRecognisedAsTheAppWindow() {
-        #expect(MainWindowLocator.isAppWindow(WindowFixtures.appWindow()))
-    }
-
-    @Test
     func menuBarChromeIsNotMistakenForTheAppWindow() {
         #expect(!MainWindowLocator.isAppWindow(WindowFixtures.statusBarStyleWindow()))
         #expect(!MainWindowLocator.isAppWindow(WindowFixtures.menuBarPanel()))

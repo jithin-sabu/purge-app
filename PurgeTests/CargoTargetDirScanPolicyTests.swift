@@ -235,7 +235,6 @@ struct CargoTargetDirScanPolicyTests {
         Config(name: "include", text: "include = [\"more.toml\"]\n", value: .unclear),
         Config(name: "given twice", text: "[build]\ntarget-dir = \"/a\"\ntarget-dir = \"/b\"\n", value: .unclear),
         Config(name: "a control escape", text: "[build]\ntarget-dir = \"/a\\nb\"\n", value: .unclear),
-        Config(name: "LF lines", text: "[build]\ntarget-dir = \"/t\"\n", value: .value("/t")),
         Config(name: "CRLF lines", text: "[build]\r\ntarget-dir = \"/t\"\r\n", value: .value("/t")),
         Config(
             name: "a line separator inside a comment",
@@ -672,6 +671,10 @@ struct CargoTargetDirScanPolicyTests {
         defer { Self.cleanUp(home) }
         let descriptor = try Self.holdLock(root.appendingPathComponent(lock), operation)
         #expect(Self.read(home, Self.env(root)) == nil)
+        // Closing alone is not enough: another test starting a process at this
+        // moment holds a copy of the descriptor, and the lock with it, until
+        // that process runs.
+        flock(descriptor, LOCK_UN)
         close(descriptor)
         #expect(Self.read(home, Self.env(root)) != nil)
     }

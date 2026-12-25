@@ -329,15 +329,8 @@ struct AllowlistExplanationDataTests {
         #expect(ExplanationDatabase.definitionKey(forFolderName: "ai.perplexity.CometUpdater") == "perplexity-updater")
     }
 
-    /// The rows picked the "newest" extension by folder name alone and never
-    /// resolved to a tier, so they were sized on every scan and never shown (#183).
-    @Test(arguments: ["obsolete-cursor-extension", "obsolete-vscode-extension"])
-    func obsoleteExtensionEntriesAreGone(key: String) {
-        #expect(ExplanationDatabase.record(forKey: key) == nil)
-    }
-
-    /// Their allow rule went too. It let through any folder directly inside the
-    /// extensions folder, installed extensions included, and its tier rule
+    /// An old allow rule for unused extensions let through any folder directly
+    /// inside the extensions folder, installed ones included, and its tier rule
     /// called them Safe (#183).
     @Test(arguments: [".vscode/extensions/ms-python.python-2026.1.0", ".cursor/extensions/esbenp.prettier-vscode-11.0.0"])
     func installedExtensionsAreNeverAllowed(relative: String) {

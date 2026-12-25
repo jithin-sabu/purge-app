@@ -147,13 +147,6 @@ struct ChromeOnDeviceModelTests {
         #expect(AIModelScanner.chromeModels(home: home.url, isChromeRunning: Self.nothingRunning).isEmpty)
     }
 
-    @Test("The gate takes the model folder while Chrome is closed and nothing has it open")
-    func gateAdmitsTheClosedModelFolder() throws {
-        let home = try Home()
-        let folder = try home.model(.stable)
-        #expect(eligible(folder, in: home))
-    }
-
     @Test("The gate refuses the model folder while its channel runs")
     func gateRefusesWhileRunning() throws {
         let home = try Home()

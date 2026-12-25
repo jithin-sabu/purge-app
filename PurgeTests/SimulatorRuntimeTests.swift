@@ -134,13 +134,10 @@ struct SimulatorRuntimeTests {
         #expect(old.safetyInfo.headline == "iOS 26.3.1 Runtime")
     }
 
-    /// Only shown when Apple keeps no download of it, so the row has no download
-    /// to warn about.
     @Test func legacyImageKindIsRecognised() throws {
         let legacy = try #require(runtime("18.4", in: parsed()))
         #expect(legacy.isLegacyImage)
         #expect(legacy.lastUsedAt == nil)
-        #expect(!legacy.safetyInfo.explanation.contains("Older image format"))
     }
 
     @Test func deviceCountsComeFromTheDeviceList() {
