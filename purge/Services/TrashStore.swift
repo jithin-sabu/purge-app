@@ -89,6 +89,12 @@ final class TrashStore: ObservableObject {
     /// pass answers every request made before it started.
     private var requestedPasses = 0
     private var answeredPasses = 0
+    /// What each trash directory looked like when the last pass that landed a total
+    /// began, and when that was. Nil once a pass comes back without one.
+    private var lastCounted: (marks: [DirectoryMark], at: ContinuousClock.Instant)?
+    /// Passes in a row that came back empty-handed. A total, or a change in the trash,
+    /// starts the count again.
+    private var emptyPasses = 0
     /// Numbers the passes in the debug log.
     private var passNumber = 0
     /// Directories whose watcher could not start, so the retry on each pass logs once rather
@@ -102,13 +108,24 @@ final class TrashStore: ObservableObject {
     /// How long to wait before re-measuring after a size pass came back empty-handed on a
     /// non-empty trash. A scan or a deletion spawns many `du` processes at once, and a
     /// starved trash measurement returns 0; this lets the load clear before trying again.
-    private static let retryDelay = Duration.milliseconds(1200)
+    ///
+    /// The wait doubles with each try in a row, up to five minutes. A trash that holds
+    /// nothing but an empty folder reads 0 every time, and a fixed delay ran `du` on it
+    /// about 3,000 times an hour, in the background too.
+    nonisolated static func retryDelay(afterEmptyPasses count: Int) -> Duration {
+        min(.milliseconds(1200) * (1 << min(max(count - 1, 0), 10)), .seconds(300))
+    }
 
     /// Backstop re-measure interval while Purge is the active app. The watcher and the
     /// foreground-return refresh are what normally keep the total current; this only exists
     /// so a watcher that never started — or one whose directory was replaced under it —
     /// cannot leave a stale number on screen for as long as the window stays frontmost.
     private static let activePollInterval = Duration.seconds(30)
+
+    /// How long the poll may go without a full pass while nothing seems to have changed.
+    /// A write inside a folder that is already in the trash changes neither the trash
+    /// directory nor what its watcher reports, so only `du` can see it.
+    static let longestUncountedInterval = Duration.seconds(600)
 
     init(
         trashURLs: [URL] = TrashStore.trashDirectories(),
@@ -212,26 +229,33 @@ final class TrashStore: ObservableObject {
 
         let urls = trashURLs
         let measureSizes = measureSizes
-        let reading: TrashReading = await Task.detached(priority: .utility) {
-            Self.readTrash(at: urls, pass: pass, measureSizes: measureSizes)
+        let began = ContinuousClock.now
+        // The marks are read before the listing, so a change during the pass leaves them
+        // out of date and the next poll measures again.
+        let (marks, reading): ([DirectoryMark], TrashReading) = await Task.detached(priority: .utility) {
+            (urls.map(Self.mark(of:)), Self.readTrash(at: urls, pass: pass, measureSizes: measureSizes))
         }.value
 
         let resolution = Self.resolveMeasurement(reading)
         switch resolution {
         case .unreadable:
             retryTask?.cancel()
-            access = .unreadable
-            trashBytes = 0
+            lastCounted = nil
+            emptyPasses = 0
+            publish(access: .unreadable, bytes: 0)
         case .apply(let bytes):
             retryTask?.cancel()
-            access = .readable
-            trashBytes = bytes
+            lastCounted = (marks, began)
+            emptyPasses = 0
+            publish(access: .readable, bytes: bytes)
         case .keepAndRetry:
             // Keep the last good total (staying in `.measuring` if none has ever landed, so
             // the UI never claims the trash is empty) and re-measure once the load clears.
+            lastCounted = nil
             if trashBytes > 0 {
-                access = .readable
+                publish(access: .readable, bytes: trashBytes)
             }
+            emptyPasses += 1
             scheduleRetry()
         }
         TrashDebugLog.log(
@@ -242,6 +266,60 @@ final class TrashStore: ObservableObject {
         // trash is in until something is deleted from iCloud Drive. Re-arming here is what
         // gets live updates going once that changes, without waiting for a relaunch.
         startWatchingIfNeeded()
+    }
+
+    /// Sets only what moved. `@Published` redraws every view that watches this store even
+    /// when the new value equals the old one.
+    private func publish(access newAccess: TrashAccess, bytes: Int64) {
+        if access != newAccess { access = newAccess }
+        if trashBytes != bytes { trashBytes = bytes }
+    }
+
+    /// What a trash directory's own entry on disk says, read without listing it. Adding,
+    /// removing or renaming an item in it moves its dates, and a directory put in its place
+    /// has another inode.
+    nonisolated enum DirectoryMark: Equatable, Sendable {
+        case absent
+        /// It could not be looked at, so nothing is known about it.
+        case unknown
+        case present(device: dev_t, inode: ino_t, modified: Int, modifiedNanos: Int, changed: Int, changedNanos: Int)
+    }
+
+    nonisolated static func mark(of url: URL) -> DirectoryMark {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else {
+            return errno == ENOENT ? .absent : .unknown
+        }
+        return .present(
+            device: info.st_dev,
+            inode: info.st_ino,
+            modified: info.st_mtimespec.tv_sec,
+            modifiedNanos: info.st_mtimespec.tv_nsec,
+            changed: info.st_ctimespec.tv_sec,
+            changedNanos: info.st_ctimespec.tv_nsec
+        )
+    }
+
+    /// Whether the poll has a reason to run `du` over the whole trash again.
+    ///
+    /// It has none when the last pass landed a total, every trash directory that exists has
+    /// a live watcher, and each one looks as it did when that pass began. Anything else
+    /// measures: no Full Disk Access yet, a watcher that never started, a directory that was
+    /// replaced, a failed pass, or `longestUncountedInterval` gone by.
+    func pollNeedsPass(now: ContinuousClock.Instant = .now) async -> Bool {
+        guard access == .readable, let last = lastCounted,
+              last.at.duration(to: now) < Self.longestUncountedInterval
+        else { return true }
+        let urls = trashURLs
+        let marks = await Task.detached(priority: .utility) { urls.map(Self.mark(of:)) }.value
+        guard marks == last.marks else { return true }
+        return zip(urls, marks).contains { url, mark in
+            switch mark {
+            case .absent: return false
+            case .unknown: return true
+            case .present: return watchers[url] == nil
+            }
+        }
     }
 
     /// Looks at every trash directory and folds the results into one reading, off the main
@@ -470,6 +548,7 @@ final class TrashStore: ObservableObject {
                     if event.contains(.delete) || event.contains(.rename) {
                         self.watchers[url] = nil
                     }
+                    self.emptyPasses = 0
                     self.scheduleRefresh()
                 }
             }
@@ -496,6 +575,10 @@ final class TrashStore: ObservableObject {
     /// that stays frontmost while the trash changes underneath it — so the number cannot sit
     /// stale in front of the user indefinitely. Idle in the background, where nobody is
     /// looking and the next activation refreshes anyway.
+    ///
+    /// Sizing the trash reads every file in it, so a tick that finds nothing changed skips
+    /// the pass (`pollNeedsPass`). On a trash of 200,000 files each pass took about one
+    /// second of CPU, every 30 seconds.
     private func startPolling() {
         pollTask?.cancel()
         pollTask = Task { @MainActor [weak self] in
@@ -503,6 +586,7 @@ final class TrashStore: ObservableObject {
                 try? await Task.sleep(for: Self.activePollInterval)
                 guard let self else { return }
                 guard !Task.isCancelled, NSApp?.isActive == true else { continue }
+                guard await self.pollNeedsPass() else { continue }
                 await self.refresh(trigger: "active-poll")
             }
         }
@@ -523,8 +607,9 @@ final class TrashStore: ObservableObject {
     /// competing `du` load clears.
     private func scheduleRetry() {
         retryTask?.cancel()
+        let delay = Self.retryDelay(afterEmptyPasses: emptyPasses)
         retryTask = Task { @MainActor in
-            try? await Task.sleep(for: Self.retryDelay)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             await refresh(trigger: "retry")
         }
