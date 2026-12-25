@@ -83,8 +83,15 @@ jobs:
   # UninstallView.swift. A crash like that now fails main's build after the
   # merge instead. Before merging such a class, run a local
   # `xcodebuild -configuration Release build`.
+  #
+  # A newer push to main cancels the Release build of the one before it, since
+  # the newer build contains both changes. The tests still run on every push.
+  # The group is per ref, so a push to main never cancels a tag's build.
   build:
     if: github.event_name == 'push'
+    concurrency:
+      group: release-build-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
