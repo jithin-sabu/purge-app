@@ -4,7 +4,15 @@
 # Usage: scripts/test.sh                          every test
 #        scripts/test.sh <suite>...               only these suites
 #        scripts/test.sh '<suite>/<test>()'...    only these tests
+#        scripts/test.sh --main <suite>...        the same, on GitHub's main
 # Example: scripts/test.sh FolderWalkerTests SharedBlocksTests
+#
+# --main is for "before" screenshots and for showing that a new test fails
+# without the change. It runs in one checkout of main that every session
+# shares, with its own build folder, so main isn't built from nothing each
+# time. Test files git doesn't track yet are copied from this checkout. A test
+# can tell the two apart by the PURGE_TEST_SIDE environment variable, which is
+# "main" there and "branch" here.
 #
 # It prints compile errors, failed tests with their messages, and one summary
 # line. The full log and the result bundle stay in the build folder, and the
@@ -31,9 +39,42 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 root=$PWD
 scripts=$root/scripts
+builds=$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex
+
+side=branch
+if [ "${1:-}" = --main ]; then
+  side=main
+  shift
+  root=$builds/main-checkout
+  mkdir -p "$builds"
+  # One --main run at a time, because they share the checkout. The lock goes
+  # away with this script.
+  exec 9>"$builds/main.lock"
+  if ! lockf -s -t 0 9; then
+    echo "Waiting for another --main run to finish."
+    lockf -s 9
+  fi
+  git fetch -q origin main || echo "Can't reach GitHub, so this uses the last fetched main." >&2
+  if [ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" = "$root" ]; then
+    # Only this script writes here, so whatever the last run copied in can go.
+    git -C "$root" reset -q --hard && git -C "$root" clean -fdq && git -C "$root" checkout -q --detach origin/main || exit 1
+  elif [ -e "$root" ]; then
+    echo "$root isn't a checkout. Move it away and try again." >&2
+    exit 1
+  else
+    # -f, because git may still list the checkout after DerivedData was cleared.
+    git worktree add -q -f --detach "$root" origin/main || exit 1
+  fi
+  # -p keeps the dates, so an unchanged file isn't compiled again.
+  git ls-files -z --others --exclude-standard PurgeTests | while IFS= read -r -d '' file; do
+    mkdir -p "$root/$(dirname "$file")" && cp -p "$file" "$root/$file" && echo "Copied $file"
+  done
+  cd "$root" || exit 1
+  echo "main is at $(git log -1 --format='%h %s')"
+fi
 
 key=$(basename "$root")-$(printf '%s' "$root" | shasum | cut -c1-8)
-dd=${PURGE_TEST_BUILD_DIR:-$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex/$key}
+dd=${PURGE_TEST_BUILD_DIR:-$builds/$key}
 limit=${PURGE_TEST_LIMIT:-900}
 
 only=()
@@ -87,6 +128,8 @@ done
 settings=()
 [ -f scripts/local-build.xcconfig ] && settings=(-xcconfig scripts/local-build.xcconfig)
 
+# xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
+export TEST_RUNNER_PURGE_TEST_SIDE=$side
 start=$SECONDS
 xcodebuild test \
   -project purge.xcodeproj \
@@ -103,7 +146,7 @@ xcodebuild test \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGNING_ALLOWED=NO \
-  >"$log" 2>&1 &
+  >"$log" 2>&1 9>&- &
 build=$!
 
 # macOS has no timeout command, and a type check can run without end: on
