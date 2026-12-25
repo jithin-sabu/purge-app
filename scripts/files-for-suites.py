@@ -29,7 +29,7 @@ TOP_LEVEL = re.compile(
 EXTENSION = re.compile(rf"^{ATTRIBUTES}{MODIFIERS}extension\s+(?P<name>[\w.]+)(?P<rest>[^{{]*)\{{(?P<body>.*?)^\}}", re.M | re.S)
 # One indent, so the variables inside a method don't count.
 MEMBER = re.compile(rf"^(?: {{4}}|\t){ATTRIBUTES}{MODIFIERS}(?:struct|class|enum|actor|typealias|func|let|var|case)\s+(?P<name>\w+)", re.M)
-SUITE = r"\b(?:struct|class|enum|actor|extension)\s+{}\b"
+SUITE = r"\b(?:struct|class|enum|actor|extension)\s+(?:\w+\.)*{}\b"
 
 
 def private(match):

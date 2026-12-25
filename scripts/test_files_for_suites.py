@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import unittest
 from pathlib import Path
 
@@ -57,6 +58,26 @@ class FilesForSuitesTests(unittest.TestCase):
     def test_takes_every_file_that_extends_the_suite(self):
         found = names(["ATests"], ATests="struct ATests {}", More="extension ATests {\n    @Test func more() {}\n}")
         self.assertEqual(found, {"ATests", "More"})
+
+    def test_takes_an_extension_that_names_the_outer_type(self):
+        found = names(["ATests"], ATests="struct ATests {}", More="extension Outer.ATests {\n    @Test func more() {}\n}")
+        self.assertEqual(found, {"ATests", "More"})
+
+    def test_no_real_test_can_be_left_out_of_its_suite(self):
+        """A suite's test in a file that isn't compiled would be skipped without a word."""
+        top = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:\w+\s+)*?(?:struct|class|enum|actor|extension)\s+(?:\w+\.)*(\w+)")
+        tests = 0
+        for path in TESTS.rglob("*.swift"):
+            text = module.without_comments(path.read_text())
+            suite = None
+            for line in text.splitlines():
+                if match := top.match(line):
+                    suite = match[1]
+                if re.match(r"\s*(?:@\w+(?:\([^)]*\))?\s+)*@Test\b", line):
+                    tests += 1
+                    self.assertIsNotNone(suite, f"{path.name}: {line.strip()} is outside any suite")
+                    self.assertRegex(text, module.SUITE.format(suite), f"{path.name} isn't found for {suite}")
+        self.assertGreater(tests, 1000)
 
     def test_a_comment_is_not_a_mention(self):
         found = names(["ATests"], ATests="struct ATests {} // see Helper", BTests="struct Helper {}")

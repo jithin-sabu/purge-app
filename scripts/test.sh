@@ -14,6 +14,10 @@
 # can tell the two apart by the PURGE_TEST_SIDE environment variable, which is
 # "main" there and "branch" here.
 #
+# That checkout is the script's own, but it never throws work away there. It
+# removes only the copies it made, and only while they are unchanged. If it
+# finds anything else, it stops and says so.
+#
 # It prints compile errors, failed tests with their messages, and one summary
 # line. The full log and the result bundle stay in the build folder, and the
 # last lines say where.
@@ -36,6 +40,18 @@
 # PURGE_TEST_LIMIT       stops the run after this many seconds. Default 900.
 set -uo pipefail
 
+limit=${PURGE_TEST_LIMIT:-900}
+case "$limit" in
+  '' | *[!0-9]*) echo "PURGE_TEST_LIMIT is a whole number of seconds, not \"$limit\"." >&2; exit 2 ;;
+esac
+
+# A relative build folder starts from where the script was called.
+dd=${PURGE_TEST_BUILD_DIR:-}
+case "$dd" in
+  '' | /*) ;;
+  *) dd=$PWD/$dd ;;
+esac
+
 cd "$(dirname "$0")/.." || exit 1
 root=$PWD
 scripts=$root/scripts
@@ -45,8 +61,9 @@ side=branch
 if [ "${1:-}" = --main ]; then
   side=main
   shift
+  mkdir -p "$builds" && builds=$(cd "$builds" && pwd -P) || exit 1
   root=$builds/main-checkout
-  mkdir -p "$builds"
+  copies=$builds/main-copies.txt
   # One --main run at a time, because they share the checkout. The lock goes
   # away with this script.
   exec 9>"$builds/main.lock"
@@ -55,33 +72,61 @@ if [ "${1:-}" = --main ]; then
     lockf -s 9
   fi
   git fetch -q origin main || echo "Can't reach GitHub, so this uses the last fetched main." >&2
+
   if [ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" = "$root" ]; then
-    # Only this script writes here, so whatever the last run copied in can go.
-    git -C "$root" reset -q --hard && git -C "$root" clean -fdq && git -C "$root" checkout -q --detach origin/main || exit 1
-  elif [ -e "$root" ]; then
-    echo "$root isn't a checkout. Move it away and try again." >&2
+    # Take out the copies the last run made, if nobody changed them since.
+    if [ -f "$copies" ]; then
+      while read -r sum file; do
+        if [ -f "$root/$file" ] && [ "$(shasum <"$root/$file" | cut -d' ' -f1)" = "$sum" ]; then rm "$root/$file"; fi
+      done <"$copies"
+    fi
+    if [ -n "$(git -C "$root" status --porcelain)" ]; then
+      echo "Someone changed files in $root, so this stops here and leaves them alone:" >&2
+      git -C "$root" status --short >&2
+      echo "Move what you need out of there, then undo the changes and try again." >&2
+      exit 1
+    fi
+    if ! git -C "$root" merge-base --is-ancestor HEAD origin/main; then
+      echo "$root has commits that aren't on main, so this stops here and leaves them alone." >&2
+      exit 1
+    fi
+    git -C "$root" checkout -q --detach origin/main || exit 1
+  elif [ -e "$root" ] || [ -L "$root" ]; then
+    echo "$root isn't a checkout this script made. Move it away and try again." >&2
     exit 1
   else
     # -f, because git may still list the checkout after DerivedData was cleared.
     git worktree add -q -f --detach "$root" origin/main || exit 1
   fi
+
+  : >"$copies"
   # -p keeps the dates, so an unchanged file isn't compiled again.
   git ls-files -z --others --exclude-standard PurgeTests | while IFS= read -r -d '' file; do
-    mkdir -p "$root/$(dirname "$file")" && cp -p "$file" "$root/$file" && echo "Copied $file"
+    if [ -e "$root/$file" ]; then
+      echo "main already has $file, so your copy of it isn't used." >&2
+      continue
+    fi
+    mkdir -p "$root/$(dirname "$file")" && cp -p "$file" "$root/$file" &&
+      echo "$(shasum <"$root/$file" | cut -d' ' -f1) $file" >>"$copies" && echo "Copied $file"
   done
   cd "$root" || exit 1
   echo "main is at $(git log -1 --format='%h %s')"
 fi
 
-key=$(basename "$root")-$(printf '%s' "$root" | shasum | cut -c1-8)
-dd=${PURGE_TEST_BUILD_DIR:-$builds/$key}
-limit=${PURGE_TEST_LIMIT:-900}
+if [ -z "$dd" ]; then
+  key=$(basename "$root")-$(printf '%s' "$root" | shasum | cut -c1-8)
+  dd=$builds/$key
+fi
+# One spelling of the path, with no link and no trailing slash. The time limit
+# below looks for it on the compilers' command lines.
+mkdir -p "$dd/purge-runs" && dd=$(cd "$dd" && pwd -P) || exit 1
 
 only=()
 suites=()
+names=()
 for name in "$@"; do
   case "$name" in
-    -*) sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
+    -*) sed -n '2,/^set /p' "$scripts/test.sh" | sed -e '/^set /d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
   esac
   name=${name#PurgeTests/}
   # A Swift Testing function needs its parentheses here, or 0 tests run and
@@ -90,6 +135,7 @@ for name in "$@"; do
     */*\)) ;;
     */*) name="$name()" ;;
   esac
+  names+=("$name")
   only+=("-only-testing:PurgeTests/$name")
   suites+=("${name%%/*}")
 done
@@ -115,13 +161,14 @@ else
 fi
 only+=('TARGET_TEMP_DIR=$(PURGE_TEST_TEMP_$(TARGET_NAME):default=$(CONFIGURATION_TEMP_DIR)/$(TARGET_NAME).build)')
 
-mkdir -p "$dd/purge-runs"
 stamp=$(date +%Y%m%d-%H%M%S)-$$
 log=$dd/purge-runs/$stamp.log
 result=$dd/purge-runs/$stamp.xcresult
 
-# Keep the last 10 runs.
-ls -1td "$dd"/purge-runs/*.log 2>/dev/null | tail -n +11 | while IFS= read -r old; do
+# Keep the last 10 runs: nine old ones and this one. Only files named the way
+# this script names them can go.
+day='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+ls -1td "$dd"/purge-runs/$day-[0-9][0-9][0-9][0-9][0-9][0-9]-*.log 2>/dev/null | tail -n +10 | while IFS= read -r old; do
   rm -rf "$old" "${old%.log}.xcresult"
 done
 
@@ -153,34 +200,58 @@ build=$!
 # December 8 one was still at full speed after 33 minutes.
 (
   while kill -0 "$build" 2>/dev/null; do
-    if [ $((SECONDS - start)) -ge "$limit" ]; then
-      echo "Stopped after $limit s. Set PURGE_TEST_LIMIT to allow more."
-      kill "$build"
-      # Compile jobs outlive xcodebuild, and the endless one never finishes.
-      # Only this build's jobs have its build folder on their command line,
-      # where Xcode writes /private/tmp as /tmp.
-      sleep 2
-      pkill -f "swift-frontend .*${dd#/private}/"
-      exit
-    fi
+    [ $((SECONDS - start)) -lt "$limit" ] || kill "$build"
     sleep 1
   done
-) &
-trap 'kill "$build" 2>/dev/null' INT TERM
+) >/dev/null 2>&1 9>&- &
+
+cancelled=
+trap 'cancelled=1; kill "$build" 2>/dev/null' INT TERM
 wait "$build"
 status=$?
+# A signal ends the first wait while xcodebuild is still stopping.
+[ -z "$cancelled" ] || wait "$build"
 took=$((SECONDS - start))
 
-python3 - "$result" "$log" "$status" "$took" <<'PY'
+if [ -n "$cancelled" ] || { [ "$status" -ne 0 ] && [ "$took" -ge "$limit" ]; }; then
+  # Compile jobs outlive xcodebuild, and the endless one never finishes. This
+  # stops only jobs that name the Build folder inside this build folder, so a
+  # broad folder such as the home folder can't match another project's jobs.
+  # Xcode writes /private/tmp as /tmp there. This ends before the script does,
+  # so it can't stop the jobs of a run started right after.
+  sleep 2
+  folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
+  pkill -f "swift-frontend .*$folder/Build/"
+  if [ -n "$cancelled" ]; then
+    echo "Cancelled after $took s. Log: $log"
+    exit "$status"
+  fi
+  echo "Stopped after $limit s. Set PURGE_TEST_LIMIT to allow more."
+fi
+
+python3 - "$result" "$log" "$status" "$took" ${names[@]+"${names[@]}"} <<'PY'
 import json, re, subprocess, sys
 
-result, log, status, took = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
-out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result],
-                     capture_output=True, text=True).stdout
-try:
-    summary = json.loads(out)
-except ValueError:
-    summary = {}
+result, log, status, took, names = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5:]
+
+
+def results(kind):
+    out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", kind, "--path", result],
+                         capture_output=True, text=True).stdout
+    try:
+        return json.loads(out)
+    except ValueError:
+        return {}
+
+
+def identifiers(node):
+    if node.get("nodeType") == "Test Case":
+        yield node.get("nodeIdentifier", "")
+    for child in node.get("children", []):
+        yield from identifiers(child)
+
+
+summary = results("summary")
 total = summary.get("totalTestCount", 0)
 passed = summary.get("passedTests", 0)
 failed = summary.get("failedTests", 0)
@@ -199,6 +270,15 @@ if total:
     print(f"Results: {result}")
 else:
     print(f"No test ran, in {took} s, so this is not a pass.")
+if total and names:
+    # xcodebuild skips a name that matches no test and says nothing.
+    ran = {i for node in results("tests").get("testNodes", []) for i in identifiers(node)}
+    for name in names:
+        if not any(i == name or i.startswith(name + "/") for i in ran):
+            print(f"No test matched {name}. A test that takes arguments needs their labels, like test(path:).")
+            status = status or 1
+if names:
+    print("Only the suites or tests you named ran. Before you push, run scripts/test.sh with no names.")
 print(f"Log: {log}")
 sys.exit(status or (0 if total else 1))
 PY
