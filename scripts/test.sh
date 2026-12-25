@@ -180,23 +180,22 @@ trap 'stop=${stop:-limit}' USR1
 (
   trap - INT TERM USR1
   told=
-  while kill -0 "$build" 2>/dev/null; do
-    if ! kill -0 $$ 2>/dev/null; then
-      stop_build
-      exit
-    fi
+  while kill -0 $$ 2>/dev/null; do
     if [ -z "$told" ] && [ $((SECONDS - start)) -ge "$limit" ]; then
       told=1
       kill -USR1 $$
     fi
     sleep 1 8>&-
   done
+  stop_build
 ) >/dev/null 2>&1 &
 watchdog=$!
 
 wait "$build"
 status=$?
 [ -z "$stop" ] || stop_build
+# Only now is the watchdog done: until here it finishes the job if this script
+# is killed, even halfway through stopping.
 kill "$watchdog" 2>/dev/null
 took=$((SECONDS - start))
 
