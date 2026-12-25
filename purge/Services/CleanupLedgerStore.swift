@@ -17,7 +17,7 @@ import Foundation
 final class CleanupLedgerStore {
     static let shared = CleanupLedgerStore(directory: defaultDirectory())
 
-    private static let baselineName = "baseline.json"
+    nonisolated private static let baselineName = "baseline.json"
 
     private let directory: URL
     private let homePath: String
@@ -27,6 +27,8 @@ final class CleanupLedgerStore {
     /// Bumped by `clear()`, so an import already running cannot write cleared
     /// cleans back.
     private var generation = 0
+    /// How many times the files were read for the recaps, for the tests.
+    private(set) var recapReadCount = 0
 
     init(
         directory: URL,
@@ -456,43 +458,117 @@ final class CleanupLedgerStore {
         )
     }
 
-    /// The year's recap, once any History import still running has finished.
-    func yearRecap(_ year: Int) async -> YearRecap {
+    // MARK: - Recaps
+
+    /// Every year's recap, and what the files looked like when they were read.
+    nonisolated struct RecapReading: Sendable {
+        /// Nil when a file could not be read. What is missing then may be there
+        /// a moment later, so such a reading is never used again.
+        fileprivate let stamps: [FileStamp]?
+        let recaps: [Int: YearRecap]
+        /// What each of those years moved to the Trash.
+        let bytesMovedToTrash: [Int: Int64]
+    }
+
+    /// One ledger file at one moment. Every append changes the size, whatever the
+    /// clock says, and a file put in its place has another inode. The changed date
+    /// moves with any write and can't be set back by hand.
+    nonisolated fileprivate struct FileStamp: Equatable {
+        let name: String
+        let device: Int32
+        let inode: UInt64
+        let size: Int64
+        let modifiedSeconds: Int
+        let modifiedNanoseconds: Int
+        let changedSeconds: Int
+        let changedNanoseconds: Int
+
+        /// `stat` and not `lstat`: reading follows a link, so the stamp must too.
+        init?(_ url: URL) {
+            var info = stat()
+            guard stat(url.path, &info) == 0 else { return nil }
+            name = url.lastPathComponent
+            device = info.st_dev
+            inode = info.st_ino
+            size = Int64(info.st_size)
+            modifiedSeconds = info.st_mtimespec.tv_sec
+            modifiedNanoseconds = info.st_mtimespec.tv_nsec
+            changedSeconds = info.st_ctimespec.tv_sec
+            changedNanoseconds = info.st_ctimespec.tv_nsec
+        }
+    }
+
+    /// The recap of every recorded year, once any History import still running has
+    /// written its files. `last` comes straight back when no file has changed since
+    /// it was read: looking takes a few hundred times less work than reading.
+    func recaps(since last: RecapReading?) async -> RecapReading {
         await pendingReconcile?.value
-        let baseline = baseline()
-        return await Self.computeRecap(year: year, directory: directory, baseline: baseline, calendar: calendar)
+        if let last, await Self.isCurrent(last, directory: directory) { return last }
+        recapReadCount += 1
+        return await Self.readRecaps(directory: directory, calendar: calendar)
     }
 
     @concurrent
-    nonisolated private static func computeRecap(
-        year: Int,
-        directory: URL,
-        baseline: CleanupLedgerBaseline?,
-        calendar: Calendar
-    ) async -> YearRecap {
-        YearRecap.compute(
-            year: year,
-            sessions: loadYear(year, directory: directory, calendar: calendar),
-            baseline: baseline,
-            calendar: calendar
-        )
+    nonisolated private static func isCurrent(_ reading: RecapReading, directory: URL) async -> Bool {
+        guard let stamps = reading.stamps else { return false }
+        return stamps == Self.stamps(of: recapFiles(in: directory))
     }
 
-    /// The years with a ledger file, newest first.
-    func recordedYears() -> [Int] {
-        yearFiles()
-            .compactMap { Int($0.deletingPathExtension().lastPathComponent) }
-            .sorted(by: >)
+    /// Every file a recap is read from, or nil when the folder could not be listed.
+    nonisolated private static func recapFiles(in directory: URL) -> [URL]? {
+        try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { recordedYear(of: $0) != nil || $0.lastPathComponent == baselineName }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    /// The years that could have a recap, newest first, once any History
-    /// import still running has written its files. A clean is filed under
-    /// the year it had on the day, which a change of time zone can leave one
-    /// off, so the years on either side of each file are offered as well. A
-    /// year with nothing in it makes no recap.
-    func recapYears() async -> [Int] {
-        await pendingReconcile?.value
-        return Set(recordedYears().flatMap { [$0 - 1, $0, $0 + 1] }).sorted(by: >)
+    /// Nil when the folder or one of its files could not be looked at.
+    nonisolated private static func stamps(of files: [URL]?) -> [FileStamp]? {
+        guard let files else { return nil }
+        let stamps = files.compactMap(FileStamp.init)
+        return stamps.count == files.count ? stamps : nil
+    }
+
+    @concurrent
+    nonisolated private static func readRecaps(directory: URL, calendar: Calendar) async -> RecapReading {
+        let files = recapFiles(in: directory)
+        // Stamped before they are read, so a clean that lands during the read
+        // leaves an old stamp behind and is found the next time.
+        var stamps = stamps(of: files)
+        var baseline: CleanupLedgerBaseline?
+        var sessionsByFile: [Int: [CleanupLedgerSession]] = [:]
+        for file in files ?? [] {
+            guard let data = try? Data(contentsOf: file) else {
+                stamps = nil
+                continue
+            }
+            if let year = recordedYear(of: file) {
+                sessionsByFile[year] = decodeSessions(data)
+            } else {
+                baseline = try? decoder().decode(CleanupLedgerBaseline.self, from: data)
+            }
+        }
+
+        // A clean is filed under the year it had on the day, which a change of
+        // time zone can leave one off, so the years on either side of each file
+        // are worked out as well. A year with nothing in it makes no recap.
+        let names = YearRecapNames()
+        var recaps: [Int: YearRecap] = [:]
+        var bytesMovedToTrash: [Int: Int64] = [:]
+        for year in Set(sessionsByFile.keys.flatMap { [$0 - 1, $0, $0 + 1] }) {
+            let sessions = cleans(ofYear: year, calendar: calendar) { sessionsByFile[$0] ?? [] }
+            recaps[year] = YearRecap.compute(
+                year: year, sessions: sessions, baseline: baseline, calendar: calendar, names: names
+            )
+            bytesMovedToTrash[year] = sessions.reduce(0) { $0 + $1.bytesMovedToTrash }
+        }
+        return RecapReading(stamps: stamps, recaps: recaps, bytesMovedToTrash: bytesMovedToTrash)
+    }
+
+    /// The year a ledger file is named after, or nil for any other file.
+    nonisolated private static func recordedYear(of url: URL) -> Int? {
+        guard let year = Int(url.deletingPathExtension().lastPathComponent),
+              url.lastPathComponent == "\(year).jsonl" else { return nil }
+        return year
     }
 
     func fileURL(forYear year: Int) -> URL {
@@ -509,15 +585,28 @@ final class CleanupLedgerStore {
     }
 
     nonisolated private static func loadYear(_ year: Int, directory: URL, calendar: Calendar) -> [CleanupLedgerSession] {
+        cleans(ofYear: year, calendar: calendar) { loadSessions(fileURL(forYear: $0, in: directory)) }
+    }
+
+    /// The year's cleans, out of its own file and the ones on either side.
+    nonisolated private static func cleans(
+        ofYear year: Int,
+        calendar: Calendar,
+        inFile sessions: (Int) -> [CleanupLedgerSession]
+    ) -> [CleanupLedgerSession] {
         CleanupLedgerSession.onePerClean(
             [year - 1, year, year + 1]
-                .flatMap { loadSessions(fileURL(forYear: $0, in: directory)) }
+                .flatMap(sessions)
                 .filter { calendar.component(.year, from: $0.date) == year }
         )
     }
 
     nonisolated private static func loadSessions(_ url: URL) -> [CleanupLedgerSession] {
         guard let data = try? Data(contentsOf: url) else { return [] }
+        return decodeSessions(data)
+    }
+
+    nonisolated private static func decodeSessions(_ data: Data) -> [CleanupLedgerSession] {
         let decoder = decoder()
         return data.split(separator: UInt8(ascii: "\n")).compactMap {
             try? decoder.decode(CleanupLedgerSession.self, from: Data($0))
