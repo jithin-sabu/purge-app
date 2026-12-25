@@ -54,6 +54,7 @@ mkdir -p "$dd/purge-runs" && dd=$(cd "$dd" && pwd -P) || exit 1
 
 only=()
 suites=()
+names=()
 for name in "$@"; do
   case "$name" in
     -*) sed -n '2,/^set /p' "$scripts/test.sh" | sed -e '/^set /d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
@@ -65,6 +66,7 @@ for name in "$@"; do
     */*\)) ;;
     */*) name="$name()" ;;
   esac
+  names+=("$name")
   only+=("-only-testing:PurgeTests/$name")
   suites+=("${name%%/*}")
 done
@@ -125,35 +127,57 @@ build=$!
 # December 8 one was still at full speed after 33 minutes.
 (
   while kill -0 "$build" 2>/dev/null; do
-    if [ $((SECONDS - start)) -ge "$limit" ]; then
-      echo "Stopped after $limit s. Set PURGE_TEST_LIMIT to allow more."
-      kill "$build"
-      # Compile jobs outlive xcodebuild, and the endless one never finishes.
-      # Only this build's jobs have its build folder on their command line,
-      # where Xcode writes /private/tmp as /tmp.
-      sleep 2
-      folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
-      pkill -f "swift-frontend .*$folder/"
-      exit
-    fi
+    [ $((SECONDS - start)) -lt "$limit" ] || kill "$build"
     sleep 1
   done
-) &
-trap 'kill "$build" 2>/dev/null' INT TERM
+) >/dev/null 2>&1 &
+
+cancelled=
+trap 'cancelled=1; kill "$build" 2>/dev/null' INT TERM
 wait "$build"
 status=$?
+# A signal ends the first wait while xcodebuild is still stopping.
+[ -z "$cancelled" ] || wait "$build"
 took=$((SECONDS - start))
 
-python3 - "$result" "$log" "$status" "$took" <<'PY'
+if [ -n "$cancelled" ] || { [ "$status" -ne 0 ] && [ "$took" -ge "$limit" ]; }; then
+  # Compile jobs outlive xcodebuild, and the endless one never finishes. Only
+  # this folder's jobs have it on their command line, where Xcode writes
+  # /private/tmp as /tmp. This ends before the script does, so it can't stop the
+  # jobs of a run started right after.
+  sleep 2
+  folder=$(printf '%s' "${dd#/private}" | sed 's/[][\.*^$+?(){}|]/\\&/g')
+  pkill -f "swift-frontend .*$folder/"
+  if [ -n "$cancelled" ]; then
+    echo "Cancelled after $took s. Log: $log"
+    exit "$status"
+  fi
+  echo "Stopped after $limit s. Set PURGE_TEST_LIMIT to allow more."
+fi
+
+python3 - "$result" "$log" "$status" "$took" ${names[@]+"${names[@]}"} <<'PY'
 import json, re, subprocess, sys
 
-result, log, status, took = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
-out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result],
-                     capture_output=True, text=True).stdout
-try:
-    summary = json.loads(out)
-except ValueError:
-    summary = {}
+result, log, status, took, names = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5:]
+
+
+def results(kind):
+    out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", kind, "--path", result],
+                         capture_output=True, text=True).stdout
+    try:
+        return json.loads(out)
+    except ValueError:
+        return {}
+
+
+def identifiers(node):
+    if node.get("nodeType") == "Test Case":
+        yield node.get("nodeIdentifier", "")
+    for child in node.get("children", []):
+        yield from identifiers(child)
+
+
+summary = results("summary")
 total = summary.get("totalTestCount", 0)
 passed = summary.get("passedTests", 0)
 failed = summary.get("failedTests", 0)
@@ -172,6 +196,13 @@ if total:
     print(f"Results: {result}")
 else:
     print(f"No test ran, in {took} s, so this is not a pass.")
+if total and names:
+    # xcodebuild skips a name that matches no test and says nothing.
+    ran = {i for node in results("tests").get("testNodes", []) for i in identifiers(node)}
+    for name in names:
+        if not any(i == name or i.startswith(name + "/") for i in ran):
+            print(f"No test matched {name}. A test that takes arguments needs their labels, like test(path:).")
+            status = status or 1
 print(f"Log: {log}")
 sys.exit(status or (0 if total else 1))
 PY
