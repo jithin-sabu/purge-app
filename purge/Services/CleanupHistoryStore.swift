@@ -158,6 +158,13 @@ final class CleanupHistoryStore: ObservableObject {
         persist()
     }
 
+    /// Keeps why the disk gave back less than a clean deleted (#608).
+    func noteSnapshotsHeldSpace(entryID: UUID) {
+        guard let index = archive.entries.firstIndex(where: { $0.id == entryID }) else { return }
+        archive.entries[index].snapshotsHeldSpace = true
+        persist()
+    }
+
     func clear() {
         archive.clear()
         persist()
