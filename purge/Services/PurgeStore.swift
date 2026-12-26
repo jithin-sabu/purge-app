@@ -873,7 +873,7 @@ final class PurgeStore: ObservableObject {
     var helperIsEnabled: () -> Bool = { PrivilegedHelperPreferenceStore.shared.isEnabled }
     /// Turns the helper on: the one-time setup a held app's first tap starts.
     var enableHelper: () -> Void = { PrivilegedHelperPreferenceStore.shared.setEnabled(true) }
-    private let uninstallScanner = AppUninstallScanner()
+    private let uninstallScanner: AppUninstallScanner
     private let orphanScanner = OrphanLeftoverScanner()
     private let duplicateDetector = DuplicateFileDetector()
     private let fileDeleter: FileDeleter
@@ -917,6 +917,7 @@ final class PurgeStore: ObservableObject {
     /// session that ran to the end. Empty while the record is from an earlier launch.
     private var recordedLargeFileSizes: [String: (bytes: Int64, category: LargeFileCategory)] = [:]
     private var installedAppsScanGeneration = 0
+    private var appScanBuffer = AppScanBuffer()
     private var orphanScanGeneration = 0
     private var commandLineToolScanGeneration = 0
     /// The in-flight duplicate pass, so a new scan can abandon gigabytes of
@@ -966,8 +967,8 @@ final class PurgeStore: ObservableObject {
         totalMovedToTrashBytes > 0
     }
 
-    /// `defaults`, `scanSources`, `gitChecker`, `fileDeleter`, `lastScanStore` and
-    /// `scanRecordStore` are for tests; the app uses the standard ones. Without a
+    /// `defaults`, `scanSources`, `gitChecker`, `fileDeleter`, `lastScanStore`,
+    /// `scanRecordStore` and `uninstallScanner` are for tests; the app uses the standard ones. Without a
     /// `scanRecordStore` the records go to `defaults`. A test's deleter keeps a fake Trash, so nothing
     /// a test makes reaches the user's own (#171).
     init(
@@ -977,7 +978,8 @@ final class PurgeStore: ObservableObject {
         fileDeleter: FileDeleter = FileDeleter(),
         trashedCopyRemover: TrashedCopyRemover = TrashedCopyRemover(),
         lastScanStore: LastScanStore? = TestHost.isActive() ? nil : LastScanStore(),
-        scanRecordStore: ScanRecordStore? = nil
+        scanRecordStore: ScanRecordStore? = nil,
+        uninstallScanner: AppUninstallScanner = AppUninstallScanner()
     ) {
         let cacheScanner = CacheScanner()
         let devScanner = DevScanner()
@@ -986,6 +988,7 @@ final class PurgeStore: ObservableObject {
         self.gitChecker = gitChecker
         self.fileDeleter = fileDeleter
         self.trashedCopyRemover = trashedCopyRemover
+        self.uninstallScanner = uninstallScanner
         self.scanSources = scanSources
             ?? .live(
                 cacheScanner: cacheScanner,
@@ -2496,6 +2499,7 @@ final class PurgeStore: ObservableObject {
             return nil
         }
 
+        flushAppScan()
         installedApps.removeAll { $0.bundleURL.standardizedFileURL.path == bundleKey }
         pendingLockedUninstalls.removeAll { $0.bundlePath == bundleKey }
 
@@ -3473,6 +3477,8 @@ final class PurgeStore: ObservableObject {
         isScanningInstalledApps = true
         hasCompletedInstalledAppsScan = false
         lastScanListsStarted([.apps])
+        appScanBuffer.flushTask?.cancel()
+        appScanBuffer = AppScanBuffer()
         installedApps = []
         removableTotalsTask?.cancel()
         removableTotalsTask = nil
@@ -3481,29 +3487,32 @@ final class PurgeStore: ObservableObject {
         removableBytesByAppID = [:]
         defer {
             if installedAppsScanGeneration == generation {
+                // A stopped scan still lists every app it found before Stop.
+                flushAppScan()
                 isScanningInstalledApps = false
             }
         }
 
-        var collected: [InstalledApp] = []
-        for await app in uninstallScanner.installedAppsStream() {
+        var bundles: [URL] = []
+        for await app in scanSources.installedApps?() ?? uninstallScanner.installedAppsStream() {
             guard installedAppsScanGeneration == generation, !Task.isCancelled else { return }
-            collected.append(app)
+            bundles.append(app.bundleURL)
             // Warm the shared icon cache before the grid/list re-renders this app.
-            _ = BrandIconService.shared.installedAppIcon(at: app.bundleURL)
-            installedApps = collected
+            _ = BrandIconService.shared.installedAppIcon(standardizedPath: app.id)
+            appScanBuffer.apps.append(app)
+            // The first app takes the loading placeholder's place at once.
+            if bundles.count == 1 { flushAppScan() } else { scheduleAppScanFlush() }
         }
         // Only a stream that ran to completion counts as a finished scan. A
         // cancelled or superseded run leaves `hasCompletedInstalledAppsScan`
         // false so `scanInstalledAppsIfNeeded` will scan again rather than trust a
         // partial list.
         guard installedAppsScanGeneration == generation, !Task.isCancelled else { return }
-        installedApps = collected
+        flushAppScan()
         // Remember the drive apps while their bundles are still readable, and
         // before anything treats the scan as finished, so a drive ejected right
         // after the scan can't leave an app's files looking unowned.
-        let bundles = collected.map(\.bundleURL)
-        await Task.detached(priority: .utility) { DriveAppMemory.record(bundles: bundles) }.value
+        await Task.detached(priority: .utility) { [bundles] in DriveAppMemory.record(bundles: bundles) }.value
         guard installedAppsScanGeneration == generation, !Task.isCancelled else { return }
         hasCompletedInstalledAppsScan = true
         refreshAppFolderPaths()
@@ -3522,12 +3531,82 @@ final class PurgeStore: ObservableObject {
             guard let self else { return }
             await self.measureBundlesAndRemovableTotals(generation: generation)
             guard self.installedAppsScanGeneration == generation else { return }
+            // The last totals, before the scan is marked done and saved.
+            self.flushAppScan()
             self.isMeasuringRemovableTotals = false
             self.removableTotalsTask = nil
             if !Task.isCancelled, self.hasMeasuredAllRemovableTotals {
                 self.stampScanRecords([.apps])
                 self.lastScanListsFinished([.apps])
             }
+        }
+    }
+
+    /// What the app scan found since it last published (#457). With the App
+    /// Uninstaller open every publish lays the whole grid out again, so one per
+    /// app and one per size kept the main thread busy for 40 s with 439 apps.
+    private final class AppScanBuffer {
+        var apps: [InstalledApp] = []
+        /// Sizes and totals wait by app id and go on the list as it is when they
+        /// are published, so an app removed in the meantime stays gone.
+        var bundleBytes: [String: Int64] = [:]
+        var totals: [String: (items: [OverviewSizedItem], bytes: Int64)] = [:]
+        var flushTask: Task<Void, Never>?
+        var lastFlushAt = ContinuousClock.now
+        var mainThreadTimeAtFlush = AppScanBuffer.mainThreadTime()
+
+        /// CPU time the main thread has used so far.
+        static func mainThreadTime() -> Duration {
+            .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)))
+        }
+    }
+
+    /// Publishes the buffer on the cache scans' beat. Like `scheduleFlush`, a
+    /// throttle counted from the last publish, not a debounce.
+    private func scheduleAppScanFlush() {
+        let buffer = appScanBuffer
+        guard buffer.flushTask == nil else { return }
+        buffer.flushTask = Task { [weak self] in
+            try? await Task.sleep(until: buffer.lastFlushAt + ScanCoalesce.flushInterval, clock: .continuous)
+            // On an old Mac one redraw of a long list can fill the whole beat, so
+            // leave the main thread free for as long as it has been busy.
+            let busy = AppScanBuffer.mainThreadTime() - buffer.mainThreadTimeAtFlush
+            try? await Task.sleep(until: buffer.lastFlushAt + busy * 2, clock: .continuous)
+            // Cancelled when a new scan or an earlier publish took its place.
+            guard !Task.isCancelled else { return }
+            self?.flushAppScan()
+        }
+    }
+
+    /// Publishes what the app scan has buffered. Deletion safety: whatever acts on
+    /// `installedApps` calls this first, so a check that holds back files a kept
+    /// app shares never reads a list that is missing an app the scan has found.
+    /// Code that takes an app off the list calls it too, so the app stays off.
+    private func flushAppScan() {
+        let buffer = appScanBuffer
+        buffer.flushTask?.cancel()
+        buffer.flushTask = nil
+        buffer.lastFlushAt = .now
+        buffer.mainThreadTimeAtFlush = AppScanBuffer.mainThreadTime()
+
+        if !buffer.apps.isEmpty || !buffer.bundleBytes.isEmpty {
+            var apps = installedApps + buffer.apps
+            for i in apps.indices {
+                if let size = buffer.bundleBytes[apps[i].id] { apps[i].bundleSizeBytes = size }
+            }
+            buffer.apps = []
+            buffer.bundleBytes = [:]
+            installedApps = apps
+        }
+        if !buffer.totals.isEmpty {
+            var totals = removableBytesByAppID
+            for app in installedApps {
+                guard let total = buffer.totals[app.id] else { continue }
+                appFootprintItemsByAppID[app.id] = total.items
+                totals[app.id] = total.bytes
+            }
+            buffer.totals = [:]
+            removableBytesByAppID = totals
         }
     }
 
@@ -3554,13 +3633,19 @@ final class PurgeStore: ObservableObject {
         guard !apps.isEmpty else { return }
         let progress = AppTotalsProgress()
 
+        func addBundleBytes(_ sizes: [String: Int64]) {
+            guard !sizes.isEmpty else { return }
+            progress.bundleBytes.merge(sizes) { _, new in new }
+            appScanBuffer.bundleBytes.merge(sizes) { _, new in new }
+            scheduleAppScanFlush()
+        }
+
         func countReadyApps() {
             while let leftovers = progress.leftovers[progress.nextToCount] {
                 let app = apps[progress.nextToCount]
-                let bundleKey = app.bundleURL.standardizedFileURL.path
                 // A bundle `du` could not read even on the retry counts as 0, as
                 // it did when the leftover scan's second `du` failed too.
-                guard let bundleBytes = progress.bundleBytes[bundleKey] ?? (progress.bundlesDone ? 0 : nil) else { return }
+                guard let bundleBytes = progress.bundleBytes[app.id] ?? (progress.bundlesDone ? 0 : nil) else { return }
                 progress.leftovers[progress.nextToCount] = nil
                 progress.nextToCount += 1
                 var total: Int64 = 0
@@ -3568,13 +3653,13 @@ final class PurgeStore: ObservableObject {
                 var namedFolders: [URL] = []
                 for item in leftovers {
                     if item.matchReason == .appName { namedFolders.append(item.path) }
-                    guard progress.countedPaths.insert(item.path.standardizedFileURL.path).inserted else { continue }
+                    guard progress.countedPaths.insert(item.id).inserted else { continue }
                     let size = item.category == .bundle ? bundleBytes : item.sizeBytes
                     total += size
                     items.append(OverviewSizedItem(path: item.path.path, bytes: size))
                 }
-                appFootprintItemsByAppID[app.id] = items
-                removableBytesByAppID[app.id] = total
+                appScanBuffer.totals[app.id] = (items, total)
+                scheduleAppScanFlush()
                 recordLeftoverOwner(app, namedFolders: namedFolders)
             }
         }
@@ -3588,7 +3673,7 @@ final class PurgeStore: ObservableObject {
 
         await withTaskCancellationHandler {
             // Listed once for every app's scan, rather than once per app.
-            let rootListings = await uninstallScanner.listLeftoverRoots()
+            let rootListings = scanSources.appLeftovers == nil ? await uninstallScanner.listLeftoverRoots() : nil
             await withTaskGroup(of: Void.self) { group in
                 // The bundle pass: each chunk's sizes go on the tiles as they land.
                 group.addTask { @MainActor [weak self] in
@@ -3597,37 +3682,19 @@ final class PurgeStore: ObservableObject {
                             sizing.cancel()
                             return
                         }
-                        progress.bundleBytes.merge(sizes) { _, new in new }
-                        var updated = self.installedApps
-                        var changed = false
-                        for i in updated.indices {
-                            if let size = sizes[updated[i].bundleURL.standardizedFileURL.path] {
-                                updated[i].bundleSizeBytes = size
-                                changed = true
-                            }
-                        }
-                        if changed { self.installedApps = updated }
+                        addBundleBytes(sizes)
                         countReadyApps()
                     }
                     guard !Task.isCancelled else { return }
                     // A bundle `du` could not size gets one more try, as it did
                     // when each app's leftover scan sized its bundle again.
-                    let missing = apps.map(\.bundleURL).filter {
-                        progress.bundleBytes[$0.standardizedFileURL.path] == nil
-                    }
+                    let missing = apps.filter { progress.bundleBytes[$0.id] == nil }.map(\.bundleURL)
                     if !missing.isEmpty {
                         let retried = await Task.detached(priority: .userInitiated) {
                             FolderSizing.directorySizes(at: missing, split: .spread)
                         }.value
                         guard let self, self.installedAppsScanGeneration == generation, !Task.isCancelled else { return }
-                        progress.bundleBytes.merge(retried) { _, new in new }
-                        var updated = self.installedApps
-                        for i in updated.indices {
-                            if let size = retried[updated[i].bundleURL.standardizedFileURL.path] {
-                                updated[i].bundleSizeBytes = size
-                            }
-                        }
-                        self.installedApps = updated
+                        addBundleBytes(retried)
                     }
                     progress.bundlesDone = true
                     countReadyApps()
@@ -3637,7 +3704,7 @@ final class PurgeStore: ObservableObject {
                     group.addTask { @MainActor [weak self] in
                         while let self, let index = progress.takeNextApp(count: apps.count) {
                             // The bundle is sized by the bundle pass above.
-                            let stream = self.uninstallScanner.leftoverStream(
+                            let stream = self.scanSources.appLeftovers?(apps[index]) ?? self.uninstallScanner.leftoverStream(
                                 for: apps[index],
                                 knownBundleBytes: 0,
                                 rootListings: rootListings
@@ -3909,6 +3976,7 @@ final class PurgeStore: ObservableObject {
     func forgetRemovedApp(at bundleURL: URL) {
         let key = bundleURL.standardizedFileURL.path
         guard !FileManager.default.fileExists(atPath: key) else { return }
+        flushAppScan()
         installedApps.removeAll { $0.id == key }
         selectedAppIDs.remove(key)
         removableBytesByAppID[key] = nil
@@ -4490,6 +4558,7 @@ final class PurgeStore: ObservableObject {
     /// Only a listed app can be ticked, never one from the last scan's saved file
     /// (#283). Uninstall an App sets `selectedAppIDs` itself, before the list loads.
     func toggleAppSelected(id: String) {
+        flushAppScan()
         if selectedAppIDs.contains(id) {
             selectedAppIDs.remove(id)
         } else if installedApps.contains(where: { $0.id == id }) {
@@ -4500,6 +4569,7 @@ final class PurgeStore: ObservableObject {
     /// Ticks or clears every app of a group at once (#155). Like the single
     /// toggle, it ticks only listed apps, never a saved one from the last scan.
     func setAppsSelected(_ ids: [String], _ isSelected: Bool) {
+        flushAppScan()
         if isSelected {
             let listed = Set(installedApps.map(\.id))
             selectedAppIDs.formUnion(ids.filter(listed.contains))
@@ -4526,6 +4596,7 @@ final class PurgeStore: ObservableObject {
     /// unticks any leftover a kept app still claims, so the sheet shows upfront
     /// what the deletion pass would otherwise silently hold back.
     func requestUninstallSelectedApps() async {
+        flushAppScan()
         await requestUninstall(apps: selectedApps)
     }
 
@@ -4535,6 +4606,7 @@ final class PurgeStore: ObservableObject {
     /// nil when refused, else the task building the plan.
     @discardableResult
     func requestUninstall(appID id: String) -> Task<Void, Never>? {
+        flushAppScan()
         guard let app = installedApps.first(where: { $0.id == id }),
               app.homebrewCask == nil,
               !isBuildingUninstallPlan, !isDeleting, !isShowingReviewOrCleaning, !isAnotherSheetOpen
@@ -4559,6 +4631,7 @@ final class PurgeStore: ObservableObject {
         }
 
         let removingIDs = Set(appPlans.map(\.app.id))
+        flushAppScan()
         let survivors = installedApps.filter { !removingIDs.contains($0.id) }
         let appGroupClaims = await AppGroupClaims.gatherOffMain(
             for: survivors,
@@ -4991,6 +5064,7 @@ final class PurgeStore: ObservableObject {
         // them also claims must be held back rather than swept away with the app being
         // removed. This is the two-copies case: removing one copy must not strip the
         // support files the surviving copy still reads.
+        flushAppScan()
         let remainingApps = installedApps.filter {
             !movedBundlePaths.contains($0.bundleURL.standardizedFileURL.path)
         }
@@ -5078,6 +5152,7 @@ final class PurgeStore: ObservableObject {
         // An app leaves the picker once its bundle is trashed, or once Homebrew
         // has removed it. Its selection clears either way, so a partial failure
         // doesn't leave a ghost tick.
+        flushAppScan()
         for (app, _) in toDelete {
             selectedAppIDs.remove(app.id)
             if deletedPaths.contains(app.bundleURL.standardizedFileURL.path) {

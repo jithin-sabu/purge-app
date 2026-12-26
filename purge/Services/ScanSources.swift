@@ -57,6 +57,12 @@ struct ScanSources {
     /// (#527). Empty when none can be read. Called off the main actor. Nil
     /// finds nothing in the Trash.
     var trashEntryNames: (@Sendable () -> Set<String>)? = nil
+    /// The apps the uninstaller lists, one at a time as its scan finds them.
+    /// Nil, as in the app, reads the app folders.
+    var installedApps: (() -> AsyncStream<InstalledApp>)? = nil
+    /// One app's bundle and leftovers, for the total on its tile. Nil, as in
+    /// the app, looks in the Library folders.
+    var appLeftovers: ((InstalledApp) -> AsyncStream<UninstallItem>)? = nil
 
     static func live(
         cacheScanner: CacheScanner,

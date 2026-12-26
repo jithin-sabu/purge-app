@@ -23,6 +23,10 @@ final class FakeScans {
     var everythingElseEvents: [EverythingElseMeasureEvent] = []
     /// What the Command-line tools scan returns (#225).
     var commandLineTools = CommandLineToolScanResult()
+    /// The apps an uninstaller scan finds and what each app's total counts.
+    /// Nil runs the real scan, so a test that calls `scanInstalledApps` sets both.
+    var installedApps: (() -> AsyncStream<InstalledApp>)?
+    var appLeftovers: ((InstalledApp) -> AsyncStream<UninstallItem>)?
     private(set) var everythingElseAccesses: [ScanAccess] = [] { didSet { scanStarted() } }
     /// The sizes each walk was handed as already measured, in call order.
     private(set) var everythingElseKnownSizes: [[String: Int64]] = []
@@ -128,7 +132,8 @@ final class FakeScans {
         gitChecker: GitStatusChecker = GitStatusChecker(),
         fileDeleter: FileDeleter = FileDeleter(),
         trashedCopyRemover: TrashedCopyRemover = TrashedCopyRemover(),
-        lastScanStore: LastScanStore? = nil
+        lastScanStore: LastScanStore? = nil,
+        uninstallScanner: AppUninstallScanner = AppUninstallScanner()
     ) -> PurgeStore {
         let store = PurgeStore(
             defaults: defaults,
@@ -137,7 +142,8 @@ final class FakeScans {
             fileDeleter: fileDeleter,
             trashedCopyRemover: trashedCopyRemover,
             lastScanStore: lastScanStore,
-            scanRecordStore: scanRecordStore
+            scanRecordStore: scanRecordStore,
+            uninstallScanner: uninstallScanner
         )
         // No test stops or starts a real launchd job (#462).
         store.startupJobStopper = { _ in .notLoaded }
@@ -383,7 +389,9 @@ final class FakeScans {
             folderIsGone: { [goneTiles] url in
                 goneTiles.contains(OverviewSizedItem.normalized(url.standardizedFileURL.path))
             },
-            trashEntryNames: { [trashNames] in trashNames.all() }
+            trashEntryNames: { [trashNames] in trashNames.all() },
+            installedApps: installedApps,
+            appLeftovers: appLeftovers
         )
     }
 }
