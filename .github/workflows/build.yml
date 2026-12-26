@@ -3,9 +3,10 @@ name: Build
 # A change that only touches markdown, docs/, README and DMG art in Assets/,
 # or LICENSE builds nothing, so it skips this workflow. Nothing the build or
 # the tests read lives there: the app's own images are in purge/ and
-# purge.icon/. The repo weight check still runs on those changes, in
+# purge.icon/. The same goes for appcast.xml, the update feed, which Sparkle
+# reads from main. The repo weight check still runs on those changes, in
 # repo-weight.yml. GitHub never applies paths-ignore to a tag, so a release
-# tag always builds.
+# tag always starts this workflow.
 on:
   push:
     branches: [main]
@@ -15,6 +16,7 @@ on:
       - "docs/**"
       - "Assets/**"
       - "LICENSE"
+      - "appcast.xml"
   pull_request:
     branches: [main]
     paths-ignore:
@@ -22,6 +24,7 @@ on:
       - "docs/**"
       - "Assets/**"
       - "LICENSE"
+      - "appcast.xml"
 
 # A new push to a pull request cancels the run before it. Each push to main
 # or a tag gets its own group, so none is cancelled or left waiting behind
@@ -50,6 +53,52 @@ env:
   DERIVED_DATA: /Users/runner/purge-ci/DerivedData
 
 jobs:
+  # A release tag goes on the version bump moments after the bump is pushed to
+  # main, so main's run is already building and testing that commit. This waits
+  # for that run. The two Mac jobs below skip the tag only when both of them ran
+  # and passed there. In every other case the tag builds and tests as usual:
+  # main's run failed or was cancelled, the commit was never pushed to main, the
+  # wait ran out, or GitHub didn't answer.
+  passed-on-main:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - name: Wait for main's run of this commit
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTIONS: repos/${{ github.repository }}/actions
+        run: |
+          misses=0
+          for _ in $(seq 100); do
+            run=$(gh api -X GET "$ACTIONS/workflows/build.yml/runs" -f head_sha="$GITHUB_SHA" -f branch=main -f event=push \
+              --jq '.workflow_runs[0] | if . == null then "none" else "\(.id) \(.status) \(.conclusion)" end') || run=unknown
+            echo "Main's run of $GITHUB_SHA: $run"
+            # A run can take a moment to be listed, and a request can fail. Five
+            # misses in a row mean there is nothing to wait for, so the tag builds.
+            case "$run" in
+              *" completed "*) break ;;
+              none | unknown) misses=$((misses + 1)); [ "$misses" -lt 5 ] || break ;;
+              *) misses=0 ;;
+            esac
+            sleep 30
+          done
+          case "$run" in
+            *" completed success") ;;
+            *) exit 0 ;;
+          esac
+          jobs=$(gh api "$ACTIONS/runs/${run%% *}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "success") | .name | select(. == "build" or . == "test")] | sort | join(" ")') || exit 0
+          if [ "$jobs" = "build test" ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "Main built and tested this commit, so the tag doesn't repeat it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # The checks that need no Xcode run on Linux, on every event, so a pull
   # request still gets them without the Release build.
   checks:
@@ -84,7 +133,8 @@ jobs:
   # merge instead. Before merging such a class, run a local
   # `xcodebuild -configuration Release build`.
   build:
-    if: github.event_name == 'push'
+    needs: passed-on-main
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.passed-on-main.outputs.passed != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -132,6 +182,8 @@ jobs:
   # The tests build the app again in Debug, so they can't reuse the Release
   # build above. Running them as their own job lets both builds run at once.
   test:
+    needs: passed-on-main
+    if: ${{ !cancelled() && needs.passed-on-main.outputs.passed != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
