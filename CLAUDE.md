@@ -15,10 +15,12 @@ Purge is a macOS app in Swift and SwiftUI. It finds caches and junk and moves th
 
 | Check | Command | Runs on Linux |
 | --- | --- | --- |
-| Unit tests | `xcodebuild -project purge.xcodeproj -scheme purge -destination 'platform=macOS' test` | No |
+| Unit tests | `scripts/test.sh`, or `scripts/test.sh <suite>...` for some of them | No |
 | Design tokens | `node scripts/lint-design-tokens.mjs` | Yes |
 | Translations | `python3 scripts/check-localization.py` | Yes |
 | Repo weight | `python3 scripts/check-repo-weight.py` | Yes |
+
+While you work, run only the suites your change touches: `scripts/test.sh` then compiles just the test files they need. That is a quick check and never the final one. Run every test with `scripts/test.sh` before you push, and after any change to code that decides what Purge may delete, move or stop. A green run of some suites doesn't prove the rest pass, or even compile. Keep helpers that several test files use in `PurgeTests/Support/`, and keep test file names unique.
 
 Cloud sessions run on Linux, so they can build no Swift code. Run the three Linux checks on every change. When you could not run the unit tests, say so in your reply and in the PR, and give the command.
 
