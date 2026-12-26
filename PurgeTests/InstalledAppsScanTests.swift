@@ -387,10 +387,14 @@ struct InstalledAppsScanTests {
         list.send(fixture.apps.prefix(2))
         #expect(await eventually { list.taken == 2 })
 
-        let review = Task { await store.requestUninstallSelectedApps() }
-        #expect(await eventually { store.isBuildingUninstallPlan || store.uninstallPlan != nil })
-        list.send(fixture.apps.suffix(1))
-        await review.value
+        // The third app is on its way before the review reads its first folder, and
+        // the review has a long Library to list, twice, before it needs the app.
+        try fixture.fillCaches(files: 3_000)
+        let sending = store.$isBuildingUninstallPlan.filter { $0 }.first().sink { _ in
+            list.send(fixture.apps.suffix(1))
+        }
+        defer { sending.cancel() }
+        await store.requestUninstallSelectedApps()
 
         let plan = try #require(store.uninstallPlan)
         #expect(plan.apps.map(\.app.id) == fixture.apps.prefix(2).map(\.id))
@@ -524,6 +528,15 @@ struct InstalledAppsScanTests {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(repeating: 1, count: 512).write(to: url)
             return url
+        }
+
+        /// Files no app here claims, for a leftover scan to go through.
+        func fillCaches(files: Int) throws {
+            let folder = root.appendingPathComponent("Library/Caches", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for index in 0..<files {
+                try Data().write(to: folder.appendingPathComponent("org.example.unclaimed-\(index)"))
+            }
         }
 
         func letLeftoversGo() {
