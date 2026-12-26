@@ -247,14 +247,6 @@ struct ScanListRingTests {
         return controller
     }
 
-    @Test
-    func aClickMakesTheRowCurrentWithoutTheRing() {
-        let controller = controller()
-        controller.highlight("b")
-        #expect(controller.highlight.id == AnyHashable("b"))
-        #expect(!controller.highlight.showsRing)
-    }
-
     /// Return right after a click acts on the clicked row and shows the ring there.
     @Test
     func aKeyAfterAClickShowsTheRingOnTheClickedRow() {

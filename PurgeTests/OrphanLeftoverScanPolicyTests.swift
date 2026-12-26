@@ -62,11 +62,14 @@ struct OrphanLeftoverScanPolicyTests {
         #expect(!OrphanLeftoverScanPolicy.isOrphan(bundleID: "com.apple.dt.Xcode", installed: installed))
     }
 
-    @Test
-    func protectedContainerIdentifiersAreNeverOrphaned() {
+    /// A password manager's data is never a leftover, even with the app gone.
+    /// Apple's own identifiers can't show this: an earlier check refuses them.
+    /// These are made up, because the real apps may be installed on this Mac,
+    /// and an installed owner is refused by a later check.
+    @Test(arguments: ["com.agilebitspurgetest.app", "com.bitwardenpurgetest.app", "org.keepassxcpurgetest.app"])
+    func protectedContainerIdentifiersAreNeverOrphaned(bundleID: String) {
         let installed = index(["one.two", "three.four", "five.six", "seven.eight", "nine.ten"])
-        // A protected container id (accounts/passkit family) must never surface.
-        #expect(!OrphanLeftoverScanPolicy.isOrphan(bundleID: "com.apple.Accounts", installed: installed))
+        #expect(!OrphanLeftoverScanPolicy.isOrphan(bundleID: bundleID, installed: installed))
     }
 
     @Test

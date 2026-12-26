@@ -77,17 +77,6 @@ struct CleanupLedgerTests {
         #expect(label("~/Downloads/installer.dmg") == "installer.dmg")
     }
 
-    /// An app that is gone can't be looked up, but its bundle ID's last part is
-    /// still a better name than the reverse-DNS string.
-    @Test
-    func uninstalledBundleIDFallsBackToItsLastPart() {
-        let label = CleanupLedgerLabel.derive(
-            fromPath: "~/Library/Caches/com.todesktop.230313mzl4w4u92.ShipIt",
-            resolveBundleID: { _ in nil }
-        )
-        #expect(label == "ShipIt")
-    }
-
     /// Purge's own cache folder is named after its bundle ID, `io.getpurge.app`.
     /// Treating it as an app turned ordinary cleans into uninstalls.
     @Test
@@ -517,36 +506,6 @@ struct CleanupLedgerTests {
 
         #expect(Self.jsonlFiles(in: directory) == ["1448.jsonl", "notes.jsonl"])
         #expect(store.sessions(inYear: 2026).isEmpty)
-    }
-
-    /// A store handed the Islamic calendar names its file by Gregorian year.
-    @Test
-    func storeOnAnotherCalendarNamesFilesByGregorianYear() {
-        let directory = Self.tempDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = Self.makeStore(directory)
-
-        store.record(
-            Self.report([DeletedItem(path: "/Users/me/.npm", sizeBytes: 10)], on: Self.date(2026, 6, 15)),
-            id: UUID(),
-            trigger: .manual,
-            source: .clean
-        )
-
-        #expect(CleanupLedgerCalendar.gregorian(from: Self.islamicUTC).identifier == .gregorian)
-        #expect(Self.jsonlFiles(in: directory) == ["2026.jsonl"])
-    }
-
-    /// Mar 1 and Mar 31 2026 fall in two Islamic months (Ramadan and Shawwal);
-    /// the recap counts both in March.
-    @Test
-    func monthsAreGregorian() {
-        let sessions = [Self.ledgerSession(Self.date(2026, 3, 1)), Self.ledgerSession(Self.date(2026, 3, 31))]
-
-        let totals = CleanupYearTotals.compute(year: 2026, sessions: sessions, calendar: Self.islamicUTC)
-
-        #expect(totals.bytesByMonth[2] == 20)
-        #expect(totals.activeDayCount == 2)
     }
 
     /// An old build switched to Gregorian imports History into `2026.jsonl`

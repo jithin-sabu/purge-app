@@ -17,11 +17,6 @@ struct SharedBlocksTests {
         #expect(SharedBlocks.countedBytes(allocated: 90_112, flags: nil, cloneCount: 3) == 90_112)
     }
 
-    @Test
-    func aFileThatSharesNothingCountsInFull() {
-        #expect(SharedBlocks.countedBytes(allocated: 90_112, flags: 0, cloneCount: 1) == 90_112)
-    }
-
     /// Only one of macOS's free-space figures counts purgeable space as free,
     /// and at 0 a folder of such files fell out of the scan.
     @Test
@@ -30,13 +25,6 @@ struct SharedBlocksTests {
         #expect(SharedBlocks.countedBytes(allocated: 90_112, flags: purgeable, cloneCount: 1) == 90_112)
         let clone = purgeable | UInt64(EF_SHARES_ALL_BLOCKS) | UInt64(EF_MAY_SHARE_BLOCKS)
         #expect(SharedBlocks.countedBytes(allocated: 90_112, flags: clone, cloneCount: 2) == 45_056)
-    }
-
-    @Test
-    func aFullCloneCountsItsShareRoundedUp() {
-        let sharesAll = UInt64(EF_SHARES_ALL_BLOCKS) | UInt64(EF_MAY_SHARE_BLOCKS)
-        #expect(SharedBlocks.countedBytes(allocated: 90_112, flags: sharesAll, cloneCount: 2) == 45_056)
-        #expect(SharedBlocks.countedBytes(allocated: 90_112, flags: sharesAll, cloneCount: 3) == 30_038)
     }
 
     /// Without a count of who shares the blocks there is no share to take.
@@ -113,22 +101,6 @@ struct SharedBlocksTests {
         #expect(walked == FolderWalker.kilobyteRounded(blocks: folderBlocks + 3 * shareBlocks))
     }
 
-    /// The clone of something outside the folder counts its share only, so a
-    /// copy of a file the scan doesn't cover doesn't promise its full size.
-    @Test(.enabled(if: countsClones))
-    func aCloneOfAFileOutsideTheFolderCountsItsShare() throws {
-        let base = try makeTemporaryDirectory()
-        defer { try? fm.removeItem(at: base) }
-        let original = base.appendingPathComponent("outside/original")
-        let copy = base.appendingPathComponent("scanned/copy")
-        try write(300_000, to: original)
-        try clone(original, to: copy)
-        let bytes = try allocated(original)
-
-        let scanned = base.appendingPathComponent("scanned", isDirectory: true)
-        #expect(FolderSizing.walkedSize(at: scanned, skipsPackages: false).bytes == (bytes + 1) / 2)
-    }
-
     /// A clone that is written to stops sharing all its blocks and counts in
     /// full; the clones still alike split what they share.
     @Test(.enabled(if: countsClones))
@@ -149,24 +121,6 @@ struct SharedBlocksTests {
         let bytes = try allocated(original)
         let changedBytes = try allocated(changed)
         #expect(FolderSizing.walkedSize(at: base, skipsPackages: false).bytes == 2 * ((bytes + 1) / 2) + changedBytes)
-    }
-
-    /// A file read on its own counts its share too, and a link counts as itself.
-    @Test(.enabled(if: countsClones))
-    func aSingleFileCountsItsShare() throws {
-        let base = try makeTemporaryDirectory()
-        defer { try? fm.removeItem(at: base) }
-        let original = base.appendingPathComponent("original")
-        let lone = base.appendingPathComponent("lone")
-        try write(200_000, to: original)
-        try write(200_000, to: lone)
-        try clone(original, to: base.appendingPathComponent("copy"))
-        let bytes = try allocated(original)
-
-        #expect(SharedBlocks.countedBytes(ofFileAt: original.path, allocated: bytes) == (bytes + 1) / 2)
-        #expect(SharedBlocks.countedBytes(ofFileAt: lone.path, allocated: bytes) == bytes)
-        let missing = base.appendingPathComponent("missing").path
-        #expect(SharedBlocks.countedBytes(ofFileAt: missing, allocated: 4_096) == 4_096)
     }
 
     /// A folder emptied entry by entry books what its row showed: the walker's

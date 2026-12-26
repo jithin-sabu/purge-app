@@ -672,6 +672,10 @@ struct CargoTargetDirScanPolicyTests {
         defer { Self.cleanUp(home) }
         let descriptor = try Self.holdLock(root.appendingPathComponent(lock), operation)
         #expect(Self.read(home, Self.env(root)) == nil)
+        // Closing alone is not enough: another test starting a process at this
+        // moment holds a copy of the descriptor, and the lock with it, until
+        // that process runs.
+        flock(descriptor, LOCK_UN)
         close(descriptor)
         #expect(Self.read(home, Self.env(root)) != nil)
     }

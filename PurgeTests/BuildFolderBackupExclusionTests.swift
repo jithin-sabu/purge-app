@@ -67,7 +67,7 @@ struct BuildFolderBackupExclusionTests {
         try #require(BuildFolderBackupExclusion.isExcluded(url.path) == excluded)
     }
 
-    @Test("A mark cleared after several passes is really gone from disk")
+    @Test("A mark cleared after several passes is really gone from disk", .tags(.goodTest))
     func clearAfterReadsReachesDisk() throws {
         let fixture = try Fixture()
         let modules = try fixture.folder("app/node_modules")
@@ -198,7 +198,7 @@ struct BuildFolderBackupExclusionTests {
 
     // MARK: - Marking and clearing
 
-    @Test("A marked folder is listed, and clearing takes the mark away")
+    @Test("A marked folder is listed, and clearing takes the mark away", .tags(.goodTest))
     func markThenClear() throws {
         let fixture = try Fixture()
         let modules = try fixture.folder("app/node_modules")
@@ -893,7 +893,7 @@ struct BuildFolderBackupLedgerTests {
         #expect(BuildFolderBackupExclusion.setExcluded(false, path: modules.path, identity: identity) == .done)
     }
 
-    @Test("An added folder replaced by a link is not marked through")
+    @Test("An added folder replaced by a link is not marked through", .tags(.goodTest))
     func linkedAddedFolderIsRefused() throws {
         let base = try base().standardizedFileURL
         defer { try? FileManager.default.removeItem(at: base) }

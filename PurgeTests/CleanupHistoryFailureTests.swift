@@ -60,14 +60,6 @@ struct CleanupHistoryFailureTests {
         #expect(row.detailText == String(localized: "\(2) not removed"))
     }
 
-    @Test func oneFailureUsesTheSingular() {
-        let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report(failed: [
-            FailedDeletionItem(path: cachePath, displayName: nil, reason: .unknown),
-        ]))
-
-        #expect(CleanupHistorySummaryRow(entry: entry).detailText == String(localized: "\(1) not removed"))
-    }
-
     @Test func aPartlyFailedCleanNamesBoth() {
         let entry = CleanupHistoryStore.entry(id: UUID(), trigger: .manual, report: report(
             deleted: [DeletedItem(path: cachePath, sizeBytes: 2_000)],

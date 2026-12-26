@@ -92,10 +92,16 @@ struct ExplanationFitTests {
                     .frame(width: width, alignment: .leading)
             ).height
         }
-        return Int((height(text) / height("Ag")).rounded())
+        let oneLine = oneLineHeights[language] ?? height("Ag")
+        oneLineHeights[language] = oneLine
+        return Int((height(text) / oneLine).rounded())
     }
 
-    @Test(arguments: languages)
+    /// One line's height in each language. It is the same for every width, so
+    /// laying it out again for each text would double the layouts.
+    private static var oneLineHeights: [String: CGFloat] = [:]
+
+    @Test(.tags(.goodTest), arguments: languages)
     func everyBundledExplanationFitsInTwoLines(language: String) throws {
         let url = try #require(Bundle.main.url(forResource: "explanations", withExtension: "json"))
         let entries = try JSONDecoder().decode([Entry].self, from: Data(contentsOf: url))

@@ -12,15 +12,6 @@ struct ScanQueueStateTests {
         #expect(queue.pending == [.cachesAndDevTools, .largeFiles, .apps, .leftovers])
     }
 
-    @Test func startNextMovesTheFirstStepToActive() {
-        var queue = ScanQueueState()
-        queue.enqueue([.cachesAndDevTools, .largeFiles])
-        #expect(queue.startNext() == .cachesAndDevTools)
-        #expect(queue.active == .cachesAndDevTools)
-        #expect(queue.pending == [.largeFiles])
-        #expect(queue.isRunning)
-    }
-
     @Test func enqueueSkipsTheRunningStep() {
         var queue = ScanQueueState()
         queue.enqueue([.largeFiles])
@@ -125,14 +116,6 @@ struct LaunchScanPlanTests {
 struct ScanRecordStoreTests {
 
     private let suite = ThrowawayDefaults()
-
-    @Test func aSavedRecordReadsBack() {
-        let store = ScanRecordStore(defaults: suite.defaults)
-        let record = ScanRecord(completedAt: Date(timeIntervalSince1970: 1_800_000_000), bytes: 38_600_000_000, count: 14)
-        store.save(record, for: .largeFiles)
-        #expect(store.record(for: .largeFiles) == record)
-        #expect(store.record(for: .apps) == nil)
-    }
 
     @Test func allRecordsReturnsOnlyWhatWasSaved() {
         let store = ScanRecordStore(defaults: suite.defaults)

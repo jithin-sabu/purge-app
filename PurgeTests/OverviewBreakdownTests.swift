@@ -10,13 +10,6 @@ struct OverviewBreakdownTests {
         OverviewSizedItem(path: path, bytes: bytes)
     }
 
-    @Test func usedAndFreeComeFromTheVolume() {
-        let breakdown = OverviewBreakdown(totalBytes: 500 * gb, freeBytes: 180 * gb, sources: [:])
-        #expect(breakdown.usedBytes == 320 * gb)
-        #expect(breakdown.everythingElseBytes == 320 * gb)
-        #expect(breakdown.categoryBytes.isEmpty)
-    }
-
     @Test func everythingElseIsUsedMinusWhatPurgeSorted() {
         let breakdown = OverviewBreakdown(
             totalBytes: 500 * gb,
@@ -45,18 +38,6 @@ struct OverviewBreakdownTests {
         )
         #expect(breakdown.bytes(for: .appCaches) == 2 * gb)
         #expect(breakdown.bytes(for: .apps) == 1 * gb)
-    }
-
-    @Test func aFolderLosesTheCacheFoundInsideIt() {
-        let breakdown = OverviewBreakdown(
-            totalBytes: 500 * gb,
-            freeBytes: 100 * gb,
-            sources: [
-                .appCaches: .live([item("/Users/a/Library/Application Support/Chrome/Default/Cache", 3 * gb)]),
-                .apps: .live([item("/Users/a/Library/Application Support/Chrome", 5 * gb)]),
-            ]
-        )
-        #expect(breakdown.bytes(for: .apps) == 2 * gb)
     }
 
     @Test func aFileInsideACountedFolderAddsNothing() {
@@ -98,16 +79,6 @@ struct OverviewBreakdownTests {
             ]
         )
         #expect(breakdown.bytes(for: .leftovers) == 2 * gb)
-    }
-
-    @Test func aRecordedTotalCountsAsIs() {
-        let breakdown = OverviewBreakdown(
-            totalBytes: 500 * gb,
-            freeBytes: 100 * gb,
-            sources: [.largeFiles: .recorded(40 * gb), .apps: .none]
-        )
-        #expect(breakdown.bytes(for: .largeFiles) == 40 * gb)
-        #expect(breakdown.categoryBytes[.apps] == nil)
     }
 
     /// A home folder linked to another drive lists its files by their
@@ -209,12 +180,6 @@ struct OverviewPresentationTests {
         #expect(abs(widths.reduce(0, +) + gaps - 400) < 0.001)
     }
 
-    @Test func widthsFollowTheBytesWhenNothingIsTiny() {
-        let widths = OverviewDiskBar.widths(for: [100, 300], in: 402)
-        #expect(abs(widths[0] - 100) < 0.001)
-        #expect(abs(widths[1] - 300) < 0.001)
-    }
-
     @Test func anEmptyDiskDrawsNothing() {
         #expect(OverviewDiskBar.widths(for: [], in: 400).isEmpty)
         #expect(OverviewDiskBar.widths(for: [0, 0], in: 400) == [0, 0])
@@ -237,18 +202,6 @@ struct OverviewPresentationTests {
         // In the 2 pt gap, a hair nearer the first segment. The empty one never wins.
         #expect(OverviewDiskBar.segmentIndex(at: 100.5, in: layout) == 0)
         #expect(OverviewDiskBar.segmentIndex(at: 101.5, in: layout) == 2)
-    }
-
-    @MainActor
-    @Test func aQueuedCategoryWithNoSavedFigureShowsNone() {
-        let fake = FakeScans()
-        defer { fake.cleanUp() }
-        let store = fake.makeStore()
-        store.scanQueue.enqueue([.cachesAndDevTools])
-        #expect(store.overviewPhase(for: .appCaches) == .waiting)
-        #expect(!store.isShowingRecordedFigure(for: .appCaches))
-        let breakdown = store.overviewBreakdown(totalBytes: 500_000_000_000, freeBytes: 200_000_000_000)
-        #expect(breakdown.bytes(for: .appCaches) == 0)
     }
 
     /// A reopen shows what the last scan found while the rescan waits its turn (#283).

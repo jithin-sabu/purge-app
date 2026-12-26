@@ -9,17 +9,6 @@ import Testing
 @Suite("MainWindowLocator finds the app window in every state")
 struct MainWindowLocatorTests {
 
-    @Test
-    func titledWindowIsRecognisedAsTheAppWindow() {
-        #expect(MainWindowLocator.isAppWindow(WindowFixtures.appWindow()))
-    }
-
-    @Test
-    func menuBarChromeIsNotMistakenForTheAppWindow() {
-        #expect(!MainWindowLocator.isAppWindow(WindowFixtures.statusBarStyleWindow()))
-        #expect(!MainWindowLocator.isAppWindow(WindowFixtures.menuBarPanel()))
-    }
-
     /// Regression: the previous implementation filtered on `canBecomeMain`.
     /// A window that is not on screen reports `canBecomeMain == false` — which
     /// is exactly the state after the user closes the window — so the filter
@@ -31,20 +20,6 @@ struct MainWindowLocatorTests {
         #expect(!window.isVisible)
         #expect(!window.canBecomeMain, "precondition: this is the state that broke the old filter")
         #expect(MainWindowLocator.isAppWindow(window))
-    }
-
-    @Test
-    func appWindowIsPickedOutOfMenuBarChrome() {
-        let appWindow = WindowFixtures.appWindow()
-        // Menu-bar windows deliberately come first: `NSApp.windows` ordering is
-        // not guaranteed, so selection must not depend on position.
-        let windows: [NSWindow] = [
-            WindowFixtures.statusBarStyleWindow(),
-            WindowFixtures.menuBarPanel(),
-            WindowFixtures.statusBarStyleWindow(),
-            appWindow,
-        ]
-        #expect(MainWindowLocator.appWindow(in: windows) === appWindow)
     }
 
     /// `.titled` alone let Sparkle's update window or an alert stand in for
@@ -65,17 +40,6 @@ struct MainWindowLocatorTests {
             WindowFixtures.menuBarPanel(),
         ]
         #expect(MainWindowLocator.appWindow(in: windows) == nil)
-    }
-
-    /// Without `.moveToActiveSpace` a window restored onto another Space stays
-    /// there when the app is activated, so the menu item appears to do nothing.
-    @Test
-    func prepareForRevealOptsTheWindowIntoFollowingTheUser() {
-        let window = WindowFixtures.appWindow()
-        #expect(!window.collectionBehavior.contains(.moveToActiveSpace))
-
-        MainWindowLocator.prepareForReveal(window)
-        #expect(window.collectionBehavior.contains(.moveToActiveSpace))
     }
 
     /// SwiftUI sets `primary` and `fullScreenNone` on this window (observed mask

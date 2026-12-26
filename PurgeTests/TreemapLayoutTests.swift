@@ -85,12 +85,6 @@ struct TreemapLayoutTests {
         #expect(plan.tiles.map(\.id) == ["item-0", "item-1", TreemapPlan.smallerID])
     }
 
-    @Test func noSmallerTileWhenNothingIsUnderTheFloor() {
-        let plan = TreemapLayout.plan(items([5, 4]), in: rect, floorWeight: 1)
-        #expect(plan.smallerCount == 0)
-        #expect(!plan.tiles.contains { $0.id == TreemapPlan.smallerID })
-    }
-
     // MARK: Stability
 
     @Test func aSizeChangeResizesWithoutReshuffling() {

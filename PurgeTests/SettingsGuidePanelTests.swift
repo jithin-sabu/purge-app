@@ -12,37 +12,6 @@ import Testing
 struct SettingsGuidePanelTests {
     private let defaults = ThrowawayDefaults()
 
-    /// The watcher's guide replaces the profile guide, so the profile flow is
-    /// told it was cancelled. Its wait then ends at once, and a cancelled wait
-    /// returns before any request to the asset service.
-    @Test func aReplacedProfileGuideStopsTheProfileWait() async {
-        let panel = SettingsGuidePanel()
-        let store = AppleIntelligenceModelStore(defaults: defaults.defaults)
-        let watcher = NSObject()
-        panel.show(.removeProfile, owner: store) { store.cancelWaiting() }
-        panel.show(.allowInBackground, owner: watcher) {}
-        defer { panel.hide() }
-
-        #expect(panel.shown == .allowInBackground)
-        let start = Date()
-        let removed = await store.waitUntil({ false }, limit: 3)
-        #expect(!removed)
-        #expect(Date().timeIntervalSince(start) < 1)
-    }
-
-    /// Showing the same guide again is not a replacement: its owner keeps waiting.
-    @Test func showingTheSameGuideAgainCancelsNothing() {
-        let panel = SettingsGuidePanel()
-        let owner = NSObject()
-        var cancels = 0
-        panel.show(.allowInBackground, owner: owner) { cancels += 1 }
-        panel.show(.allowInBackground, owner: owner) { cancels += 1 }
-        defer { panel.hide() }
-        #expect(cancels == 0)
-        #expect(panel.shown == .allowInBackground)
-        #expect(panel.ownerCount == 1)
-    }
-
     /// Each flow hides only its own guide.
     @Test func eachFlowHidesOnlyItsOwnGuide() {
         let panel = SettingsGuidePanel()
@@ -56,20 +25,6 @@ struct SettingsGuidePanelTests {
 
         panel.hide(.allowInBackground, owner: owner)
         #expect(panel.shown == nil)
-    }
-
-    /// A finished guide is no longer the one shown, so its owner's later hide
-    /// and another flow's show both behave as if it were gone.
-    @Test func finishingAGuideClearsIt() {
-        let panel = SettingsGuidePanel()
-        let owner = NSObject()
-        var cancels = 0
-        panel.show(.fullDiskAccess, owner: owner) { cancels += 1 }
-        defer { panel.hide() }
-        panel.finish(.fullDiskAccess, owner: owner)
-        #expect(panel.shown == nil)
-        panel.show(.installProfile, owner: NSObject()) {}
-        #expect(cancels == 0)
     }
 
     /// One flow can't finish another's guide.

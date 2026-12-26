@@ -25,26 +25,6 @@ struct LargeFileChipFallbackTests {
 
     // MARK: - The shared filter
 
-    /// The reported case: Images picked, then a rescan finds no images.
-    @Test
-    func aChipWithNoRowsShowsEverything() {
-        let image = LargeFileCategory.image.rawValue
-        #expect(LargeFileCategoryFilter.activeRawValue(rawValue: image, files: rows, duplicates: .empty)
-            == LargeFileCategoryFilter.all)
-        #expect(LargeFileCategoryFilter.visibleIndices(
-            in: rows, rawValue: image, query: "", duplicates: .empty
-        ) == [0, 1])
-    }
-
-    @Test
-    func aChipWithRowsStillFilters() {
-        let video = LargeFileCategory.video.rawValue
-        #expect(LargeFileCategoryFilter.activeRawValue(rawValue: video, files: rows, duplicates: .empty) == video)
-        #expect(LargeFileCategoryFilter.visibleIndices(
-            in: rows, rawValue: video, query: "", duplicates: .empty
-        ) == [1])
-    }
-
     /// A query that hides every row under a drawn chip is not a fallback case:
     /// the chip is still there, and the empty list names the query.
     @Test

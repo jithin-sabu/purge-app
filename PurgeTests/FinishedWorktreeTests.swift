@@ -479,14 +479,17 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.git(fixture.repo.path, ["status"], deadline: .distantPast) == nil)
         #expect(Inspector.repository(at: fixture.repo.path, deadline: .distantPast) == nil)
 
-        // A command that would take 5 s, started with half a second left.
+        // A command that would take a minute, started with half a second left.
+        // Its own timeout is a minute too, so a call that ignores the deadline
+        // runs well past the limit below.
         let start = Date()
         let result = Inspector.git(
-            fixture.repo.path, ["-c", "alias.nap=!sleep 5", "nap"],
+            fixture.repo.path, ["-c", "alias.nap=!sleep 60", "nap"],
+            timeout: 60,
             deadline: Date().addingTimeInterval(0.5)
         )
         #expect(result.map { $0.timedOut || !$0.succeeded } ?? true)
-        #expect(Date().timeIntervalSince(start) < 4)
+        #expect(Date().timeIntervalSince(start) < 45)
     }
 
     /// `main` can't be read while `master` exists: no fallback to `master`.
