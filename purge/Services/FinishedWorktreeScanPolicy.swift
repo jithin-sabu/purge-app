@@ -197,6 +197,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
     static func worktrees(
         home: URL,
         access: ScanAccess,
+        repositoryFacts: (String, Date) -> GitWorktreeInspector.Repository? = { GitWorktreeInspector.repository(at: $0, deadline: $1) },
         lister: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion,
         budget: TimeInterval = inspectionBudget,
@@ -209,10 +210,11 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let repositories = repositories(home: home, access: access, deadline: deadline)
         guard !repositories.isEmpty else { return ([], []) }
 
+        let networkMounts = AppFolders.nonLocalMountPaths()
         // Each repository's facts once, then every linked worktree of each.
         let pairs: [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)] = repositories.flatMap { path in autoreleasepool {
-            guard !isCancelled(),
-                  let repository = GitWorktreeInspector.repository(at: path, deadline: deadline),
+            guard !isCancelled(), mayHaveLinkedWorktrees(path, networkMounts: networkMounts),
+                  let repository = repositoryFacts(path, deadline),
                   let entries = GitWorktreeInspector.worktrees(ofRepository: path, gitVersion: gitVersion, deadline: deadline) else {
                 return [(GitWorktreeInspector.Repository, GitWorktreeInspector.Entry)]()
             }
@@ -500,6 +502,54 @@ nonisolated enum FinishedWorktreeScanPolicy {
             guard ProtectedLocations.isReadable(URL(fileURLWithPath: path, isDirectory: true), access: access, home: home),
                   let identity = XcodeBuildFolderScanPolicy.FolderIdentity(path) else { return false }
             return seen.insert(identity).inserted
+        }
+    }
+
+    /// Whether git may list a linked worktree in `repository`. False only when
+    /// it can't, so the scan skips git's five runs in a repository with none.
+    ///
+    /// Git keeps an entry for every linked worktree, a moved, missing or
+    /// locked one too, in the common git dir's `worktrees` folder, and lists
+    /// no other (gitrepository-layout(5), `get_worktrees` in Git's
+    /// worktree.c). So there is none when `.git` is a whole repository of its
+    /// own and that folder is missing or empty. Everything else goes to git:
+    /// - a `.git` that is a file or a link, or whose `commondir` file names
+    ///   another git dir;
+    /// - a `.git` git may not accept (`is_git_directory` in setup.c). It then
+    ///   uses the repository around this one, which can have worktrees;
+    /// - a `worktrees` that is a link, not a folder, or can't be read;
+    /// - a repository on a network drive, or with one inside its `.git`. Git
+    ///   has a timeout there, and a read from here has none.
+    static func mayHaveLinkedWorktrees(_ repository: String, networkMounts: Set<String>) -> Bool {
+        let gitFolder = repository + "/.git"
+        guard !networkMounts.contains(where: {
+            PathContainment.isSameOrInside(repository, $0) || PathContainment.isSameOrInside($0, gitFolder)
+        }), XcodeBuildFolderScanPolicy.isRealFolder(gitFolder) else { return true }
+        var info = stat()
+        guard lstat(gitFolder + "/commondir", &info) != 0, errno == ENOENT else { return true }
+        for name in ["/objects", "/refs"] {
+            guard XcodeBuildFolderScanPolicy.isRealFolder(gitFolder + name), access(gitFolder + name, X_OK) == 0 else { return true }
+        }
+        guard XcodeBuildFolderScanPolicy.isRegularFile(gitFolder + "/HEAD"),
+              let head = try? String(contentsOfFile: gitFolder + "/HEAD", encoding: .utf8),
+              // The first line as it stands: git takes no newline before a commit.
+              head.hasPrefix("ref: refs/") || GitWorktreeInspector.isObjectName(String(head.prefix { !$0.isNewline }))
+        else { return true }
+
+        let folder = open(gitFolder + "/worktrees", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard folder >= 0 else { return errno != ENOENT }
+        guard let stream = fdopendir(folder) else {
+            close(folder)
+            return true
+        }
+        defer { closedir(stream) }
+        while true {
+            // `readdir` returns nil for the end and for an error alike.
+            errno = 0
+            guard let entry = readdir(stream) else { return errno != 0 }
+            let length = Int(entry.pointee.d_namlen)
+            let name = withUnsafeBytes(of: entry.pointee.d_name) { String(decoding: $0.prefix(length), as: UTF8.self) }
+            if name != ".", name != ".." { return true }
         }
     }
 
