@@ -80,56 +80,83 @@ if [ "${1:-}" = --main ]; then
   shift
   mkdir -p "$builds" && builds=$(cd "$builds" && pwd -P) || exit 1
   # One checkout for each clone, shared by all its worktrees. Another clone has
-  # its own, because this one follows the main that its clone fetched.
+  # its own, because git can only check out commits its own clone has.
   clone=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
   main=$builds/main-$(printf '%s' "$clone" | shasum | cut -c1-8)
   root=$main-checkout
-  copies=$main-copies.txt
+  copies=$main-copies
   # A build folder set by hand is split too, so main and the branch don't undo
   # each other's builds.
   [ -z "$dd" ] || dd=$dd/main
-  # One --main run at a time, because they share the checkout. The lock goes
-  # away with this script.
+
+  # Git can leave a process running in the background, such as its file watcher.
+  # Without the locks' files, it can't keep a lock after this script ends. They
+  # are closed in a subshell, because bash would otherwise pass on a spare copy.
+  git() { (exec 8>&- 9>&-; exec git "$@"); }
+
+  # One --main run at a time, because they share the checkout.
   exec 9>"$main.lock"
   take_lock 9 "Waiting for another --main run to finish." || exit 1
-  git fetch -q origin main || echo "Can't reach GitHub, so this uses the last fetched main." >&2
 
-  if [ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" = "$root" ]; then
+  # From the project itself, not from origin, which is your own copy in a fork.
+  latest=refs/purge-tests/main
+  if ! git fetch -q https://github.com/jithin-sabu/purge-app.git "+refs/heads/main:$latest"; then
+    git rev-parse -q --verify "$latest" >/dev/null || { echo "Can't reach GitHub to get main." >&2; exit 1; }
+    echo "Can't reach GitHub, so this uses the last main it fetched." >&2
+  fi
+
+  if [ ! -e "$root" ] && [ ! -L "$root" ]; then
+    # -f, because git may still list the checkout after DerivedData was cleared.
+    git worktree add -q -f --detach "$root" "$latest" || exit 1
+  else
+    # It has to be a checkout, at exactly this place, that belongs to this clone.
+    top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)
+    owner=$(cd "$root" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
+    if [ "$top" != "$root" ] || [ "$owner" != "$clone" ]; then
+      echo "$root isn't a checkout this script made. Move it away and try again." >&2
+      exit 1
+    fi
     # Take out the copies the last run made, if nobody changed them since.
     if [ -f "$copies" ]; then
-      while read -r sum file; do
-        if [ -f "$root/$file" ] && [ "$(shasum <"$root/$file" | cut -d' ' -f1)" = "$sum" ]; then rm "$root/$file"; fi
+      while IFS= read -r -d '' sum && IFS= read -r -d '' file; do
+        if [ -f "$root/$file" ] && [ "$(shasum <"$root/$file")" = "$sum" ]; then rm "$root/$file"; fi
       done <"$copies"
     fi
-    if [ -n "$(git -C "$root" status --porcelain)" ]; then
+    # Files git ignores count too: they could be someone's, and could change the
+    # build. Finder's own files don't.
+    found=$(git -C "$root" status --porcelain --ignored) || exit 1
+    found=$(printf '%s' "$found" | grep -v '\.DS_Store$')
+    if [ -n "$found" ]; then
       echo "Someone changed files in $root, so this stops here and leaves them alone:" >&2
-      git -C "$root" status --short >&2
+      printf '%s\n' "$found" >&2
       echo "Move what you need out of there, then undo the changes and try again." >&2
       exit 1
     fi
-    if ! git -C "$root" merge-base --is-ancestor HEAD origin/main; then
+    if ! git -C "$root" merge-base --is-ancestor HEAD "$latest"; then
       echo "$root has commits that aren't on main, so this stops here and leaves them alone." >&2
       exit 1
     fi
-    git -C "$root" checkout -q --detach origin/main || exit 1
-  elif [ -e "$root" ] || [ -L "$root" ]; then
-    echo "$root isn't a checkout this script made. Move it away and try again." >&2
-    exit 1
-  else
-    # -f, because git may still list the checkout after DerivedData was cleared.
-    git worktree add -q -f --detach "$root" origin/main || exit 1
+    git -C "$root" checkout -q --no-overwrite-ignore --detach "$latest" || exit 1
   fi
 
-  : >"$copies"
-  # -p keeps the dates, so an unchanged file isn't compiled again.
+  # Every test file has to get there. Without one, the run could pass and say
+  # nothing about the test you wrote.
+  : >"$copies" || exit 1
   git ls-files -z --others --exclude-standard PurgeTests | while IFS= read -r -d '' file; do
     if [ -e "$root/$file" ]; then
-      echo "main already has $file, so your copy of it isn't used." >&2
-      continue
+      cmp -s "$file" "$root/$file" && continue
+      echo "main already has a different $file. Rename yours and try again." >&2
+      exit 1
     fi
-    mkdir -p "$root/$(dirname "$file")" && cp -p "$file" "$root/$file" &&
-      echo "$(shasum <"$root/$file" | cut -d' ' -f1) $file" >>"$copies" && echo "Copied $file"
-  done
+    # The record comes first, so a copy is never left without one. -p keeps the
+    # dates, so an unchanged file isn't compiled again.
+    printf '%s\0%s\0' "$(shasum <"$file")" "$file" >>"$copies" &&
+      mkdir -p "$root/$(dirname "$file")" && cp -p "$file" "$root/$file" && cmp -s "$file" "$root/$file" || {
+      echo "Couldn't copy $file to main's checkout, so nothing ran." >&2
+      exit 1
+    }
+    echo "Copied $file"
+  done || exit 1
   cd "$root" || exit 1
   echo "main is at $(git log -1 --format='%h %s')"
 fi
