@@ -670,8 +670,8 @@ struct ContentView: View {
 
     private var selectedPageHeader: some View {
         // Periodic so "Scanned 5m ago" on the Overview moves without a store change.
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            pageHeader(now: context.date)
+        PeriodicallyUpdated(interval: .seconds(30)) { now in
+            pageHeader(now: now)
         }
     }
 
