@@ -61,6 +61,12 @@ struct ScanSources {
     /// folder that keeps changing on disk is not read again while it can't.
     /// Nil counts the window as in sight.
     var isAppWindowVisible: (() -> Bool)? = nil
+    /// The apps the uninstaller lists, one at a time as its scan finds them.
+    /// Nil, as in the app, reads the app folders.
+    var installedApps: (() -> AsyncStream<InstalledApp>)? = nil
+    /// One app's bundle and leftovers, for the total on its tile. Nil, as in
+    /// the app, looks in the Library folders.
+    var appLeftovers: ((InstalledApp) -> AsyncStream<UninstallItem>)? = nil
 
     static func live(
         cacheScanner: CacheScanner,

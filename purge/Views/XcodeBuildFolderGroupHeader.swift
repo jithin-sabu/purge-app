@@ -185,6 +185,7 @@ struct XcodeBuildFolderGroupHeader: View {
     var customTitle: String?
     var customSummary: String?
     var selectAllLabel: String?
+    var isSelectionDisabled = false
 
     private var title: String { customTitle ?? String(localized: "Xcode build folders") }
 
@@ -206,6 +207,7 @@ struct XcodeBuildFolderGroupHeader: View {
     var body: some View {
         HStack(spacing: AppStyle.Spacing.small) {
             TriStateCheckbox(title: "", state: selectionState, action: onToggleSelection)
+                .disabled(isSelectionDisabled)
                 .accessibilityLabel(selectAllLabel.map { Text(verbatim: $0) } ?? Text("Select all Xcode build folders"))
                 .frame(width: XcodeBuildFolderTree.checkboxSlot)
 

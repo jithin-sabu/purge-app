@@ -49,6 +49,21 @@ enum ScanListRowInsets {
     )
 }
 
+/// Holds what one `ForEach` element of a scan list draws, so it is always one row.
+///
+/// `List` needs to know how many rows an element makes. When a row starts with an
+/// `if` or a `switch`, as the row cards do, it can only find out by building the
+/// row, so it built every row in the list on every change. A stack is always one
+/// view, so a row is built once it scrolls in. The row's id, list modifiers and
+/// transition go on this view, not inside it.
+struct ScanListRowStack<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { content }
+    }
+}
+
 struct ScanListBottomSpacer: View {
     var body: some View {
         Color.clear

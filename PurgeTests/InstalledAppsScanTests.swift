@@ -1,0 +1,594 @@
+import Combine
+import Foundation
+import Testing
+@testable import Purge
+
+/// The uninstaller's app scan, driven through the real store (#457). Rows, sizes
+/// and totals are published in batches, so these check that a batch loses
+/// nothing, and that the scan does not go back to one publish per app. The apps
+/// are made-up bundles in a temporary folder, and no Library folder is read.
+@MainActor
+@Suite("Uninstaller app scan")
+struct InstalledAppsScanTests {
+    private let fm = FileManager.default
+
+    // MARK: The whole scan
+
+    @Test
+    func everyAppSizeAndTotalArrivesInFewPublishes() async throws {
+        let fixture = try Fixture(apps: 100)
+        defer { fixture.cleanUp() }
+        await fixture.loadIcons()
+        // The same path found for two apps counts for the first one in the list.
+        fixture.leftovers = { [root = fixture.root] index in
+            let own = Self.item(root.appendingPathComponent("own-\(index)"), bytes: Int64(index + 1) * 100)
+            guard index == 40 || index == 90 else { return [own] }
+            return [own, Self.item(root.appendingPathComponent("shared"), bytes: 7_000)]
+        }
+        let store = fixture.scans.makeStore()
+        var listPublishes = 0
+        var totalPublishes = 0
+        var footprintsBehind = 0
+        let watching = [
+            store.$installedApps.dropFirst().sink { _ in listPublishes += 1 },
+            store.$removableBytesByAppID.dropFirst().sink { totals in
+                totalPublishes += 1
+                // The Overview reads the paths behind a total as soon as it lands.
+                if totals.keys.contains(where: { store.appFootprintItemsByAppID[$0] == nil }) { footprintsBehind += 1 }
+            }
+        ]
+        defer { watching.forEach { $0.cancel() } }
+
+        let started = ContinuousClock.now
+        await store.scanInstalledApps()
+        #expect(store.installedApps.map(\.id) == fixture.apps.map(\.id))
+        await store.awaitRemovableTotals()
+        let beats = Int(started.duration(to: .now) / .milliseconds(140))
+
+        let sizes = FolderSizing.directorySizes(at: fixture.apps.map(\.bundleURL), split: .spread)
+        try #require(sizes.count == fixture.apps.count)
+        #expect(store.installedApps.map(\.id) == fixture.apps.map(\.id))
+        #expect(store.installedApps.map(\.bundleSizeBytes) == fixture.apps.map { sizes[$0.id] })
+        for (index, app) in fixture.apps.enumerated() {
+            let expected = (sizes[app.id] ?? 0) + Int64(index + 1) * 100 + (index == 40 ? 7_000 : 0)
+            #expect(store.removableBytes(for: app) == expected)
+            #expect(store.appFootprintItemsByAppID[app.id]?.reduce(0) { $0 + $1.bytes } == expected)
+        }
+        #expect(footprintsBehind == 0)
+        // One publish per beat, and one each to clear the list, show the first
+        // app, end the list and end the sizes. It was one per app and one per size.
+        #expect(listPublishes <= beats + 4)
+        #expect(totalPublishes <= beats + 2)
+    }
+
+    @Test
+    func theFirstAppIsShownOnItsOwn() async throws {
+        let fixture = try Fixture(apps: 30)
+        defer { fixture.cleanUp() }
+        let store = fixture.scans.makeStore()
+        var shown: [Int] = []
+        let watching = store.$installedApps.sink { shown.append($0.count) }
+        defer { watching.cancel() }
+
+        await store.scanInstalledApps()
+        await store.awaitRemovableTotals()
+
+        // Empty at launch, emptied by the scan, then the first app with no wait
+        // for the 29 behind it.
+        #expect(shown.prefix(3) == [0, 0, 1])
+        #expect(shown == shown.sorted())
+        #expect(shown.last == 30)
+    }
+
+    // MARK: The end of the scan
+
+    @Test
+    func theLastTotalsLandBeforeTheScanIsDoneAndSaved() async throws {
+        let fixture = try Fixture(apps: 25)
+        defer { fixture.cleanUp() }
+        let file = fixture.root.appendingPathComponent("last-scan.json")
+        let store = fixture.scans.makeStore(lastScanStore: LastScanStore(fileURL: file))
+        var listedAtEnd: Int?
+        var measuredAtEnd: Bool?
+        let watching = [
+            store.$isScanningInstalledApps.dropFirst().filter { !$0 }.sink { _ in listedAtEnd = store.installedApps.count },
+            store.$isMeasuringRemovableTotals.dropFirst().removeDuplicates().filter { !$0 }.sink { _ in
+                if store.hasCompletedInstalledAppsScan { measuredAtEnd = store.hasMeasuredAllRemovableTotals }
+            }
+        ]
+        defer { watching.forEach { $0.cancel() } }
+
+        await store.scanInstalledApps()
+        await store.awaitRemovableTotals()
+
+        #expect(listedAtEnd == 25)
+        #expect(measuredAtEnd == true)
+        #expect(store.isSettled(.apps))
+        let sum = store.installedApps.reduce(Int64(0)) { $0 + store.removableBytes(for: $1) }
+        #expect(sum > 0)
+        #expect(store.scanRecords[.apps]?.bytes == sum)
+        #expect(store.scanRecords[.apps]?.count == 25)
+
+        store.flushLastScanWrites()
+        let saved = try #require(LastScanStore(fileURL: file).load()?.apps)
+        #expect(saved.rows.map(\.removableBytes) == store.installedApps.map { store.removableBytesByAppID[$0.id] })
+    }
+
+    /// What `installedApps` sets off as it changes: the vendor groups' inputs,
+    /// the last scan's rows, and the Overview's figures.
+    @Test
+    func everythingThatFollowsTheListEndsUpToDate() async throws {
+        let fixture = try Fixture(apps: 20)
+        defer { fixture.cleanUp() }
+        let gone = InstalledApp(
+            name: "Gone", bundleURL: fixture.root.appendingPathComponent("Applications/Gone.app"),
+            bundleID: nil, bundleSizeBytes: 5, isRunning: false
+        )
+        let store = fixture.scans.makeStore()
+        store.lastScanRows.installedApps = [gone] + fixture.apps
+        var staleTwins = 0
+        let watching = store.$installedApps.sink { [weak store] _ in
+            // One publish behind, by when the rows the last one listed are out.
+            guard let store else { return }
+            let live = Set(store.installedApps.map(\.id))
+            if store.lastScanRows.installedApps.contains(where: { live.contains($0.id) }) { staleTwins += 1 }
+        }
+        defer { watching.cancel() }
+
+        await store.scanInstalledApps()
+        await store.awaitRemovableTotals()
+
+        #expect(staleTwins == 0)
+        #expect(store.lastScanRows.installedApps.isEmpty)
+        #expect(store.appSuiteInputs.paths == fixture.apps.map(\.bundleURL.path).sorted())
+        let totals = store.totals(for: .apps)
+        #expect(totals.count == 20)
+        #expect(totals.bytes == store.removableBytesByAppID.values.reduce(0, +))
+        #expect(store.hasSessionResults(for: .apps))
+    }
+
+    // MARK: Cut short
+
+    @Test
+    func aNewScanLeavesNothingOfTheOneItReplaced() async throws {
+        let old = try Fixture(apps: 12)
+        defer { old.cleanUp() }
+        let new = try Fixture(apps: 8)
+        defer { new.cleanUp() }
+        let list = HeldList()
+        old.list = list
+        let store = old.scans.makeStore()
+        let first = Task { await store.scanInstalledApps() }
+        list.send(old.apps.prefix(6))
+        // One is on screen and five wait for the beat.
+        #expect(await eventually { list.taken == 6 })
+
+        old.list = nil
+        old.found = new.apps
+        await store.scanInstalledApps()
+        let oldIDs = Set(old.apps.map(\.id))
+        var oldRowsAfter = 0
+        let watching = store.$installedApps.sink { apps in
+            if apps.contains(where: { oldIDs.contains($0.id) }) { oldRowsAfter += 1 }
+        }
+        defer { watching.cancel() }
+        list.send(old.apps.suffix(6))
+        list.finish()
+        await first.value
+        await store.awaitRemovableTotals()
+        // Longer than a publish of the replaced scan could still be waiting.
+        try await Task.sleep(for: .milliseconds(400))
+
+        #expect(oldRowsAfter == 0)
+        #expect(store.installedApps.map(\.id) == new.apps.map(\.id))
+        #expect(Set(store.removableBytesByAppID.keys) == Set(new.apps.map(\.id)))
+        #expect(store.isSettled(.apps))
+    }
+
+    @Test
+    func aRescanDuringTheTotalsCountsOnlyItsOwn() async throws {
+        let fixture = try Fixture(apps: 10)
+        defer { fixture.cleanUp() }
+        let root = fixture.root
+        fixture.leftovers = { _ in [Self.item(root.appendingPathComponent(UUID().uuidString), bytes: 1_000_000)] }
+        fixture.holdsLeftovers = { $0 >= 3 }
+        let store = fixture.scans.makeStore()
+        await store.scanInstalledApps()
+        let replaced = Task { await store.awaitRemovableTotals() }
+        #expect(await eventually { fixture.heldLeftovers > 0 })
+
+        fixture.leftovers = { _ in [Self.item(root.appendingPathComponent(UUID().uuidString), bytes: 50)] }
+        fixture.holdsLeftovers = { _ in false }
+        await store.scanInstalledApps()
+        fixture.letLeftoversGo()
+        await replaced.value
+        await store.awaitRemovableTotals()
+
+        #expect(store.installedApps.count == 10)
+        for app in store.installedApps {
+            #expect(store.removableBytesByAppID[app.id] == app.bundleSizeBytes + 50)
+        }
+        #expect(store.isSettled(.apps))
+    }
+
+    /// Stop keeps every app found before it, as one publish per app did, so an
+    /// uninstall from the partial list still sees them all. Nothing lands after.
+    @Test
+    func stoppingTheListKeepsWhatWasFound() async throws {
+        let fixture = try Fixture(apps: 12)
+        defer { fixture.cleanUp() }
+        await fixture.loadIcons()
+        let list = HeldList()
+        fixture.list = list
+        let store = fixture.scans.makeStore()
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps.prefix(7))
+        #expect(await eventually { list.taken == 7 })
+
+        scan.cancel()
+        list.send(fixture.apps.suffix(5))
+        await scan.value
+        #expect(store.installedApps.map(\.id) == fixture.apps.prefix(7).map(\.id))
+        try await Task.sleep(for: .milliseconds(400))
+
+        #expect(store.installedApps.count == 7)
+        #expect(!store.isScanningInstalledApps)
+        #expect(!store.hasCompletedInstalledAppsScan)
+        #expect(!store.isMeasuringRemovableTotals)
+        #expect(store.scanRecords[.apps] == nil)
+    }
+
+    @Test
+    func stoppingTheTotalsDoesNotMarkTheScanDone() async throws {
+        let fixture = try Fixture(apps: 10)
+        defer { fixture.cleanUp() }
+        fixture.holdsLeftovers = { $0 >= 4 }
+        let store = fixture.scans.makeStore()
+        await store.scanInstalledApps()
+        #expect(await eventually { fixture.heldLeftovers == 4 && store.removableBytesByAppID.count == 4 })
+
+        store.cancelRemovableTotals()
+        await store.awaitRemovableTotals()
+        fixture.letLeftoversGo()
+        try await Task.sleep(for: .milliseconds(400))
+
+        #expect(store.installedApps.count == 10)
+        #expect(Set(store.removableBytesByAppID.keys) == Set(fixture.apps.prefix(4).map(\.id)))
+        #expect(!store.isMeasuringRemovableTotals)
+        #expect(!store.isSettled(.apps))
+        #expect(store.scanRecords[.apps] == nil)
+    }
+
+    // MARK: The list changing mid-scan
+
+    @Test
+    func anAppRemovedWhileTheListFillsStaysGone() async throws {
+        let fixture = try Fixture(apps: 9)
+        defer { fixture.cleanUp() }
+        let list = HeldList()
+        fixture.list = list
+        let store = fixture.scans.makeStore()
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps.prefix(5))
+        #expect(await eventually { list.taken == 5 })
+
+        // The first is on screen by now, and the fifth waits for the beat.
+        for removed in [fixture.apps[0], fixture.apps[4]] {
+            try fm.removeItem(at: removed.bundleURL)
+            store.forgetRemovedApp(at: removed.bundleURL)
+        }
+        list.send(fixture.apps.suffix(4))
+        list.finish()
+        await scan.value
+        await store.awaitRemovableTotals()
+
+        let kept = [1, 2, 3, 5, 6, 7, 8].map { fixture.apps[$0].id }
+        #expect(store.installedApps.map(\.id) == kept)
+        #expect(Set(store.removableBytesByAppID.keys) == Set(kept))
+        #expect(store.isSettled(.apps))
+    }
+
+    @Test
+    func anAppRemovedDuringTheTotalsStaysGone() async throws {
+        let fixture = try Fixture(apps: 8)
+        defer { fixture.cleanUp() }
+        fixture.holdsLeftovers = { $0 == 2 }
+        let store = fixture.scans.makeStore()
+        await store.scanInstalledApps()
+        #expect(await eventually { fixture.heldLeftovers == 1 })
+
+        let removed = fixture.apps[2]
+        try fm.removeItem(at: removed.bundleURL)
+        store.forgetRemovedApp(at: removed.bundleURL)
+        fixture.letLeftoversGo()
+        await store.awaitRemovableTotals()
+
+        let kept = fixture.apps.map(\.id).filter { $0 != removed.id }
+        #expect(store.installedApps.map(\.id) == kept)
+        #expect(Set(store.removableBytesByAppID.keys) == Set(kept))
+        #expect(store.isSettled(.apps))
+    }
+
+    // MARK: Deletion safety while the list fills
+
+    /// A leftover two installed copies share stays while one of them does, also
+    /// when the scan has found that copy but not published it yet.
+    @Test
+    func anUninstallMidScanSeesAppsNotPublishedYet() async throws {
+        let fixture = try Fixture(apps: 2, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let list = HeldList()
+        fixture.list = list
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps)
+        #expect(await eventually { list.taken == 2 })
+
+        try await withTemporaryHandoffRoot {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+
+        list.finish()
+        await scan.value
+        #expect(store.installedApps.map(\.id) == [fixture.apps[1].id])
+    }
+
+    /// The same for Retry on an app that was held because its bundle would not move.
+    @Test
+    func aRetryMidScanSeesAppsNotPublishedYet() async throws {
+        let fixture = try Fixture(apps: 2, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let list = HeldList()
+        fixture.list = list
+        let trash = FakeTrash()
+        trash.failNextCalls(1)
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(
+            privilegedMover: { PrivilegedMoveResult(moved: [], failed: $0, indeterminate: [], helperAvailable: false) },
+            home: fixture.root, trash: trash.trash, fullDiskAccessGranted: { false }
+        ))
+        store.helperIsEnabled = { true }
+        store.installedApps = [fixture.apps[0]]
+        try await withTemporaryHandoffRoot {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        let session = try #require(store.manualDeletionSession)
+        let held = try #require(session.failedItems.first { $0.path == fixture.apps[0].id })
+        #expect(trash.trashedPaths.isEmpty)
+
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps)
+        #expect(await eventually { list.taken == 2 })
+        _ = try await withTemporaryHandoffRoot { await store.retryCleanFailure(held, session: session) }
+
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        list.finish()
+        await scan.value
+        #expect(store.installedApps.map(\.id) == [fixture.apps[1].id])
+    }
+
+    /// The review sheet plans every ticked app the scan has found, and unticks
+    /// what a copy that is found and not ticked still claims.
+    @Test
+    func aReviewMidScanSeesAppsNotPublishedYet() async throws {
+        let fixture = try Fixture(apps: 3, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let list = HeldList()
+        fixture.list = list
+        let store = fixture.scans.makeStore(uninstallScanner: AppUninstallScanner(
+            home: fixture.root, homebrewPrefixes: []
+        ))
+        store.selectedAppIDs = Set(fixture.apps.prefix(2).map(\.id))
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps.prefix(2))
+        #expect(await eventually { list.taken == 2 })
+
+        // The third app is on its way before the review reads its first folder, and
+        // the review has a long Library to list, twice, before it needs the app.
+        try fixture.fillCaches(files: 3_000)
+        let sending = store.$isBuildingUninstallPlan.filter { $0 }.first().sink { _ in
+            list.send(fixture.apps.suffix(1))
+        }
+        defer { sending.cancel() }
+        await store.requestUninstallSelectedApps()
+
+        let plan = try #require(store.uninstallPlan)
+        #expect(plan.apps.map(\.app.id) == fixture.apps.prefix(2).map(\.id))
+        #expect(store.installedApps.count == 3)
+        let shared = plan.apps.flatMap(\.items).filter { $0.id == leftover.path }
+        #expect(!shared.isEmpty)
+        #expect(shared.allSatisfy { $0.isKeptForOtherApp && !$0.isSelected })
+        list.finish()
+        await scan.value
+    }
+
+    /// Ticking works for an app that is found and not published yet.
+    @Test
+    func tickingMidScanSeesAppsNotPublishedYet() async throws {
+        let fixture = try Fixture(apps: 4)
+        defer { fixture.cleanUp() }
+        let list = HeldList()
+        fixture.list = list
+        let store = fixture.scans.makeStore()
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps.prefix(2))
+        #expect(await eventually { list.taken == 2 })
+        store.toggleAppSelected(id: fixture.apps[1].id)
+        #expect(store.selectedAppIDs == [fixture.apps[1].id])
+
+        list.send(fixture.apps.suffix(2))
+        #expect(await eventually { list.taken == 4 })
+        store.setAppsSelected(fixture.apps.map(\.id), true)
+        #expect(store.selectedAppIDs == Set(fixture.apps.map(\.id)))
+        list.finish()
+        await scan.value
+    }
+
+    // MARK: Helpers
+
+    private static func plan(for app: InstalledApp, leftover: URL) -> UninstallPlan {
+        UninstallPlan(id: app.id, apps: [UninstallAppPlan(app: app, items: [
+            item(app.bundleURL, bytes: 4_096, category: .bundle, reason: .appBundle),
+            item(leftover, bytes: 512, category: .preferences)
+        ])])
+    }
+
+    private static func item(
+        _ url: URL,
+        bytes: Int64,
+        category: UninstallCategory = .caches,
+        reason: MatchReason = .bundleID
+    ) -> UninstallItem {
+        UninstallItem(
+            path: url, sizeBytes: bytes, category: category,
+            safetyInfo: SafetyInfo(level: .medium, headline: "Example", explanation: "", recoverySteps: "", reinstallCommand: nil),
+            matchReason: reason, isSelected: true
+        )
+    }
+
+    /// Made-up bundles in a temporary home, and what a scan of them finds.
+    @MainActor
+    private final class Fixture {
+        let root: URL
+        let apps: [InstalledApp]
+        let scans = FakeScans()
+        /// The apps the next scan lists, all at once, unless `list` is set.
+        var found: [InstalledApp]
+        var list: HeldList?
+        /// What an app's total counts beside its bundle, by its place in `apps`.
+        var leftovers: (Int) -> [UninstallItem] = { _ in [] }
+        /// The apps whose leftover scan waits for `letLeftoversGo`.
+        var holdsLeftovers: (Int) -> Bool = { _ in false }
+        private var held: [() -> Void] = []
+        var heldLeftovers: Int { held.count }
+
+        init(apps count: Int, bundleID: String? = nil) throws {
+            root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("InstalledAppsScanTests-\(UUID().uuidString)", isDirectory: true)
+                .standardizedFileURL
+            var apps: [InstalledApp] = []
+            for index in 0..<count {
+                // Not in name order, so a list that got sorted would show.
+                let name = "Zqx \((index * 7) % count) \(index)"
+                let url = root.appendingPathComponent("Applications/\(name).app", isDirectory: true)
+                let contents = url.appendingPathComponent("Contents", isDirectory: true)
+                try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+                try Data(repeating: 1, count: (index % 5 + 1) * 5_000).write(to: contents.appendingPathComponent("data"))
+                apps.append(InstalledApp(
+                    name: name, bundleURL: url, bundleID: bundleID ?? "com.purgetest.app\(index)",
+                    bundleSizeBytes: 0, isRunning: false
+                ))
+            }
+            self.apps = apps
+            found = apps
+            scans.hasAccess = true
+            // Weak: a totals pass can outlast its test, and then finds nothing.
+            scans.installedApps = { [weak self] in
+                if let list = self?.list { return list.stream() }
+                let (stream, continuation) = AsyncStream<InstalledApp>.makeStream()
+                self?.found.forEach { continuation.yield($0) }
+                continuation.finish()
+                return stream
+            }
+            scans.appLeftovers = { [weak self] in self?.leftoverStream(for: $0) ?? AsyncStream { $0.finish() } }
+        }
+
+        /// The scan loads each app's icon, which for a bundle macOS has not seen
+        /// takes long enough that a beat holds only a few. Loaded ahead, the whole
+        /// list arrives within one beat, as it does for apps already on the Mac.
+        func loadIcons() async {
+            for app in apps {
+                _ = BrandIconService.shared.installedAppIcon(standardizedPath: app.id)
+                await Task.yield()
+            }
+        }
+
+        private func leftoverStream(for app: InstalledApp) -> AsyncStream<UninstallItem> {
+            let (stream, continuation) = AsyncStream<UninstallItem>.makeStream()
+            let index = apps.firstIndex { $0.id == app.id } ?? 0
+            // The bundle's own size comes from the bundle pass, never from here.
+            let items = [InstalledAppsScanTests.item(app.bundleURL, bytes: 0, category: .bundle, reason: .appBundle)]
+                + leftovers(index)
+            let finish = {
+                items.forEach { continuation.yield($0) }
+                continuation.finish()
+            }
+            if holdsLeftovers(index) { held.append(finish) } else { finish() }
+            return stream
+        }
+
+        /// A preferences file every app in the fixture claims by its bundle id.
+        func makeSharedLeftover() throws -> URL {
+            let id = apps[0].bundleID ?? ""
+            let url = root.appendingPathComponent("Library/Preferences/\(id).plist")
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: 512).write(to: url)
+            return url
+        }
+
+        /// Files no app here claims, for a leftover scan to go through.
+        func fillCaches(files: Int) throws {
+            let folder = root.appendingPathComponent("Library/Caches", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for index in 0..<files {
+                try Data().write(to: folder.appendingPathComponent("org.example.unclaimed-\(index)"))
+            }
+        }
+
+        func letLeftoversGo() {
+            let waiting = held
+            held = []
+            holdsLeftovers = { _ in false }
+            waiting.forEach { $0() }
+        }
+
+        func cleanUp() {
+            letLeftoversGo()
+            list?.finish()
+            scans.cleanUp()
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    /// A list the test sends app by app. `taken` counts the apps the scan is done
+    /// with: it has come back for the next one.
+    @MainActor
+    private final class HeldList {
+        private var waiting: [InstalledApp] = []
+        private var isFinished = false
+        private var asker: CheckedContinuation<Void, Never>?
+        private var asked = 0
+        var taken: Int { asked - 1 }
+
+        func send(_ apps: some Sequence<InstalledApp>) {
+            waiting += apps
+            wake()
+        }
+
+        func finish() {
+            isFinished = true
+            wake()
+        }
+
+        func stream() -> AsyncStream<InstalledApp> {
+            AsyncStream { await self.next() } onCancel: { Task { @MainActor in self.finish() } }
+        }
+
+        private func next() async -> InstalledApp? {
+            asked += 1
+            while waiting.isEmpty, !isFinished {
+                await withCheckedContinuation { asker = $0 }
+            }
+            return waiting.isEmpty ? nil : waiting.removeFirst()
+        }
+
+        private func wake() {
+            asker?.resume()
+            asker = nil
+        }
+    }
+}
