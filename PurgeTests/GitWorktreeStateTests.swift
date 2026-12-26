@@ -104,7 +104,7 @@ struct GitWorktreeVerdictTests {
     }
 }
 
-@Suite("The scan sorts every worktree into offered and kept, and asks GitHub only about offered ones")
+@Suite("The scan sorts every worktree into offered and kept, and GitHub is asked only about offered ones")
 struct GitWorktreeListingTests {
     private typealias Policy = FinishedWorktreeScanPolicy
 
@@ -123,15 +123,17 @@ struct GitWorktreeListingTests {
         try fixture.write("draft.txt", "not added\n", in: dirty)
         let merged = try fixture.addDetachedWorktree("merged")
 
-        let listed = Policy.worktrees(home: home, access: .full, lister: { "" }, pullRequests: { _, _ in
+        let listed = Policy.worktrees(home: home, access: .full, lister: { "" })
+        let facts = Policy.pullRequestFacts(of: listed.offered) { _, _ in
             .init(byBranch: [
                 "feature-open": .init(number: 3, state: .open),
                 "feature-closed": .init(number: 2, state: .closed),
                 "feature-dirty": .init(number: 4, state: .open),
             ])
-        })
+        }
 
-        let offered = Dictionary(uniqueKeysWithValues: listed.offered.map { ($0.worktree.lastPathComponent, $0.facts) })
+        #expect(facts.keys.sorted() == listed.offered.map(\.worktree.path))
+        let offered = Dictionary(uniqueKeysWithValues: facts.map { (URL(fileURLWithPath: $0).lastPathComponent, $1) })
         #expect(offered.keys.sorted() == ["closed", "merged", "none", "open"].sorted())
         #expect(offered[open.lastPathComponent].map(Policy.state(of:)) == .open)
         #expect(offered[closed.lastPathComponent].map(Policy.state(of:)) == .closed)
@@ -142,7 +144,7 @@ struct GitWorktreeListingTests {
         #expect(listed.kept.map(\.worktree.lastPathComponent) == [dirty.lastPathComponent])
         #expect(listed.kept.first?.reason == .uncommitted)
         // Nothing shows a kept worktree (#556), so its pull request isn't filled in.
-        #expect(listed.kept.first?.facts.pullRequest == nil)
+        #expect(facts[dirty.path] == nil)
     }
 
     /// #556: a repository whose worktrees all stay is never named to GitHub.
@@ -155,11 +157,13 @@ struct GitWorktreeListingTests {
         try fixture.write("draft.txt", "not added\n", in: dirty)
         let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
 
-        let listed = Policy.worktrees(home: home, access: .full, lister: { "" }, pullRequests: { path, _ in
+        let listed = Policy.worktrees(home: home, access: .full, lister: { "" })
+        let facts = Policy.pullRequestFacts(of: listed.offered) { path, _ in
             asked.withLock { $0.append(path) }
             return nil
-        })
+        }
 
+        #expect(facts.isEmpty)
         #expect(listed.offered.isEmpty)
         #expect(listed.kept.map(\.reason) == [.uncommitted])
         #expect(asked.withLock { $0 }.isEmpty)
@@ -173,47 +177,41 @@ struct GitWorktreeListingTests {
         let busy = try fixture.addDetachedWorktree("busy")
         let listing = "p123\ncvim\nn\(busy.path)/file.txt\n"
 
-        let inUse = Policy.worktrees(home: home, access: .full, lister: { listing }, pullRequests: { _, _ in nil })
+        let inUse = Policy.worktrees(home: home, access: .full, lister: { listing })
         #expect(inUse.offered.isEmpty)
         #expect(inUse.kept.map(\.reason) == [.inUse])
 
-        let unreadable = Policy.worktrees(home: home, access: .full, lister: { nil }, pullRequests: { _, _ in nil })
+        let unreadable = Policy.worktrees(home: home, access: .full, lister: { nil })
         #expect(unreadable.offered.isEmpty)
         #expect(unreadable.kept.map(\.reason) == [.unknown])
     }
 
-    /// GitHub is asked after git's checks, with its own budget, so a slow
-    /// `gh` can never cost a worktree its checks. The open-files listing is
-    /// the last of git's steps, so it must come first.
-    @Test func gitHubIsAskedAfterGitsChecksWithItsOwnBudget() throws {
+    /// The rows are complete before GitHub is asked anything: it only fills
+    /// in their pull requests, and one it gave no answer for keeps what git
+    /// said. Each repository is asked once.
+    @Test func gitHubIsAskedOncePerRepositoryAndNeverDecidesARow() throws {
         let home = FileManager.default.temporaryDirectory
             .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let fixture = try TemporaryGitRepository(root: home.appendingPathComponent("Developer", isDirectory: true))
-        let worktree = try fixture.addWorktree("wt", branch: "feature")
-        try fixture.commit("file.txt", "work\n", in: worktree)
-        final class Log: @unchecked Sendable {
-            private let lock = NSLock()
-            private var steps: [String] = []
-            func add(_ step: String) { lock.withLock { steps.append(step) } }
-            var all: [String] { lock.withLock { steps } }
+        for name in ["one", "two"] {
+            let worktree = try fixture.addWorktree(name, branch: "feature-\(name)")
+            try fixture.commit("\(name).txt", "work\n", in: worktree)
         }
-        let log = Log()
+        _ = try fixture.addDetachedWorktree("detached")
 
-        let listed = Policy.worktrees(
-            home: home, access: .full,
-            lister: { log.add("lsof"); return "" },
-            budget: 30,
-            pullRequests: { _, deadline in
-                log.add("github")
-                // Its own budget, not what git left over.
-                #expect(deadline.timeIntervalSinceNow > Policy.pullRequestBudget - 5)
-                return .init(byBranch: ["feature": .init(number: 8, state: .open)])
-            }
-        )
+        let offered = Policy.worktrees(home: home, access: .full, lister: { "" }).offered
+        #expect(offered.count == 3)
+        #expect(offered.allSatisfy { !$0.facts.pullRequestsKnown })
 
-        #expect(log.all == ["lsof", "github"])
-        #expect(listed.offered.first.map { Policy.state(of: $0.facts) } == .open)
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let unanswered = Policy.pullRequestFacts(of: offered) { _, deadline in
+            asked.withLock { $0 += 1 }
+            #expect(deadline.timeIntervalSinceNow > Policy.pullRequestBudget - 5)
+            return nil
+        }
+        #expect(asked.withLock { $0 } == 1)
+        #expect(unanswered.isEmpty)
     }
 
     /// A listing cut off at `gh`'s limit names the pull requests it found
@@ -228,13 +226,14 @@ struct GitWorktreeListingTests {
         let missing = try fixture.addWorktree("missing", branch: "feature-missing")
         try fixture.commit("missing.txt", "work\n", in: missing)
 
-        let listed = Policy.worktrees(home: home, access: .full, lister: { "" }, pullRequests: { _, _ in
+        let listed = Policy.worktrees(home: home, access: .full, lister: { "" })
+        let facts = Policy.pullRequestFacts(of: listed.offered) { _, _ in
             .init(byBranch: ["feature-found": .init(number: 7, state: .closed)], isComplete: false)
-        })
+        }
 
-        let facts = Dictionary(uniqueKeysWithValues: listed.offered.map { ($0.worktree.lastPathComponent, $0.facts) })
-        #expect(facts[found.lastPathComponent].map(Policy.state(of:)) == .closed)
-        #expect(facts[missing.lastPathComponent].map(Policy.state(of:)) == .notMerged)
+        let byName = Dictionary(uniqueKeysWithValues: facts.map { (URL(fileURLWithPath: $0).lastPathComponent, $1) })
+        #expect(byName[found.lastPathComponent].map(Policy.state(of:)) == .closed)
+        #expect(byName[missing.lastPathComponent].map(Policy.state(of:)) == .notMerged)
     }
 }
 
@@ -347,6 +346,46 @@ struct GitHubPullRequestsTests {
         throwaway.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey)
         #expect(GitHubPullRequests.isEnabled(userDefaults: throwaway.defaults))
         #expect(GitHubPullRequests.lookup(enabled: false)("/nonexistent", .distantFuture) == nil)
+    }
+
+    /// A newer scan cancels the lookups of the one before it. Each lookup asks
+    /// whether it may start, and a cancelled one doesn't get as far as the
+    /// switch. No repository is there, so `gh` never runs.
+    @Test(arguments: [false, true]) @MainActor
+    func aCancelledScanStartsNoMoreLookups(cancelled: Bool) async {
+        let found = (0..<6).map {
+            FinishedWorktreeScanPolicy.Found(
+                worktree: URL(fileURLWithPath: "/nonexistent/worktree-\($0)"),
+                facts: .init(name: "wt", branch: "feature", defaultBranch: "main", work: .notMerged),
+                repository: "/nonexistent/repository-\($0)"
+            )
+        }
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        // Cancelled before its first turn, which needs this actor.
+        let task = Task { @MainActor in
+            await FinishedWorktreeScanPolicy.pullRequestFacts(of: found, stillEnabled: { reads.withLock { $0 += 1 }; return false })
+        }
+        if cancelled { task.cancel() }
+        #expect(await task.value.isEmpty)
+        #expect(reads.withLock { $0 } == (cancelled ? 0 : 6))
+    }
+
+    /// The lookups share one deadline, no later than when `gh` was given up on
+    /// before the rows showed first.
+    @Test func theLookupsHaveNoMoreTimeThanOneRunOfGH() throws {
+        #expect(FinishedWorktreeScanPolicy.pullRequestBudget == GitHubPullRequests.timeout)
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("remote", "add", "origin", "https://github.com/example/project.git")
+        // Stands in for `gh`, and answers at once that there are none.
+        let gh = fixture.root.appendingPathComponent("gh")
+        try "#!/bin/sh\necho '[]'\n".write(to: gh, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gh.path)
+        func ask(until deadline: Date) -> GitHubPullRequests.Listing? {
+            GitHubPullRequests.pullRequests(forRepository: fixture.repo.path, deadline: deadline, gh: gh.path)
+        }
+        #expect(ask(until: .distantFuture) != nil)
+        #expect(ask(until: Date()) == nil)
     }
 
     /// The scan's own default asks nothing either, so each row says only what

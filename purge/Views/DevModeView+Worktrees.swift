@@ -197,7 +197,8 @@ extension DevToolsView {
                         },
                         customTitle: String(localized: "Git worktrees"),
                         customSummary: Self.finishedWorktreeSummary(count: tools.count),
-                        selectAllLabel: String(localized: "Select all git worktrees")
+                        selectAllLabel: String(localized: "Select all git worktrees"),
+                        isSelectionDisabled: store.awaitsPullRequests
                     )
                 }
                 .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
@@ -219,6 +220,7 @@ extension DevToolsView {
                         formattedSize: formatBytes(group.bytes(of: state)),
                         selection: group.selectionState(of: state),
                         showsElbow: row.isFirstChild,
+                        isDisabled: store.awaitsPullRequests,
                         onToggle: {
                             keyboard.highlight(DevRowKey.finishedWorktrees)
                             if let group = finishedWorktreeGroup() { apply(group.toggled(state)) }
@@ -264,6 +266,7 @@ extension DevToolsView {
                 formattedSize: tool.formattedSize,
                 folderCount: folderCount,
                 isSelected: selected,
+                isDisabled: store.awaitsPullRequests,
                 isExpanded: isExpanded,
                 showsElbow: isFirst,
                 onToggle: {

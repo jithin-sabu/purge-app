@@ -465,6 +465,8 @@ struct DevToolsView: View {
         var entries: [SafeFirstSelectAll<SelectAllKey>.Entry] = []
         for ti in filteredStandardToolIndices() {
             let tool = store.devTools[ti]
+            // Not counted while the store refuses its tick.
+            guard !store.awaitsPullRequest(tool) else { continue }
             entries.append(.init(
                 key: .tool(tool.id),
                 isSafe: tool.safetyInfo.level == .safe,

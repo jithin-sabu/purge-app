@@ -944,6 +944,12 @@ final class PurgeStore: ObservableObject {
     private var scanTask: Task<Void, Never>?
     @Published private(set) var projectScanIssues: [ProjectScanIssue] = []
     private var projectDiscoveryTask: Task<Void, Never>?
+    /// Waits for GitHub's answers about the git worktree rows on the list (#530).
+    private(set) var pullRequestTask: Task<Void, Never>?
+    /// GitHub is still being asked about them. See `awaitsPullRequest(_:)`.
+    @Published private(set) var awaitsPullRequests = false {
+        didSet { invalidateSafeCleanupSummary() }
+    }
     /// Project discovery finished while the full scan it started with was still
     /// running. The project list is saved once that scan finishes.
     private var projectListFinishedDuringFullScan = false
@@ -1053,7 +1059,7 @@ final class PurgeStore: ObservableObject {
         }
     }
 
-    /// Memoised `safeCleanupSummary`, cleared by `didSet` on each of the four inputs it
+    /// Memoised `safeCleanupSummary`, cleared by `didSet` on each of the five inputs it
     /// reads. Invalidating from `didSet` rather than at the call sites means subscript
     /// writes (`cacheItems[i].safetyInfo = …`) invalidate too, so no mutation path can
     /// silently leave a stale total behind.
@@ -1123,7 +1129,7 @@ final class PurgeStore: ObservableObject {
     /// Every path must have answered clean. Dirty, unknown and not yet checked all
     /// keep the tool out, as the clean-time git check would.
     private func countsAsSafeCleanup(_ tool: DevTool) -> Bool {
-        tool.isDetected
+        tool.isDetected && !awaitsPullRequest(tool)
             && tool.safetyInfo.level == .safe
             && tool.reinstallSafety != .missingLockfile
             && tool.standardizedPaths.allSatisfy { devToolRepoStatusByPath[$0] == .clean }
@@ -1696,9 +1702,12 @@ final class PurgeStore: ObservableObject {
         }
     }
 
-    func presentDeletionSheet(candidates: [DeletionCandidate]) {
+    @discardableResult
+    func presentDeletionSheet(candidates: [DeletionCandidate]) -> Bool {
+        guard !candidates.contains(where: { awaitsPullRequest($0.path) }) else { return false }
         deletionSheetCandidates = candidates
         showDeletionSheet = true
+        return true
     }
 
     /// A row ⌘⌫ can act on in App Caches or Dev Tools (#96).
@@ -1732,8 +1741,8 @@ final class PurgeStore: ObservableObject {
             guard let artifact = projectGroups.lazy.flatMap(\.artifacts).first(where: { $0.id == id }) else { return false }
             candidates = [artifactDeletionCandidate(artifact)]
         }
-        guard !candidates.isEmpty, permanentlyDeletedCandidateIDs(in: candidates).isEmpty else { return false }
-        presentDeletionSheet(candidates: candidates)
+        guard !candidates.isEmpty, permanentlyDeletedCandidateIDs(in: candidates).isEmpty,
+              presentDeletionSheet(candidates: candidates) else { return false }
         deletionSheetKeepsOtherSelections = true
         return true
     }
@@ -1881,7 +1890,7 @@ final class PurgeStore: ObservableObject {
         let access = currentScanAccess()
         let candidates = staged.filter {
             ProtectedLocations.isReadable($0.path, access: access) && !ExcludedPathsStore.isExcluded($0.path)
-                && !($0.simulatorRuntime?.isExcluded ?? false)
+                && !($0.simulatorRuntime?.isExcluded ?? false) && !awaitsPullRequest($0.path)
         }
         let urls = candidates.map(\.path).map(\.standardizedFileURL)
         guard !urls.isEmpty else { return }
@@ -2053,8 +2062,8 @@ final class PurgeStore: ObservableObject {
     /// decides again and a retry never reaches further than the clean did. Returns
     /// the bytes that went, or `nil` when the row is still there or was already gone.
     func retryCleanFailure(_ item: CleanFailureItem, session: DeletionSession) async -> Int64? {
-        guard !session.isDeletingTrashedCopies else { return nil }
         let url = URL(fileURLWithPath: item.path)
+        guard !session.isDeletingTrashedCopies, !awaitsPullRequest(url) else { return nil }
         let key = url.standardizedFileURL.path
 
         // Leftover macOS update files, whatever the reason, go back through the clean
@@ -5611,6 +5620,11 @@ final class PurgeStore: ObservableObject {
                 // At most one per kind, so no coalescing pass.
                 xcodeComponents.removeAll { $0.kind == component.kind }
                 xcodeComponents.append(component)
+            case .pullRequestsAwaited(let ask):
+                // The rows it asks about came just before it. They are staged
+                // first, so an answer that is back at once finds them.
+                flushDeveloperScanBuffers(coalesce: coalesce, animate: false)
+                fillInPullRequests(from: ask)
             }
         }
         coalesce.debounceTask?.cancel()
@@ -5657,6 +5671,62 @@ final class PurgeStore: ObservableObject {
     /// The saved-scan lists the Dev Tools half finishes.
     private static let developerListSections: [LastScanSection] = [.devTools, .simulators, .runtimes, .xcodeComponents]
 
+    /// Puts GitHub's answers on the git worktree rows (#530), all at once when
+    /// the last lookup is done, so the card's groups move once and not with
+    /// each answer. Until then the rows show what git knows and can't be used:
+    /// one could have a pull request that is still open.
+    private func fillInPullRequests(from ask: @escaping @Sendable () async -> [String: FinishedWorktreeScanPolicy.Facts]) {
+        awaitsPullRequests = true
+        pullRequestTask = Task { @MainActor [weak self] in
+            let answers = await ask()
+            guard let self, !Task.isCancelled else { return }
+            awaitsPullRequests = false
+            // Only a row whose worktree is still on it: one that was cleaned
+            // or excluded meanwhile stays gone. Only its pull request changes:
+            // what git said and its paths stay as they are.
+            func filled(_ tool: DevTool) -> DevTool {
+                guard let worktree = Self.listedWorktree(on: tool), let answer = answers[worktree],
+                      var facts = FinishedWorktreeScanPolicy.facts(ofWorktree: worktree) else { return tool }
+                facts.pullRequest = answer.pullRequest
+                facts.pullRequestsKnown = answer.pullRequestsKnown
+                FinishedWorktreeScanPolicy.record(facts, ofWorktree: worktree)
+                var tool = tool
+                tool.safetyInfo = FinishedWorktreeScanPolicy.safetyInfo(forWorktree: worktree)
+                return tool
+            }
+            stagedDevToolsByID = stagedDevToolsByID.mapValues(filled)
+            let tools = devTools.map(filled)
+            if tools != devTools { devTools = tools }
+        }
+    }
+
+    /// A newer scan is clearing the rows, or Settings' switch was turned off:
+    /// the answers are dropped, whenever they come, and nothing waits for them.
+    func stopAwaitingPullRequests() {
+        pullRequestTask?.cancel()
+        awaitsPullRequests = false
+    }
+
+    /// The git worktree a row offers, while it is still on the row.
+    private nonisolated static func listedWorktree(on tool: DevTool) -> String? {
+        FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName).flatMap { tool.standardizedPaths.contains($0) ? $0 : nil }
+    }
+
+    /// Whether the row's git worktree waits for GitHub. It is on the list to be
+    /// seen: no tick, sheet or clean takes it, as when the scan held it back.
+    func awaitsPullRequest(_ tool: DevTool) -> Bool {
+        awaitsPullRequests && Self.listedWorktree(on: tool) != nil
+    }
+
+    /// Whether `url` is on such a row, as the worktree or a build folder of it.
+    /// A row the scan is still sizing counts: a sheet or a finished screen from
+    /// before the scan can name its worktree.
+    private func awaitsPullRequest(_ url: URL) -> Bool {
+        guard awaitsPullRequests else { return false }
+        let path = url.standardizedFileURL.path
+        return (devTools + stagedDevToolsByID.values).contains { awaitsPullRequest($0) && $0.standardizedPaths.contains(path) }
+    }
+
     private func startProjectDiscovery(generation: Int, access: ScanAccess) {
         projectDiscoveryTask?.cancel()
         projectListFinishedDuringFullScan = false
@@ -5695,7 +5765,8 @@ final class PurgeStore: ObservableObject {
                 case .projectScanIssue(let issue):
                     issues[issue.path] = issue
                 case .devToolFound, .devToolSizeResolved, .simulatorFound, .simulatorSizeResolved,
-                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound, .coworkVMImageHeld:
+                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound, .coworkVMImageHeld,
+                     .pullRequestsAwaited:
                     // The developer scan's stream carries these; project discovery never sends them.
                     break
                 }
@@ -6532,6 +6603,7 @@ final class PurgeStore: ObservableObject {
         lastScanListsStarted([.devTools, .simulators, .runtimes, .xcodeComponents, .projects])
         projectDiscoveryTask?.cancel()
         projectDiscoveryTask = nil
+        stopAwaitingPullRequests()
         isScanningProjects = false
         pendingDevToolSizeIDs = []
         pendingProjectArtifactPaths = []
@@ -7312,7 +7384,7 @@ final class PurgeStore: ObservableObject {
 
     func setDevToolSelected(id: String, isSelected: Bool) {
         if isSelected {
-            guard devTools.contains(where: { $0.id == id }) else { return }
+            guard let tool = devTools.first(where: { $0.id == id }), !awaitsPullRequest(tool) else { return }
             scanSelection.devToolIDs.insert(id)
         } else {
             scanSelection.devToolIDs.remove(id)

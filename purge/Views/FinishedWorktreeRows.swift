@@ -99,6 +99,8 @@ struct FinishedWorktreeRow: View {
     let formattedSize: String
     let folderCount: Int
     let isSelected: Bool
+    /// While GitHub is asked about the worktrees.
+    let isDisabled: Bool
     let isExpanded: Bool
     let showsElbow: Bool
     let onToggle: () -> Void
@@ -118,6 +120,7 @@ struct FinishedWorktreeRow: View {
                     .labelsHidden()
                     .toggleStyle(.checkbox)
                     .tint(AppColors.actionPrimary)
+                    .disabled(isDisabled)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .frame(width: XcodeBuildFolderTree.checkboxSlot)
@@ -172,7 +175,8 @@ struct FinishedWorktreeRow: View {
         .onTapGesture(perform: onToggle)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityText))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        // Read out as text, not as a button, while it can't be ticked.
+        .accessibilityAddTraits(isDisabled ? [] : isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onToggle() }
         .modifier(FolderDisclosureAction(isShown: hasFolders, isExpanded: isExpanded, action: onToggleExpanded))
     }
@@ -193,6 +197,8 @@ struct FinishedWorktreeStateRow: View {
     let formattedSize: String
     let selection: SelectAllTriState
     let showsElbow: Bool
+    /// While GitHub is asked about the worktrees.
+    let isDisabled: Bool
     let onToggle: () -> Void
 
     var body: some View {
@@ -200,6 +206,7 @@ struct FinishedWorktreeStateRow: View {
             XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: showsElbow)
             HStack(spacing: AppStyle.Spacing.small) {
                 TriStateCheckbox(title: "", state: selection, action: onToggle)
+                    .disabled(isDisabled)
                     .frame(width: XcodeBuildFolderTree.checkboxSlot)
                     .accessibilityLabel(Text(verbatim: String(
                         localized: "Select all \(FinishedWorktreeTree.name(of: state)) worktrees, \(count)"

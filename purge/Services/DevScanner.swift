@@ -18,6 +18,11 @@ enum DeveloperScanEvent {
     /// Claude's Cowork VM disk while it can't be removed, such as while Claude is
     /// open. Shown with its checkbox off, never offered (#545).
     case coworkVMImageHeld(CoworkVMImageScanPolicy.Hold)
+    /// Sent after the git worktree rows, while Settings' Show pull requests from
+    /// GitHub is on (#530): asks GitHub about them and returns their facts by
+    /// worktree path. The scan ends without it, since GitHub can take many
+    /// seconds and only decides the rows' icons.
+    case pullRequestsAwaited(@Sendable () async -> [String: FinishedWorktreeScanPolicy.Facts])
 }
 
 /// `nonisolated` for the same reason as `CacheScanner` — a probe confirmed
@@ -328,7 +333,7 @@ nonisolated final class DevScanner {
                 // The worktree checks run on threads of their own, which can't
                 // see this task's cancellation, so a flag carries it to them.
                 let cancelled = OSAllocatedUnfairLock(initialState: false)
-                let (tools, jobs) = await withTaskCancellationHandler {
+                let (tools, jobs, worktrees) = await withTaskCancellationHandler {
                     self.scanWorktreesAndBuildFolders(access: access, isCancelled: { cancelled.withLock { $0 } })
                 } onCancel: {
                     cancelled.withLock { $0 = true }
@@ -341,6 +346,9 @@ nonisolated final class DevScanner {
                 for tool in tools {
                     if Task.isCancelled { return }
                     continuation.yield(.devToolFound(tool))
+                }
+                if !worktrees.isEmpty, GitHubPullRequests.isEnabled() {
+                    continuation.yield(.pullRequestsAwaited { await FinishedWorktreeScanPolicy.pullRequestFacts(of: worktrees) })
                 }
                 await self.runDevToolSizeJobs(jobs, continuation: continuation)
             }
@@ -1157,7 +1165,7 @@ nonisolated final class DevScanner {
     private func scanWorktreesAndBuildFolders(
         access: ScanAccess,
         isCancelled: @escaping @Sendable () -> Bool = { false }
-    ) -> ([DevTool], [DevToolSizeJob]) {
+    ) -> ([DevTool], [DevToolSizeJob], [FinishedWorktreeScanPolicy.Found]) {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let worktrees = FinishedWorktreeScanPolicy.definitions(
             home: home,
@@ -1165,11 +1173,12 @@ nonisolated final class DevScanner {
             buildFolders: XcodeBuildFolderScanPolicy.offeredFolders(home: home, access: access),
             isCancelled: isCancelled
         )
-        return devTools(
+        let (tools, jobs) = devTools(
             from: XcodeBuildFolderScanPolicy.rows(for: worktrees.otherBuildFolders) + worktrees.worktrees,
             home: home,
             access: access
         )
+        return (tools, jobs, worktrees.found)
     }
 
     private func devTools(
