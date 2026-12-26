@@ -518,12 +518,13 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// - a `.git` git may not accept (`is_git_directory` in setup.c). It then
     ///   uses the repository around this one, which can have worktrees;
     /// - a `worktrees` that is a link, not a folder, or can't be read;
-    /// - a repository on a network drive. Git has a timeout there, and a read
-    ///   from here has none.
+    /// - a repository on a network drive, or with one inside its `.git`. Git
+    ///   has a timeout there, and a read from here has none.
     static func mayHaveLinkedWorktrees(_ repository: String, networkMounts: Set<String>) -> Bool {
         let gitFolder = repository + "/.git"
-        guard !networkMounts.contains(where: { PathContainment.isSameOrInside(repository, $0) }),
-              XcodeBuildFolderScanPolicy.isRealFolder(gitFolder) else { return true }
+        guard !networkMounts.contains(where: {
+            PathContainment.isSameOrInside(repository, $0) || PathContainment.isSameOrInside($0, gitFolder)
+        }), XcodeBuildFolderScanPolicy.isRealFolder(gitFolder) else { return true }
         var info = stat()
         guard lstat(gitFolder + "/commondir", &info) != 0, errno == ENOENT else { return true }
         for name in ["/objects", "/refs"] {
@@ -531,7 +532,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
         }
         guard XcodeBuildFolderScanPolicy.isRegularFile(gitFolder + "/HEAD"),
               let head = try? String(contentsOfFile: gitFolder + "/HEAD", encoding: .utf8),
-              head.hasPrefix("ref: refs/") || GitWorktreeInspector.isObjectName(head.trimmingCharacters(in: .newlines))
+              // The first line as it stands: git takes no newline before a commit.
+              head.hasPrefix("ref: refs/") || GitWorktreeInspector.isObjectName(String(head.prefix { !$0.isNewline }))
         else { return true }
 
         let folder = open(gitFolder + "/worktrees", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)

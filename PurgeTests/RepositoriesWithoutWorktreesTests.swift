@@ -165,6 +165,15 @@ struct RepositoriesWithoutWorktreesTests {
         try inner.write(".git/HEAD", "")
         #expect(mayHave(inner.repo))
         #expect(try linked(inner.repo) == 1)
+
+        // On a commit, not a branch: git takes it only at the very start.
+        let commit = String(repeating: "a", count: 40)
+        try inner.write(".git/HEAD", "\n\(commit)\n")
+        #expect(mayHave(inner.repo))
+        #expect(try linked(inner.repo) == 1)
+        try inner.write(".git/HEAD", "\(commit)\n")
+        #expect(!mayHave(inner.repo))
+        #expect(try linked(inner.repo) == 0)
     }
 
     @Test func aFolderThatCantBeReadIsAskedAbout() throws {
@@ -198,6 +207,10 @@ struct RepositoriesWithoutWorktreesTests {
         defer { fixture.remove() }
         #expect(mayHave(fixture.repo, networkMounts: [fixture.root.path]))
         #expect(!mayHave(fixture.repo, networkMounts: [fixture.root.path + "/other"]))
+        for folder in ["/.git", "/.git/worktrees", "/.git/objects"] {
+            #expect(mayHave(fixture.repo, networkMounts: [fixture.repo.path + folder]), "\(folder)")
+        }
+        #expect(!mayHave(fixture.repo, networkMounts: [fixture.repo.path + "/assets"]))
     }
 
     // MARK: The scan
