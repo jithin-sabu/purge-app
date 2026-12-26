@@ -1,0 +1,66 @@
+name: Retry dropped Mac jobs
+
+# When GitHub has no Mac free for 15 minutes, it drops the job before its first
+# step and marks the run as failed. Nothing is wrong with the commit, but the
+# run stays red until someone restarts it. This restarts the dropped jobs.
+#
+# It runs from main with a token that can restart runs, also for pull requests
+# from forks, so it must never check out or run code from the pull request.
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    # At most two retries, so three attempts in all.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restart the run if GitHub dropped its jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/${{ github.event.workflow_run.workflow_id }}/runs
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.id }}
+        run: |
+          # Someone may have restarted the run already. Then the jobs of this
+          # attempt no longer say why the run failed.
+          now=$(gh api "$RUN" --jq '"\(.run_attempt) \(.status) \(.conclusion)"')
+          if [ "$now" != "$ATTEMPT completed failure" ]; then
+            echo "The run has moved on since attempt $ATTEMPT ($now), so it is left alone."
+            exit 0
+          fi
+
+          # A dropped job is cancelled with no steps. If any job failed for
+          # another reason, the failure is real and stays.
+          dropped=$(gh api "$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+            | length > 0 and all(.[]; .conclusion == "cancelled" and (.steps | length) == 0)')
+          if [ "$dropped" != true ]; then
+            echo "Not every failed job was dropped, so this run is left alone."
+            exit 0
+          fi
+
+          # All runs of a pull request share one concurrency group, so restarting
+          # an older one would cancel the newer one. Runs on main and tags have a
+          # group each, and every commit there should get its own result.
+          if [ "$EVENT" = pull_request ]; then
+            newest=$(gh api -X GET "$RUNS" -f branch="$BRANCH" -f event="$EVENT" -f per_page=50 \
+              --jq "[.workflow_runs[] | select((.head_repository.id | tostring) == \"$HEAD_REPO\")][0].id")
+            if [ "$newest" != "$RUN_ID" ]; then
+              echo "This is not the newest run of its branch, so it is left alone."
+              exit 0
+            fi
+          fi
+
+          gh api -X POST "$RUN/rerun-failed-jobs" --silent
+          echo "Attempt $ATTEMPT got no Mac. Restarted its dropped jobs." | tee -a "$GITHUB_STEP_SUMMARY"
