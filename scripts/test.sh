@@ -133,7 +133,10 @@ if [ "${1:-}" = --main ]; then
     # Files git ignores count too: they could be someone's, and could change the
     # build. Finder's own files don't.
     found=$(git -C "$root" status --porcelain --ignored --untracked-files=all) || exit 1
-    found=$(printf '%s' "$found" | grep -v '\.DS_Store$')
+    # Git says nothing about a change in a file marked assume-unchanged or
+    # skip-worktree, so a file with either mark counts as changed.
+    marked=$(git -C "$root" ls-files -v) || exit 1
+    found=$(printf '%s\n%s\n' "$found" "$(grep '^[a-zS]' <<<"$marked")" | grep -v -e '\.DS_Store$' -e '^$')
     if [ -n "$found" ]; then
       echo "Someone changed files in $root, so this stops here and leaves them alone:" >&2
       printf '%s\n' "$found" >&2
