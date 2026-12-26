@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 
 /// Finds out whether local snapshots keep the space of what a clean removed (#608).
 /// It only reads: the list of snapshots, and what APFS says about the files.
@@ -14,9 +15,12 @@ nonisolated struct SnapshotSpaceReader: Sendable {
     /// How much of each item a snapshot keeps when the item is deleted, by path.
     /// `sizes` is what each item counts for. It can only be asked before the delete.
     var heldBytes: @Sendable (_ sizes: [String: Int64]) -> [String: Int64] = { SnapshotHeldBytes.read($0) }
-    /// The wait before the verdict, so the card changes after the finished screen
-    /// has played what Delete Now changes on it.
+    /// The wait before the card changes, so the finished screen has played what
+    /// Delete Now changes on it.
     var delay: Duration = .seconds(2)
+    /// How long a delete waits for the list. It takes about 0.05 s; `diskutil` may
+    /// take 10 before it gives up, and no delete waits for that.
+    var listLimit: Duration = .seconds(1)
 
     static let live = SnapshotSpaceReader(snapshots: {
         guard homeIsOnStartupDisk() else { return nil }
@@ -32,7 +36,31 @@ nonisolated struct SnapshotSpaceReader: Sendable {
         /// The part of `bytes` that snapshots held when it was deleted.
         var heldBytes: Int64 = 0
         /// Snapshots from before the delete.
-        var snapshots: LocalSnapshots
+        var snapshots = LocalSnapshots(all: [])
+    }
+
+    /// The list as it is right before a delete. Nil when it takes too long.
+    func snapshotsBeforeDelete() async -> LocalSnapshots? {
+        await list(from: Task { await snapshots() })
+    }
+
+    /// What `read` finds, or nil when it takes longer than a delete waits.
+    func list(from read: Task<LocalSnapshots?, Never>) async -> LocalSnapshots? {
+        await withCheckedContinuation { continuation in
+            let answered = OSAllocatedUnfairLock(initialState: false)
+            @Sendable func answer(_ snapshots: LocalSnapshots?) {
+                let isFirst = answered.withLock { done in
+                    defer { done = true }
+                    return !done
+                }
+                if isFirst { continuation.resume(returning: snapshots) }
+            }
+            Task { answer(await read.value) }
+            Task {
+                try? await Task.sleep(for: listLimit)
+                answer(nil)
+            }
+        }
     }
 
     @concurrent func readHeldBytes(of sizes: [String: Int64]) async -> [String: Int64] {
@@ -40,15 +68,17 @@ nonisolated struct SnapshotSpaceReader: Sendable {
     }
 
     /// Snapshots are named only when they held at least half of what was deleted and
-    /// one of them is still on the disk. Space can stay away for other reasons, such
+    /// all of them are still on the disk. APFS doesn't say which one holds a file, so
+    /// once one has gone, the ones left prove nothing. Space can stay away for other reasons, such
     /// as a clone or a second name elsewhere, and those are never put on them.
     @concurrent func verdict(on deletion: Deletion) async -> FreedSpaceVerdict {
         guard deletion.bytes >= SnapshotSpaceNote.minimumBytes, !deletion.snapshots.all.isEmpty else { return .unknown }
-        try? await Task.sleep(for: delay)
         guard deletion.heldBytes >= deletion.bytes / 2 else { return .notHeld }
         guard let now = await snapshots() else { return .unknown }
         let listed = Set(now.all.map(\.uuid))
-        return deletion.snapshots.all.contains { listed.contains($0.uuid) } ? .heldBySnapshots : .notHeld
+        let left = deletion.snapshots.all.filter { listed.contains($0.uuid) }.count
+        if left == deletion.snapshots.count { return .heldBySnapshots }
+        return left == 0 ? .notHeld : .unknown
     }
 
     /// Whether the home folder, and so the user's Trash, is on the disk whose

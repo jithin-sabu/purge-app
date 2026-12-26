@@ -226,7 +226,7 @@ struct SafeCleanupCelebrationOverlay: View {
             // Above the Trash line, which stays right over Done.
             if let note = session.snapshotNote {
                 SnapshotSpaceCard(note: note, onShowSnapshots: onShowSnapshots)
-                    .disabled(session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
+                    .disabled(!footerVisible || session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
                     .padding(.bottom, AppStyle.Spacing.xxSmall)
                     .transition(.opacity)
             }

@@ -41,9 +41,10 @@ nonisolated enum SnapshotSpaceNote: Equatable, Sendable {
 nonisolated enum FreedSpaceVerdict: Equatable, Sendable {
     /// They held less than half of it, or have gone since.
     case notHeld
-    /// They held at least half of it, and one of them is still there.
+    /// They held at least half of it, and all of them are still there.
     case heldBySnapshots
-    /// Too little to judge, no snapshots, or a list that couldn't be read.
+    /// Too little to judge, no snapshots, a list that couldn't be read, or some of
+    /// them gone.
     case unknown
 }
 

@@ -248,14 +248,13 @@ final class DeletionSession: ObservableObject, Identifiable {
         )
     }
 
-    /// The note stays as it was when the check couldn't tell: "may" still holds.
-    /// `leftTrash` is what was deleted from the Trash. When snapshots don't hold it,
-    /// the note no longer waits for it.
+    /// `leftTrash` is what the clean moved to the Trash and is no longer there. The
+    /// note about the Trash stops counting it whatever the verdict is.
     func noteFreedSpace(_ verdict: FreedSpaceVerdict, leftTrash bytes: Int64) {
+        bytesTrashedOnStartupDisk = max(0, bytesTrashedOnStartupDisk - bytes)
         switch verdict {
         case .heldBySnapshots: gaveBackLess = true
-        case .notHeld: bytesTrashedOnStartupDisk = max(0, bytesTrashedOnStartupDisk - bytes)
-        case .unknown: break
+        case .notHeld, .unknown: break
         }
     }
 

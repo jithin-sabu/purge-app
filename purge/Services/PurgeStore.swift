@@ -2039,7 +2039,8 @@ final class PurgeStore: ObservableObject {
     /// too little to judge or no snapshot, and then nothing waits.
     private func bytesHeldBySnapshots(_ sizes: [String: Int64], session: DeletionSession?) async -> [String: Int64]? {
         guard sizes.values.reduce(0, +) >= SnapshotSpaceNote.minimumBytes,
-              let snapshots = await session?.snapshotRead?.value, !snapshots.all.isEmpty else { return nil }
+              let read = session?.snapshotRead,
+              let snapshots = await snapshotSpace.list(from: read), !snapshots.all.isEmpty else { return nil }
         return await snapshotSpace.readHeldBytes(of: sizes)
     }
 
@@ -2067,10 +2068,12 @@ final class PurgeStore: ObservableObject {
         let reader = snapshotSpace
         session.freedSpaceCheck = Task {
             let verdict = await reader.verdict(on: deletion)
-            session.noteFreedSpace(verdict, leftTrash: leftTrash)
+            // History first, so quitting right after the delete doesn't lose it.
             if verdict == .heldBySnapshots, let entryID {
                 CleanupHistoryStore.shared.noteSnapshotsHeldSpace(entryID: entryID)
             }
+            try? await Task.sleep(for: reader.delay)
+            session.noteFreedSpace(verdict, leftTrash: leftTrash)
         }
     }
 
@@ -2097,10 +2100,14 @@ final class PurgeStore: ObservableObject {
         let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
         defer { session.endDeletingTrashedCopies() }
         // What snapshots hold can only be asked while the files are there (#608).
-        var deletion = session.snapshotsBefore.map { SnapshotSpaceReader.Deletion(snapshots: $0) }
+        // The list is read again: one may have been taken since the clean.
+        var deletion = SnapshotSpaceReader.Deletion()
         var held: [String: Int64] = [:]
-        if deletion?.snapshots.all.isEmpty == false,
-           copies.reduce(0, { $0 + $1.sizeBytes }) >= SnapshotSpaceNote.minimumBytes {
+        var leftTrash: Int64 = 0
+        if copies.reduce(0, { $0 + $1.sizeBytes }) >= SnapshotSpaceNote.minimumBytes,
+           let snapshots = await snapshotSpace.snapshotsBeforeDelete() ?? session.snapshotsBefore,
+           !snapshots.all.isEmpty {
+            deletion.snapshots = snapshots
             held = await snapshotSpace.readHeldBytes(
                 of: Dictionary(copies.map { ($0.url.path, $0.sizeBytes) }, uniquingKeysWith: max))
         }
@@ -2127,8 +2134,10 @@ final class PurgeStore: ObservableObject {
             settledWeight += batchCopies.reduce(Int64(0)) { $0 + $1.progressWeight }
             session.noteDeletedTrashedCopies(result)
             for copy in result.deleted {
-                deletion?.bytes += copy.sizeBytes
-                deletion?.heldBytes += held[copy.url.path] ?? 0
+                deletion.bytes += copy.sizeBytes
+                deletion.heldBytes += held[copy.url.path] ?? 0
+                // The note never counted what only a Retry moved.
+                if !copy.movedByRetry { leftTrash += copy.sizeBytes }
             }
             if let entryID = session.historyEntryID {
                 CleanupHistoryStore.shared.markDeletedFromTrash(
@@ -2137,11 +2146,8 @@ final class PurgeStore: ObservableObject {
         }
         progress.finish()
         await showsProgress.value
-        if let deletion {
-            checkFreedSpace(
-                of: deletion, leftTrash: deletion.bytes,
-                entryID: session.historyEntryID, session: session)
-        }
+        checkFreedSpace(
+            of: deletion, leftTrash: leftTrash, entryID: session.historyEntryID, session: session)
         return true
     }
 

@@ -54,8 +54,9 @@ struct OverviewView: View {
         try? await Task.sleep(for: .milliseconds(450))
         guard !Task.isCancelled else { return }
         highlightedID = OverviewSnapshotRow.id
-        // The list on the page can be from before the clean.
-        if !isRunningAsTestHost { await snapshotStore.refresh() }
+        // The list on the page can be from before the clean. Not waited for: a slow
+        // read would keep the request alive after the user has left the page.
+        if !isRunningAsTestHost { Task { await snapshotStore.refresh() } }
         try? await Task.sleep(for: .milliseconds(1600))
         if highlightedID == OverviewSnapshotRow.id { highlightedID = nil }
     }
