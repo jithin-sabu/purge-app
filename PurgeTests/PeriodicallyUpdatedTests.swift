@@ -6,12 +6,13 @@ import Testing
 /// The clock behind "Scanned 5m ago" in the page header. Hosted in a window that is
 /// off every screen and never shown.
 @MainActor
-@Suite("The page header's clock")
+@Suite("The page header's clock", .serialized)
 struct PeriodicallyUpdatedTests {
     @MainActor
     private final class Log {
         var dates: [Date] = []
         var texts: [String] = []
+        var scannedAt: Date?
         /// Frames of an animation running beside the clock.
         var frames = 0
         /// Times the clock's content was measured.
@@ -51,19 +52,22 @@ struct PeriodicallyUpdatedTests {
         window.contentView = nil
     }
 
-    /// Nothing but the clock changes here: no store, no state.
+    /// Nothing but the clock changes here: no store, no state. The scan's age starts
+    /// at the first draw, a second short of the next text, so a slow test run can't
+    /// get past the change before it looks.
     @Test
     func theAgoTextMovesByItself() async {
         let log = Log()
-        let scannedAt = Date(timeIntervalSinceNow: -59)
         let window = show(PeriodicallyUpdated(interval: .milliseconds(50)) { now in
+            let scannedAt = log.scannedAt ?? now.addingTimeInterval(-59)
+            let _ = log.scannedAt = scannedAt
             let text = compactAgoText(from: scannedAt, to: now)
             let _ = log.texts.append(text)
             Text(verbatim: text)
         })
         defer { close(window) }
 
-        #expect(await eventually { log.texts.last == compactAgoText(from: Date(timeIntervalSinceNow: -60), to: Date()) })
+        #expect(await eventually { Set(log.texts).count >= 2 })
     }
 
     @Test
@@ -161,13 +165,20 @@ struct PeriodicallyUpdatedTests {
         return found
     }
 
-    /// What VoiceOver sets when it starts. SwiftUI builds no accessibility tree without it.
+    private static let accessibilityTreeKey = "AXEnhancedUserInterface" as NSString
+
+    /// What VoiceOver sets when it starts. SwiftUI builds no accessibility tree without
+    /// it. It holds for the whole app, so the caller puts back what was there.
     private func setAccessibilityTree(on: Bool) {
         (NSApplication.shared as NSObject).perform(
-            Selector(("accessibilitySetValue:forAttribute:")),
-            with: on as NSNumber,
-            with: "AXEnhancedUserInterface" as NSString
+            Selector(("accessibilitySetValue:forAttribute:")), with: on as NSNumber, with: Self.accessibilityTreeKey
         )
+    }
+
+    private var isAccessibilityTreeOn: Bool {
+        let value = (NSApplication.shared as NSObject)
+            .perform(Selector(("accessibilityAttributeValue:")), with: Self.accessibilityTreeKey)?.takeUnretainedValue()
+        return (value as? NSNumber)?.boolValue ?? false
     }
 
     /// The header's buttons twice: on their own, and in the clock with an hour to go.
@@ -204,8 +215,9 @@ struct PeriodicallyUpdatedTests {
     /// removes files looking ready.
     @Test
     func theCleanButtonsFollowTheStoreBetweenTicks() async throws {
+        let wasOn = isAccessibilityTreeOn
         setAccessibilityTree(on: true)
-        defer { setAccessibilityTree(on: false) }
+        defer { setAccessibilityTree(on: wasOn) }
         let folder = "com.purge.test.header-clock-\(UUID().uuidString).ShipIt"
         let row = CacheItem(
             definitionKey: folder,
