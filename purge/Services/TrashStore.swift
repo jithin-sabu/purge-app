@@ -254,6 +254,9 @@ final class TrashStore: ObservableObject {
             lastCounted = nil
             if trashBytes > 0 {
                 publish(access: .readable, bytes: trashBytes)
+            } else if access == .readable {
+                // It was empty at the last total. This pass can't say it still is.
+                publish(access: .measuring, bytes: 0)
             }
             emptyPasses += 1
             scheduleRetry()

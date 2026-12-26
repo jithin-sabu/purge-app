@@ -107,6 +107,29 @@ struct TrashPollTests {
         #expect(await store.pollNeedsPass())
     }
 
+    /// An empty Trash that gains an item no pass could size yet is being
+    /// measured. It must not go on reading as empty.
+    @Test func anEmptyTrashThatGainsAnItemIsNotCalledEmpty() async throws {
+        let fixture = try Fixture()
+        for name in ["folder", "item"] {
+            try FileManager.default.removeItem(at: fixture.trash.appendingPathComponent(name))
+        }
+        let readings = Readings()
+        let store = await countedStore(fixture, readings)
+        #expect(store.access == .readable)
+        #expect(store.trashBytes == 0)
+
+        readings.set(nil)
+        try Data("y".utf8).write(to: fixture.trash.appendingPathComponent("item"))
+        await store.refresh(trigger: "test")
+        #expect(store.access == .measuring)
+
+        readings.set(2000)
+        await store.refresh(trigger: "test")
+        #expect(store.access == .readable)
+        #expect(store.trashBytes == 2000)
+    }
+
     /// A Trash that holds only an empty folder reads 0 on every pass, so the
     /// retry has to slow down rather than run for ever at the first delay.
     @Test func retriesInARowWaitLongerUpToFiveMinutes() {
