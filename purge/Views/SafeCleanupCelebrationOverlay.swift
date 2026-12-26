@@ -15,7 +15,7 @@ struct SafeCleanupCelebrationOverlay: View {
     /// Onboarding passes `false`: that screen is still part of setup.
     var allowsSupportNudge = true
     /// Closes the screen and shows the Overview's snapshots row (#608). Nil in
-    /// onboarding, where there is no Overview yet: the line has no link then.
+    /// onboarding, where there is no Overview yet: the card has no button then.
     let onShowSnapshots: (() -> Void)?
     let onDone: () -> Void
 
@@ -223,6 +223,14 @@ struct SafeCleanupCelebrationOverlay: View {
                 .transition(.opacity)
             }
 
+            // Above the Trash line, which stays right over Done.
+            if let note = session.snapshotNote {
+                SnapshotSpaceCard(note: note, onShowSnapshots: onShowSnapshots)
+                    .disabled(session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
+                    .padding(.bottom, AppStyle.Spacing.xxSmall)
+                    .transition(.opacity)
+            }
+
             // After startup items moved or were paused (#462), the same
             // line asks for a restart too: empty the Trash, then
             // restart, one line rather than two stacked.
@@ -241,12 +249,6 @@ struct SafeCleanupCelebrationOverlay: View {
                 // A line that is about to go fades first, and gives up its
                 // room only after that.
                 .opacity(deleteNowExit == .fading && !reservesTrashDisclaimerSpace ? 0 : 1)
-            }
-
-            if let note = session.snapshotNote {
-                SnapshotSpaceLine(note: note, onShowSnapshots: onShowSnapshots)
-                    .disabled(session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
-                    .transition(.opacity)
             }
 
             // The helper moved a protected app but could not hand every file
@@ -1421,39 +1423,51 @@ private struct SupportFooterLink: View {
 
 /// Says that Time Machine snapshots may keep the space (#608), and leads to the
 /// Overview's row, where they can be removed.
-private struct SnapshotSpaceLine: View {
+private struct SnapshotSpaceCard: View {
     let note: SnapshotSpaceNote
     let onShowSnapshots: (() -> Void)?
 
-    @Environment(\.isEnabled) private var isEnabled
-
-    /// Never opened: the click is handled here.
-    private static let linkURL = URL(string: "purge-overview:snapshots")
-
-    /// One run of text, so the link wraps with the sentence.
-    private var text: AttributedString {
-        var text = AttributedString(note.text)
-        guard onShowSnapshots != nil else { return text }
-        var link = AttributedString(String(localized: "Show snapshots"))
-        link.link = Self.linkURL
-        link.foregroundColor = AppColors.textSecondary
-        link.underlineStyle = .single
-        text.append(AttributedString(" "))
-        text.append(link)
-        return text
-    }
-
     var body: some View {
-        Text(text)
-            .font(AppStyle.Typography.body.weight(.medium))
-            .foregroundStyle(AppColors.textTertiary)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 560)
-            .environment(\.openURL, OpenURLAction { _ in
-                if isEnabled { onShowSnapshots?() }
-                return .handled
-            })
+        HStack(spacing: AppStyle.Spacing.small) {
+            HStack(spacing: AppStyle.Spacing.small) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(AppStyle.Typography.body.weight(.medium))
+                    .foregroundStyle(AppColors.textSecondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                    Text(note.title)
+                        .font(AppStyle.Typography.body.weight(.medium))
+                        .foregroundStyle(AppColors.textPrimary)
+                    Text(note.detail)
+                        .font(AppStyle.Typography.callout)
+                        .foregroundStyle(AppColors.textSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+
+            Spacer(minLength: 0)
+
+            if let onShowSnapshots {
+                Button("Show", action: onShowSnapshots)
+                    .buttonStyle(.purge(.secondary, size: .small))
+                    .help("Show snapshots")
+                    .accessibilityLabel("Show snapshots")
+            }
+        }
+        .padding(.horizontal, AppStyle.Spacing.medium)
+        .padding(.vertical, AppStyle.Spacing.xSmall)
+        .frame(maxWidth: 440)
+        .background(
+            RoundedRectangle(cornerRadius: AppStyle.Radius.xl, style: .continuous)
+                .fill(AppColors.surfaceCard)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppStyle.Radius.xl, style: .continuous)
+                .strokeBorder(AppColors.borderSubtle, lineWidth: 0.5)
+        )
+        .accessibilityElement(children: .contain)
     }
 }
 
