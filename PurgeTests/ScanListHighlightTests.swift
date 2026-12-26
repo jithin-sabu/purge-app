@@ -227,6 +227,9 @@ struct ScanListKeyTests {
 @MainActor
 @Suite("Scan list ring follows the keyboard")
 struct ScanListRingTests {
+    /// The list's part: it keeps what the keys do while it is mounted.
+    private let handlers = ScanListKeyHandlers()
+
     private func controller(
         toggled: @escaping (String) -> Void = { _ in },
         onScreen: Bool = true
@@ -242,7 +245,8 @@ struct ScanListRingTests {
                 copyURLs: { _ in [] },
                 stillExists: { _ in true }
             ),
-            isBlocked: { false }
+            isBlocked: { false },
+            in: handlers
         )
         return controller
     }
