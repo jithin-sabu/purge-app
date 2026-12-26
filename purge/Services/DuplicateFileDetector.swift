@@ -265,14 +265,20 @@ nonisolated final class DuplicateFileDetector {
         var hasher = SHA256()
         while true {
             if Task.isCancelled { return nil }
-            let chunk: Data?
+            // `read(upToCount:)` hands back an autoreleased buffer, and nothing
+            // drains it until this function returns. Without a pool per chunk
+            // the whole file stays in memory.
+            let bytesRead: Int
             do {
-                chunk = try handle.read(upToCount: streamChunkBytes)
+                bytesRead = try autoreleasepool {
+                    guard let chunk = try handle.read(upToCount: streamChunkBytes) else { return 0 }
+                    hasher.update(data: chunk)
+                    return chunk.count
+                }
             } catch {
                 return nil
             }
-            guard let chunk, !chunk.isEmpty else { break }
-            hasher.update(data: chunk)
+            if bytesRead == 0 { break }
         }
         return hexString(hasher.finalize())
     }
