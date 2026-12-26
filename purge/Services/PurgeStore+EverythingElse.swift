@@ -1003,13 +1003,16 @@ extension PurgeStore {
         }
     }
 
-    /// Whether the Everything else page is the one showing in the window.
+    /// Whether the Everything else page is the one showing, in a window that
+    /// can be seen.
     var isEverythingElsePageShown: Bool {
         selectedTab == .overview && overviewPage == .everythingElse
+            && scanSources.isAppWindowVisible?() != false
     }
 
-    /// The tab or the Overview page changed. Back on Everything else, a folder
-    /// on screen that changed on disk while the page was away is sized again.
+    /// The tab, the Overview page or whether the window can be seen changed.
+    /// Back on Everything else, a folder on screen that changed on disk while
+    /// the page was away is sized again.
     func everythingElseVisibilityChanged() {
         guard isEverythingElsePageShown,
               let shown = everythingElseOpenFolders.last,

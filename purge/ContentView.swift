@@ -1052,6 +1052,11 @@ private struct DiskSummaryRefreshModifier: ViewModifier {
                     store.lookForTrashedEverythingElseTiles()
                 }
             }
+            // An open Everything else folder that changed on disk while the window
+            // was closed or minimized is sized again when it shows.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
+                store.everythingElseVisibilityChanged()
+            }
             // The trash total moving is the signal that Purge (or Finder) just changed
             // what is on the volume, so the chart is re-read from the same event rather
             // than from each clean path remembering to ask. A folder on the Everything
