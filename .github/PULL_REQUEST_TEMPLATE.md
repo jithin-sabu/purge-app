@@ -22,5 +22,5 @@
 
 - [ ] I read [CONTRIBUTING.md](../CONTRIBUTING.md)
 - [ ] I built and ran the app locally
-- [ ] I ran the test suite (`xcodebuild ... test`) and it passes
+- [ ] I ran the test suite (`scripts/test.sh`) and it passes
 - [ ] This PR is focused on a single fix/feature
