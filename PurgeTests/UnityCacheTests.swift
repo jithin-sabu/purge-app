@@ -131,6 +131,13 @@ struct UnityCacheTests {
         #expect(!claimed.contains(unity.appendingPathComponent("Licenses").standardizedFileURL.path))
     }
 
+    @Test
+    func noUnityFolderListsNothing() throws {
+        let home = try Self.makeHome("empty")
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(DevScanner.unityAssetStorePaths(home: home).isEmpty)
+    }
+
     // MARK: What stays
 
     /// `~/Library/Unity` itself, anything else in it, and Unity's settings,

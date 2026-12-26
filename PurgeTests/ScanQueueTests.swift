@@ -98,6 +98,11 @@ struct LaunchScanPlanTests {
         #expect(steps == [.cachesAndDevTools])
     }
 
+    @Test func existingCacheResultsAreNotRescanned() {
+        let steps = LaunchScanPlan.steps(hasFullDiskAccess: false, loadedThisSession: [.cachesAndDevTools])
+        #expect(steps.isEmpty)
+    }
+
     @Test func resultsFromThisSessionAreNotRescanned() {
         let steps = LaunchScanPlan.steps(
             hasFullDiskAccess: true,

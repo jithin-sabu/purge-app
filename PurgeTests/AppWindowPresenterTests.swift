@@ -10,6 +10,15 @@ import Testing
 @Suite("AppWindowPresenter decides between raising and creating a window")
 struct AppWindowPresenterTests {
 
+    @Test("An existing window is raised, never duplicated")
+    func existingWindowIsRevealed() {
+        let windows: [NSWindow] = [
+            WindowFixtures.statusBarStyleWindow(),
+            WindowFixtures.appWindow(),
+        ]
+        #expect(!AppWindowPresenter.needsNewWindow(windows: windows))
+    }
+
     /// A window the user closed stays in `NSApp.windows`, so this must still be
     /// raised rather than rebuilt — opening a second one is the visible bug.
     @Test("A closed window still counts as one to raise")
@@ -28,5 +37,10 @@ struct AppWindowPresenterTests {
             WindowFixtures.statusBarStyleWindow(),
         ]
         #expect(AppWindowPresenter.needsNewWindow(windows: windows))
+    }
+
+    @Test("No windows at all means a window has to be created")
+    func emptyWindowListRequiresCreation() {
+        #expect(AppWindowPresenter.needsNewWindow(windows: []))
     }
 }

@@ -95,6 +95,17 @@ struct UpdateFeedTests {
     // MARK: - One check on GitHub, then back
 
     @Test
+    func aPrimaryFailureSendsOnlyTheNextCheckToGitHub() {
+        #expect(UpdateFeed.fallbackPendingAfterCheck(usedFallback: false, appcastLoaded: false, error: offline))
+        // The GitHub check goes back to the primary feed whether it worked or not.
+        #expect(!UpdateFeed.fallbackPendingAfterCheck(usedFallback: true, appcastLoaded: false, error: offline))
+        #expect(!UpdateFeed.fallbackPendingAfterCheck(usedFallback: true, appcastLoaded: true, error: nil))
+        #expect(!UpdateFeed.fallbackPendingAfterCheck(
+            usedFallback: false, appcastLoaded: true, error: sparkleError(UpdateFeed.noUpdateErrorCode)
+        ))
+    }
+
+    @Test
     func theFlagRoundTripsThroughDefaults() {
         let defaults = suite.defaults
         #expect(!UpdateFeed.isFallbackPending(in: defaults))

@@ -480,9 +480,12 @@ struct FinishedWorktreeInspectorTests {
         #expect(Inspector.repository(at: fixture.repo.path, deadline: .distantPast) == nil)
 
         // A command that would take a minute, started with half a second left.
+        // Its own timeout is a minute too, so a call that ignores the deadline
+        // runs well past the limit below.
         let start = Date()
         let result = Inspector.git(
             fixture.repo.path, ["-c", "alias.nap=!sleep 60", "nap"],
+            timeout: 60,
             deadline: Date().addingTimeInterval(0.5)
         )
         #expect(result.map { $0.timedOut || !$0.succeeded } ?? true)

@@ -604,6 +604,13 @@ struct EverythingElseGroupTests {
         "/Library/Application Support/GarageBand"
     ]
 
+    @Test func theSoundLibrariesAreMeasuredWholeWithTheMediaLibraries() {
+        let plan = roots(access: .full)
+        let sound = plan.filter { $0.path.hasPrefix("/Library/") }
+        #expect(sound.map(\.path) == soundLibraryPaths)
+        #expect(sound.allSatisfy { $0.group == .mediaLibraries && $0.kind == .whole })
+    }
+
     @Test func soundLibraryRowsAreNamedForWhatTheyHold() {
         func name(_ path: String) -> String {
             EverythingElseFolder(path: path, bytes: gb, measuredBytes: gb, group: .mediaLibraries).displayName

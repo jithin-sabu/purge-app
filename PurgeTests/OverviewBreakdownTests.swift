@@ -98,6 +98,20 @@ struct OverviewBreakdownTests {
         #expect(breakdown.everythingElseBytes == 188 * gb)
     }
 
+    /// An app on a drive (#99) counts the leftovers it keeps in `~/Library` on
+    /// this disk, and not its bundle, which is on the drive.
+    @Test func appsOnAnotherDriveCountOnlyTheirLeftovers() {
+        let items = PurgeStore.onThisDisk([
+            item("/Volumes/SSD/Applications/Luminar Neo.app", 4 * gb),
+            item("/Users/me/Library/Caches/com.skylum.luminarneo", 2 * gb),
+            item("/Applications/Tool.app", 1 * gb),
+        ])
+        #expect(items.map(\.path) == [
+            "/Users/me/Library/Caches/com.skylum.luminarneo",
+            "/Applications/Tool.app",
+        ])
+    }
+
     @Test func everythingElseNeverGoesNegative() {
         // Hard links counted by two scans can add up to more than the used space.
         let breakdown = OverviewBreakdown(
@@ -244,6 +258,15 @@ struct OverviewPresentationTests {
         store.markCacheScanStarting()
         #expect(store.overviewPhase(for: .appCaches) == .scanning)
         #expect(store.overviewPhase(for: .devTools) == .waiting)
+    }
+
+    @Test func sharesUnderATenthOfAPercentSaySo() {
+        let english = Locale(identifier: "en_US")
+        #expect(OverviewCategoryStyle.shareText(0, locale: english) == "0%")
+        #expect(OverviewCategoryStyle.shareText(0.0004, locale: english) == "<0.1%")
+        #expect(OverviewCategoryStyle.shareText(0.078, locale: english) == "7.8%")
+        #expect(OverviewCategoryStyle.shareText(0.01, locale: english) == "1.0%")
+        #expect(OverviewCategoryStyle.shareText(1, locale: english) == "100.0%")
     }
 
     /// The Overview showed "1.0%" beside "5,04 ГБ" on a Mac set to Russian.

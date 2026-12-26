@@ -123,6 +123,24 @@ struct OverviewLargeFilesRowTests {
         #expect(store.overviewBreakdown(totalBytes: 500_000_000_000, freeBytes: 100_000_000_000).bytes(for: .largeFiles) == 0)
     }
 
+    /// Records saved before the filters were stored carry none. They are shown
+    /// as they were, and the next scan writes the filters in.
+    @Test
+    func aRecordSavedWithoutFiltersStillShows() {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.defaults.set(LargeFileSizeThreshold.gb1.rawValue, forKey: LargeFileSizeThreshold.userDefaultsKey)
+        fake.scanRecordStore.save(
+            ScanRecord(completedAt: .distantPast, bytes: 5_000_000_000, count: 12),
+            for: .largeFiles
+        )
+        let store = fake.makeStore()
+
+        #expect(store.isShowingRecordedFigure(for: .largeFiles))
+        #expect(store.applicableRecord(for: .largeFiles)?.count == 12)
+    }
+
     /// The tab rescans on every filter change, but should a filter ever change
     /// without one, this session's rows are not results for the new filter: the
     /// row shows no figure, and opening the tab scans again.
@@ -151,6 +169,24 @@ struct OverviewLargeFilesRowTests {
         #expect(fake.largeFileScanCount == 2)
         #expect(store.overviewPhase(for: .largeFiles) == .ready)
         #expect(store.scanRecords[.largeFiles]?.largeFileFilter == LargeFileFilterSnapshot(size: .gb1, age: .anyTime))
+    }
+
+    /// Only Large Files carries filters. Another category's record is untouched
+    /// by the Large Files filter changing.
+    @Test
+    func otherCategoriesIgnoreTheLargeFilesFilter() {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        fake.hasAccess = true
+        fake.defaults.set(LargeFileSizeThreshold.gb1.rawValue, forKey: LargeFileSizeThreshold.userDefaultsKey)
+        fake.scanRecordStore.save(
+            ScanRecord(completedAt: .distantPast, bytes: 2_000_000_000, count: 12),
+            for: .leftovers
+        )
+        let store = fake.makeStore()
+
+        #expect(store.isShowingRecordedFigure(for: .leftovers))
+        #expect(store.scanRecords[.leftovers]?.largeFileFilter == nil)
     }
 
     /// A video row at `path`. Nothing exists at the path, so nothing could ever move.

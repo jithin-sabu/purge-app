@@ -185,6 +185,17 @@ struct FolderWalkerTests {
         #expect(FolderWalker.shared.sizes(of: [one.path], staysOnVolume: false)[0] == du(one.path))
     }
 
+    @Test
+    func scanSizingGoesThroughTheWalker() throws {
+        let base = try makeTemporaryDirectory()
+        defer { try? fm.removeItem(at: base) }
+        let (one, two) = try makeTree(in: base)
+
+        let sizes = FolderSizing.directorySizes(at: [one, two, one], split: .spread)
+        #expect(sizes == [one.standardizedFileURL.path: du(one.path)!, two.standardizedFileURL.path: du(two.path)!])
+        #expect(FolderSizing.walkedSizes(at: [one, two]) == sizes)
+    }
+
     /// Kept apart, a hard-linked file is listed once per folder under one
     /// identity, and with the rest it adds up to what `sizes` counts (#581).
     @Test

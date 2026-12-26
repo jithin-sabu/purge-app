@@ -32,6 +32,14 @@ struct TreemapLayoutTests {
         }
     }
 
+    @Test func equalWeightsComeOutSquare() {
+        let tiles = TreemapLayout.squarify(items([1, 1, 1, 1]), in: CGRect(x: 0, y: 0, width: 400, height: 400))
+        for tile in tiles {
+            #expect(abs(tile.rect.width - 200) < 0.01)
+            #expect(abs(tile.rect.height - 200) < 0.01)
+        }
+    }
+
     @Test func theSquarifyStepPrefersTheRowWithTheBetterAspect() {
         // Bruls' worked example: 6, 6, 4, 3, 2, 2, 1 in a 6 by 4 box. The first row
         // holds 6 and 6 as two 3 by 2 tiles (aspect 1.5); adding 4 would make it worse.

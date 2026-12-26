@@ -6,6 +6,11 @@ import Testing
 struct ShortLocationLabelTests {
     private let home = FileManager.default.homeDirectoryForCurrentUser
 
+    @Test func libraryFolderIsNamedWithoutThePath() {
+        let item = home.appendingPathComponent("Library/Application Support/com.example.app")
+        #expect(shortLocationLabel(for: item) == "Application Support")
+    }
+
     @Test func deeperLibraryFoldersAreJoined() {
         let item = home.appendingPathComponent("Library/Application Support/Google/Chrome")
         #expect(shortLocationLabel(for: item) == "Application Support › Google")

@@ -274,6 +274,15 @@ struct ScanListRingTests {
         #expect(!controller.highlight.showsRing)
     }
 
+    /// A key the list doesn't use, like Return with nothing current, shows nothing.
+    @Test
+    func anUnusedKeyShowsNoRing() {
+        let controller = controller()
+        #expect(!controller.perform(.toggle, isRepeat: false))
+        #expect(controller.highlight.id == nil)
+        #expect(!controller.highlight.showsRing)
+    }
+
     /// A current row scrolled out of sight counts as none: a click made it
     /// current without the ring, so Return must not untick a row the user
     /// can't see.

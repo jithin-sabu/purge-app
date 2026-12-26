@@ -80,6 +80,29 @@ struct FeedbackLinksTests {
         ))
     }
 
+    @Test
+    func fieldIDReaderSkipsMarkdownTextAndQuotes() {
+        let form = """
+        name: Bug report
+        body:
+          - type: markdown
+            attributes:
+              value: |
+                id: purge-version
+                - type: input
+                  id: crash-log
+          - type: input
+            id: "macos-version"
+          - id: 'logs'
+            type: textarea
+          - type: checkboxes
+            attributes:
+              label: Extra
+        """
+
+        #expect(Self.fieldIDs(inIssueForm: form) == ["macos-version", "logs"])
+    }
+
     /// The `id` of each field in an issue form's `body`, read the way YAML
     /// reads it. Only a key of a `body` item counts, in any order, so text
     /// inside a markdown block never does, even when it looks like an item.
