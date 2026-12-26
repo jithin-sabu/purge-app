@@ -92,6 +92,18 @@ protocol ScanListKeyResponder: AnyObject {
     func perform(_ key: ScanListKey, isRepeat: Bool) -> Bool
 }
 
+/// What the keys do in one list, for as long as that list is mounted.
+///
+/// The closures hold the tab's view, and that view's `@State` owns the
+/// controller. While the controller kept them itself, neither was ever freed:
+/// each visit to the Uninstaller left all its rows behind. So the list's
+/// modifier owns this, and the controller only looks at it.
+@MainActor
+final class ScanListKeyHandlers {
+    fileprivate var actions: ScanListKeyActions<AnyHashable>?
+    fileprivate var isBlocked: () -> Bool = { true }
+}
+
 @MainActor
 final class ScanListKeyboardController: ScanListKeyResponder {
     typealias RowID = AnyHashable
@@ -102,8 +114,9 @@ final class ScanListKeyboardController: ScanListKeyResponder {
     private(set) var rows: [[RowID]] = []
     private var order: [RowID] = []
     private var orderSet: Set<RowID> = []
-    private var actions: ScanListKeyActions<RowID>?
-    private var blocked: () -> Bool = { false }
+    /// Weak, so once the list is gone every key does nothing.
+    private weak var handlers: ScanListKeyHandlers?
+    private var actions: ScanListKeyActions<RowID>? { handlers?.actions }
     /// The order the highlight was last reconciled against.
     private var reconciledOrder: [RowID] = []
 
@@ -117,17 +130,24 @@ final class ScanListKeyboardController: ScanListKeyResponder {
 
     var window: NSWindow? { anchors.window }
 
-    var isBlocked: Bool { blocked() || !FirstRunGate.hasCompletedOnboarding }
+    var isBlocked: Bool { (handlers?.isBlocked() ?? true) || !FirstRunGate.hasCompletedOnboarding }
 
-    /// Called from the tab's body with the rows as drawn now.
-    func update<ID: Hashable>(rows: [[ID]], actions: ScanListKeyActions<ID>, isBlocked: @escaping () -> Bool) {
-        update(erasedRows: rows.map { $0.map(AnyHashable.init) }, actions: actions.erased(), isBlocked: isBlocked)
+    /// Called from the tab's body with the rows as drawn now. The caller keeps
+    /// `handlers`, which holds the closures from here on.
+    func update<ID: Hashable>(
+        rows: [[ID]], actions: ScanListKeyActions<ID>, isBlocked: @escaping () -> Bool, in handlers: ScanListKeyHandlers
+    ) {
+        update(erasedRows: rows.map { $0.map(AnyHashable.init) }, actions: actions.erased(), isBlocked: isBlocked, in: handlers)
     }
 
-    func update(erasedRows rows: [[RowID]], actions: ScanListKeyActions<RowID>, isBlocked: @escaping () -> Bool) {
+    func update(
+        erasedRows rows: [[RowID]], actions: ScanListKeyActions<RowID>, isBlocked: @escaping () -> Bool,
+        in handlers: ScanListKeyHandlers
+    ) {
+        handlers.actions = actions
+        handlers.isBlocked = isBlocked
+        self.handlers = handlers
         self.rows = rows
-        self.actions = actions
-        self.blocked = isBlocked
         let order = rows.flatMap { $0 }
         if order != self.order {
             self.order = order
@@ -275,8 +295,8 @@ final class ScanListKeyboardController: ScanListKeyResponder {
 
     /// With the preview open, it follows the highlight, as in Finder.
     private func followWithPreview(_ id: RowID) {
-        guard QuickLookPreview.isVisible else { return }
-        if let url = actions?.previewURL(id) {
+        guard let actions, QuickLookPreview.isVisible else { return }
+        if let url = actions.previewURL(id) {
             QuickLookPreview.update(url: url)
         } else {
             QuickLookPreview.close()
@@ -300,6 +320,9 @@ final class ScanListKeyMonitor {
     private var entries: [Entry] = []
     private var monitor: Any?
 
+    /// The list that gets the keys.
+    var current: ScanListKeyResponder? { entries.last?.responder }
+
     func activate(_ responder: ScanListKeyResponder) {
         entries.removeAll { $0.responder == nil || $0.responder === responder }
         entries.append(Entry(responder: responder))
@@ -320,7 +343,7 @@ final class ScanListKeyMonitor {
 
     /// True when a list used the key, which then goes no further.
     private func handle(_ event: NSEvent) -> Bool {
-        guard let responder = entries.last?.responder,
+        guard let responder = current,
               let window = responder.window,
               let key = ScanListKey(
                   keyCode: event.keyCode,
@@ -587,10 +610,13 @@ private struct ScanListKeyboardModifier: ViewModifier {
     let actions: ScanListKeyActions<AnyHashable>
     let isBlocked: () -> Bool
 
+    /// Goes when the list goes, and the closures with it.
+    @State private var handlers = ScanListKeyHandlers()
+
     func body(content: Content) -> some View {
         let order = rows.flatMap { $0 }
         // Not observed state: the monitor reads it when a key comes in.
-        let _ = controller.update(erasedRows: rows, actions: actions, isBlocked: isBlocked)
+        let _ = controller.update(erasedRows: rows, actions: actions, isBlocked: isBlocked, in: handlers)
         content
             .onAppear { ScanListKeyMonitor.shared.activate(controller) }
             .onDisappear { ScanListKeyMonitor.shared.deactivate(controller) }
