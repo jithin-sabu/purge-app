@@ -1822,6 +1822,7 @@ struct ShapeLinkTests {
         ("Library/Unity/Asset Store-5.x", "Library/Unity/Asset Store-5.x", false),
         ("Library/Unity/Asset Store-5.x/Publisher/Pack.unitypackage", "Library/Unity/Asset Store-5.x", false),
         ("Library/Unity/Asset Store", "Library/Unity/Asset Store", false),
+        ("\(VNProjectScanPolicy.draftsRelative)/10", "\(VNProjectScanPolicy.draftsRelative)/10", false),
     ]
 
     /// A temporary home, with a `Developer` folder beside it for links to point at.
@@ -1869,6 +1870,7 @@ struct ShapeLinkTests {
             || DeletionSafetyPolicy.isWhitelistedEditorWorkspaceStorageEntry(path, home: home)
             || DeletionSafetyPolicy.isWhitelistedOldCLIVersionPath(path, home: home)
             || DeletionSafetyPolicy.gradleLeftover(at: path, home: home) != nil
+            || VNProjectScanPolicy.isProjectPath(path, home: home)
     }
 
     /// The guard finds each rule's rows by their text, and names the folder

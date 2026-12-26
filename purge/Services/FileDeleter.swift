@@ -264,6 +264,11 @@ nonisolated final class FileDeleter: Sendable {
     /// the move go. Tests hand in a fake, since the real one only knows the real home's `~/.nvm`.
     private let immediateMoveCheck: @Sendable (URL) -> Bool
 
+    /// Why a VN project can't move, given the folder the user picked, or nil when
+    /// it may (#591). Apart from `immediateMoveCheck` because the skipped row
+    /// shows its reason, which one answer has to give. Tests hand in a fake.
+    private let vnProjectRefusal: @Sendable (URL, TrashedCopy.Identity?) -> String?
+
     /// The move check every real clean uses: nvm's rules, then Vite+'s, then
     /// rustup's, then uv's, then pyenv's, then an Android build-tools or platform version's (#467),
     /// then an Xcode build folder's (#480), then a finished worktree's (#483), then an orphaned agent
@@ -383,9 +388,11 @@ nonisolated final class FileDeleter: Sendable {
         },
         listContents: @escaping ContentsLister = { try FileDeleter.visibleContents(of: $0) },
         fullDiskAccessGranted: @escaping @Sendable () -> Bool = { PermissionChecker().hasFullDiskAccess() },
-        immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck()
+        immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck(),
+        vnProjectRefusal: @escaping @Sendable (URL, TrashedCopy.Identity?) -> String? = { VNProjectScanPolicy.moveRefusal($0, reviewed: $1) }
     ) {
         self.immediateMoveCheck = immediateMoveCheck
+        self.vnProjectRefusal = vnProjectRefusal
         self.simulatorRuntimeRemover = simulatorRuntimeRemover
         self.simulatorDeviceRemover = simulatorDeviceRemover
         self.xcodeComponentRemover = xcodeComponentRemover
@@ -414,6 +421,8 @@ nonisolated final class FileDeleter: Sendable {
     ///   by the standardized path of their asset folder, with the component
     ///   `xcodebuild -deleteComponent` takes. Same rule: the path is Apple's asset
     ///   store, which only `xcodebuild` may change (#132).
+    /// - Parameter vnProjectsByPath: The folder each picked VN project's row stands for,
+    ///   keyed by standardized path (#591). A project that comes without one stays.
     /// - Parameter requireOnDisk: On retry, drop files that have already disappeared.
     /// - Parameter inUseCheck: Asked about each item right before it moves. Anything but
     ///   `.free` leaves the item where it is and says why. Only a scheduled clean passes one:
@@ -426,6 +435,7 @@ nonisolated final class FileDeleter: Sendable {
         pathToExpectedSizeBytes: [String: Int64] = [:],
         simulatorRuntimeIDsByPath: [String: String] = [:],
         xcodeComponentsByPath: [String: XcodeComponent.Kind] = [:],
+        vnProjectsByPath: [String: TrashedCopy.Identity] = [:],
         requireOnDisk: Bool = false,
         inUseCheck: InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
@@ -572,6 +582,18 @@ nonisolated final class FileDeleter: Sendable {
                         sizeBytes: size
                     ))
                 }
+                continue
+            }
+
+            // First, so the row says why its project stayed: VN is open, or the
+            // folder is not the one the user picked (#591).
+            if let reason = vnProjectRefusal(url, vnProjectsByPath[standardizedPath]) {
+                skippedItems.append(SkippedDeletionItem(
+                    path: url.path,
+                    displayName: friendlyTitle,
+                    reason: reason,
+                    isUserVisible: true
+                ))
                 continue
             }
 
@@ -748,6 +770,16 @@ nonisolated final class FileDeleter: Sendable {
                         ))
                         continue
                     }
+                    // VN could have opened while the project was measured (#591).
+                    if let reason = vnProjectRefusal(url, vnProjectsByPath[standardizedPath]) {
+                        skippedItems.append(SkippedDeletionItem(
+                            path: url.path,
+                            displayName: friendlyTitle,
+                            reason: reason,
+                            isUserVisible: true
+                        ))
+                        continue
+                    }
                     // Go makes each module folder read-only, and the Trash could
                     // not empty them like that. The owner gets write permission
                     // first, as `go clean -modcache` does. A folder that can't be
@@ -797,7 +829,9 @@ nonisolated final class FileDeleter: Sendable {
                         worktreeAdmin = admin
                     }
                     do {
-                        if let copy = try moveToTrash(url, itemPath: url.path, sizeBytes: size) {
+                        if let copy = try moveToTrash(
+                            url, itemPath: url.path, sizeBytes: size, picked: vnProjectsByPath[standardizedPath]
+                        ) {
                             trashedCopies.append(copy)
                         }
                         bytesMovedToTrash += size
@@ -812,6 +846,13 @@ nonisolated final class FileDeleter: Sendable {
                                 trashedCopies: &trashedCopies
                             )
                         }
+                    } catch is NotThePickedItem {
+                        skippedItems.append(SkippedDeletionItem(
+                            path: url.path,
+                            displayName: friendlyTitle,
+                            reason: "This file was skipped for safety",
+                            isUserVisible: true
+                        ))
                     } catch {
                         // Put Go's read-only mark back, so a Retry still
                         // recognises the cache.
@@ -1631,7 +1672,8 @@ nonisolated final class FileDeleter: Sendable {
         expectedSizeBytes: Int64,
         route: DeletionRoute,
         simulatorRuntimeID: String? = nil,
-        xcodeComponent: XcodeComponent.Kind? = nil
+        xcodeComponent: XcodeComponent.Kind? = nil,
+        vnProject: TrashedCopy.Identity? = nil
     ) async -> RetryOutcome {
         let key = url.standardizedFileURL.path
         // A runtime, device or Xcode component row's path is only a handle for
@@ -1655,6 +1697,7 @@ nonisolated final class FileDeleter: Sendable {
                     pathToExpectedSizeBytes: sizes,
                     simulatorRuntimeIDsByPath: simulatorRuntimeID.map { [key: $0] } ?? [:],
                     xcodeComponentsByPath: xcodeComponent.map { [key: $0] } ?? [:],
+                    vnProjectsByPath: vnProject.map { [key: $0] } ?? [:],
                     requireOnDisk: !isToolHandle
                 )
             case .userSelected(let isAIModel, let privilegedEligible):
@@ -1699,10 +1742,16 @@ nonisolated final class FileDeleter: Sendable {
         return !(errno == ENOENT || errno == ENOTDIR)
     }
 
+    struct NotThePickedItem: Error {}
+
     /// Moves one item to the Trash. Returns where it landed, or nil when that
     /// can't be told for sure, and the item then stays in the Trash (#368).
-    private func moveToTrash(_ url: URL, itemPath: String, sizeBytes: Int64) throws -> TrashedCopy? {
+    ///
+    /// `picked` is the folder a VN project's row stands for (#591). Another folder
+    /// at that path by now throws `NotThePickedItem` and nothing moves.
+    func moveToTrash(_ url: URL, itemPath: String, sizeBytes: Int64, picked: TrashedCopy.Identity? = nil) throws -> TrashedCopy? {
         let source = TrashedCopy.Identity(at: url)
+        if let picked, source != picked { throw NotThePickedItem() }
         guard let landed = try trash(url) else { return nil }
         return TrashedCopy(at: landed, source: source, itemPath: itemPath, sizeBytes: sizeBytes)
     }

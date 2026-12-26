@@ -884,6 +884,29 @@ struct BuildCacheInUseSheetTests {
         #expect(Set(trash.trashedPaths) == [busy.path.standardizedFileURL.path, free.path.standardizedFileURL.path])
     }
 
+    /// A VN project in use stays with Clean Anyway too, because the sheet said so,
+    /// even if VN quits before the engine looks (#591). The engine never gets it:
+    /// it would refuse this made-up folder too, and say so as a skipped item.
+    @Test func cleanAnywayLeavesAVNProjectThatIsInUse() async throws {
+        let (row, free) = cacheRows()
+        let identity = try #require(TrashedCopy.Identity(at: FileManager.default.temporaryDirectory))
+        let project = row.withLocations([
+            CacheLocation(path: row.path, sizeBytes: 1_000, lastModified: .distantPast, folderName: row.bundleID, vnProject: identity),
+        ])
+        let scans = FakeScans()
+        scans.hasAccess = true
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let store = makeStore(scans, trash: trash, busy: project, free: free, owners: .init(initialState: [Self.xcodeOwner]))
+
+        store.presentSelectedDeletionSheet()
+        #expect(await eventually { !store.deletionSheetInUse.isEmpty })
+        store.userConfirmedDeletionFromPrimarySheet(cleaningAnyway: true)
+        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        #expect(trash.trashedPaths == [free.path.standardizedFileURL.path])
+        #expect(store.lastDeletionReport?.skippedItems.isEmpty == true)
+    }
+
     /// Some tools start again by themselves. A pick the sheet showed as free is
     /// asked about once more right before it moves, and stays when it is in use.
     @Test func aPickThatIsInUseAtTheMoveStays() async throws {

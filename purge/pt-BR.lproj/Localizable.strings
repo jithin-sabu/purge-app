@@ -1862,3 +1862,9 @@
 "%@ is still running, so %@ stays." = "%1$@ ainda está em execução, então %2$@ fica.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "Parar encerra a ferramenta na hora. O trabalho que ela não salvou pode se perder.";
 "Stop %@ (%lld)" = "Parar %1$@ (%2$lld)";
+
+/* VN projects (#591) */
+"VN Project %@" = "Projeto do VN %@";
+"VN Project, edited %@" = "Projeto do VN, editado em %@";
+"The clips in it may be your only copies" = "Os clipes nele podem ser suas únicas cópias";
+"VN Project, edited %@ (%lld clips)" = "Projeto do VN, editado em %1$@ (%2$lld clipes)";

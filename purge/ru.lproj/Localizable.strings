@@ -1895,3 +1895,9 @@
 "%@ is still running, so %@ stays." = "%1$@ всё ещё работает, поэтому «%2$@» останется.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "«Остановить» сразу завершает инструмент. Несохранённая работа может быть потеряна.";
 "Stop %@ (%lld)" = "Остановить %1$@ (%2$lld)";
+
+/* VN projects (#591) */
+"VN Project %@" = "Проект VN %@";
+"VN Project, edited %@" = "Проект VN, изменён %@";
+"The clips in it may be your only copies" = "Клипы в нём могут быть единственными копиями";
+"VN Project, edited %@ (%lld clips)" = "Проект VN, изменён %1$@ (клипов: %2$lld)";

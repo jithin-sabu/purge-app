@@ -1936,3 +1936,9 @@
 "%@ is still running, so %@ stays." = "%1$@ hâlâ çalışıyor, bu yüzden %2$@ yerinde kalacak.";
 "Stop ends a tool at once. Work it hasn't saved may be lost." = "Durdur, aracı hemen sonlandırır. Kaydetmediği işler kaybolabilir.";
 "Stop %@ (%lld)" = "%1$@ aracını durdur (%2$lld)";
+
+/* VN projects (#591) */
+"VN Project %@" = "VN Projesi %@";
+"VN Project, edited %@" = "VN Projesi, düzenlenme: %@";
+"VN Project, edited %@ (%lld clips)" = "VN Projesi, düzenlenme: %1$@ (%2$lld klip)";
+"The clips in it may be your only copies" = "İçindeki klipler elinizdeki tek kopya olabilir";

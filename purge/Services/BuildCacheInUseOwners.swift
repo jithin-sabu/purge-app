@@ -79,6 +79,7 @@ nonisolated enum BuildCacheInUseOwners {
         let bundlePath: String
         /// A normal app that is neither Purge nor part of macOS.
         let canBeAskedToQuit: Bool
+        var bundleID: String? = nil
     }
 
     /// The path a process was started from, or nil when it has ended.
@@ -453,7 +454,8 @@ nonisolated enum BuildCacheInUseOwners {
                 pid: app.processIdentifier,
                 name: app.localizedName ?? bundle.deletingPathExtension().lastPathComponent,
                 bundlePath: path,
-                canBeAskedToQuit: canBeAskedToQuit(app)
+                canBeAskedToQuit: canBeAskedToQuit(app),
+                bundleID: app.bundleIdentifier
             )
         }
     }
@@ -471,6 +473,9 @@ nonisolated enum BuildCacheInUseOwners {
     /// The running apps are read after the two lists, not before. A second copy
     /// of an app that started while the lists were read is then in the answer,
     /// so a helper is never tied to the one copy an older answer happened to hold.
+    ///
+    /// A VN project (#591) is not a build cache. It is in use while VN is open,
+    /// whatever VN has open in it, because the move refuses it until VN has quit.
     static func owners(
         ofFolders folders: [URL],
         apps: @Sendable () async -> [RunningApp],
@@ -484,7 +489,15 @@ nonisolated enum BuildCacheInUseOwners {
         let checked = folders.filter {
             !BuildCacheInUseCheck.toolsKeepingACache(at: $0.standardizedFileURL.path, home: home).isEmpty
         }
-        guard !checked.isEmpty else { return [:] }
+        let projects = folders.filter { VNProjectScanPolicy.isProjectPath($0.standardizedFileURL.path, home: home) }
+        var projectOwners: [String: [InUseOwner]] = [:]
+        if !projects.isEmpty {
+            let found = vnOwners(among: await apps())
+            if !found.isEmpty {
+                for project in projects { projectOwners[project.standardizedFileURL.path] = found }
+            }
+        }
+        guard !checked.isEmpty else { return projectOwners }
         let running = commands()
         let listing = openFiles()
         var users: [String: [BuildCacheInUseCheck.User]] = [:]
@@ -494,10 +507,19 @@ nonisolated enum BuildCacheInUseOwners {
             )
             if case .inUse(let found) = usage { users[folder.standardizedFileURL.path] = found }
         }
-        guard !users.isEmpty else { return [:] }
+        guard !users.isEmpty else { return projectOwners }
         let apps = await apps()
         return users.mapValues {
             owners(of: $0, apps: apps, executablePath: executablePath, parent: parent, startTime: startTime)
+        }.merging(projectOwners) { cache, _ in cache }
+    }
+
+    /// VN, once for each open copy, as the owner of every VN project (#591).
+    static func vnOwners(among apps: [RunningApp]) -> [InUseOwner] {
+        apps.filter { $0.bundleID == VNProjectScanPolicy.bundleID }.map { app in
+            app.canBeAskedToQuit
+                ? .app(name: app.name, pid: app.pid, bundlePath: app.bundlePath)
+                : .tool(name: app.name)
         }
     }
 }

@@ -3797,5 +3797,16 @@
       "swift-frontend"
     ],
     "kind": "build"
+  },
+  {
+    "key": "vn-project",
+    "display_name": "VN Project",
+    "tag": "medium",
+    "explanation": "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash.",
+    "bundle_ids": [],
+    "aliases": [
+      "VN Project"
+    ],
+    "kind": "media"
   }
 ]

@@ -1276,3 +1276,6 @@
 /* cargo-target-dir */
 "Shared Cargo Target Folder" = "共享的 Cargo target 文件夹";
 "Build output Cargo shares across your Rust projects. cargo build makes it again, but every project rebuilds from scratch, and programs run from it are gone until then." = "Cargo 在你的各个 Rust 项目之间共享的构建输出。cargo build 会重新生成它，但每个项目都要从头重新构建，在那之前，从这里运行的程序也会不见。";
+/* vn-project */
+"VN Project" = "VN 项目";
+"A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "VN 中的视频项目，以及 VN 复制到其中的片段，这些可能是你仅有的副本。除非从废纸篓放回，否则 VN 无法再打开它。";

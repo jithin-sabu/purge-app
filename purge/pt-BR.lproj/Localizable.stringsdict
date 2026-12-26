@@ -1378,5 +1378,23 @@
 			<string>Isto apaga os %1$lld itens (%2$@) que esta limpeza moveu para o Lixo. Você não poderá colocá-los de volta.</string>
 		</dict>
 	</dict>
+	<key>VN Project, edited %@ (%lld clips)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Projeto do VN, editado em %@ (%#@n@)</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld clipes</string>
+			<key>one</key>
+			<string>%lld clipe</string>
+			<key>other</key>
+			<string>%lld clipes</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

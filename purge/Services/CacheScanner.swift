@@ -155,6 +155,7 @@ nonisolated final class CacheScanner {
                 DiscoveryPass(claimsPaths: true) { self.unfinishedDownloadItems(home: home, access: access, collectedPaths: &$0) },
                 DiscoveryPass(claimsPaths: true) { self.telegramMediaCacheItems(home: home, access: access, collectedPaths: &$0) },
                 DiscoveryPass(claimsPaths: true) { self.allContainerCacheItems(containerCacheURLs, access: access, collectedPaths: &$0) },
+                DiscoveryPass(claimsPaths: true) { self.vnProjectItems(home: home, access: access, collectedPaths: &$0) },
             ]
         }
         passes += [
@@ -393,6 +394,30 @@ nonisolated final class CacheScanner {
             }
         }
         return claimInOrder(prepared, collectedPaths: &collectedPaths)
+    }
+
+    /// One Check First row per project in the VN video editor (#591). Everything
+    /// here reads VN's container, so one project at a time goes through the gate.
+    private func vnProjectItems(home: URL, access: ScanAccess, collectedPaths: inout Set<String>) -> [CacheItem] {
+        guard let record = ExplanationDatabase.record(forKey: VNProjectScanPolicy.explanationKey) else { return [] }
+        let text = ExplanationDatabase.safetyInfo(from: record)
+        let items = VNProjectScanPolicy.projectFolders(home: home, access: access).map { url -> CacheItem? in
+            ContainerAccessGate.access(url.path) {
+                guard DeletionSafetyPolicy.isOfferedForCleanup(url),
+                      !ExcludedPathsStore.isExcluded(url),
+                      !VNProjectScanPolicy.holdsExclusion(url.path, excluded: ExcludedPathsStore.allExcludedPaths()),
+                      let identity = TrashedCopy.Identity(at: url),
+                      let facts = VNProjectScanPolicy.facts(ofProject: url.path) else { return nil }
+                return VNProjectScanPolicy.row(
+                    for: url,
+                    facts: facts,
+                    identity: identity,
+                    folderDate: FolderSizing.contentModificationDate(at: url),
+                    text: text
+                )
+            }
+        }
+        return claimInOrder(items, collectedPaths: &collectedPaths)
     }
 
     private func staleChromiumFrameworkItems(access: ScanAccess, collectedPaths: inout Set<String>) -> [CacheItem] {

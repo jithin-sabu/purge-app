@@ -93,6 +93,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 - Per-app cache folders in `~/Library/Caches` and in sandboxed apps' containers, each with the app's name, icon and a short explanation.
 - System junk: app logs, crash reports, old macOS installers and leftover macOS update files.
 - Big media caches from apps like Premiere Pro and After Effects.
+- Projects in the VN video editor, one Check First row each, with the clips VN copied into them. Purge moves one only while VN is closed.
 - When one app keeps caches in several places, they show as one row.
 
 ### Dev Tools
