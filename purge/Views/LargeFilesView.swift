@@ -579,20 +579,24 @@ struct LargeFilesView: View {
             } else {
                 // Iterate stable `[Int]` indices (not fresh LargeFile copies) so the
                 // ForEach data doesn't churn on selection and the List stays put —
-                // see `visibleIndices`.
+                // see `visibleIndices`. A row is built when it scrolls in, so it reads
+                // the files the indices were made from, not what the store holds by then.
+                let files = store.largeFiles
                 ForEach(visibleIndices, id: \.self) { index in
-                    let file = store.largeFiles[index]
-                    LargeFileRow(
-                        file: file,
-                        selection: store.largeFileSelection,
-                        keyboard: keyboard,
-                        duplicateCopyCount: duplicateIndex.copyCount(forFileID: file.id),
-                        onToggle: { toggleSelection(forFileID: file.id) },
-                        onExclude: { store.excludeLargeFileFromScans(file) },
-                        onExcludeFolder: { store.excludeLargeFileFolderFromScans(file) },
-                        onRemoveDownload: { store.requestRemoveDownloads(for: file) },
-                        onMove: { Task { await store.requestLargeFileMove(for: file) } }
-                    )
+                    let file = files[index]
+                    ScanListRowStack {
+                        LargeFileRow(
+                            file: file,
+                            selection: store.largeFileSelection,
+                            keyboard: keyboard,
+                            duplicateCopyCount: duplicateIndex.copyCount(forFileID: file.id),
+                            onToggle: { toggleSelection(forFileID: file.id) },
+                            onExclude: { store.excludeLargeFileFromScans(file) },
+                            onExcludeFolder: { store.excludeLargeFileFolderFromScans(file) },
+                            onRemoveDownload: { store.requestRemoveDownloads(for: file) },
+                            onMove: { Task { await store.requestLargeFileMove(for: file) } }
+                        )
+                    }
                     .listRowInsets(ScanListRowInsets.standard)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
