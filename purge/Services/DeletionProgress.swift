@@ -205,7 +205,7 @@ final class DeletionSession: ObservableObject, Identifiable {
     private(set) var snapshotRead: Task<LocalSnapshots?, Never>?
     /// What this clean has in the startup disk's Trash, for the snapshot note.
     @Published private var bytesTrashedOnStartupDisk: Int64 = 0
-    /// The disk gave back less than was deleted and snapshots may be why.
+    /// Something was deleted permanently and snapshots keep most of it.
     @Published private var gaveBackLess = false
     /// The check that runs after something was deleted permanently.
     var freedSpaceCheck: Task<Void, Never>?
@@ -221,23 +221,40 @@ final class DeletionSession: ObservableObject, Identifiable {
         }
     }
 
-    /// While the clean runs this answers for everything picked, so the hidden
-    /// footer keeps room for the line, as it does for the Trash line.
+    /// For a session made after its clean (setup's), with what the clean read when
+    /// it began. `snapshots` is that reading once it has landed, so the note is on
+    /// the screen from the start.
+    func adoptSnapshots(_ snapshots: LocalSnapshots?, read: Task<LocalSnapshots?, Never>?, trashedBytes: Int64) {
+        bytesTrashedOnStartupDisk = trashedBytes
+        snapshotRead = read
+        snapshotsBefore = snapshots
+        guard snapshots == nil, let read else { return }
+        Task { [weak self] in
+            let snapshots = await read.value
+            self?.snapshotsBefore = snapshots
+        }
+    }
+
+    /// What was picked for the startup disk's Trash. While the clean runs the note
+    /// answers for this, so the hidden footer keeps room for the card only when it
+    /// is going to show and the header doesn't move when the clean ends.
+    var expectedTrashBytes: Int64 = 0
+
     var snapshotNote: SnapshotSpaceNote? {
         if gaveBackLess { return .gaveBackLess }
         return .whileInTrash(
-            trashedBytes: phase == .complete ? bytesTrashedOnStartupDisk : totalBytes,
+            trashedBytes: phase == .complete ? bytesTrashedOnStartupDisk : expectedTrashBytes,
             snapshots: snapshotsBefore
         )
     }
 
     /// The note stays as it was when the check couldn't tell: "may" still holds.
-    /// `leftTrash` is what was deleted from the Trash, so space that came back
-    /// is no longer waited for.
+    /// `leftTrash` is what was deleted from the Trash. When snapshots don't hold it,
+    /// the note no longer waits for it.
     func noteFreedSpace(_ verdict: FreedSpaceVerdict, leftTrash bytes: Int64) {
         switch verdict {
         case .heldBySnapshots: gaveBackLess = true
-        case .gaveBack: bytesTrashedOnStartupDisk = max(0, bytesTrashedOnStartupDisk - bytes)
+        case .notHeld: bytesTrashedOnStartupDisk = max(0, bytesTrashedOnStartupDisk - bytes)
         case .unknown: break
         }
     }

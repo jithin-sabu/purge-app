@@ -8,7 +8,7 @@ import Foundation
 nonisolated enum SnapshotSpaceNote: Equatable, Sendable {
     /// Files went to the Trash while older snapshots were on the disk.
     case mayHoldTrashedFiles
-    /// Files were deleted permanently, and the disk gave back less than half.
+    /// Files were deleted permanently, and snapshots keep at least half of them.
     case gaveBackLess
 
     /// A smaller clean says nothing: nobody looks for the space it freed.
@@ -37,22 +37,27 @@ nonisolated enum SnapshotSpaceNote: Equatable, Sendable {
     }
 }
 
-/// What the disk did after files were deleted permanently.
+/// Whether snapshots keep the space of files that were deleted permanently.
 nonisolated enum FreedSpaceVerdict: Equatable, Sendable {
-    /// At least half of it came back.
-    case gaveBack
-    /// Less than half came back, and a snapshot from before the delete is still there.
+    /// They held less than half of it, or have gone since.
+    case notHeld
+    /// They held at least half of it, and one of them is still there.
     case heldBySnapshots
-    /// Too little to judge, no snapshots, or no reading that settled.
+    /// Too little to judge, no snapshots, or a list that couldn't be read.
     case unknown
 }
 
+nonisolated extension SnapshotSpaceNote {
+    /// A file on another drive goes to that drive's own Trash, and Purge reads only
+    /// the startup disk's snapshots.
+    static func isOnStartupDisk(_ path: String) -> Bool { !path.hasPrefix("/Volumes/") }
+}
+
 extension DeletionReport {
-    /// What went to the startup disk's Trash. A file on another drive goes to that
-    /// drive's own Trash, and Purge reads only the startup disk's snapshots.
+    /// What went to the startup disk's Trash.
     var bytesTrashedOnStartupDisk: Int64 {
         deletedItems.reduce(Int64(0)) {
-            $1.movedToTrash && !$1.path.hasPrefix("/Volumes/") ? $0 + $1.sizeBytes : $0
+            $1.movedToTrash && SnapshotSpaceNote.isOnStartupDisk($1.path) ? $0 + $1.sizeBytes : $0
         }
     }
 }

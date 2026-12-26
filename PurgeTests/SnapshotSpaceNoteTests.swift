@@ -1,5 +1,4 @@
 import Foundation
-import os
 import Testing
 @testable import Purge
 
@@ -43,7 +42,7 @@ struct SnapshotSpaceNoteTests {
 
     @MainActor private func finishedSession(trashed: Int64) async throws -> DeletionSession {
         let session = DeletionSession(totalBytes: trashed, totalItems: 1)
-        session.readSnapshots(with: SnapshotSpaceReader(snapshots: { hourly }, availableBytes: { nil }))
+        session.readSnapshots(with: SnapshotSpaceReader(snapshots: { hourly }))
         _ = await session.snapshotRead?.value
         while session.snapshotsBefore == nil { await Task.yield() }
         session.completeRun(
@@ -52,17 +51,17 @@ struct SnapshotSpaceNoteTests {
         return session
     }
 
-    @Test @MainActor func theLineGoesOnceTheSpaceCameBack() async throws {
+    @Test @MainActor func theNoteGoesWhenSnapshotsDoNotHoldIt() async throws {
         let session = try await finishedSession(trashed: 3 * gigabyte)
         #expect(session.snapshotNote == .mayHoldTrashedFiles)
-        session.noteFreedSpace(.gaveBack, leftTrash: 3 * gigabyte)
+        session.noteFreedSpace(.notHeld, leftTrash: 3 * gigabyte)
         #expect(session.snapshotNote == nil)
     }
 
     /// Part of the clean is still in the Trash, so the line still applies.
     @Test @MainActor func theLineStaysForWhatIsStillInTheTrash() async throws {
         let session = try await finishedSession(trashed: 3 * gigabyte)
-        session.noteFreedSpace(.gaveBack, leftTrash: gigabyte)
+        session.noteFreedSpace(.notHeld, leftTrash: gigabyte)
         #expect(session.snapshotNote == .mayHoldTrashedFiles)
     }
 
@@ -72,6 +71,52 @@ struct SnapshotSpaceNoteTests {
         #expect(session.snapshotNote == .mayHoldTrashedFiles)
         session.noteFreedSpace(.heldBySnapshots, leftTrash: 3 * gigabyte)
         #expect(session.snapshotNote == .gaveBackLess)
+    }
+
+    /// Only what goes to the startup disk's Trash keeps room for the card while the
+    /// clean runs, or the header would jump when it ends.
+    @Test @MainActor func roomIsKeptOnlyForTheTrashShare() async throws {
+        let session = DeletionSession(totalBytes: 9 * gigabyte, totalItems: 2)
+        session.readSnapshots(with: SnapshotSpaceReader(snapshots: { hourly }))
+        while session.snapshotsBefore == nil { await Task.yield() }
+        session.expectedTrashBytes = gigabyte / 10
+        #expect(session.snapshotNote == nil)
+        session.expectedTrashBytes = gigabyte
+        #expect(session.snapshotNote == .mayHoldTrashedFiles)
+    }
+
+    /// Setup has no session while it cleans; its finished screen gets one after.
+    @Test @MainActor func theScreenAfterSetupHasTheNote() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        store.snapshotSpace = SnapshotSpaceReader(snapshots: { hourly })
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let candidate = PurgeStore.DeletionCandidate(
+            title: "Cache", path: home.appendingPathComponent("Library/Caches/purge-608-not-there"),
+            sizeBytes: 3 * gigabyte,
+            safetyInfo: SafetyInfo(level: .safe, headline: "", explanation: "", recoverySteps: "", reinstallCommand: nil),
+            reinstallCommand: nil, subtitle: nil, reinstallSafety: .notApplicable, gitStatus: .clean)
+        for bytes in [3 * gigabyte, gigabyte / 10] {
+            #expect(store.beginInteractiveSafeCleanup(candidates: [candidate], reduceMotion: true))
+            #expect(store.interactiveSafeCleanupSession == nil)
+            store.completeInteractiveSafeCleanup(summary: .init(
+                deletedCount: 1, bytesMovedToTrash: bytes, movedToTrashCount: 1))
+            let session = try #require(store.interactiveSafeCleanupSession)
+            while session.snapshotsBefore == nil { await Task.yield() }
+            #expect(session.snapshotNote == (bytes >= gigabyte ? .mayHoldTrashedFiles : nil))
+            store.cancelInteractiveSafeCleanup()
+        }
+    }
+
+    /// Simulators, then Delete Now while their check still runs. What one says never
+    /// undoes the other, whichever ends first.
+    @Test @MainActor func twoChecksThatOverlapDoNotUndoEachOther() async throws {
+        for verdicts in [[FreedSpaceVerdict.heldBySnapshots, .notHeld], [.notHeld, .heldBySnapshots]] {
+            let session = try await finishedSession(trashed: 3 * gigabyte)
+            for verdict in verdicts { session.noteFreedSpace(verdict, leftTrash: 3 * gigabyte) }
+            #expect(session.snapshotNote == .gaveBackLess)
+        }
     }
 
     @Test @MainActor func theLinkOpensTheOverviewSummary() {
@@ -92,70 +137,54 @@ struct SnapshotSpaceNoteTests {
         defer { scans.cleanUp() }
         let reader = scans.makeStore().snapshotSpace
         #expect(await reader.snapshots() == nil)
-        #expect(reader.availableBytes() == nil)
     }
 }
 
-/// Snapshots are named only when the disk really gave back too little.
-@Suite("What the disk gave back after a permanent delete")
+/// Snapshots are named only when they held most of what was deleted.
+@Suite("Whether snapshots keep what was deleted permanently")
 struct FreedSpaceVerdictTests {
-    /// Free space readings in order; the last one repeats.
-    private final class Readings: Sendable {
-        private let left: OSAllocatedUnfairLock<[Int64?]>
-        init(_ values: [Int64?]) { left = OSAllocatedUnfairLock(initialState: values) }
-        func next() -> Int64? { left.withLock { $0.count > 1 ? $0.removeFirst() : $0[0] } }
-    }
-
     private func verdict(
         deleted: Int64 = 10 * gigabyte,
-        free: [Int64?],
-        before: LocalSnapshots? = hourly,
+        held: Int64,
+        before: LocalSnapshots = hourly,
         after: LocalSnapshots? = hourly
     ) async -> FreedSpaceVerdict {
-        let readings = Readings(free)
-        let reader = SnapshotSpaceReader(
-            snapshots: { after }, availableBytes: { readings.next() },
-            settleInterval: .zero, recheckDelay: .zero)
-        return await reader.verdict(
-            deletedBytes: deleted, since: .init(availableBytes: 0, snapshots: Task { before }))
+        await SnapshotSpaceReader(snapshots: { after }, delay: .zero)
+            .verdict(on: .init(bytes: deleted, heldBytes: held, snapshots: before))
     }
 
-    @Test func halfOrMoreCameBack() async {
-        #expect(await verdict(free: [5 * gigabyte]) == .gaveBack)
-    }
-
-    @Test func mostIsMissingAndASnapshotIsStillThere() async {
-        #expect(await verdict(free: [5 * gigabyte - 1]) == .heldBySnapshots)
-        #expect(await verdict(free: [0]) == .heldBySnapshots)
+    @Test func snapshotsThatHeldHalfOrMoreAreNamed() async {
+        #expect(await verdict(held: 10 * gigabyte) == .heldBySnapshots)
+        #expect(await verdict(held: 5 * gigabyte) == .heldBySnapshots)
         // The newest snapshot holds files too, although Remove keeps it.
-        #expect(await verdict(free: [0], before: onlyNewest, after: onlyNewest) == .heldBySnapshots)
+        #expect(await verdict(held: 10 * gigabyte, before: onlyNewest, after: onlyNewest) == .heldBySnapshots)
     }
 
-    /// APFS gives space back late: two low readings that agree are not the end.
-    @Test func spaceThatComesBackLateIsNotBlamedOnSnapshots() async {
-        #expect(await verdict(free: [0, 0, 0, 0, 10 * gigabyte]) == .gaveBack)
+    /// Files with a second name elsewhere, clones, and files an app has open give
+    /// nothing back either, and a Mac with Time Machine nearly always has a snapshot.
+    @Test func filesSnapshotsDidNotHoldAreNotBlamedOnThem() async {
+        #expect(await verdict(held: 0) == .notHeld)
+        #expect(await verdict(held: 5 * gigabyte - 1) == .notHeld)
     }
 
     @Test func aSnapshotThatHasGoneIsNotNamed() async {
         let newer = SnapshotFixtures.reading([SnapshotFixtures.entry("2026-12-26-110000.local", order: 9)])
-        #expect(await verdict(free: [0], after: newer) == .unknown)
-        #expect(await verdict(free: [0], after: LocalSnapshots(all: [])) == .unknown)
-        #expect(await verdict(free: [0], after: nil) == .unknown)
+        #expect(await verdict(held: 10 * gigabyte, after: newer) == .notHeld)
+        #expect(await verdict(held: 10 * gigabyte, after: LocalSnapshots(all: [])) == .notHeld)
     }
 
     @Test func nothingToGoOnSaysNothing() async {
-        #expect(await verdict(free: [nil]) == .unknown)
-        #expect(await verdict(free: [0], before: nil) == .unknown)
-        #expect(await verdict(free: [0], before: LocalSnapshots(all: [])) == .unknown)
-        #expect(await verdict(deleted: gigabyte - 1, free: [0]) == .unknown)
+        #expect(await verdict(held: 10 * gigabyte, after: nil) == .unknown)
+        #expect(await verdict(held: 10 * gigabyte, before: LocalSnapshots(all: [])) == .unknown)
+        #expect(await verdict(deleted: gigabyte - 1, held: gigabyte - 1) == .unknown)
     }
 }
 
-/// Delete Now measures the disk, then tells the screen and Cleaning History.
+/// Delete Now asks what snapshots hold, then tells the screen and Cleaning History.
 @MainActor
 @Suite("Delete Now says when the space didn't come back")
 struct DeleteNowSnapshotTests {
-    private func deleteNow(freed: Int64) async throws -> (DeletionSession, CleanupHistoryEntry) {
+    private func deleteNow(held: Int64) async throws -> (DeletionSession, CleanupHistoryEntry) {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath()
             .appendingPathComponent("purge-608-\(UUID().uuidString)", isDirectory: true)
         let trash = root.appendingPathComponent(".Trash", isDirectory: true)
@@ -177,6 +206,7 @@ struct DeleteNowSnapshotTests {
             bytesMovedToTrash: bytes, elapsedSeconds: 1, movedToTrashCount: 1, failedItems: [])
         session.allowPermanentDeletion(historyEntryID: entryID)
         session.offerTrashedCopies([copy])
+        session.adoptSnapshots(hourly, read: nil, trashedBytes: bytes)
 
         let scans = FakeScans()
         defer { scans.cleanUp() }
@@ -184,8 +214,9 @@ struct DeleteNowSnapshotTests {
         store.defaults.set(true, forKey: PermanentDeletionOffer.userDefaultsKey)
         store.snapshotSpace = SnapshotSpaceReader(
             snapshots: { hourly },
-            availableBytes: { FileManager.default.fileExists(atPath: file.path) ? 0 : freed },
-            settleInterval: .zero, recheckDelay: .zero)
+            // Asked while the file is still there, by its place in the Trash.
+            heldBytes: { FileManager.default.fileExists(atPath: file.path) ? $0.mapValues { _ in held } : [:] },
+            delay: .zero)
 
         #expect(await store.deleteTrashedCopies(of: session))
         await session.freedSpaceCheck?.value
@@ -194,15 +225,15 @@ struct DeleteNowSnapshotTests {
     }
 
     @Test func aShortfallIsOnTheScreenAndInHistory() async throws {
-        let (session, entry) = try await deleteNow(freed: gigabyte)
+        let (session, entry) = try await deleteNow(held: 9 * gigabyte)
         #expect(session.snapshotNote == .gaveBackLess)
         #expect(entry.snapshotsHeldSpace == true)
         #expect(CleanupHistoryDetailView(entry: entry).snapshotNote != nil)
         #expect(entry.permanentlyDeletedItems.count == 1)
     }
 
-    @Test func spaceThatCameBackSaysNothing() async throws {
-        let (session, entry) = try await deleteNow(freed: 10 * gigabyte)
+    @Test func filesNoSnapshotHeldSayNothing() async throws {
+        let (session, entry) = try await deleteNow(held: 0)
         #expect(session.snapshotNote == nil)
         #expect(entry.snapshotsHeldSpace == nil)
         #expect(CleanupHistoryDetailView(entry: entry).snapshotNote == nil)
@@ -218,5 +249,31 @@ struct DeleteNowSnapshotTests {
         old["snapshotsHeldSpace"] = nil
         let data = try JSONSerialization.data(withJSONObject: old)
         #expect(try JSONDecoder().decode(CleanupHistoryEntry.self, from: data).snapshotsHeldSpace == nil)
+    }
+}
+
+/// What APFS says about real files. None of these is in a snapshot, so none may
+/// count as held by one, whatever else would keep its space.
+@Suite("Only a snapshot counts as holding a file")
+struct SnapshotHeldBytesTests {
+    @Test func plainFilesClonesAndSecondNamesAreNotHeld() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath()
+            .appendingPathComponent("purge-608-held-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let item = root.appendingPathComponent("item", isDirectory: true)
+        try FileManager.default.createDirectory(at: item, withIntermediateDirectories: true)
+        func fill(_ url: URL) throws { try Data((0..<262_144).map { _ in UInt8.random(in: 0...255) }).write(to: url) }
+        let clone = item.appendingPathComponent("clone"), original = root.appendingPathComponent("original")
+        try fill(original)
+        #expect(clonefile(original.path, clone.path, 0) == 0)
+        let linked = item.appendingPathComponent("linked"), other = root.appendingPathComponent("other")
+        try fill(other)
+        #expect(link(other.path, linked.path) == 0)
+        for url in [clone, linked] {
+            #expect(SnapshotHeldBytes.read([url.path: 262_144]) == [url.path: 0], "\(url.lastPathComponent)")
+        }
+        #expect(SnapshotHeldBytes.read([root.appendingPathComponent("gone").path: 5]).values.allSatisfy { $0 == 0 })
+        // Out of time: nothing is claimed.
+        #expect(SnapshotHeldBytes.read([item.path: 262_144], timeLimit: .zero) == [item.path: 0])
     }
 }
