@@ -933,6 +933,29 @@ struct FinishedWorktreeGateTests {
         #expect(Policy.passesImmediateTrashBoundary(fixture.root, home: home, lister: { nil }))
     }
 
+    /// Rows show before GitHub has answered, so a clean can start sooner. The
+    /// check right before the move reads git and the open files again, and
+    /// gives the same answer whatever is known about the pull request.
+    @Test(arguments: [nil, .open, .closed, .merged] as [GitHubPullRequests.State?])
+    func whatGitHubSaidNeverReachesTheMoveCheck(state: GitHubPullRequests.State?) throws {
+        let folders = RealHomeFolders()
+        defer { folders.remove() }
+        let fixture = try makeRepository(folders)
+        let worktree = try fixture.addWorktree("wt", branch: "feature")
+        try fixture.commit("file.txt", "work\n", in: worktree)
+        Policy.record(.init(
+            name: "wt", branch: "feature", defaultBranch: "main", work: .notMerged,
+            pullRequest: state.map { .init(number: 1, state: $0) }, pullRequestsKnown: state != nil
+        ), ofWorktree: worktree.standardizedFileURL.path)
+
+        #expect(Policy.passesImmediateTrashBoundary(worktree, home: home, lister: { "" }))
+        #expect(!Policy.passesImmediateTrashBoundary(worktree, home: home, lister: { nil }))
+        let inUse = "p123\ncvim\nn\(worktree.path)/file.txt\n"
+        #expect(!Policy.passesImmediateTrashBoundary(worktree, home: home, lister: { inUse }))
+        try fixture.write("late.txt", "saved after the scan\n", in: worktree)
+        #expect(!Policy.passesImmediateTrashBoundary(worktree, home: home, lister: { "" }))
+    }
+
     @Test(.enabled(if: GitWorktreeInspector.supportsMergeTree(GitWorktreeInspector.installedVersion)))
     func deletingMovesTheWorktreeThenItsEntryAndGitForgetsIt() async throws {
         let folders = RealHomeFolders()

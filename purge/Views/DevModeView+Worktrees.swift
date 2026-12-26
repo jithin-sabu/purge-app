@@ -56,7 +56,9 @@ extension DevToolsView {
         }
     }
 
+    /// Nothing while GitHub is asked: the card's checkboxes are off then.
     func apply(_ change: FinishedWorktreeGroup.Change) {
+        guard !store.awaitsPullRequests else { return }
         for id in change.select { store.setDevToolSelected(id: id, isSelected: true) }
         for id in change.deselect { store.setDevToolSelected(id: id, isSelected: false) }
     }
@@ -197,7 +199,8 @@ extension DevToolsView {
                         },
                         customTitle: String(localized: "Git worktrees"),
                         customSummary: Self.finishedWorktreeSummary(count: tools.count),
-                        selectAllLabel: String(localized: "Select all git worktrees")
+                        selectAllLabel: String(localized: "Select all git worktrees"),
+                        isSelectionDisabled: store.awaitsPullRequests
                     )
                 }
                 .scanListRow(DevRowKey.finishedWorktrees, in: keyboard, ring: .inside)
@@ -219,6 +222,7 @@ extension DevToolsView {
                         formattedSize: formatBytes(group.bytes(of: state)),
                         selection: group.selectionState(of: state),
                         showsElbow: row.isFirstChild,
+                        isDisabled: store.awaitsPullRequests,
                         onToggle: {
                             keyboard.highlight(DevRowKey.finishedWorktrees)
                             if let group = finishedWorktreeGroup() { apply(group.toggled(state)) }
@@ -268,7 +272,7 @@ extension DevToolsView {
                 showsElbow: isFirst,
                 onToggle: {
                     keyboard.highlight(DevRowKey.tool(toolID))
-                    store.setDevToolSelected(id: toolID, isSelected: !store.scanSelection.devToolIDs.contains(toolID))
+                    store.setDevToolSelected(id: toolID, isSelected: !store.scanSelection.devToolIDs.contains(toolID), byHand: true)
                 },
                 onToggleExpanded: {
                     keyboard.highlight(DevRowKey.tool(toolID))

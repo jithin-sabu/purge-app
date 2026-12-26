@@ -88,9 +88,11 @@ nonisolated enum FinishedWorktreeScanPolicy {
     }
 
     /// A worktree the scan offers.
-    struct Found: Equatable {
+    struct Found: Equatable, Sendable {
         let worktree: URL
         let facts: Facts
+        /// Its repository's main checkout, which GitHub is asked about.
+        let repository: String
     }
 
     /// A worktree the scan doesn't offer, with why it stays (#530). Not shown
@@ -135,19 +137,15 @@ nonisolated enum FinishedWorktreeScanPolicy {
 
     /// Rows for the finished worktrees, each with the build folders built
     /// from it, and the build folders that belong to no finished worktree,
-    /// which stay rows of their own. GitHub is asked only while Settings'
-    /// switch is on (#530).
+    /// which stay rows of their own. `found` is what `pullRequestFacts` asks
+    /// GitHub about once the rows are sent.
     static func definitions(
         home: URL,
         access: ScanAccess,
         buildFolders: [URL],
-        askGitHub: Bool = GitHubPullRequests.isEnabled(),
         isCancelled: @escaping @Sendable () -> Bool = { false }
-    ) -> (worktrees: [(label: String, paths: [URL])], otherBuildFolders: [URL]) {
-        let listed = worktrees(
-            home: home, access: access, pullRequests: GitHubPullRequests.lookup(enabled: askGitHub), isCancelled: isCancelled
-        )
-        let found = listed.offered
+    ) -> (worktrees: [(label: String, paths: [URL])], otherBuildFolders: [URL], found: [Found]) {
+        let found = worktrees(home: home, access: access, isCancelled: isCancelled).offered
         for item in found {
             record(item.facts, ofWorktree: item.worktree.path)
         }
@@ -160,7 +158,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let rows = found.map { item -> (label: String, paths: [URL]) in
             (labelPrefix + item.worktree.path, [item.worktree] + (attached[item.worktree.path] ?? []))
         }
-        return (rows, rest)
+        return (rows, rest, found)
     }
 
     /// Every finished worktree inside home, in path order: the offered ones
@@ -174,33 +172,35 @@ nonisolated enum FinishedWorktreeScanPolicy {
         isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> [Found] {
         worktrees(
-            home: home, access: access, lister: lister, gitVersion: gitVersion, budget: budget,
-            pullRequests: { _, _ in nil }, isCancelled: isCancelled
+            home: home, access: access, lister: lister, gitVersion: gitVersion, budget: budget, isCancelled: isCancelled
         ).offered.filter { $0.facts.finish != nil }
     }
 
-    /// Reads one repository's pull requests by branch, or nil.
-    typealias PullRequestLookup = @Sendable (_ repository: String, _ deadline: Date) -> GitHubPullRequests.Listing?
+    /// Reads one repository's pull requests by branch, or nil. `branches` are
+    /// the ones its rows need.
+    typealias PullRequestLookup = @Sendable (
+        _ repository: String, _ branches: Set<String>, _ deadline: Date
+    ) -> GitHubPullRequests.Listing?
 
     /// How many repositories ask GitHub at once.
     static let pullRequestWidth = 4
 
-    /// How long the GitHub lookups may take in all, after git's checks.
-    static let pullRequestBudget = GitHubPullRequests.timeout
+    /// How long the GitHub lookups may take in all. Nothing waits for them,
+    /// so there is room for a slow network to answer for every repository.
+    static let pullRequestBudget: TimeInterval = 30
 
     /// Every linked worktree inside home, in path order: the ones that may
     /// go (#530: merged or not, since a branch keeps its commits), and the
     /// ones that stay, with why. Nothing is offered when the processes or the
     /// open files can't be read: an empty answer is not proof that nothing
-    /// is using one. `pullRequests` asks nothing unless a caller passes a
-    /// lookup that does: GitHub is never asked by default.
+    /// is using one. What may go is git's answer alone, so GitHub is not asked
+    /// here.
     static func worktrees(
         home: URL,
         access: ScanAccess,
         lister: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion,
         budget: TimeInterval = inspectionBudget,
-        pullRequests: @escaping PullRequestLookup = GitHubPullRequests.lookup(enabled: false),
         isCancelled: @escaping @Sendable () -> Bool = { false }
     ) -> (offered: [Found], kept: [Kept]) {
         guard DeveloperDirectory.exists else { return ([], []) }
@@ -229,40 +229,6 @@ nonisolated enum FinishedWorktreeScanPolicy {
 
         let live = AgentWorktreeScanPolicy.LiveContext.current(home: home)
         guard live.processWorkingDirectories != nil else { return ([], []) }
-
-        // GitHub is asked last, with a budget of its own, so a slow `gh` never
-        // costs a worktree its git checks: what may go is git's answer alone.
-        var repositoryByWorktree: [String: String] = [:]
-        for (repository, entry) in pairs { repositoryByWorktree[entry.path] = repository.path }
-        func withPullRequests(_ result: (offered: [Found], kept: [Kept])) -> (offered: [Found], kept: [Kept]) {
-            // Only repositories with a worktree that can go: nothing shows the
-            // kept ones (#556), so GitHub hears no more names than it must.
-            let worktrees = result.offered.map(\.worktree.path)
-            let repositoryPaths = Set(worktrees.compactMap { repositoryByWorktree[$0] }).sorted()
-            guard !repositoryPaths.isEmpty, !isCancelled() else { return result }
-            let lookupDeadline = Date().addingTimeInterval(pullRequestBudget)
-            let lookups = ConcurrentMap.values(repositoryPaths, width: pullRequestWidth) { path in autoreleasepool {
-                isCancelled() ? nil : pullRequests(path, lookupDeadline)
-            } }
-            var byRepository: [String: GitHubPullRequests.Listing] = [:]
-            for (path, found) in zip(repositoryPaths, lookups) {
-                if let found { byRepository[path] = found }
-            }
-            guard !byRepository.isEmpty else { return result }
-            func filled(_ facts: Facts, of worktree: URL) -> Facts {
-                guard let known = repositoryByWorktree[worktree.path].flatMap({ byRepository[$0] }) else { return facts }
-                var facts = facts
-                facts.pullRequest = facts.branch.flatMap { known.byBranch[$0] }
-                // A listing cut off at its limit can't show that a branch has
-                // no pull request, only which ones it found.
-                facts.pullRequestsKnown = facts.pullRequest != nil || known.isComplete
-                return facts
-            }
-            return (
-                result.offered.map { Found(worktree: $0.worktree, facts: filled($0.facts, of: $0.worktree)) },
-                result.kept
-            )
-        }
 
         enum Outcome {
             case offered(Found)
@@ -299,7 +265,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
                 case nil: return kept(.unknown, work)
                 }
                 guard Date() < deadline else { return kept(.unknown, work) }
-                return .offered(Found(worktree: url, facts: facts(work)))
+                return .offered(Found(worktree: url, facts: facts(work), repository: repository.path))
             }
         } }.compactMap { $0 }
         guard !isCancelled() else { return ([], []) }
@@ -318,7 +284,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         if !offered.isEmpty {
             guard let listing = ignoringGitFileWatchers(lister)() else {
                 kept += offered.map { Kept(worktree: $0.worktree, facts: $0.facts, reason: .unknown) }
-                return withPullRequests(([], sortedUnique(kept)))
+                return ([], sortedUnique(kept))
             }
             var worktreeBySpelling: [String: String] = [:]
             for item in offered {
@@ -337,12 +303,60 @@ nonisolated enum FinishedWorktreeScanPolicy {
         let unique = offered
             .filter { seen.insert($0.worktree.path).inserted }
             .sorted { $0.worktree.path < $1.worktree.path }
-        return withPullRequests((unique, sortedUnique(kept.filter { !seen.contains($0.worktree.path) })))
+        return (unique, sortedUnique(kept.filter { !seen.contains($0.worktree.path) }))
     }
 
     private static func sortedUnique(_ kept: [Kept]) -> [Kept] {
         var seen: Set<String> = []
         return kept.filter { seen.insert($0.worktree.path).inserted }.sorted { $0.worktree.path < $1.worktree.path }
+    }
+
+    /// The facts of `found` with their pull requests, by worktree path. A
+    /// worktree GitHub gave no answer for is left out. Only repositories with
+    /// a worktree that can go are named to GitHub: nothing shows the kept
+    /// ones (#556). Blocks until every lookup is done or out of time.
+    static func pullRequestFacts(of found: [Found], lookup: PullRequestLookup) -> [String: Facts] {
+        let byRepository = Dictionary(grouping: found, by: \.repository)
+        let repositories = byRepository.keys.sorted()
+        let deadline = Date().addingTimeInterval(pullRequestBudget)
+        // Threads of their own: these wait for the network while the rest of
+        // the scan runs, and must not hold the threads its walks share.
+        let listings = ConcurrentMap.values(repositories, width: pullRequestWidth, outer: true) { path in autoreleasepool {
+            lookup(path, Set((byRepository[path] ?? []).compactMap(\.facts.branch)), deadline)
+        } }
+        var filled: [String: Facts] = [:]
+        for (path, listing) in zip(repositories, listings) {
+            guard let listing else { continue }
+            for item in byRepository[path] ?? [] {
+                var facts = item.facts
+                facts.pullRequest = facts.branch.flatMap { listing.byBranch[$0] }
+                // A listing cut off at its limit can't show that a branch has
+                // no pull request, only which ones it found.
+                facts.pullRequestsKnown = facts.pullRequest != nil || listing.isComplete
+                filled[item.worktree.path] = facts
+            }
+        }
+        return filled
+    }
+
+    /// The same, off the caller's thread. Cancelling the task, or turning
+    /// Settings' switch off, stops the lookups that haven't started.
+    static func pullRequestFacts(
+        of found: [Found],
+        gh: String,
+        stillEnabled: @escaping @Sendable () -> Bool = { GitHubPullRequests.isEnabled() }
+    ) async -> [String: Facts] {
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        let lookup = GitHubPullRequests.lookup(gh: gh, stillEnabled: { !cancelled.withLock { $0 } && stillEnabled() })
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                DispatchQueue(label: "purge.pull-requests", qos: .utility).async {
+                    continuation.resume(returning: pullRequestFacts(of: found, lookup: lookup))
+                }
+            }
+        } onCancel: {
+            cancelled.withLock { $0 = true }
+        }
     }
 
     /// The folders more than one of a repository's entries name.

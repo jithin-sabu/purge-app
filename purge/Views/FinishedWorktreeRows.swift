@@ -193,6 +193,8 @@ struct FinishedWorktreeStateRow: View {
     let formattedSize: String
     let selection: SelectAllTriState
     let showsElbow: Bool
+    /// While GitHub is asked about the worktrees.
+    let isDisabled: Bool
     let onToggle: () -> Void
 
     var body: some View {
@@ -200,6 +202,7 @@ struct FinishedWorktreeStateRow: View {
             XcodeBuildFolderIndent(width: FinishedWorktreeTree.stateIndent, showsElbow: showsElbow)
             HStack(spacing: AppStyle.Spacing.small) {
                 TriStateCheckbox(title: "", state: selection, action: onToggle)
+                    .disabled(isDisabled)
                     .frame(width: XcodeBuildFolderTree.checkboxSlot)
                     .accessibilityLabel(Text(verbatim: String(
                         localized: "Select all \(FinishedWorktreeTree.name(of: state)) worktrees, \(count)"

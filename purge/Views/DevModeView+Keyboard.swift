@@ -121,7 +121,7 @@ extension DevToolsView {
                 switch key {
                 case .tool(let id):
                     guard store.devTools.contains(where: { $0.id == id && $0.isDetected }) else { return false }
-                    store.setDevToolSelected(id: id, isSelected: !store.scanSelection.devToolIDs.contains(id))
+                    store.setDevToolSelected(id: id, isSelected: !store.scanSelection.devToolIDs.contains(id), byHand: true)
                 case .simulator(let id):
                     guard store.simulatorDevices.contains(where: { $0.id == id }) else { return false }
                     store.setSimulatorDeviceSelected(id: id, isSelected: !store.scanSelection.simulatorIDs.contains(id))
@@ -145,7 +145,7 @@ extension DevToolsView {
                     guard let group = buildFolderGroup(), !group.members(in: part).isEmpty else { return false }
                     apply(group.toggled(part: part))
                 case .finishedWorktrees:
-                    guard let group = finishedWorktreeGroup() else { return false }
+                    guard !store.awaitsPullRequests, let group = finishedWorktreeGroup() else { return false }
                     apply(group.toggled())
                 case .heldCoworkDisk:
                     // Never selected: it can't be removed until Claude is quit (#545).

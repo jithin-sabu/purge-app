@@ -933,6 +933,12 @@ final class PurgeStore: ObservableObject {
     private var scanTask: Task<Void, Never>?
     @Published private(set) var projectScanIssues: [ProjectScanIssue] = []
     private var projectDiscoveryTask: Task<Void, Never>?
+    /// Waits for GitHub's answers about the git worktree rows on the list (#530).
+    private(set) var pullRequestTask: Task<Void, Never>?
+    /// GitHub is still being asked about them. Until it answers, only a tick on
+    /// one row takes a git worktree: a group's tick could take one whose pull
+    /// request is still open, which the card can't show yet.
+    @Published private(set) var awaitsPullRequests = false
     /// Project discovery finished while the full scan it started with was still
     /// running. The project list is saved once that scan finishes.
     private var projectListFinishedDuringFullScan = false
@@ -5517,6 +5523,11 @@ final class PurgeStore: ObservableObject {
                 // At most one per kind, so no coalescing pass.
                 xcodeComponents.removeAll { $0.kind == component.kind }
                 xcodeComponents.append(component)
+            case .pullRequestsAwaited(let ask):
+                // The rows it asks about came just before it. They are staged
+                // first, so an answer that is back at once finds them.
+                flushDeveloperScanBuffers(coalesce: coalesce, animate: false)
+                fillInPullRequests(from: ask)
             }
         }
         coalesce.debounceTask?.cancel()
@@ -5563,6 +5574,57 @@ final class PurgeStore: ObservableObject {
     /// The saved-scan lists the Dev Tools half finishes.
     private static let developerListSections: [LastScanSection] = [.devTools, .simulators, .runtimes, .xcodeComponents]
 
+    /// Puts GitHub's answers on the git worktree rows (#530), all at once when
+    /// the last lookup is done, so the card's groups move once and not with
+    /// each answer. Until then the rows show what git knows, as they do when
+    /// GitHub isn't asked. The next Dev Tools scan cancels this before it
+    /// clears the rows, so an answer never lands on a newer scan's rows.
+    /// A ticked row whose pull request is open is unticked as it moves: that
+    /// task is still going, and no tick on another group would have taken it.
+    private func fillInPullRequests(from ask: @escaping @Sendable () async -> [String: FinishedWorktreeScanPolicy.Facts]) {
+        pullRequestTask?.cancel()
+        awaitsPullRequests = true
+        pullRequestTask = Task { @MainActor [weak self] in
+            let answers = await ask()
+            guard let self, !Task.isCancelled else { return }
+            awaitsPullRequests = false
+            guard !answers.isEmpty, GitHubPullRequests.isEnabled(userDefaults: defaults) else { return }
+            var open: Set<String> = []
+            // Only a row whose worktree is still on it: one that was cleaned
+            // or excluded meanwhile stays gone. Only its pull request changes:
+            // what git said and its paths stay as they are.
+            func filled(_ tool: DevTool) -> DevTool {
+                guard let worktree = Self.listedWorktree(on: tool), let answer = answers[worktree],
+                      var facts = FinishedWorktreeScanPolicy.facts(ofWorktree: worktree) else { return tool }
+                facts.pullRequest = answer.pullRequest
+                facts.pullRequestsKnown = answer.pullRequestsKnown
+                FinishedWorktreeScanPolicy.record(facts, ofWorktree: worktree)
+                if FinishedWorktreeScanPolicy.state(of: facts) == .open { open.insert(tool.id) }
+                var tool = tool
+                tool.safetyInfo = FinishedWorktreeScanPolicy.safetyInfo(forWorktree: worktree)
+                return tool
+            }
+            stagedDevToolsByID = stagedDevToolsByID.mapValues(filled)
+            let tools = devTools.map(filled)
+            if !scanSelection.devToolIDs.isDisjoint(with: open) {
+                scanSelection.devToolIDs.subtract(open)
+                if showDeletionSheet, deletionCandidatesForSheet.isEmpty { dismissDeletionSheet() }
+            }
+            if tools != devTools { devTools = tools }
+        }
+    }
+
+    /// The git worktree a row offers, while it is still on the row.
+    private nonisolated static func listedWorktree(on tool: DevTool) -> String? {
+        FinishedWorktreeScanPolicy.worktreePath(inLabel: tool.toolName).flatMap { tool.standardizedPaths.contains($0) ? $0 : nil }
+    }
+
+    /// Whether the row's git worktree waits for GitHub, so only a tick on the
+    /// row itself may take it.
+    func awaitsPullRequest(_ tool: DevTool) -> Bool {
+        awaitsPullRequests && Self.listedWorktree(on: tool) != nil
+    }
+
     private func startProjectDiscovery(generation: Int, access: ScanAccess) {
         projectDiscoveryTask?.cancel()
         projectListFinishedDuringFullScan = false
@@ -5601,7 +5663,8 @@ final class PurgeStore: ObservableObject {
                 case .projectScanIssue(let issue):
                     issues[issue.path] = issue
                 case .devToolFound, .devToolSizeResolved, .simulatorFound, .simulatorSizeResolved,
-                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound, .coworkVMImageHeld:
+                     .runningSimulatorsFound, .simulatorRuntimeFound, .xcodeComponentFound, .coworkVMImageHeld,
+                     .pullRequestsAwaited:
                     // The developer scan's stream carries these; project discovery never sends them.
                     break
                 }
@@ -6438,6 +6501,8 @@ final class PurgeStore: ObservableObject {
         lastScanListsStarted([.devTools, .simulators, .runtimes, .xcodeComponents, .projects])
         projectDiscoveryTask?.cancel()
         projectDiscoveryTask = nil
+        pullRequestTask?.cancel()
+        awaitsPullRequests = false
         isScanningProjects = false
         pendingDevToolSizeIDs = []
         pendingProjectArtifactPaths = []
@@ -7214,9 +7279,11 @@ final class PurgeStore: ObservableObject {
         }
     }
 
-    func setDevToolSelected(id: String, isSelected: Bool) {
+    /// `byHand` is a click or key on that one row. Any other tick is one of
+    /// several made together, and leaves out a worktree that waits for GitHub.
+    func setDevToolSelected(id: String, isSelected: Bool, byHand: Bool = false) {
         if isSelected {
-            guard devTools.contains(where: { $0.id == id }) else { return }
+            guard let tool = devTools.first(where: { $0.id == id }), byHand || !awaitsPullRequest(tool) else { return }
             scanSelection.devToolIDs.insert(id)
         } else {
             scanSelection.devToolIDs.remove(id)
