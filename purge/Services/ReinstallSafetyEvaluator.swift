@@ -25,11 +25,18 @@ enum ReinstallSafetyEvaluator {
     /// project simply because a different ecosystem happened to be listed first.
     nonisolated static func evaluateByFolderNameDeleting(path: URL) -> ReinstallSafetyStatus {
         let name = path.lastPathComponent.lowercased()
-        let matching = ProjectArtifactCatalog.rules.filter {
-            URL(fileURLWithPath: $0.folder).lastPathComponent.lowercased() == name
-        }
-        return status(for: matching, artifactURL: path)
+        return status(for: rulesByLowercasedFolderName[name] ?? [], artifactURL: path)
     }
+
+    /// Every rule under the lowercased last part of its folder, in catalog order.
+    /// Built once, because a file URL made from a relative path asks the disk for the
+    /// current directory, and the App Caches scan asks about every folder it lists on
+    /// the main thread. Not `ProjectArtifactCatalog.rulesByFolderName`: the deletion
+    /// gate reads that one, and it tells upper and lower case apart.
+    nonisolated static let rulesByLowercasedFolderName: [String: [ProjectArtifactRule]] =
+        Dictionary(grouping: ProjectArtifactCatalog.rules) {
+            URL(fileURLWithPath: $0.folder).lastPathComponent.lowercased()
+        }
 
     /// A kind can carry several rules (Python's `venv` and `.venv`, Zig's two cache
     /// folder names). Any single rule finding complete evidence is enough.

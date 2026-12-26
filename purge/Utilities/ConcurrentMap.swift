@@ -9,6 +9,10 @@ import Foundation
 /// actor. At most `width` items run at once, never more than there are cores;
 /// a walk of the disk passes a small width so a scan leaves the rest of the Mac
 /// room to work.
+///
+/// Each item runs in an autorelease pool of its own. The lanes loop over many
+/// items without returning to a run loop, so the Foundation objects one item
+/// made would otherwise stay in memory until the whole map is done.
 nonisolated enum ConcurrentMap {
     /// `outer` runs each lane on a thread of its own instead of through
     /// `concurrentPerform`, for a map whose items run maps of their own: GCD
@@ -22,7 +26,7 @@ nonisolated enum ConcurrentMap {
         _ transform: (T) -> R
     ) -> [R] {
         let lanes = min(max(1, width), items.count)
-        guard lanes > 1 else { return items.map(transform) }
+        guard lanes > 1 else { return items.map { item in autoreleasepool { transform(item) } } }
         var results = [R?](repeating: nil, count: items.count)
         var next = 0
         let lock = NSLock()
@@ -35,7 +39,7 @@ nonisolated enum ConcurrentMap {
                 next += 1
                 lock.unlock()
                 guard index < items.count else { return }
-                let value = transform(items[index])
+                let value = autoreleasepool { transform(items[index]) }
                 lock.lock()
                 results[index] = value
                 lock.unlock()
@@ -200,7 +204,7 @@ extension ConcurrentMap {
                 busy += 1
                 condition.unlock()
 
-                let steps = read(item)
+                let steps = autoreleasepool { read(item) }
 
                 condition.lock()
                 var resolved: [TreeStep<Value, Int>] = []
