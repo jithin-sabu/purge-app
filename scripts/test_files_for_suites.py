@@ -59,6 +59,15 @@ class FilesForSuitesTests(unittest.TestCase):
         found = names(["ATests"], ATests="struct ATests {}", More="extension ATests {\n    @Test func more() {}\n}")
         self.assertEqual(found, {"ATests", "More"})
 
+    def test_declaring_leaves_out_support_and_helpers(self):
+        sources = {
+            Path("ATests.swift"): "struct ATests { let h = Helper() } // BTests",
+            Path("BTests.swift"): "struct BTests {}\nstruct Helper {}",
+            Path("More.swift"): "extension ATests {}",
+            Path("Support/Fake.swift"): "struct Fake {}",
+        }
+        self.assertEqual({path.name for path in module.declaring("ATests", sources)}, {"ATests.swift", "More.swift"})
+
     def test_takes_an_extension_that_names_the_outer_type(self):
         found = names(["ATests"], ATests="struct ATests {}", More="extension Outer.ATests {\n    @Test func more() {}\n}")
         self.assertEqual(found, {"ATests", "More"})

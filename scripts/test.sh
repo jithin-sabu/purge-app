@@ -10,7 +10,9 @@
 # --main is for "before" screenshots and for showing that a new test fails
 # without the change. It runs in one checkout of main that all worktrees of this
 # clone share, with its own build folder, so main isn't built from nothing each
-# time. Test files git doesn't track yet are copied from this checkout. A test
+# time. Test files git doesn't track yet, and the ones that hold the suites you
+# name, are copied from this checkout. If main has a different version of one, it
+# stops, because it would run main's tests and not yours. A test
 # can tell the two apart by the PURGE_TEST_SIDE environment variable, which is
 # "main" there and "branch" here.
 #
@@ -139,24 +141,43 @@ if [ "${1:-}" = --main ]; then
     git -C "$root" checkout -q --no-overwrite-ignore --detach "$latest" || exit 1
   fi
 
-  # Every test file has to get there. Without one, the run could pass and say
-  # nothing about the test you wrote.
+  # Copies in the test files git doesn't track, and the ones that hold the suites
+  # you named. Every one has to get there, as you wrote it. Otherwise the run
+  # could pass and say nothing about your test.
   : >"$copies" || exit 1
-  git ls-files -z --others --exclude-standard PurgeTests | while IFS= read -r -d '' file; do
+  wanted=()
+  for name in "$@"; do
+    name=${name#PurgeTests/}
+    wanted+=("${name%%/*}")
+  done
+  git ls-files -z --others --exclude-standard PurgeTests >"$main-files" || exit 1
+  if [ ${#wanted[@]} -gt 0 ]; then
+    python3 "$scripts/files-for-suites.py" --declaring PurgeTests "${wanted[@]}" >>"$main-files" || {
+      echo "Couldn't read every test file in PurgeTests, so nothing ran." >&2
+      exit 1
+    }
+  fi
+  while IFS= read -r -d '' file; do
+    case "$file" in
+      */.DS_Store) continue ;;
+    esac
     if [ -e "$root/$file" ]; then
       cmp -s "$file" "$root/$file" && continue
-      echo "main already has a different $file. Rename yours and try again." >&2
+      echo "main has a different $file, so this would run main's tests and not yours." >&2
+      echo "Put your test in a new file, in a suite with a new name, and try again." >&2
       exit 1
     fi
-    # The record comes first, so a copy is never left without one. -p keeps the
-    # dates, so an unchanged file isn't compiled again.
-    printf '%s\0%s\0' "$(shasum <"$file")" "$file" >>"$copies" &&
-      mkdir -p "$root/$(dirname "$file")" && cp -p "$file" "$root/$file" && cmp -s "$file" "$root/$file" || {
+    # Copied next to the checkout and moved in whole, so a copy that is cut short
+    # never ends up inside. The record comes first, so none is left without one.
+    # -p keeps the dates, so an unchanged file isn't compiled again.
+    cp -p "$file" "$main-copying" && cmp -s "$file" "$main-copying" &&
+      printf '%s\0%s\0' "$(shasum <"$main-copying")" "$file" >>"$copies" &&
+      mkdir -p "$root/$(dirname "$file")" && mv "$main-copying" "$root/$file" || {
       echo "Couldn't copy $file to main's checkout, so nothing ran." >&2
       exit 1
     }
     echo "Copied $file"
-  done || exit 1
+  done <"$main-files"
   cd "$root" || exit 1
   echo "main is at $(git log -1 --format='%h %s')"
 fi

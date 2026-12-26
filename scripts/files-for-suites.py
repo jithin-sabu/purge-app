@@ -3,6 +3,7 @@
 compile those and skip the rest.
 
 Usage: scripts/files-for-suites.py <tests folder> <suite>...
+       scripts/files-for-suites.py --declaring <tests folder> <suite>...
 Example: scripts/files-for-suites.py PurgeTests FolderWalkerTests
 
 Most of the wait after editing one test is a single compiler job that expands
@@ -12,6 +13,9 @@ The files are found by name, not by compiling. It starts from the files that
 declare or extend the suites and everything in PurgeTests/Support, and adds any
 file that declares a name those files mention, until nothing new turns up. A
 name that only looks the same adds a file too many, which is harmless.
+
+--declaring prints only the files that declare or extend the suites, each with
+the folder in front and a NUL at the end. It skips a suite it doesn't find.
 
 Exits with 2 when a suite doesn't exist: xcodebuild would run 0 tests and call
 that a success.
@@ -54,6 +58,12 @@ def adds_conformance(text):
     return any(":" in m["rest"] and not private(m) for m in EXTENSION.finditer(text))
 
 
+def declaring(suite, sources):
+    """The files that declare or extend a suite, so the ones that hold its tests."""
+    pattern = re.compile(SUITE.format(re.escape(suite)))
+    return {path for path, text in sources.items() if pattern.search(without_comments(text))}
+
+
 def files_for(suites, sources):
     """The files to compile for some suites. `sources` maps a path to its text."""
     sources = {path: without_comments(text) for path, text in sources.items()}
@@ -64,8 +74,7 @@ def files_for(suites, sources):
 
     needed = {path for path, text in sources.items() if "Support" in path.parts[:-1] or adds_conformance(text)}
     for suite in suites:
-        declared = re.compile(SUITE.format(re.escape(suite)))
-        found = {path for path, text in sources.items() if declared.search(text)}
+        found = declaring(suite, sources)
         if not found:
             raise LookupError(suite)
         needed |= found
@@ -79,9 +88,12 @@ def files_for(suites, sources):
     return needed
 
 
+def read(folder):
+    return {path.relative_to(folder): path.read_text() for path in Path(folder).rglob("*.swift")}
+
+
 def main(folder, suites):
-    folder = Path(folder)
-    sources = {path.relative_to(folder): path.read_text() for path in folder.rglob("*.swift")}
+    sources = read(folder)
     try:
         needed = files_for(suites, sources)
     except LookupError as error:
@@ -97,4 +109,9 @@ def main(folder, suites):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--declaring":
+        texts = read(sys.argv[2])
+        for file in sorted({file for suite in sys.argv[3:] for file in declaring(suite, texts)}):
+            print(Path(sys.argv[2]) / file, end="\0")
+        sys.exit(0)
     sys.exit(main(sys.argv[1], sys.argv[2:]))
