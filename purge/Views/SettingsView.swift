@@ -130,7 +130,9 @@ struct SettingsView: View {
             // Through the queue, so it waits its turn behind a running scan.
             store.requestScan(.cachesAndDevTools)
         }
-        .onChange(of: showsPullRequestsFromGitHub) { _ in
+        .onChange(of: showsPullRequestsFromGitHub) { isOn in
+            // The scan below may have to wait its turn.
+            if !isOn { store.stopAwaitingPullRequests() }
             // The git worktrees card regroups by what GitHub says, or stops.
             store.requestScan(.cachesAndDevTools)
         }

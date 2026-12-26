@@ -185,9 +185,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// How many repositories ask GitHub at once.
     static let pullRequestWidth = 4
 
-    /// How long the GitHub lookups may take in all. Nothing waits for them,
-    /// so there is room for a slow network to answer for every repository.
-    static let pullRequestBudget: TimeInterval = 30
+    /// How long the GitHub lookups may take in all, after git's checks.
+    static let pullRequestBudget = GitHubPullRequests.timeout
 
     /// Every linked worktree inside home, in path order: the ones that may
     /// go (#530: merged or not, since a branch keeps its commits), and the

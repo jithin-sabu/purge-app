@@ -36,7 +36,7 @@ struct PullRequestFillInTests {
     /// its text. Nothing is there, and nothing here reads it.
     private struct Row {
         let path = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-            + "/Library/Caches/purge-tests-worktree-\(UUID().uuidString)"
+            + "/Library/Caches/com.purge.test.worktree-\(UUID().uuidString).ShipIt"
 
         func facts(_ pullRequest: GitHubPullRequests.PullRequest? = nil, known: Bool = false) -> Policy.Facts {
             .init(name: "wt", branch: "feature", defaultBranch: "main", work: .notMerged, pullRequest: pullRequest, pullRequestsKnown: known)
@@ -85,9 +85,6 @@ struct PullRequestFillInTests {
         #expect(await eventually { store.scanPhase == .completed && question.isAsked })
         #expect(store.devTools.count == 30)
         #expect(rows.allSatisfy { $0.state == .notMerged })
-        // The fourth's pull request turns out closed.
-        let ticked = tools[3].id
-        store.setDevToolSelected(id: ticked, isSelected: true, byHand: true)
 
         var publishes = 0
         let watch = store.$devTools.dropFirst().sink { _ in publishes += 1 }
@@ -102,8 +99,7 @@ struct PullRequestFillInTests {
         #expect(publishes == 1)
         #expect(DevToolsView.groupedByState(store.devTools).map(\.state) == [.closed, .open])
         #expect(store.devTools.map(\.id).sorted() == tools.map(\.id).sorted())
-        #expect(store.scanSelection.devToolIDs == [ticked])
-        let fourth = try #require(store.devTools.first { $0.id == ticked })
+        let fourth = try #require(store.devTools.first { $0.id == tools[3].id })
         #expect(fourth.safetyInfo.explanation.contains("pull request #4 closed"))
         #expect(fourth.safetyInfo.level == .medium)
         #expect(fourth.sizeBytes == 1_000)
@@ -213,7 +209,10 @@ struct PullRequestFillInTests {
         #expect(row.state == .open)
     }
 
-    @Test func turningTheSwitchOffMeanwhileDropsTheAnswers() async {
+    /// Settings calls `stopAwaitingPullRequests` as its switch goes off. The
+    /// answer that was on its way stays dropped when the switch is back on.
+    @Test(arguments: [false, true])
+    func turningTheSwitchOffMeanwhileDropsTheAnswers(andOnAgain: Bool) async {
         let fake = FakeScans()
         defer { fake.cleanUp() }
         let store = makeStore(fake)
@@ -223,13 +222,17 @@ struct PullRequestFillInTests {
         fake.developerEvents = [.devToolFound(tool), question.event, Row.sized(tool)]
         await store.scanDeveloper()
         #expect(await eventually { question.isAsked })
-        let before = store.devTools
+        let before = store.devTools, task = store.pullRequestTask
 
         fake.defaults.set(false, forKey: GitHubPullRequests.userDefaultsKey)
+        store.stopAwaitingPullRequests()
+        #expect(!store.awaitsPullRequests)
+        if andOnAgain { fake.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey) }
         question.answer([row.path: row.facts(.init(number: 2, state: .open), known: true)])
-        await store.pullRequestTask?.value
+        await task?.value
         #expect(row.state == .notMerged)
         #expect(store.devTools == before)
+        #expect(!store.awaitsPullRequests)
     }
 
     /// A worktree cleaned while GitHub is asked leaves its row, or leaves a
@@ -266,7 +269,7 @@ struct PullRequestFillInTests {
         #expect(stays.state == .open)
     }
 
-    // MARK: - Ticks while GitHub is asked
+    // MARK: - Seen but not used while GitHub is asked
 
     /// A Dev Tools row that is no worktree. Nothing is at its path.
     private func plainTool(_ level: SafetyLevel) -> DevTool {
@@ -279,186 +282,202 @@ struct PullRequestFillInTests {
     }
 
     /// A finished scan of `tools` whose question to GitHub is still open.
-    private func waitingStore(_ fake: FakeScans, _ tools: [DevTool], _ question: HeldQuestion, trash: FakeTrash? = nil) async -> PurgeStore {
+    private func waitingStore(_ fake: FakeScans, _ tools: [DevTool], _ question: HeldQuestion, trash: FakeTrash) async -> PurgeStore {
         fake.hasAccess = true
         fake.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey)
-        let store = trash.map { fake.makeStore(fileDeleter: FileDeleter(trash: $0.trash)) } ?? fake.makeStore()
+        let store = fake.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
         fake.developerEvents = tools.map(DeveloperScanEvent.devToolFound) + [question.event] + tools.map { Row.sized($0) }
         await store.scanDeveloper()
-        #expect(await eventually { question.isAsked && store.devTools.count == tools.count })
+        #expect(await eventually { question.isAsked && store.devTools.count == tools.count && store.isSettled(.devTools) })
         return store
     }
 
-    /// What the card's header, a group's checkbox and name, Select All and
-    /// its link, and Return or X on the card do: tick each row they cover.
-    private func tickTogether(_ store: PurgeStore, _ ids: [String]) {
-        for id in ids { store.setDevToolSelected(id: id, isSelected: true) }
+    /// Every way to act on a Dev Tools row, by the store call behind it. The two
+    /// that take the row off the list come last.
+    enum Action: CaseIterable {
+        /// A click on the row, Return or X, its group's and the card's checkbox,
+        /// Select All and its link: each ticks through `setDevToolSelected`.
+        case tick
+        /// ⌘⌫ on the row.
+        case commandDelete
+        /// Any other sheet that lists the worktree, or a build folder on its row.
+        case sheet, sheetWithBuildFolder
+        /// Clean Safe Items, the menu bar's Clean, the Clean Safe Junk shortcut,
+        /// scheduled cleans and their first list: all `manualSafeCleanupCandidates`.
+        case safeClean
+        /// Opening Dev Tools from its Overview row, which ticks what is Safe.
+        case overview
+        /// Retry on the finished screen of an earlier clean.
+        case retry
+        /// Clean Selected, with the tick put there behind the store's back.
+        case clean
     }
 
-    /// Before the rows showed ahead of GitHub's answer, a tick on Merged could
-    /// not take a worktree whose pull request is open. It still can't, and
-    /// neither can a clean started from such a tick.
-    @Test func aCleanFromAGroupTickTakesNoWaitingWorktree() async throws {
+    /// Does `action` to the row as the app would, and says whether it took it.
+    /// The row is rated Safe here, which no scan does, so that the paths that
+    /// take only Safe rows are held to the same rule.
+    private func takes(_ action: Action, _ tool: DevTool, in store: PurgeStore, _ trash: FakeTrash) async -> Bool {
+        func candidate(_ url: URL) -> PurgeStore.DeletionCandidate {
+            .init(
+                title: "wt", path: url, sizeBytes: 1, safetyInfo: tool.safetyInfo, reinstallCommand: nil,
+                subtitle: nil, reinstallSafety: .notApplicable, gitStatus: .clean
+            )
+        }
+        defer {
+            store.dismissDeletionSheet()
+            store.dismissManualDeletionSession()
+            store.scanSelection.removeAll()
+        }
+        switch action {
+        case .tick:
+            store.setDevToolSelected(id: tool.id, isSelected: true)
+            return store.scanSelection.devToolIDs == [tool.id]
+        case .commandDelete:
+            let opened = store.presentKeyboardDeletionSheet(.devTool(id: tool.id))
+            #expect(opened == store.showDeletionSheet)
+            return opened
+        case .sheet, .sheetWithBuildFolder:
+            store.presentDeletionSheet(candidates: [candidate(tool.paths[action == .sheet ? 0 : 1])])
+            return store.showDeletionSheet
+        case .clean:
+            store.lastDeletionReport = nil
+            // Another row beside it, so there is a clean to wait for either way.
+            let other = plainTool(.medium)
+            store.devTools.append(other)
+            store.scanSelection.devToolIDs = [tool.id, other.id]
+            store.presentSelectedDeletionSheet()
+            store.userConfirmedDeletionFromPrimarySheet()
+            #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+            #expect(trash.trashedPaths.contains(other.standardizedPaths[0]))
+            return tool.standardizedPaths.contains(where: trash.trashedPaths.contains)
+        case .retry:
+            // Nothing is on disk there, so a retry that runs clears its line.
+            let failure = CleanFailureItem(
+                path: tool.standardizedPaths[0], displayName: "wt", reason: .unknown, sizeBytes: 1, route: .cache
+            )
+            let session = DeletionSession.completed(
+                bytesMovedToTrash: 0, elapsedSeconds: 1, movedToTrashCount: 0, failedItems: [failure]
+            )
+            let listed = store.devTools
+            _ = await store.retryCleanFailure(failure, session: session)
+            store.devTools = listed
+            return session.failedItems.isEmpty
+        case .safeClean:
+            return !store.manualSafeCleanupCandidates().isEmpty
+        case .overview:
+            store.openFromOverview(.devTools)
+            return !store.scanSelection.devToolIDs.isEmpty
+        }
+    }
+
+    enum Ending: CaseIterable {
+        /// GitHub answered for the row, or for none: offline, signed out, out of time.
+        case answers, noAnswers
+        case switchedOff, switchedOffAndOn
+        /// The next scan asks nothing, so its rows never wait.
+        case newScan
+    }
+
+    /// On main the row wasn't there yet while GitHub was asked. Now it can be
+    /// seen, and nothing takes it until the wait ends, whichever way it does.
+    @Test(arguments: Ending.allCases)
+    func nothingTakesAWaitingWorktreeAndEverythingDoesAfter(_ ending: Ending) async throws {
         let fake = FakeScans()
         defer { fake.cleanUp() }
-        let trash = FakeTrash()
-        let rows = [Row(), Row()], question = HeldQuestion()
-        let tools = rows.map(\.tool), other = plainTool(.medium)
-        let store = await waitingStore(fake, tools + [other], question, trash: trash)
-        #expect(store.awaitsPullRequests)
-        #expect(tools.allSatisfy(store.awaitsPullRequest))
+        let trash = FakeTrash(), question = HeldQuestion(), row = Row()
+        let base = row.tool
+        let tool = DevTool(
+            definitionKey: base.definitionKey, toolName: base.toolName,
+            paths: base.paths + [URL(fileURLWithPath: row.path.replacingOccurrences(of: "worktree", with: "build"))],
+            sizeBytes: 0, isDetected: true,
+            safetyInfo: SafetyInfo(level: .safe, headline: "wt", explanation: "", recoverySteps: "", reinstallCommand: nil)
+        )
+        let store = await waitingStore(fake, [tool], question, trash: trash)
+        #expect(store.awaitsPullRequest(tool))
+        let paths = Set(tool.standardizedPaths)
+        for action in Action.allCases {
+            #expect(await !takes(action, tool, in: store, trash), "\(action) while waiting")
+        }
+        #expect(paths.isDisjoint(with: trash.trashedPaths))
+
+        let task = store.pullRequestTask
+        switch ending {
+        case .answers:
+            question.answer([row.path: row.facts(.init(number: 1, state: .open), known: true)])
+        case .noAnswers:
+            question.answer([:])
+        case .switchedOff, .switchedOffAndOn:
+            fake.defaults.set(false, forKey: GitHubPullRequests.userDefaultsKey)
+            store.stopAwaitingPullRequests()
+            if ending == .switchedOffAndOn { fake.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey) }
+        case .newScan:
+            fake.developerEvents = [.devToolFound(tool), Row.sized(tool)]
+            await store.scanDeveloper()
+            #expect(await eventually { store.devTools.count == 1 && store.isSettled(.devTools) })
+        }
+        switch ending {
+        case .answers, .noAnswers: await task?.value
+        // At once, with the old question still open.
+        case .switchedOff, .switchedOffAndOn, .newScan: break
+        }
+
+        #expect(!store.awaitsPullRequest(tool))
+        for action in Action.allCases {
+            // An answer brings the row's own Check First text, as a scan does.
+            let takesOnlySafe = action == .safeClean || action == .overview
+            let expected = !(takesOnlySafe && ending == .answers)
+            #expect(await takes(action, tool, in: store, trash) == expected, "\(action) after \(ending)")
+        }
+        question.answer([:])
+        await task?.value
+    }
+
+    /// Every other row works as always while the worktrees wait.
+    @Test func onlyWorktreesWait() async {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        let question = HeldQuestion(), other = plainTool(.safe), row = Row()
+        let store = await waitingStore(fake, [row.tool, other], question, trash: FakeTrash())
         #expect(!store.awaitsPullRequest(other))
-
-        tickTogether(store, store.devTools.map(\.id))
+        for tool in store.devTools { store.setDevToolSelected(id: tool.id, isSelected: true) }
         #expect(store.scanSelection.devToolIDs == [other.id])
-        store.presentSelectedDeletionSheet()
-        #expect(store.deletionCandidatesForSheet.map(\.path) == other.paths)
-        store.userConfirmedDeletionFromPrimarySheet()
-        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
-        #expect(trash.trashedPaths == other.standardizedPaths)
-
-        // One row picked by hand is still the user's to clean.
-        store.setDevToolSelected(id: tools[0].id, isSelected: true, byHand: true)
-        #expect(store.scanSelection.devToolIDs == [tools[0].id])
+        #expect(store.manualSafeCleanupCandidates().map(\.path) == other.paths)
+        #expect(store.presentKeyboardDeletionSheet(.devTool(id: other.id)))
+        store.dismissDeletionSheet()
         question.answer([:])
         await store.pullRequestTask?.value
     }
 
-    /// Unticked in the same step that moves it, so no moment shows it under
-    /// Still open with its tick, or lets a clean take it.
-    @Test func anOpenPullRequestUnticksItsRowAsItMoves() async throws {
-        let fake = FakeScans()
-        defer { fake.cleanUp() }
-        let open = Row(), closed = Row(), stays = Row(), question = HeldQuestion()
-        let tools = [open, closed, stays].map(\.tool)
-        let store = await waitingStore(fake, tools, question)
-        for tool in tools { store.setDevToolSelected(id: tool.id, isSelected: true, byHand: true) }
-        store.presentSelectedDeletionSheet()
-        #expect(store.deletionCandidatesForSheet.count == 3)
-
-        var tickedAtTheMove: [Bool] = []
-        let watch = store.$devTools.dropFirst().sink { _ in tickedAtTheMove.append(store.scanSelection.devToolIDs.contains(tools[0].id)) }
-        defer { watch.cancel() }
-        question.answer([
-            open.path: open.facts(.init(number: 1, state: .open), known: true),
-            closed.path: closed.facts(.init(number: 2, state: .closed), known: true),
-            // Merged on GitHub, not found by git here: it stays under Not merged.
-            stays.path: stays.facts(.init(number: 3, state: .merged), known: true),
-        ])
-        await store.pullRequestTask?.value
-
-        #expect(tickedAtTheMove == [false])
-        #expect(open.state == .open)
-        #expect(stays.state == .notMerged)
-        #expect(store.scanSelection.devToolIDs == [tools[1].id, tools[2].id])
-        #expect(store.showDeletionSheet)
-        #expect(Set(store.deletionCandidatesForSheet.map(\.path)) == Set((tools[1].paths + tools[2].paths)))
-
-        // A group's tick now takes what the group shows, as before.
-        store.scanSelection.removeAll()
-        let group = try #require(FinishedWorktreeGroup(members: store.devTools.map {
-            .init(id: $0.id, bytes: 1, isSelected: false, state: Policy.state(of: Policy.facts(ofWorktree: $0.standardizedPaths[0])!))
-        }))
-        tickTogether(store, group.toggled(.notMerged).select)
-        #expect(store.scanSelection.devToolIDs == [tools[2].id])
-    }
-
-    @Test func aSheetLeftWithNothingCloses() async {
-        let fake = FakeScans()
-        defer { fake.cleanUp() }
-        let row = Row(), question = HeldQuestion()
-        let tool = row.tool
-        let store = await waitingStore(fake, [tool], question)
-        store.setDevToolSelected(id: tool.id, isSelected: true, byHand: true)
-        store.presentSelectedDeletionSheet()
-        question.answer([row.path: row.facts(.init(number: 1, state: .open), known: true)])
-        await store.pullRequestTask?.value
-        #expect(!store.showDeletionSheet)
-        #expect(store.scanSelection.devToolIDs.isEmpty)
-    }
-
-    /// Offline, signed out, hanging or out of time all end with no answers, and
-    /// a switch turned off drops them. Git's answer is then all there is, as it
-    /// always was, and the groups can be ticked by it.
-    @Test(arguments: [false, true])
-    func groupTicksWorkAgainOnceTheLookupsEndWithoutAnswers(switchedOff: Bool) async {
-        let fake = FakeScans()
-        defer { fake.cleanUp() }
-        let rows = [Row(), Row()], question = HeldQuestion()
-        let tools = rows.map(\.tool)
-        let store = await waitingStore(fake, tools, question)
-        store.setDevToolSelected(id: tools[0].id, isSelected: true, byHand: true)
-        if switchedOff { fake.defaults.set(false, forKey: GitHubPullRequests.userDefaultsKey) }
-        question.answer(switchedOff ? [rows[0].path: rows[0].facts(.init(number: 1, state: .open), known: true)] : [:])
-        await store.pullRequestTask?.value
-
-        #expect(!store.awaitsPullRequests)
-        #expect(store.scanSelection.devToolIDs == [tools[0].id])
-        tickTogether(store, tools.map(\.id))
-        #expect(store.scanSelection.devToolIDs == Set(tools.map(\.id)))
-    }
-
-    /// The scan after it waits for its own answers and nobody else's, and
-    /// one that asks nothing never waits.
-    @Test func aNewScanStartsWithNoTicksAndItsOwnWait() async {
+    /// The scan after it waits for its own answers and nobody else's.
+    @Test func aNewScanWaitsForItsOwnAnswers() async {
         let fake = FakeScans()
         defer { fake.cleanUp() }
         let row = Row(), first = HeldQuestion(), second = HeldQuestion()
         let tool = row.tool
-        let store = await waitingStore(fake, [tool], first)
-        store.setDevToolSelected(id: tool.id, isSelected: true, byHand: true)
+        let store = await waitingStore(fake, [tool], first, trash: FakeTrash())
         fake.developerEvents = [.devToolFound(tool), second.event, Row.sized(tool)]
         let firstTask = store.pullRequestTask
         await store.scanDeveloper()
         #expect(await eventually { second.isAsked })
-        #expect(store.scanSelection.devToolIDs.isEmpty)
 
-        // The replaced question ending doesn't end the new one's wait.
         first.answer([:])
         await firstTask?.value
-        #expect(store.awaitsPullRequests)
-        tickTogether(store, [tool.id])
-        #expect(store.scanSelection.devToolIDs.isEmpty)
-
-        fake.developerEvents = [.devToolFound(tool), Row.sized(tool)]
-        await store.scanDeveloper()
-        #expect(!store.awaitsPullRequests)
-        tickTogether(store, [tool.id])
-        #expect(store.scanSelection.devToolIDs == [tool.id])
+        #expect(store.awaitsPullRequest(tool))
         second.answer([:])
+        await store.pullRequestTask?.value
+        #expect(!store.awaitsPullRequest(tool))
     }
 
-    /// Clean Safe Items, the menu bar's Clean, the shortcut and scheduled
-    /// cleans all take `manualSafeCleanupCandidates`, and opening Dev Tools from
-    /// Overview ticks what that counts. A worktree is Check First, waiting or not.
-    @Test func safeCleansAndOverviewNeverTakeAWorktree() async {
-        let fake = FakeScans()
-        defer { fake.cleanUp() }
-        let row = Row(), question = HeldQuestion()
-        let worktree = row.tool, safe = plainTool(.safe)
-        let store = await waitingStore(fake, [worktree, safe], question)
-        #expect(await eventually { store.isSettled(.devTools) && !store.manualSafeCleanupCandidates().isEmpty })
-        for answered in [false, true] {
-            if answered {
-                question.answer([row.path: row.facts(known: true)])
-                await store.pullRequestTask?.value
-            }
-            #expect(store.manualSafeCleanupCandidates().map(\.path) == safe.paths)
-            store.openFromOverview(.devTools)
-            #expect(store.scanSelection.devToolIDs == [safe.id])
-        }
-    }
-
-    /// Ticks are never saved, and a saved row can't be ticked until the scan
-    /// finds it again, by hand or with others.
+    /// A saved row can't be ticked until the scan finds it again, and ticks are
+    /// never saved.
     @Test func aRowFromTheLastScanCannotBeTicked() {
         let fake = FakeScans()
         defer { fake.cleanUp() }
         let store = makeStore(fake)
         let tool = Row().tool
         store.lastScanRows.devTools = [tool]
-        store.setDevToolSelected(id: tool.id, isSelected: true, byHand: true)
-        tickTogether(store, [tool.id])
+        store.setDevToolSelected(id: tool.id, isSelected: true)
         #expect(store.scanSelection.devToolIDs.isEmpty)
+        #expect(!store.presentKeyboardDeletionSheet(.devTool(id: tool.id)))
     }
 }

@@ -410,6 +410,25 @@ struct GitHubPullRequestsTests {
         #expect(gh.limits.count == 8)
     }
 
+    /// The lookups share one deadline, no later than when `gh` was given up on
+    /// before the rows showed first. A run that hangs uses up what is left of
+    /// it, the first listing or the full one, and then no other starts.
+    @Test(arguments: [nil, 100])
+    func noLookupStartsOnceOneHasUsedUpTheTime(first: Int?) throws {
+        #expect(FinishedWorktreeScanPolicy.pullRequestBudget == GitHubPullRequests.timeout)
+        let gh = try FakeGH(first: first, all: nil, hangs: true)
+        defer { gh.remove() }
+        let lookup = GitHubPullRequests.lookup(gh: gh.path, stillEnabled: { true })
+        let deadline = Date().addingTimeInterval(3)
+        let listing = lookup(gh.repository, ["branch-500"], deadline)
+        #expect(listing?.isComplete != true)
+        let asked = gh.limits
+        #expect(asked.count <= (first == nil ? 1 : 2))
+        #expect(Date() >= deadline)
+        #expect(lookup(gh.repository, ["branch-500"], deadline) == nil)
+        #expect(gh.limits == asked)
+    }
+
     /// The scan's own default asks nothing either, so each row says only what
     /// git knows.
     @Test func theScanAsksNothingByDefault() throws {
@@ -458,8 +477,9 @@ private struct FakeGH {
     var repository: String { fixture.repo.path }
 
     /// `first` pull requests for the first run, `all` for the one with the
-    /// full limit, on branches `branch-0` and up. Nil makes that run fail.
-    init(first: Int = 1, all: Int? = 1, failure: String? = nil) throws {
+    /// full limit, on branches `branch-0` and up. Nil makes that run fail, or
+    /// with `hangs` never end.
+    init(first: Int? = 1, all: Int? = 1, failure: String? = nil, hangs: Bool = false) throws {
         fixture = try TemporaryGitRepository.make()
         try fixture.git("remote", "add", "origin", "https://github.com/example/repo.git")
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("purge-gh-\(UUID().uuidString)", isDirectory: true)
@@ -478,8 +498,10 @@ private struct FakeGH {
         cd '\(folder.path)' || exit 1
         echo "$8" >> limits
         if [ -f failure ]; then cat failure >&2; exit 1; fi
-        if [ "$8" = \(GitHubPullRequests.firstLimit) ]; then exec cat first; fi
-        exec cat all
+        name=all
+        if [ "$8" = \(GitHubPullRequests.firstLimit) ]; then name=first; fi
+        if [ ! -f "$name" ] && [ \(hangs) = true ]; then exec sleep 60; fi
+        exec cat "$name"
         """.utf8).write(to: URL(fileURLWithPath: path))
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
     }

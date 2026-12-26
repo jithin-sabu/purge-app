@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// The pull request each branch of a repository had on GitHub, for the Git
 /// Worktrees card's icons (#530). Display only: nothing here decides whether a
@@ -32,19 +31,13 @@ nonisolated enum GitHubPullRequests {
 
     /// The lookup one scan uses. The switch is read again before each `gh`
     /// run, so turning it off part way through stops the ones that haven't
-    /// started. So does a lookup that ran out of time: the next would wait as
-    /// long. A lookup that fails stops nothing, since the network can be back.
+    /// started.
     static func lookup(
         gh: String,
         stillEnabled: @escaping @Sendable () -> Bool = { isEnabled() }
     ) -> FinishedWorktreeScanPolicy.PullRequestLookup {
-        let ranOutOfTime = OSAllocatedUnfairLock(initialState: false)
-        return { repository, branches, deadline in
-            pullRequests(
-                forRepository: repository, branches: branches, deadline: deadline, gh: gh,
-                mayAsk: { stillEnabled() && !ranOutOfTime.withLock { $0 } },
-                onFirstResult: { result in if result.timedOut { ranOutOfTime.withLock { $0 = true } } }
-            )
+        { repository, branches, deadline in
+            pullRequests(forRepository: repository, branches: branches, deadline: deadline, gh: gh, mayAsk: stillEnabled)
         }
     }
 
@@ -107,8 +100,7 @@ nonisolated enum GitHubPullRequests {
         branches: Set<String> = [],
         deadline: Date = .distantFuture,
         gh: String? = installedGH(),
-        mayAsk: () -> Bool = { true },
-        onFirstResult: (ProcessRunner.Output) -> Void = { _ in }
+        mayAsk: () -> Bool = { true }
     ) -> Listing? {
         guard let gh, mayAsk(),
               let remote = GitWorktreeInspector.git(path, ["remote", "get-url", "origin"], deadline: deadline),
@@ -127,9 +119,8 @@ nonisolated enum GitHubPullRequests {
                 environment: environment()
             )
         }
-        guard let first = ask(limit: firstLimit) else { return nil }
-        onFirstResult(first)
-        guard first.succeeded, let newest = listing(from: first.stdout, limit: firstLimit) else { return nil }
+        guard let first = ask(limit: firstLimit), first.succeeded,
+              let newest = listing(from: first.stdout, limit: firstLimit) else { return nil }
         if newest.isComplete || branches.allSatisfy({ newest.byBranch[$0] != nil }) { return newest }
         guard let more = ask(limit: limit), more.succeeded else { return newest }
         return listing(from: more.stdout) ?? newest

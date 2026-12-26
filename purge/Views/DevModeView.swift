@@ -465,9 +465,8 @@ struct DevToolsView: View {
         var entries: [SafeFirstSelectAll<SelectAllKey>.Entry] = []
         for ti in filteredStandardToolIndices() {
             let tool = store.devTools[ti]
-            // A worktree that waits for GitHub is left out, unless it was ticked
-            // by hand, so clearing the list clears it too.
-            guard sel.devToolIDs.contains(tool.id) || !store.awaitsPullRequest(tool) else { continue }
+            // Not counted while the store refuses its tick.
+            guard !store.awaitsPullRequest(tool) else { continue }
             entries.append(.init(
                 key: .tool(tool.id),
                 isSafe: tool.safetyInfo.level == .safe,

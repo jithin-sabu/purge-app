@@ -99,6 +99,8 @@ struct FinishedWorktreeRow: View {
     let formattedSize: String
     let folderCount: Int
     let isSelected: Bool
+    /// While GitHub is asked about the worktrees.
+    let isDisabled: Bool
     let isExpanded: Bool
     let showsElbow: Bool
     let onToggle: () -> Void
@@ -118,6 +120,7 @@ struct FinishedWorktreeRow: View {
                     .labelsHidden()
                     .toggleStyle(.checkbox)
                     .tint(AppColors.actionPrimary)
+                    .disabled(isDisabled)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .frame(width: XcodeBuildFolderTree.checkboxSlot)

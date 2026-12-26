@@ -56,9 +56,7 @@ extension DevToolsView {
         }
     }
 
-    /// Nothing while GitHub is asked: the card's checkboxes are off then.
     func apply(_ change: FinishedWorktreeGroup.Change) {
-        guard !store.awaitsPullRequests else { return }
         for id in change.select { store.setDevToolSelected(id: id, isSelected: true) }
         for id in change.deselect { store.setDevToolSelected(id: id, isSelected: false) }
     }
@@ -268,11 +266,12 @@ extension DevToolsView {
                 formattedSize: tool.formattedSize,
                 folderCount: folderCount,
                 isSelected: selected,
+                isDisabled: store.awaitsPullRequests,
                 isExpanded: isExpanded,
                 showsElbow: isFirst,
                 onToggle: {
                     keyboard.highlight(DevRowKey.tool(toolID))
-                    store.setDevToolSelected(id: toolID, isSelected: !store.scanSelection.devToolIDs.contains(toolID), byHand: true)
+                    store.setDevToolSelected(id: toolID, isSelected: !store.scanSelection.devToolIDs.contains(toolID))
                 },
                 onToggleExpanded: {
                     keyboard.highlight(DevRowKey.tool(toolID))
