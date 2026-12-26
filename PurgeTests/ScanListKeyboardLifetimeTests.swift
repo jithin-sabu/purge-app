@@ -10,11 +10,14 @@ import Testing
 /// delete sheet, so these also check that a list that has gone does nothing,
 /// and that the keys only ever act on the rows on screen.
 ///
-/// Serialized, because the app has one key monitor.
+/// The app has one key monitor, and other suites can put lists of their own on
+/// it at any moment. So these only look at the list in their own window, and
+/// press a key in the same step that finds it there.
 @MainActor
 @Suite("Scan list keys end with their list", .serialized)
 struct ScanListKeyboardLifetimeTests {
     private let suite = ThrowawayDefaults()
+    private let own = OwnWindow()
 
     @Test func aControllerWhoseListIsGoneDoesNothing() {
         let controller = ScanListKeyboardController()
@@ -51,35 +54,32 @@ struct ScanListKeyboardLifetimeTests {
     }
 
     /// Tabs crossfade, so the new one appears before the old one disappears.
-    /// All through the fade the keys go to the new tab only. Back on the first
+    /// While both are there the keys go to the new tab only. Back on the first
     /// tab, whose rows changed meanwhile, they act on its new rows.
     @Test func theKeysFollowTheTabOnScreen() async {
         let model = KeyTabModel(rows: ["one": ["old"], "two": ["c", "d"]])
-        let window = OffscreenWindow(KeyTabHost(model: model))
+        let window = open(KeyTabHost(model: model))
         defer { window.tearDown() }
-        #expect(await eventually { rowIsOnScreen("old") })
-        #expect(press(.down) && press(.toggle))
+        #expect(await press(.down, .toggle, once: { rowIsOnScreen("old") }))
         #expect(model.acted == ["one tick old"])
 
         model.acted = []
-        model.tab = "two"
-        #expect(await eventually { rowIsOnScreen("c") })
-        #expect(!model.gone.contains("one"), "the old tab must still be fading, or this tests nothing")
-        #expect(await eventually {
-            _ = press(.down)
-            _ = press(.toggle)
-            _ = press(.trash)
-            return model.gone.contains("one")
-        })
-        // The old tab's late goodbye did not take the keys from the new one.
-        #expect(press(.toggle))
-        #expect(model.acted.allSatisfy { $0.hasPrefix("two ") })
+        model.mounted = ["one", "two"]
+        #expect(await press(.down, .toggle, .trash, once: { rowIsOnScreen("c") }))
+        #expect(model.gone.isEmpty)
+        // The old tab's late goodbye does not take the keys from the new one.
+        model.mounted = ["two"]
+        #expect(await eventually { model.gone == ["one"] })
+        #expect(await press(.toggle, once: { rowIsOnScreen("c") }))
+        #expect(model.acted == ["two tick c", "two trash c", "two tick c"])
 
         model.rows["one"] = ["new"]
         model.acted = []
-        model.tab = "one"
+        model.mounted = ["two", "one"]
         #expect(await eventually { rowIsOnScreen("new") })
-        #expect(press(.down) && press(.toggle) && press(.trash))
+        model.mounted = ["one"]
+        #expect(await eventually { model.gone == ["one", "two"] })
+        #expect(await press(.down, .toggle, .trash, once: { rowIsOnScreen("new") }))
         #expect(model.acted == ["one tick new", "one trash new"])
     }
 
@@ -87,23 +87,21 @@ struct ScanListKeyboardLifetimeTests {
     /// and opens with other rows, as in menu bar mode.
     @Test func aListThatComesBackActsOnItsRowsNow() async {
         let model = KeyTabModel(rows: ["one": ["a", "b"]])
-        let window = OffscreenWindow(KeyTabHost(model: model))
+        let window = open(KeyTabHost(model: model))
         defer { window.tearDown() }
-        #expect(await eventually { rowIsOnScreen("a") })
-        #expect(press(.down))
+        #expect(await press(.down, once: { rowIsOnScreen("a") }))
 
         window.takeContentOut()
-        #expect(!press(.toggle) && !press(.trash))
+        #expect(showing == nil)
         window.putContentBack()
-        #expect(await eventually { rowIsOnScreen("a") && press(.toggle) })
+        #expect(await press(.toggle, once: { rowIsOnScreen("a") }))
         #expect(model.acted == ["one tick a"])
 
         window.close()
         model.rows["one"] = ["z"]
         model.acted = []
         window.open()
-        #expect(await eventually { rowIsOnScreen("z") })
-        #expect(press(.down) && press(.toggle) && press(.trash))
+        #expect(await press(.down, .toggle, .trash, once: { rowIsOnScreen("z") }))
         #expect(model.acted == ["one tick z", "one trash z"])
     }
 
@@ -117,22 +115,27 @@ struct ScanListKeyboardLifetimeTests {
         store.hasFullDiskAccess = false
         tab.fill(store)
         let shown = ShownTab()
-        let window = OffscreenWindow(RealTabHost(shown: shown).environmentObject(store).defaultAppStorage(suite.defaults))
+        let window = open(RealTabHost(shown: shown).environmentObject(store).defaultAppStorage(suite.defaults))
         defer { window.tearDown() }
 
         var visits: [WeakController] = []
         for visit in 1...10 {
             shown.tab = tab
-            #expect(await eventually { firstRowIsOnScreen }, "visit \(visit)")
-            guard let controller = showing else { return }
-            visits.append(WeakController(controller))
-            #expect(press(.down) && press(.toggle))
+            #expect(await press(.down, .toggle, once: {
+                guard firstRowIsOnScreen, let showing else { return false }
+                visits.append(WeakController(showing))
+                return true
+            }), "visit \(visit)")
+            guard visits.count == visit else { return }
             #expect(tab.tickedCount(store) == 1, "visit \(visit)")
-            #expect(press(.toggle))
+            #expect(await press(.toggle, once: { firstRowIsOnScreen }))
 
             shown.tab = nil
-            #expect(await eventually { showing == nil })
-            #expect(!press(.down) && !press(.toggle) && !press(.trash))
+            #expect(await eventually { visits[visit - 1].controller?.window == nil })
+            #expect(showing == nil)
+            for key in [ScanListKey.down, .toggle, .trash] {
+                #expect(visits[visit - 1].controller?.perform(key, isRepeat: false) != true)
+            }
             #expect(tab.tickedCount(store) == 0)
         }
         #expect(await eventually { visits.allSatisfy { $0.controller == nil } },
@@ -149,16 +152,17 @@ struct ScanListKeyboardLifetimeTests {
         RealTab.uninstaller.fill(store)
         let shown = ShownTab()
         shown.tab = .uninstaller
-        let window = OffscreenWindow(RealTabHost(shown: shown).environmentObject(store).defaultAppStorage(suite.defaults))
+        let window = open(RealTabHost(shown: shown).environmentObject(store).defaultAppStorage(suite.defaults))
         defer { window.tearDown() }
-        #expect(await eventually { firstRowIsOnScreen })
-        let apps = showing
-        #expect(press(.down) && press(.toggle))
+        var apps: ScanListKeyboardController?
+        #expect(await press(.down, .toggle, once: {
+            apps = showing
+            return firstRowIsOnScreen
+        }))
         #expect(store.selectedAppIDs.count == 1)
 
         store.uninstallSection = .leftovers
-        #expect(await eventually { showing !== apps && firstRowIsOnScreen })
-        #expect(press(.down) && press(.toggle))
+        #expect(await press(.down, .toggle, once: { showing !== apps && firstRowIsOnScreen }))
         #expect(store.orphanSelectedIDs.count == 1)
         // The apps' controller is still there, but its list is not.
         #expect(await eventually { apps?.perform(.down, isRepeat: false) == false })
@@ -167,21 +171,36 @@ struct ScanListKeyboardLifetimeTests {
         store.selectedAppIDs = []
         store.installedApps = [RealTab.app(77)]
         store.uninstallSection = .installedApps
-        #expect(await eventually { showing === apps && firstRowIsOnScreen })
-        #expect(press(.down) && press(.toggle))
+        #expect(await press(.down, .toggle, once: { showing === apps && firstRowIsOnScreen }))
         #expect(store.selectedAppIDs == [RealTab.app(77).id])
         #expect(store.orphanSelectedIDs.count == 1)
     }
 
     // MARK: - Helpers
 
-    /// The controller the monitor hands the keys to.
-    private var showing: ScanListKeyboardController? {
-        ScanListKeyMonitor.shared.current as? ScanListKeyboardController
+    private func open(_ view: some View) -> OffscreenWindow {
+        let window = OffscreenWindow(view)
+        own.window = window.window
+        return window
     }
 
-    private func press(_ key: ScanListKey) -> Bool {
-        showing?.perform(key, isRepeat: false) ?? false
+    /// The controller the monitor hands this window's keys to.
+    private var showing: ScanListKeyboardController? {
+        guard let current = ScanListKeyMonitor.shared.current as? ScanListKeyboardController,
+              let window = current.window, window === own.window else { return nil }
+        return current
+    }
+
+    /// Waits until `ready`, then presses the keys before anything else can run.
+    /// True when a list used every one of them.
+    private func press(_ keys: ScanListKey..., once ready: () -> Bool) async -> Bool {
+        var used = false
+        let wasReady = await eventually {
+            guard ready(), let showing else { return false }
+            used = keys.allSatisfy { showing.perform($0, isRepeat: false) }
+            return true
+        }
+        return wasReady && used
     }
 
     private func rowIsOnScreen(_ id: String) -> Bool {
@@ -194,6 +213,11 @@ struct ScanListKeyboardLifetimeTests {
     }
 }
 
+@MainActor
+private final class OwnWindow {
+    weak var window: NSWindow?
+}
+
 private final class WeakController {
     weak var controller: ScanListKeyboardController?
     init(_ controller: ScanListKeyboardController) { self.controller = controller }
@@ -202,7 +226,7 @@ private final class WeakController {
 /// A real window, far off every screen and never active.
 @MainActor
 private final class OffscreenWindow {
-    private let window = NSWindow(
+    let window = NSWindow(
         contentRect: NSRect(x: -9_000, y: -9_000, width: 1_000, height: 700),
         styleMask: [.borderless], backing: .buffered, defer: false
     )
@@ -232,7 +256,8 @@ private final class OffscreenWindow {
 
 @MainActor
 private final class KeyTabModel: ObservableObject {
-    @Published var tab = "one"
+    /// The tabs in the window. Two of them, while one fades into the other.
+    @Published var mounted = ["one"]
     @Published var rows: [String: [String]]
     /// What the keys did, as "tab verb row".
     var acted: [String] = []
@@ -247,9 +272,7 @@ private struct KeyTabHost: View {
 
     var body: some View {
         ZStack {
-            KeyTab(name: model.tab, model: model)
-                .id(model.tab)
-                .transition(.opacity.animation(.linear(duration: 0.3)))
+            ForEach(model.mounted, id: \.self) { KeyTab(name: $0, model: model) }
         }
         .frame(width: 400, height: 300)
     }
