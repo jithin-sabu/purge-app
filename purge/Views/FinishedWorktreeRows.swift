@@ -175,7 +175,8 @@ struct FinishedWorktreeRow: View {
         .onTapGesture(perform: onToggle)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityText))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        // Read out as text, not as a button, while it can't be ticked.
+        .accessibilityAddTraits(isDisabled ? [] : isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onToggle() }
         .modifier(FolderDisclosureAction(isShown: hasFolders, isExpanded: isExpanded, action: onToggleExpanded))
     }

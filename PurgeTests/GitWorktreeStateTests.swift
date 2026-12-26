@@ -372,9 +372,20 @@ struct GitHubPullRequestsTests {
 
     /// The lookups share one deadline, no later than when `gh` was given up on
     /// before the rows showed first.
-    @Test func theLookupsHaveNoMoreTimeThanOneRunOfGH() {
+    @Test func theLookupsHaveNoMoreTimeThanOneRunOfGH() throws {
         #expect(FinishedWorktreeScanPolicy.pullRequestBudget == GitHubPullRequests.timeout)
-        #expect(GitHubPullRequests.pullRequests(forRepository: "/nonexistent", deadline: Date(), gh: "/usr/bin/true") == nil)
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        try fixture.git("remote", "add", "origin", "https://github.com/example/project.git")
+        // Stands in for `gh`, and answers at once that there are none.
+        let gh = fixture.root.appendingPathComponent("gh")
+        try "#!/bin/sh\necho '[]'\n".write(to: gh, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gh.path)
+        func ask(until deadline: Date) -> GitHubPullRequests.Listing? {
+            GitHubPullRequests.pullRequests(forRepository: fixture.repo.path, deadline: deadline, gh: gh.path)
+        }
+        #expect(ask(until: .distantFuture) != nil)
+        #expect(ask(until: Date()) == nil)
     }
 
     /// The scan's own default asks nothing either, so each row says only what

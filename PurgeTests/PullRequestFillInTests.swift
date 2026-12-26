@@ -11,6 +11,7 @@ struct PullRequestFillInTests {
     private typealias Policy = FinishedWorktreeScanPolicy
 
     /// A question to GitHub that stays open until the test answers it.
+    @MainActor
     private final class HeldQuestion {
         private(set) var isAsked = false
         private var waiter: CheckedContinuation<[String: Policy.Facts], Never>?
@@ -317,12 +318,6 @@ struct PullRequestFillInTests {
     /// The row is rated Safe here, which no scan does, so that the paths that
     /// take only Safe rows are held to the same rule.
     private func takes(_ action: Action, _ tool: DevTool, in store: PurgeStore, _ trash: FakeTrash) async -> Bool {
-        func candidate(_ url: URL) -> PurgeStore.DeletionCandidate {
-            .init(
-                title: "wt", path: url, sizeBytes: 1, safetyInfo: tool.safetyInfo, reinstallCommand: nil,
-                subtitle: nil, reinstallSafety: .notApplicable, gitStatus: .clean
-            )
-        }
         defer {
             store.dismissDeletionSheet()
             store.dismissManualDeletionSession()
@@ -337,7 +332,7 @@ struct PullRequestFillInTests {
             #expect(opened == store.showDeletionSheet)
             return opened
         case .sheet, .sheetWithBuildFolder:
-            store.presentDeletionSheet(candidates: [candidate(tool.paths[action == .sheet ? 0 : 1])])
+            store.presentDeletionSheet(candidates: [candidate(tool, tool.paths[action == .sheet ? 0 : 1])])
             return store.showDeletionSheet
         case .clean:
             store.lastDeletionReport = nil
@@ -368,6 +363,13 @@ struct PullRequestFillInTests {
             store.openFromOverview(.devTools)
             return !store.scanSelection.devToolIDs.isEmpty
         }
+    }
+
+    private func candidate(_ tool: DevTool, _ url: URL) -> PurgeStore.DeletionCandidate {
+        .init(
+            title: "wt", path: url, sizeBytes: 1, safetyInfo: tool.safetyInfo, reinstallCommand: nil,
+            subtitle: nil, reinstallSafety: .notApplicable, gitStatus: .clean
+        )
     }
 
     enum Ending: CaseIterable {
@@ -430,6 +432,37 @@ struct PullRequestFillInTests {
         }
         question.answer([:])
         await task?.value
+    }
+
+    /// The scan asks GitHub before it has sized the rows, and a row shows once it
+    /// is sized. A sheet or a finished screen from before the scan can name the
+    /// worktree in between, and takes it no sooner than the row itself does.
+    @Test func aWorktreeWaitsBeforeItsRowIsSizedToo() async {
+        let fake = FakeScans()
+        defer { fake.cleanUp() }
+        let trash = FakeTrash(), question = HeldQuestion(), tool = Row().tool, other = plainTool(.medium)
+        fake.hasAccess = true
+        fake.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey)
+        let store = fake.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        store.presentDeletionSheet(candidates: [candidate(tool, tool.paths[0]), candidate(other, other.paths[0])])
+        #expect(store.showDeletionSheet)
+
+        fake.developerEvents = [.devToolFound(tool), question.event]
+        await store.scanDeveloper()
+        #expect(await eventually { question.isAsked })
+        #expect(store.devTools.isEmpty)
+
+        store.userConfirmedDeletionFromPrimarySheet()
+        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        #expect(trash.trashedPaths == [other.standardizedPaths[0]])
+        store.dismissManualDeletionSession()
+        #expect(await !takes(.sheet, tool, in: store, trash))
+        #expect(await !takes(.retry, tool, in: store, trash))
+
+        question.answer([:])
+        await store.pullRequestTask?.value
+        #expect(await takes(.sheet, tool, in: store, trash))
+        #expect(await takes(.retry, tool, in: store, trash))
     }
 
     /// Every other row works as always while the worktrees wait.

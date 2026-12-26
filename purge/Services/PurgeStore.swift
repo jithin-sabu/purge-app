@@ -5625,10 +5625,12 @@ final class PurgeStore: ObservableObject {
     }
 
     /// Whether `url` is on such a row, as the worktree or a build folder of it.
+    /// A row the scan is still sizing counts: a sheet or a finished screen from
+    /// before the scan can name its worktree.
     private func awaitsPullRequest(_ url: URL) -> Bool {
         guard awaitsPullRequests else { return false }
         let path = url.standardizedFileURL.path
-        return devTools.contains { awaitsPullRequest($0) && $0.standardizedPaths.contains(path) }
+        return (devTools + stagedDevToolsByID.values).contains { awaitsPullRequest($0) && $0.standardizedPaths.contains(path) }
     }
 
     private func startProjectDiscovery(generation: Int, access: ScanAccess) {
