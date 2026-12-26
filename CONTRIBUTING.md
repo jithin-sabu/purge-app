@@ -50,7 +50,7 @@ for good. Features that fit that model are more likely to land.
 6. **Run the test suite** before opening a PR:
 
    ```bash
-   xcodebuild -project purge.xcodeproj -scheme purge -destination 'platform=macOS' test
+   scripts/test.sh
    ```
 
 7. **Open a pull request** against `main`. Describe what changed and why, and
@@ -121,7 +121,8 @@ npm run generate:icons
 ### Running the tests
 
 ```bash
-xcodebuild test -project purge.xcodeproj -scheme purge -destination 'platform=macOS' CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+scripts/test.sh                      # every test
+scripts/test.sh FolderWalkerTests    # one suite
 ```
 
 ## Code of conduct
