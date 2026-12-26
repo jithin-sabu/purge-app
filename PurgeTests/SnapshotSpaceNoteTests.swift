@@ -207,7 +207,7 @@ struct FreedSpaceVerdictTests {
 @Suite("Delete Now says when the space didn't come back")
 struct DeleteNowSnapshotTests {
     private func deleteNow(
-        held: Int64, byRetry: Bool = false, atClean: LocalSnapshots? = hourly
+        held: Int64, byRetry: Bool = false, atClean: LocalSnapshots? = hourly, isGoneAlready: Bool = false
     ) async throws -> (DeletionSession, CleanupHistoryEntry) {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath()
             .appendingPathComponent("purge-608-\(UUID().uuidString)", isDirectory: true)
@@ -243,6 +243,8 @@ struct DeleteNowSnapshotTests {
             heldBytes: { FileManager.default.fileExists(atPath: file.path) ? $0.mapValues { _ in held } : [:] },
             delay: .zero)
 
+        if isGoneAlready { try FileManager.default.removeItem(at: file) }
+
         #expect(await store.deleteTrashedCopies(of: session))
         await session.freedSpaceCheck?.value
         let entry = try #require(CleanupHistoryStore.shared.archive.entries.first { $0.id == entryID })
@@ -264,6 +266,15 @@ struct DeleteNowSnapshotTests {
             #expect(session.snapshotNote == .gaveBackLess)
             #expect(entry.snapshotsHeldSpace == true)
         }
+    }
+
+    /// The user emptied the Trash or put the item back. Purge deleted nothing, so
+    /// nothing is blamed, and nothing of the clean is left for the card to be about.
+    @Test func whatHadLeftTheTrashIsNoLongerCounted() async throws {
+        let (session, entry) = try await deleteNow(held: 10 * gigabyte, isGoneAlready: true)
+        #expect(session.someTrashedCopiesWereGone)
+        #expect(session.snapshotNote == nil)
+        #expect(entry.snapshotsHeldSpace == nil)
     }
 
     /// The clean's own 10 GB is still in the Trash; only what a Retry moved went.

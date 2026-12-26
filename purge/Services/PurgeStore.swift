@@ -2062,6 +2062,8 @@ final class PurgeStore: ObservableObject {
 
     /// Runs beside everything else: neither the finished screen nor the next clean
     /// waits for it. Two of them can overlap, since each asks only about its own files.
+    /// The verdict is what was true when the delete ended: a snapshot that goes while
+    /// the card waits to change is not looked for again.
     private func checkFreedSpace(
         of deletion: SnapshotSpaceReader.Deletion, leftTrash: Int64, entryID: UUID?, session: DeletionSession
     ) {
@@ -2136,8 +2138,11 @@ final class PurgeStore: ObservableObject {
             for copy in result.deleted {
                 deletion.bytes += copy.sizeBytes
                 deletion.heldBytes += held[copy.url.path] ?? 0
-                // The note never counted what only a Retry moved.
-                if !copy.movedByRetry { leftTrash += copy.sizeBytes }
+            }
+            // Also what the user emptied or put back since. The note never counted
+            // what only a Retry moved.
+            for copy in result.deleted + result.noLongerThere where !copy.movedByRetry {
+                leftTrash += copy.sizeBytes
             }
             if let entryID = session.historyEntryID {
                 CleanupHistoryStore.shared.markDeletedFromTrash(
