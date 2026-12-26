@@ -176,11 +176,8 @@ nonisolated enum FinishedWorktreeScanPolicy {
         ).offered.filter { $0.facts.finish != nil }
     }
 
-    /// Reads one repository's pull requests by branch, or nil. `branches` are
-    /// the ones its rows need.
-    typealias PullRequestLookup = @Sendable (
-        _ repository: String, _ branches: Set<String>, _ deadline: Date
-    ) -> GitHubPullRequests.Listing?
+    /// Reads one repository's pull requests by branch, or nil.
+    typealias PullRequestLookup = @Sendable (_ repository: String, _ deadline: Date) -> GitHubPullRequests.Listing?
 
     /// How many repositories ask GitHub at once.
     static let pullRequestWidth = 4
@@ -321,7 +318,7 @@ nonisolated enum FinishedWorktreeScanPolicy {
         // Threads of their own: these wait for the network while the rest of
         // the scan runs, and must not hold the threads its walks share.
         let listings = ConcurrentMap.values(repositories, width: pullRequestWidth, outer: true) { path in autoreleasepool {
-            lookup(path, Set((byRepository[path] ?? []).compactMap(\.facts.branch)), deadline)
+            lookup(path, deadline)
         } }
         var filled: [String: Facts] = [:]
         for (path, listing) in zip(repositories, listings) {
@@ -342,14 +339,13 @@ nonisolated enum FinishedWorktreeScanPolicy {
     /// Settings' switch off, stops the lookups that haven't started.
     static func pullRequestFacts(
         of found: [Found],
-        gh: String,
         stillEnabled: @escaping @Sendable () -> Bool = { GitHubPullRequests.isEnabled() }
     ) async -> [String: Facts] {
         let cancelled = OSAllocatedUnfairLock(initialState: false)
-        let lookup = GitHubPullRequests.lookup(gh: gh, stillEnabled: { !cancelled.withLock { $0 } && stillEnabled() })
+        let lookup = GitHubPullRequests.lookup(enabled: true, stillEnabled: { !cancelled.withLock { $0 } && stillEnabled() })
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                DispatchQueue(label: "purge.pull-requests", qos: .utility).async {
+                DispatchQueue(label: "purge.pull-requests", qos: .userInitiated).async {
                     continuation.resume(returning: pullRequestFacts(of: found, lookup: lookup))
                 }
             }

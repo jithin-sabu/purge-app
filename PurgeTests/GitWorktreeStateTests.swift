@@ -124,7 +124,7 @@ struct GitWorktreeListingTests {
         let merged = try fixture.addDetachedWorktree("merged")
 
         let listed = Policy.worktrees(home: home, access: .full, lister: { "" })
-        let facts = Policy.pullRequestFacts(of: listed.offered) { _, _, _ in
+        let facts = Policy.pullRequestFacts(of: listed.offered) { _, _ in
             .init(byBranch: [
                 "feature-open": .init(number: 3, state: .open),
                 "feature-closed": .init(number: 2, state: .closed),
@@ -158,7 +158,7 @@ struct GitWorktreeListingTests {
         let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
 
         let listed = Policy.worktrees(home: home, access: .full, lister: { "" })
-        let facts = Policy.pullRequestFacts(of: listed.offered) { path, _, _ in
+        let facts = Policy.pullRequestFacts(of: listed.offered) { path, _ in
             asked.withLock { $0.append(path) }
             return nil
         }
@@ -188,7 +188,7 @@ struct GitWorktreeListingTests {
 
     /// The rows are complete before GitHub is asked anything: it only fills
     /// in their pull requests, and one it gave no answer for keeps what git
-    /// said. Each repository is asked once, for the branches its rows need.
+    /// said. Each repository is asked once.
     @Test func gitHubIsAskedOncePerRepositoryAndNeverDecidesARow() throws {
         let home = FileManager.default.temporaryDirectory
             .appendingPathComponent("purge-home-\(UUID().uuidString)", isDirectory: true)
@@ -204,13 +204,13 @@ struct GitWorktreeListingTests {
         #expect(offered.count == 3)
         #expect(offered.allSatisfy { !$0.facts.pullRequestsKnown })
 
-        let asked = OSAllocatedUnfairLock<[Set<String>]>(initialState: [])
-        let unanswered = Policy.pullRequestFacts(of: offered) { _, branches, deadline in
-            asked.withLock { $0.append(branches) }
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let unanswered = Policy.pullRequestFacts(of: offered) { _, deadline in
+            asked.withLock { $0 += 1 }
             #expect(deadline.timeIntervalSinceNow > Policy.pullRequestBudget - 5)
             return nil
         }
-        #expect(asked.withLock { $0 } == [["feature-one", "feature-two"]])
+        #expect(asked.withLock { $0 } == 1)
         #expect(unanswered.isEmpty)
     }
 
@@ -227,7 +227,7 @@ struct GitWorktreeListingTests {
         try fixture.commit("missing.txt", "work\n", in: missing)
 
         let listed = Policy.worktrees(home: home, access: .full, lister: { "" })
-        let facts = Policy.pullRequestFacts(of: listed.offered) { _, _, _ in
+        let facts = Policy.pullRequestFacts(of: listed.offered) { _, _ in
             .init(byBranch: ["feature-found": .init(number: 7, state: .closed)], isComplete: false)
         }
 
@@ -325,9 +325,9 @@ struct GitHubPullRequestsTests {
             var total: Int { lock.withLock { count } }
         }
         let reads = Reads()
-        let lookup = GitHubPullRequests.lookup(gh: "/usr/bin/true", stillEnabled: { reads.read() < 0 })
-        #expect(lookup("/nonexistent", [], .distantFuture) == nil)
-        #expect(lookup("/nonexistent", [], .distantFuture) == nil)
+        let lookup = GitHubPullRequests.lookup(enabled: true, stillEnabled: { reads.read() < 0 })
+        #expect(lookup("/nonexistent", .distantFuture) == nil)
+        #expect(lookup("/nonexistent", .distantFuture) == nil)
         #expect(reads.total == 2)
     }
 
@@ -340,93 +340,41 @@ struct GitHubPullRequestsTests {
 
     /// Asking GitHub sends it repository names, so it is off until the user
     /// turns it on, and off means nothing is asked at all.
-    @Test func gitHubIsAskedOnlyAfterTheSwitchIsTurnedOn() async throws {
+    @Test func gitHubIsAskedOnlyAfterTheSwitchIsTurnedOn() {
         let throwaway = ThrowawayDefaults()
         #expect(!GitHubPullRequests.isEnabled(userDefaults: throwaway.defaults))
         throwaway.defaults.set(true, forKey: GitHubPullRequests.userDefaultsKey)
         #expect(GitHubPullRequests.isEnabled(userDefaults: throwaway.defaults))
-
-        let gh = try FakeGH()
-        defer { gh.remove() }
-        let off = await FinishedWorktreeScanPolicy.pullRequestFacts(of: gh.found(branch: "feature"), gh: gh.path, stillEnabled: { false })
-        #expect(off.isEmpty)
-        #expect(gh.limits.isEmpty)
-        let on = await FinishedWorktreeScanPolicy.pullRequestFacts(of: gh.found(branch: "feature"), gh: gh.path, stillEnabled: { true })
-        #expect(on.count == 1)
-        #expect(gh.limits == [100])
+        #expect(GitHubPullRequests.lookup(enabled: false)("/nonexistent", .distantFuture) == nil)
     }
 
-    /// A newer scan cancels the lookups of the one before it.
-    @Test @MainActor func aCancelledScanStartsNoMoreLookups() async throws {
-        let gh = try FakeGH()
-        defer { gh.remove() }
-        let found = gh.found(branch: "feature")
-        let path = gh.path
+    /// A newer scan cancels the lookups of the one before it. Each lookup asks
+    /// whether it may start, and a cancelled one doesn't get as far as the
+    /// switch. No repository is there, so `gh` never runs.
+    @Test(arguments: [false, true]) @MainActor
+    func aCancelledScanStartsNoMoreLookups(cancelled: Bool) async {
+        let found = (0..<6).map {
+            FinishedWorktreeScanPolicy.Found(
+                worktree: URL(fileURLWithPath: "/nonexistent/worktree-\($0)"),
+                facts: .init(name: "wt", branch: "feature", defaultBranch: "main", work: .notMerged),
+                repository: "/nonexistent/repository-\($0)"
+            )
+        }
+        let reads = OSAllocatedUnfairLock(initialState: 0)
         // Cancelled before its first turn, which needs this actor.
         let task = Task { @MainActor in
-            await FinishedWorktreeScanPolicy.pullRequestFacts(of: found, gh: path, stillEnabled: { true })
+            await FinishedWorktreeScanPolicy.pullRequestFacts(of: found, stillEnabled: { reads.withLock { $0 += 1 }; return false })
         }
-        task.cancel()
-        _ = await task.value
-        #expect(gh.limits.isEmpty)
-    }
-
-    /// The newest hundred answer in half a second and nearly always hold the
-    /// branches checked out here, so the slow full listing runs only when one
-    /// is missing from a listing that was cut off.
-    @Test(arguments: [
-        (100, "branch-7", [100]),
-        (100, "branch-500", [100, 1000]),
-        (99, "branch-500", [100]),
-    ])
-    func theFullListingIsAskedForOnlyWhenABranchIsMissing(listed: Int, branch: String, limits: [Int]) throws {
-        let gh = try FakeGH(first: listed, all: 600)
-        defer { gh.remove() }
-        let listing = try #require(GitHubPullRequests.lookup(gh: gh.path, stillEnabled: { true })(gh.repository, [branch], .distantFuture))
-        #expect(gh.limits == limits)
-        #expect((listing.byBranch[branch] != nil) == (listed == 100))
-        #expect(listing.isComplete == (limits != [100] || listed < 100))
-    }
-
-    @Test func theNewestStandWhenTheFullListingFails() throws {
-        let gh = try FakeGH(first: 100, all: nil)
-        defer { gh.remove() }
-        let lookup = GitHubPullRequests.lookup(gh: gh.path, stillEnabled: { true })
-        let listing = try #require(lookup(gh.repository, ["branch-7", "branch-500"], .distantFuture))
-        #expect(gh.limits == [100, 1000])
-        #expect(listing.byBranch["branch-7"] != nil)
-        #expect(!listing.isComplete)
-    }
-
-    /// The network can come back between two lookups, and an open pull request
-    /// that goes unasked would leave its worktree under Merged. So a failed
-    /// lookup never keeps the next repository from being asked.
-    @Test(arguments: ["error connecting to api.github.com", "To get started with GitHub CLI, please run:  gh auth login"])
-    func aFailedLookupStopsNoOther(failure: String) throws {
-        let gh = try FakeGH(failure: failure)
-        defer { gh.remove() }
-        let lookup = GitHubPullRequests.lookup(gh: gh.path, stillEnabled: { true })
-        for _ in 0..<8 { #expect(lookup(gh.repository, ["feature"], .distantFuture) == nil) }
-        #expect(gh.limits.count == 8)
+        if cancelled { task.cancel() }
+        #expect(await task.value.isEmpty)
+        #expect(reads.withLock { $0 } == (cancelled ? 0 : 6))
     }
 
     /// The lookups share one deadline, no later than when `gh` was given up on
-    /// before the rows showed first. A run that hangs uses up what is left of
-    /// it, the first listing or the full one, and then no other starts.
-    @Test(arguments: [nil, 100])
-    func noLookupStartsOnceOneHasUsedUpTheTime(first: Int?) throws {
+    /// before the rows showed first.
+    @Test func theLookupsHaveNoMoreTimeThanOneRunOfGH() {
         #expect(FinishedWorktreeScanPolicy.pullRequestBudget == GitHubPullRequests.timeout)
-        let gh = try FakeGH(first: first, all: nil, hangs: true)
-        defer { gh.remove() }
-        let lookup = GitHubPullRequests.lookup(gh: gh.path, stillEnabled: { true })
-        let deadline = Date().addingTimeInterval(3)
-        let listing = lookup(gh.repository, ["branch-500"], deadline)
-        #expect(listing?.isComplete != true)
-        let asked = gh.limits
-        #expect(asked.count <= (first == nil ? 1 : 2))
-        #expect(Date() >= deadline)
-        #expect(lookup(gh.repository, ["branch-500"], deadline) == nil)
-        #expect(gh.limits == asked)
+        #expect(GitHubPullRequests.pullRequests(forRepository: "/nonexistent", deadline: Date(), gh: "/usr/bin/true") == nil)
     }
 
     /// The scan's own default asks nothing either, so each row says only what
@@ -465,63 +413,5 @@ struct GitHubPullRequestsTests {
         let environment = GitHubPullRequests.environment()
         #expect(!environment.keys.contains { $0.hasPrefix("GIT_") || $0 == "GITHUB_TOKEN" })
         #expect(environment["GH_PROMPT_DISABLED"] == "1")
-    }
-}
-
-/// A `gh` that logs the limit of each run and prints what the test gives it,
-/// with a repository that has a GitHub remote. It never uses the network.
-private struct FakeGH {
-    private let fixture: TemporaryGitRepository
-    private let folder: URL
-    var path: String { folder.appendingPathComponent("gh").path }
-    var repository: String { fixture.repo.path }
-
-    /// `first` pull requests for the first run, `all` for the one with the
-    /// full limit, on branches `branch-0` and up. Nil makes that run fail, or
-    /// with `hangs` never end.
-    init(first: Int? = 1, all: Int? = 1, failure: String? = nil, hangs: Bool = false) throws {
-        fixture = try TemporaryGitRepository.make()
-        try fixture.git("remote", "add", "origin", "https://github.com/example/repo.git")
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("purge-gh-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for (name, count) in [("first", first), ("all", all)] {
-            guard let count, failure == nil else { continue }
-            let entries = (0..<count).map {
-                #"{"headRefName":"branch-\#($0)","isCrossRepository":false,"number":\#(2000 - $0),"state":"OPEN"}"#
-            }
-            try Data("[\(entries.joined(separator: ","))]".utf8).write(to: folder.appendingPathComponent(name))
-        }
-        if let failure { try Data(failure.utf8).write(to: folder.appendingPathComponent("failure")) }
-        // `gh pr list --repo R --state all --limit N …`: the eighth word is N.
-        try Data("""
-        #!/bin/sh
-        cd '\(folder.path)' || exit 1
-        echo "$8" >> limits
-        if [ -f failure ]; then cat failure >&2; exit 1; fi
-        name=all
-        if [ "$8" = \(GitHubPullRequests.firstLimit) ]; then name=first; fi
-        if [ ! -f "$name" ] && [ \(hangs) = true ]; then exec sleep 60; fi
-        exec cat "$name"
-        """.utf8).write(to: URL(fileURLWithPath: path))
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
-    }
-
-    /// The limit each run asked for, in order.
-    var limits: [Int] {
-        let text = (try? String(contentsOf: folder.appendingPathComponent("limits"), encoding: .utf8)) ?? ""
-        return text.split(separator: "\n").compactMap { Int($0) }
-    }
-
-    func found(branch: String) -> [FinishedWorktreeScanPolicy.Found] {
-        [.init(
-            worktree: URL(fileURLWithPath: repository + "-worktree"),
-            facts: .init(name: "wt", branch: branch, defaultBranch: "main", work: .notMerged),
-            repository: repository
-        )]
-    }
-
-    func remove() {
-        fixture.remove()
-        try? FileManager.default.removeItem(at: folder)
     }
 }

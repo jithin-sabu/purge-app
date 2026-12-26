@@ -347,10 +347,8 @@ nonisolated final class DevScanner {
                     if Task.isCancelled { return }
                     continuation.yield(.devToolFound(tool))
                 }
-                if !worktrees.isEmpty, GitHubPullRequests.isEnabled(), let gh = GitHubPullRequests.installedGH() {
-                    continuation.yield(.pullRequestsAwaited {
-                        await FinishedWorktreeScanPolicy.pullRequestFacts(of: worktrees, gh: gh)
-                    })
+                if !worktrees.isEmpty, GitHubPullRequests.isEnabled() {
+                    continuation.yield(.pullRequestsAwaited { await FinishedWorktreeScanPolicy.pullRequestFacts(of: worktrees) })
                 }
                 await self.runDevToolSizeJobs(jobs, continuation: continuation)
             }

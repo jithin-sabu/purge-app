@@ -29,16 +29,21 @@ nonisolated enum GitHubPullRequests {
     /// on every render without touching the disk.
     static let isInstalled = installedGH() != nil
 
-    /// The lookup one scan uses. The switch is read again before each `gh`
-    /// run, so turning it off part way through stops the ones that haven't
-    /// started.
+    /// The lookup a scan uses: GitHub only while the switch is on. The switch
+    /// is read again before each repository, so turning it off part way
+    /// through a scan stops the lookups that haven't started.
+    /// Not a ternary of two closures: the compiler crashes on one.
     static func lookup(
-        gh: String,
+        enabled: Bool,
         stillEnabled: @escaping @Sendable () -> Bool = { isEnabled() }
     ) -> FinishedWorktreeScanPolicy.PullRequestLookup {
-        { repository, branches, deadline in
-            pullRequests(forRepository: repository, branches: branches, deadline: deadline, gh: gh, mayAsk: stillEnabled)
+        if enabled {
+            return { repository, deadline in
+                guard stillEnabled() else { return nil }
+                return pullRequests(forRepository: repository, deadline: deadline)
+            }
         }
+        return { _, _ in nil }
     }
 
     /// One repository's pull requests, by head branch.
@@ -68,13 +73,8 @@ nonisolated enum GitHubPullRequests {
     /// Where Homebrew puts `gh` on Apple silicon and on Intel.
     static let ghPaths = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"]
 
-    /// One `gh pr list` call.
+    /// One `gh pr list` call per repository.
     static let timeout: TimeInterval = 15
-
-    /// How many pull requests are asked for first, newest first. GitHub takes
-    /// half a second for these and nine for `limit` on a busy repository, and
-    /// they usually hold every branch checked out here.
-    static let firstLimit = 100
 
     /// The most pull requests read per repository, newest first. When a
     /// repository has more, a branch missing from the listing is unknown,
@@ -92,38 +92,28 @@ nonisolated enum GitHubPullRequests {
 
     /// The latest pull request per head branch of the repository at `path`,
     /// by branch name. Nil when it can't be read: no GitHub `origin`, no
-    /// `gh`, or `gh` failed or ran out of time. The newest `firstLimit` are
-    /// read, then the newest `limit` only when there are more and one of
-    /// `branches` isn't among them.
+    /// `gh`, or `gh` failed or ran out of time.
     static func pullRequests(
         forRepository path: String,
-        branches: Set<String> = [],
         deadline: Date = .distantFuture,
-        gh: String? = installedGH(),
-        mayAsk: () -> Bool = { true }
+        gh: String? = installedGH()
     ) -> Listing? {
-        guard let gh, mayAsk(),
+        guard let gh,
               let remote = GitWorktreeInspector.git(path, ["remote", "get-url", "origin"], deadline: deadline),
               remote.succeeded,
-              let slug = gitHubSlug(fromRemoteURL: remote.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines))
-        else { return nil }
-        func ask(limit: Int) -> ProcessRunner.Output? {
-            guard mayAsk(), let time = GitWorktreeInspector.timeLeft(before: deadline, atMost: timeout) else { return nil }
-            return ProcessRunner.run(
-                executablePath: gh,
-                arguments: [
-                    "pr", "list", "--repo", slug, "--state", "all", "--limit", String(limit),
-                    "--json", "number,state,headRefName,isCrossRepository",
-                ],
-                timeout: time,
-                environment: environment()
-            )
-        }
-        guard let first = ask(limit: firstLimit), first.succeeded,
-              let newest = listing(from: first.stdout, limit: firstLimit) else { return nil }
-        if newest.isComplete || branches.allSatisfy({ newest.byBranch[$0] != nil }) { return newest }
-        guard let more = ask(limit: limit), more.succeeded else { return newest }
-        return listing(from: more.stdout) ?? newest
+              let slug = gitHubSlug(fromRemoteURL: remote.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let time = GitWorktreeInspector.timeLeft(before: deadline, atMost: timeout),
+              let result = ProcessRunner.run(
+                  executablePath: gh,
+                  arguments: [
+                      "pr", "list", "--repo", slug, "--state", "all", "--limit", String(limit),
+                      "--json", "number,state,headRefName,isCrossRepository",
+                  ],
+                  timeout: time,
+                  environment: environment()
+              ),
+              result.succeeded else { return nil }
+        return listing(from: result.stdout)
     }
 
     /// The app's environment without git's or GitHub's own variables, so
