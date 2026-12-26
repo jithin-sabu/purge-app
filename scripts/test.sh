@@ -8,8 +8,8 @@
 # Example: scripts/test.sh FolderWalkerTests SharedBlocksTests
 #
 # --main is for "before" screenshots and for showing that a new test fails
-# without the change. It runs in one checkout of main that every session
-# shares, with its own build folder, so main isn't built from nothing each
+# without the change. It runs in one checkout of main that all worktrees of this
+# clone share, with its own build folder, so main isn't built from nothing each
 # time. Test files git doesn't track yet are copied from this checkout. A test
 # can tell the two apart by the PURGE_TEST_SIDE environment variable, which is
 # "main" there and "branch" here.
@@ -79,11 +79,18 @@ if [ "${1:-}" = --main ]; then
   side=main
   shift
   mkdir -p "$builds" && builds=$(cd "$builds" && pwd -P) || exit 1
-  root=$builds/main-checkout
-  copies=$builds/main-copies.txt
+  # One checkout for each clone, shared by all its worktrees. Another clone has
+  # its own, because this one follows the main that its clone fetched.
+  clone=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
+  main=$builds/main-$(printf '%s' "$clone" | shasum | cut -c1-8)
+  root=$main-checkout
+  copies=$main-copies.txt
+  # A build folder set by hand is split too, so main and the branch don't undo
+  # each other's builds.
+  [ -z "$dd" ] || dd=$dd/main
   # One --main run at a time, because they share the checkout. The lock goes
   # away with this script.
-  exec 9>"$builds/main.lock"
+  exec 9>"$main.lock"
   take_lock 9 "Waiting for another --main run to finish." || exit 1
   git fetch -q origin main || echo "Can't reach GitHub, so this uses the last fetched main." >&2
 
@@ -192,7 +199,8 @@ ls -1t "$dd/purge-runs" | grep -E '^[0-9]{8}-[0-9]{6}-[0-9]+\.log$' | tail -n +1
 done
 
 settings=()
-[ -f scripts/local-build.xcconfig ] && settings=(-xcconfig scripts/local-build.xcconfig)
+# From this checkout for --main too, so both sides build with the same settings.
+[ -f "$scripts/local-build.xcconfig" ] && settings=(-xcconfig "$scripts/local-build.xcconfig")
 
 # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
 export TEST_RUNNER_PURGE_TEST_SIDE=$side
