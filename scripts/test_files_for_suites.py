@@ -68,6 +68,17 @@ class FilesForSuitesTests(unittest.TestCase):
         }
         self.assertEqual({path.name for path in module.declaring("ATests", sources)}, {"ATests.swift", "More.swift"})
 
+    def test_extra_finds_what_only_the_other_side_has(self):
+        here = {Path("ATests.swift"): "struct ATests {}", Path("Kept.swift"): "struct Moved {}"}
+        there = {
+            Path("ATests.swift"): "struct ATests {}",
+            Path("More.swift"): "extension ATests {}",
+            Path("Kept.swift"): "extension ATests {}",
+            Path("BTests.swift"): "struct BTests {}",
+        }
+        found = module.extra(["ATests", "BTests"], here, there)
+        self.assertEqual({path.name for path in found}, {"More.swift", "Kept.swift"})
+
     def test_takes_an_extension_that_names_the_outer_type(self):
         found = names(["ATests"], ATests="struct ATests {}", More="extension Outer.ATests {\n    @Test func more() {}\n}")
         self.assertEqual(found, {"ATests", "More"})

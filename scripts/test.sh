@@ -80,15 +80,16 @@ side=branch
 if [ "${1:-}" = --main ]; then
   side=main
   shift
-  mkdir -p "$builds" && builds=$(cd "$builds" && pwd -P) || exit 1
   # A git hook, for one, sets GIT_DIR. Git would then act on that checkout, even
   # when told to work in this script's own.
   unset $(git rev-parse --local-env-vars)
   # One checkout for each clone, shared by all its worktrees. Another clone has
-  # its own, because git can only check out commits its own clone has.
+  # its own, because git can only check out commits its own clone has. It is in
+  # the clone's git folder and not in DerivedData, because Purge and Xcode clear
+  # that, and someone's edits in the checkout would go with it.
   clone=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
-  main=$builds/main-$(printf '%s' "$clone" | shasum | cut -c1-8)
-  root=$main-checkout
+  main=$clone/purge-tests-main
+  root=$main
   copies=$main-copies
   # A build folder set by hand is split too, so main and the branch don't undo
   # each other's builds.
@@ -99,9 +100,8 @@ if [ "${1:-}" = --main ]; then
   # are closed in a subshell, because bash would otherwise pass on a spare copy.
   git() { (exec 8>&- 9>&-; exec git "$@"); }
 
-  # One --main run at a time, because they share the checkout. The lock is in the
-  # clone, so clearing DerivedData during a run can't let a second one in.
-  exec 9>"$clone/purge-tests-main.lock"
+  # One --main run at a time, because they share the checkout.
+  exec 9>"$main.lock"
   take_lock 9 "Waiting for another --main run to finish." || exit 1
 
   # From the project itself, not from origin, which is your own copy in a fork.
@@ -112,7 +112,7 @@ if [ "${1:-}" = --main ]; then
   fi
 
   if [ ! -e "$root" ] && [ ! -L "$root" ]; then
-    # -f, because git may still list the checkout after DerivedData was cleared.
+    # -f, because git may still list a checkout that someone deleted.
     git worktree add -q -f --detach "$root" "$latest" || exit 1
   else
     # It has to be a checkout, at exactly this place, that belongs to this clone.
@@ -157,11 +157,18 @@ if [ "${1:-}" = --main ]; then
     wanted+=("${name%%/*}")
   done
   git ls-files -z --others --exclude-standard PurgeTests >"$main-files" || exit 1
-  if [ ${#wanted[@]} -gt 0 ]; then
-    python3 "$scripts/files-for-suites.py" --declaring PurgeTests "${wanted[@]}" >>"$main-files" || {
-      echo "Couldn't read every test file in PurgeTests, so nothing ran." >&2
-      exit 1
-    }
+  # With no names too, because this reads every file and git skips a folder it
+  # can't read.
+  python3 "$scripts/files-for-suites.py" --declaring PurgeTests ${wanted[@]+"${wanted[@]}"} >>"$main-files" || {
+    echo "Couldn't read every test file in PurgeTests, so nothing ran." >&2
+    exit 1
+  }
+  extra=$(python3 "$scripts/files-for-suites.py" --extra PurgeTests "$root/PurgeTests" ${wanted[@]+"${wanted[@]}"}) || exit 1
+  if [ -n "$extra" ]; then
+    echo "main has more of a suite you named, in files that aren't here or don't hold it here:" >&2
+    printf '%s\n' "$extra" >&2
+    echo "This would run those tests too. Put yours in a suite with a new name and try again." >&2
+    exit 1
   fi
   while IFS= read -r -d '' file; do
     case "$file" in
