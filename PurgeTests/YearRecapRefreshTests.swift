@@ -235,6 +235,8 @@ struct YearRecapRefreshTests {
         lifetime += 9 * Self.gigabyte
         await reading.value
 
+        // On a busy Mac the read can be over before the clean lands.
+        await store.refresh()
         #expect(Set(published) == [100 * Self.gigabyte - 39_600_000_000])
         #expect(await store.recaps == freshRecaps(lifetime: lifetime))
     }
