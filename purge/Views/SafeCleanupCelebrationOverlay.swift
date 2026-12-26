@@ -14,6 +14,9 @@ struct SafeCleanupCelebrationOverlay: View {
     var doneTitle = "Done"
     /// Onboarding passes `false`: that screen is still part of setup.
     var allowsSupportNudge = true
+    /// Closes the screen and shows the Overview's snapshots row (#608). Nil in
+    /// onboarding, where there is no Overview yet: the card has no button then.
+    let onShowSnapshots: (() -> Void)?
     let onDone: () -> Void
 
     @EnvironmentObject private var store: PurgeStore
@@ -85,11 +88,13 @@ struct SafeCleanupCelebrationOverlay: View {
         doneTitle: String = "Done",
         allowsSupportNudge: Bool = true,
         retryFailedIDs: Set<UUID> = [],
+        onShowSnapshots: (() -> Void)? = nil,
         onDone: @escaping () -> Void
     ) {
         self.session = session
         self.doneTitle = doneTitle
         self.allowsSupportNudge = allowsSupportNudge
+        self.onShowSnapshots = onShowSnapshots
         self.onDone = onDone
         _retryFailedIDs = State(initialValue: retryFailedIDs)
         // Sessions created already-complete mount straight into the final layout;
@@ -216,6 +221,14 @@ struct SafeCleanupCelebrationOverlay: View {
                 )
                 .padding(.bottom, AppStyle.Spacing.xSmall)
                 .transition(.opacity)
+            }
+
+            // Above the Trash line, which stays right over Done.
+            if let note = session.snapshotNote {
+                SnapshotSpaceCard(note: note, onShowSnapshots: onShowSnapshots)
+                    .disabled(session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
+                    .padding(.bottom, AppStyle.Spacing.xxSmall)
+                    .transition(.opacity)
             }
 
             // After startup items moved or were paused (#462), the same
@@ -646,14 +659,17 @@ struct SafeCleanupCelebrationOverlay: View {
     }
 
     /// What Delete Now changes on the screen besides its own exit: what stayed,
-    /// and the result line, which rolls like the figure above it.
+    /// the result line, which rolls like the figure above it, and the line about
+    /// snapshots.
     private struct TrashOfferOutcome: Equatable {
         let kept: [KeptInTrash]
         let wording: String
+        let snapshotNote: SnapshotSpaceNote?
     }
 
     private var trashOfferOutcome: TrashOfferOutcome {
-        TrashOfferOutcome(kept: session.keptInTrash, wording: session.removalWording)
+        TrashOfferOutcome(
+            kept: session.keptInTrash, wording: session.removalWording, snapshotNote: session.snapshotNote)
     }
 
     /// Whether the list of what stayed takes the Trash line's place.
@@ -1402,6 +1418,56 @@ private struct SupportFooterLink: View {
         }
         .font(AppStyle.Typography.callout)
         .foregroundStyle(AppColors.textTertiary)
+    }
+}
+
+/// Says that Time Machine snapshots may keep the space (#608), and leads to the
+/// Overview's row, where they can be removed.
+private struct SnapshotSpaceCard: View {
+    let note: SnapshotSpaceNote
+    let onShowSnapshots: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: AppStyle.Spacing.small) {
+            HStack(spacing: AppStyle.Spacing.small) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(AppStyle.Typography.body.weight(.medium))
+                    .foregroundStyle(AppColors.textSecondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
+                    Text(note.title)
+                        .font(AppStyle.Typography.body.weight(.medium))
+                        .foregroundStyle(AppColors.textPrimary)
+                    Text(note.detail)
+                        .font(AppStyle.Typography.callout)
+                        .foregroundStyle(AppColors.textSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+
+            Spacer(minLength: 0)
+
+            if let onShowSnapshots {
+                Button("Show", action: onShowSnapshots)
+                    .buttonStyle(.purge(.secondary, size: .small))
+                    .help("Show snapshots")
+                    .accessibilityLabel("Show snapshots")
+            }
+        }
+        .padding(.horizontal, AppStyle.Spacing.medium)
+        .padding(.vertical, AppStyle.Spacing.xSmall)
+        .frame(maxWidth: 440)
+        .background(
+            RoundedRectangle(cornerRadius: AppStyle.Radius.xl, style: .continuous)
+                .fill(AppColors.surfaceCard)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppStyle.Radius.xl, style: .continuous)
+                .strokeBorder(AppColors.borderSubtle, lineWidth: 0.5)
+        )
+        .accessibilityElement(children: .contain)
     }
 }
 

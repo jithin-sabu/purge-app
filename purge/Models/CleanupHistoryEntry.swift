@@ -118,6 +118,10 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
     let failedItems: [CleanupHistoryFailedItemDTO]
     /// The folder a Move to… copied into (#434). Nil for every other entry.
     let destination: String?
+    /// Something was deleted permanently, the disk gave back less than half, and a
+    /// Time Machine snapshot from before was still there (#608). Nil otherwise, and
+    /// on every entry from before this was checked.
+    var snapshotsHeldSpace: Bool?
 
     init(
         id: UUID = UUID(),
@@ -129,7 +133,8 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         skippedItems: [CleanupHistorySkippedItemDTO] = [],
         failedItems: [CleanupHistoryFailedItemDTO] = [],
         kind: CleanupHistoryKind? = nil,
-        destination: String? = nil
+        destination: String? = nil,
+        snapshotsHeldSpace: Bool? = nil
     ) {
         self.id = id
         self.date = date
@@ -141,6 +146,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         self.skippedItems = skippedItems
         self.failedItems = failedItems
         self.destination = destination
+        self.snapshotsHeldSpace = snapshotsHeldSpace
     }
 
     /// The same entry after the finished screen deleted items from the Trash
@@ -216,7 +222,8 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
                     || stillFailing.contains { PathContainment.isSameOrInside($0, failed.path) }
             },
             kind: kind,
-            destination: destination
+            destination: destination,
+            snapshotsHeldSpace: snapshotsHeldSpace
         )
     }
 
@@ -257,7 +264,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, date, trigger, bytesMovedToTrash, bytesReclaimedOnVolume, deletedItems, skippedItems, failedItems, kind
-        case destination
+        case destination, snapshotsHeldSpace
         /// Pre-measurement field. Held a sum of moved sizes that was labelled as freed
         /// space, so it decodes into `bytesMovedToTrash` and never into reclaimed.
         case totalFreedBytes
@@ -280,6 +287,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         self.skippedItems = try container.decodeIfPresent([CleanupHistorySkippedItemDTO].self, forKey: .skippedItems) ?? []
         self.failedItems = try container.decodeIfPresent([CleanupHistoryFailedItemDTO].self, forKey: .failedItems) ?? []
         self.destination = try container.decodeIfPresent(String.self, forKey: .destination)
+        self.snapshotsHeldSpace = try container.decodeIfPresent(Bool.self, forKey: .snapshotsHeldSpace)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -294,6 +302,7 @@ struct CleanupHistoryEntry: Codable, Identifiable, Hashable {
         try container.encode(skippedItems, forKey: .skippedItems)
         try container.encode(failedItems, forKey: .failedItems)
         try container.encodeIfPresent(destination, forKey: .destination)
+        try container.encodeIfPresent(snapshotsHeldSpace, forKey: .snapshotsHeldSpace)
     }
 }
 

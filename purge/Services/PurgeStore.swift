@@ -297,6 +297,18 @@ final class PurgeStore: ObservableObject {
         settingsSpotlight = row
         selectedTab = .settings
     }
+
+    /// The Overview row the finished screen sent the user to (#608). The Overview
+    /// clears it once it has shown the row.
+    @Published var overviewSpotlight: OverviewSpotlight?
+
+    /// Opens the Overview's summary at `row`.
+    func openOverview(at row: OverviewSpotlight) {
+        overviewSpotlight = row
+        overviewPage = .summary
+        selectedTab = .overview
+    }
+
     /// The tab the Overview opened on Safe for this one visit, without saving Safe as
     /// that tab's filter. Leaving the tab or picking a filter ends the visit.
     @Published private(set) var safetyFilterVisitTab: Tab?
@@ -883,6 +895,9 @@ final class PurgeStore: ObservableObject {
     var helperIsEnabled: () -> Bool = { PrivilegedHelperPreferenceStore.shared.isEnabled }
     /// Turns the helper on: the one-time setup a held app's first tap starts.
     var enableHelper: () -> Void = { PrivilegedHelperPreferenceStore.shared.setEnabled(true) }
+    /// Whether local snapshots keep the space a clean should free (#608). Tests
+    /// swap in fixed readings.
+    var snapshotSpace: SnapshotSpaceReader = TestHost.isActive() ? .idle : .live
     private let uninstallScanner: AppUninstallScanner
     private let orphanScanner = OrphanLeftoverScanner()
     private let duplicateDetector = DuplicateFileDetector()
@@ -964,6 +979,9 @@ final class PurgeStore: ObservableObject {
     private var interactiveSafeCleanupProgressBuffer: DeletionProgressBuffer?
     private var interactiveSafeCleanupProgressPoller: Task<Void, Never>?
     private var interactiveCleanupStartedAt: Date?
+    /// The snapshots on the disk when a clean with no live session began (#608).
+    private var interactiveCleanupSnapshotRead: Task<LocalSnapshots?, Never>?
+    private var interactiveCleanupSnapshots: LocalSnapshots?
 
     /// The picks between the confirm (or the Not Sure alert) and the engine.
     private var stagedDeletionCandidates: [DeletionCandidate]?
@@ -1907,6 +1925,13 @@ final class PurgeStore: ObservableObject {
         let simulatorRuntimeIDsByPath = self.simulatorRuntimeIDsByPath()
         let xcodeComponentsByPath = self.xcodeComponentsByPath()
 
+        // Simulators and the like never reach the Trash, by path with their sizes.
+        let deletedDirectly = pathToExpectedSizeBytes.filter {
+            FileDeleter.removesDirectly(
+                URL(fileURLWithPath: $0.key), simulatorRuntimePaths: Set(simulatorRuntimeIDsByPath.keys),
+                xcodeComponentPaths: Set(xcodeComponentsByPath.keys))
+        }
+
         // Present the cleanup overlay in its cleaning phase for interactive runs.
         // Totals come from the selected items, before the engine starts.
         let presentsSession = trigger == .manual
@@ -1919,6 +1944,11 @@ final class PurgeStore: ObservableObject {
             let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
             liveSession.checksBuildCachesInUse = checksInUse
             liveSession.vnProjectsByPath = vnProjectsByPath
+            liveSession.expectedTrashBytes = candidates.reduce(Int64(0)) {
+                deletedDirectly[$1.path.standardizedFileURL.path] == nil
+                    && SnapshotSpaceNote.isOnStartupDisk($1.path.path) ? $0 + $1.sizeBytes : $0
+            }
+            liveSession.readSnapshots(with: snapshotSpace)
             manualDeletionSession = liveSession
             session = liveSession
             progressPoller = liveSession.pollProgress(from: progressBuffer)
@@ -1930,6 +1960,7 @@ final class PurgeStore: ObservableObject {
             isDeleting = false
             progressPoller?.cancel()
         }
+        let heldBySnapshots = await bytesHeldBySnapshots(deletedDirectly, session: session)
         let engineStart = Date()
         do {
             var onProgress: (@Sendable (DeletionProgressEvent) -> Void)?
@@ -1971,7 +2002,8 @@ final class PurgeStore: ObservableObject {
                 elapsedSeconds: elapsedSeconds,
                 failedItems: report.userVisibleFailures,
                 movedToTrashCount: report.movedToTrashCount,
-                removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount
+                removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount,
+                bytesTrashedOnStartupDisk: report.bytesTrashedOnStartupDisk
             )
             // Only the helper's moves can leave root-owned files in the Trash.
             if !report.ownershipWarningPaths.isEmpty { session?.noteTrashOwnershipWarning() }
@@ -1979,7 +2011,10 @@ final class PurgeStore: ObservableObject {
                 session?.addNote(kept.note)
             }
             let entryID = recordCleanup(report, trigger: trigger, source: .clean)
-            if let session { await offerTrashedCopies(report.trashedCopies, entryID: entryID, in: session) }
+            if let session {
+                checkSpaceFreedDirectly(report, held: heldBySnapshots, entryID: entryID, session: session)
+                await offerTrashedCopies(report.trashedCopies, entryID: entryID, in: session)
+            }
         } catch {
             if session != nil {
                 manualDeletionSession = nil
@@ -1997,6 +2032,46 @@ final class PurgeStore: ObservableObject {
         guard PermanentDeletionOffer.isEnabled(userDefaults: defaults) else { return }
         session.allowPermanentDeletion(historyEntryID: entryID)
         session.offerTrashedCopies(await trashedCopyRemover.offered(copies))
+    }
+
+    /// What snapshots hold of the items a clean is about to delete permanently, by
+    /// path (#608). It has to be asked while the files are there. Nil when there is
+    /// too little to judge or no snapshot, and then nothing waits.
+    private func bytesHeldBySnapshots(_ sizes: [String: Int64], session: DeletionSession?) async -> [String: Int64]? {
+        guard sizes.values.reduce(0, +) >= SnapshotSpaceNote.minimumBytes,
+              let snapshots = await session?.snapshotRead?.value, !snapshots.all.isEmpty else { return nil }
+        return await snapshotSpace.readHeldBytes(of: sizes)
+    }
+
+    /// Simulators and runtimes are deleted permanently, so their space should be back
+    /// already. Says so when snapshots keep it (#608). Not when Apple kept a
+    /// runtime's download: that has its own note.
+    private func checkSpaceFreedDirectly(
+        _ report: DeletionReport, held: [String: Int64]?, entryID: UUID?, session: DeletionSession
+    ) {
+        guard let held, report.keptRuntimeDownloads.isEmpty, let snapshots = session.snapshotsBefore else { return }
+        let gone = report.deletedItems.filter { !$0.movedToTrash }
+        checkFreedSpace(
+            of: .init(
+                bytes: gone.reduce(0) { $0 + $1.sizeBytes },
+                heldBytes: gone.reduce(0) { $0 + (held[$1.path] ?? 0) },
+                snapshots: snapshots),
+            leftTrash: 0, entryID: entryID, session: session)
+    }
+
+    /// Runs beside everything else: neither the finished screen nor the next clean
+    /// waits for it. Two of them can overlap, since each asks only about its own files.
+    private func checkFreedSpace(
+        of deletion: SnapshotSpaceReader.Deletion, leftTrash: Int64, entryID: UUID?, session: DeletionSession
+    ) {
+        let reader = snapshotSpace
+        session.freedSpaceCheck = Task {
+            let verdict = await reader.verdict(on: deletion)
+            session.noteFreedSpace(verdict, leftTrash: leftTrash)
+            if verdict == .heldBySnapshots, let entryID {
+                CleanupHistoryStore.shared.noteSnapshotsHeldSpace(entryID: entryID)
+            }
+        }
     }
 
     /// How many items are deleted between two saves of Cleanup History.
@@ -2021,6 +2096,14 @@ final class PurgeStore: ObservableObject {
         defer { isDeleting = false }
         let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
         defer { session.endDeletingTrashedCopies() }
+        // What snapshots hold can only be asked while the files are there (#608).
+        var deletion = session.snapshotsBefore.map { SnapshotSpaceReader.Deletion(snapshots: $0) }
+        var held: [String: Int64] = [:]
+        if deletion?.snapshots.all.isEmpty == false,
+           copies.reduce(0, { $0 + $1.sizeBytes }) >= SnapshotSpaceNote.minimumBytes {
+            held = await snapshotSpace.readHeldBytes(
+                of: Dictionary(copies.map { ($0.url.path, $0.sizeBytes) }, uniquingKeysWith: max))
+        }
         let copiesByItem = Dictionary(grouping: copies, by: \.itemPath)
         let totalWeight = Double(copies.reduce(Int64(0)) { $0 + $1.progressWeight })
         var settledWeight: Int64 = 0
@@ -2043,6 +2126,10 @@ final class PurgeStore: ObservableObject {
             }
             settledWeight += batchCopies.reduce(Int64(0)) { $0 + $1.progressWeight }
             session.noteDeletedTrashedCopies(result)
+            for copy in result.deleted {
+                deletion?.bytes += copy.sizeBytes
+                deletion?.heldBytes += held[copy.url.path] ?? 0
+            }
             if let entryID = session.historyEntryID {
                 CleanupHistoryStore.shared.markDeletedFromTrash(
                     entryID: entryID, result, stillFailing: session.failedItems.map(\.path))
@@ -2050,6 +2137,11 @@ final class PurgeStore: ObservableObject {
         }
         progress.finish()
         await showsProgress.value
+        if let deletion {
+            checkFreedSpace(
+                of: deletion, leftTrash: deletion.bytes,
+                entryID: session.historyEntryID, session: session)
+        }
         return true
     }
 
@@ -3406,6 +3498,10 @@ final class PurgeStore: ObservableObject {
     ) async {
         let progressBuffer = DeletionProgressBuffer()
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+        liveSession.expectedTrashBytes = pathToExpectedSizeBytes.reduce(Int64(0)) {
+            SnapshotSpaceNote.isOnStartupDisk($1.key) ? $0 + $1.value : $0
+        }
+        liveSession.readSnapshots(with: snapshotSpace)
         manualDeletionSession = liveSession
         let progressPoller = liveSession.pollProgress(from: progressBuffer)
 
@@ -3442,7 +3538,8 @@ final class PurgeStore: ObservableObject {
                 failedItems: report.userVisibleFailures.map {
                     $0.markingScriptsFolder(approvedWithFiles: scriptsFoldersApprovedWithFiles)
                 },
-                movedToTrashCount: report.movedToTrashCount
+                movedToTrashCount: report.movedToTrashCount,
+                bytesTrashedOnStartupDisk: report.bytesTrashedOnStartupDisk
             )
             if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
             let entryID = recordCleanup(report, trigger: .manual, source: source)
@@ -4932,6 +5029,8 @@ final class PurgeStore: ObservableObject {
             }
         }
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: totalItems)
+        liveSession.expectedTrashBytes = totalBytes
+        liveSession.readSnapshots(with: snapshotSpace)
         manualDeletionSession = liveSession
         let progressPoller = liveSession.pollProgress(from: progressBuffer)
 
@@ -5220,7 +5319,8 @@ final class PurgeStore: ObservableObject {
                 $0.markingScriptsFolder(approvedWithFiles: scriptsFoldersApprovedWithFiles)
             } + heldFailures + keptSharedFailures,
             movedToTrashCount: report.movedToTrashCount,
-            removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount
+            removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount,
+            bytesTrashedOnStartupDisk: report.bytesTrashedOnStartupDisk
         )
         if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
         homebrewNotes.forEach { liveSession.addNote($0) }
@@ -6272,10 +6372,24 @@ final class PurgeStore: ObservableObject {
                 totalItems: orderedPaths.count,
                 startedAt: startedAt
             )
+            // A safe clean takes only things in the home folder.
+            liveSession.expectedTrashBytes = totalBytes
+            liveSession.readSnapshots(with: snapshotSpace)
             interactiveSafeCleanupSession = liveSession
             let buffer = DeletionProgressBuffer()
             interactiveSafeCleanupProgressBuffer = buffer
             interactiveSafeCleanupProgressPoller = liveSession.pollProgress(from: buffer)
+        } else {
+            // Setup shows its finished screen only after the clean, so what the
+            // screen says about snapshots is read here (#608).
+            let read = Task { [snapshotSpace] in await snapshotSpace.snapshots() }
+            interactiveCleanupSnapshotRead = read
+            interactiveCleanupSnapshots = nil
+            Task { [weak self] in
+                let snapshots = await read.value
+                guard self?.interactiveCleanupSnapshotRead == read else { return }
+                self?.interactiveCleanupSnapshots = snapshots
+            }
         }
 
         if reduceMotion {
@@ -6314,21 +6428,29 @@ final class PurgeStore: ObservableObject {
                 bytesMovedToTrash: summary.bytesMovedToTrash,
                 elapsedSeconds: summary.elapsedSeconds,
                 failedItems: summary.failedItems,
-                movedToTrashCount: summary.movedToTrashCount
+                movedToTrashCount: summary.movedToTrashCount,
+                // A safe clean takes only things in the home folder.
+                bytesTrashedOnStartupDisk: summary.bytesMovedToTrash
             )
         } else {
             let elapsedSeconds = interactiveCleanupStartedAt.map {
                 Date().timeIntervalSince($0)
             } ?? summary.elapsedSeconds
-            interactiveSafeCleanupSession = .completed(
+            let session = DeletionSession.completed(
                 bytesMovedToTrash: summary.bytesMovedToTrash,
                 elapsedSeconds: elapsedSeconds,
                 movedToTrashCount: summary.movedToTrashCount,
                 failedItems: summary.failedItems,
                 startedAt: interactiveCleanupStartedAt
             )
+            session.adoptSnapshots(
+                interactiveCleanupSnapshots, read: interactiveCleanupSnapshotRead,
+                trashedBytes: summary.bytesMovedToTrash)
+            interactiveSafeCleanupSession = session
         }
         interactiveCleanupStartedAt = nil
+        interactiveCleanupSnapshotRead = nil
+        interactiveCleanupSnapshots = nil
     }
 
     func cancelInteractiveSafeCleanup() {
@@ -6338,6 +6460,8 @@ final class PurgeStore: ObservableObject {
         interactiveSafeCleanupProgressPoller = nil
         interactiveSafeCleanupProgressBuffer = nil
         interactiveCleanupStartedAt = nil
+        interactiveCleanupSnapshotRead = nil
+        interactiveCleanupSnapshots = nil
         interactiveSafeCleanupTargetPaths = []
         interactiveSafeCleanupRemovedPaths = []
         interactiveSafeCleanupMovedToTrashBytes = nil
