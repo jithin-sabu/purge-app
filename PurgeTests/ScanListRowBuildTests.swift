@@ -393,7 +393,8 @@ struct ScanListRowBuildTests {
                 switch tab {
                 case .appCaches: CachesTab()
                 case .devTools: DevToolsView(isLoading: false, scanPhase: .idle, usesExternalScrollContainer: true)
-                default: FilesTab()
+                case .largeFiles: FilesTab()
+                case .overview, .uninstaller, .settings, .about: EmptyView()
                 }
             }
         }
