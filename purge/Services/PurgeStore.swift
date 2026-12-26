@@ -426,6 +426,8 @@ final class PurgeStore: ObservableObject {
 
     /// Apps the picker offers, as selectable tiles. Order is decided in the
     /// view (alphabetical by default); this array is not pre-sorted by size.
+    /// A running scan adds to it in batches, so code that acts on it, and any check
+    /// that protects a kept app's files, calls `flushAppScan()` first.
     @Published var installedApps: [InstalledApp] = [] {
         didSet {
             categoryInputsDidChange()
