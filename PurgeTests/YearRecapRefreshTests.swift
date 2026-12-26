@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import Purge
@@ -212,6 +213,30 @@ struct YearRecapRefreshTests {
         #expect(store.recaps[2026]?.headlineBytes == 70 * Self.gigabyte)
         // The files did not change, so they were not read for it.
         #expect(ledger.recapReadCount == 1)
+    }
+
+    /// The counter and the ledger both move with a clean. One that lands during a
+    /// read is in the counter by the end of it and not in what was read, and must
+    /// not be counted as the first year's.
+    @Test
+    func aLaterYearsCleanDuringAReadLeavesTheFirstYearAlone() async {
+        let ledger = makeLedger()
+        Self.fill(ledger)
+        Self.fill(ledger, year: 2027)
+        var lifetime = 100 * Self.gigabyte
+        let store = makeStore(ledger, lifetime: { lifetime })
+        var published: [Int64] = []
+        let watching = store.$recaps.sink { if let year = $0[2026] { published.append(year.headlineBytes) } }
+        defer { watching.cancel() }
+
+        let reading = Task { await store.refresh() }
+        while ledger.recapReadCount == 0 { await Task.yield() }
+        Self.clean(ledger, on: Self.date(2027, 12, 4), [Self.item("Spotify", 9 * Self.gigabyte)])
+        lifetime += 9 * Self.gigabyte
+        await reading.value
+
+        #expect(Set(published) == [100 * Self.gigabyte - 39_600_000_000])
+        #expect(await store.recaps == freshRecaps(lifetime: lifetime))
     }
 
     @Test

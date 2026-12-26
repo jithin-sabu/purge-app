@@ -91,6 +91,8 @@ final class YearRecapStore: ObservableObject {
             refreshAgain = false
             let started = generation
             let surroundings = surroundings()
+            // Asked before the read, and again after it.
+            let lifetime = lifetimeBytes()
             let reading = await ledger.recaps(
                 since: last?.surroundings == surroundings ? last?.reading : nil
             )
@@ -105,7 +107,6 @@ final class YearRecapStore: ObservableObject {
             // not what was removed outright, so only that is taken off. The
             // counter is no part of the reading, so it is asked every time.
             let first = YearRecap.firstYear()
-            let lifetime = lifetimeBytes()
             if let recap = read[first], lifetime > 0 {
                 var since: Int64 = 0
                 for year in read.keys where year > first {
@@ -114,7 +115,9 @@ final class YearRecapStore: ObservableObject {
                 read[first] = recap.leading(with: max(lifetime - since, recap.headlineBytes))
             }
             let found = read.filter { $0.value.isEligible }
-            if generation != started {
+            // A clean that finished during the read is in one of the two and not in
+            // the other, and would show up in the wrong year.
+            if generation != started || lifetimeBytes() != lifetime {
                 refreshAgain = true
             }
             if refreshAgain { continue }
