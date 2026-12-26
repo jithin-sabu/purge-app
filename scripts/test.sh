@@ -81,6 +81,9 @@ if [ "${1:-}" = --main ]; then
   side=main
   shift
   mkdir -p "$builds" && builds=$(cd "$builds" && pwd -P) || exit 1
+  # A git hook, for one, sets GIT_DIR. Git would then act on that checkout, even
+  # when told to work in this script's own.
+  unset $(git rev-parse --local-env-vars)
   # One checkout for each clone, shared by all its worktrees. Another clone has
   # its own, because git can only check out commits its own clone has.
   clone=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
@@ -96,8 +99,9 @@ if [ "${1:-}" = --main ]; then
   # are closed in a subshell, because bash would otherwise pass on a spare copy.
   git() { (exec 8>&- 9>&-; exec git "$@"); }
 
-  # One --main run at a time, because they share the checkout.
-  exec 9>"$main.lock"
+  # One --main run at a time, because they share the checkout. The lock is in the
+  # clone, so clearing DerivedData during a run can't let a second one in.
+  exec 9>"$clone/purge-tests-main.lock"
   take_lock 9 "Waiting for another --main run to finish." || exit 1
 
   # From the project itself, not from origin, which is your own copy in a fork.
@@ -118,15 +122,17 @@ if [ "${1:-}" = --main ]; then
       echo "$root isn't a checkout this script made. Move it away and try again." >&2
       exit 1
     fi
-    # Take out the copies the last run made, if nobody changed them since.
+    # Take out the copies the last run made, if nobody changed them since, or
+    # staged or committed them.
     if [ -f "$copies" ]; then
       while IFS= read -r -d '' sum && IFS= read -r -d '' file; do
+        git --literal-pathspecs -C "$root" ls-files --error-unmatch -- "$file" >/dev/null 2>&1 </dev/null && continue
         if [ -f "$root/$file" ] && [ "$(shasum <"$root/$file")" = "$sum" ]; then rm "$root/$file"; fi
       done <"$copies"
     fi
     # Files git ignores count too: they could be someone's, and could change the
     # build. Finder's own files don't.
-    found=$(git -C "$root" status --porcelain --ignored) || exit 1
+    found=$(git -C "$root" status --porcelain --ignored --untracked-files=all) || exit 1
     found=$(printf '%s' "$found" | grep -v '\.DS_Store$')
     if [ -n "$found" ]; then
       echo "Someone changed files in $root, so this stops here and leaves them alone:" >&2
@@ -178,6 +184,11 @@ if [ "${1:-}" = --main ]; then
     }
     echo "Copied $file"
   done <"$main-files"
+  helpers=$(git diff --name-only "$latest" -- PurgeTests/Support)
+  if [ -n "$helpers" ]; then
+    echo "Note: these test helpers aren't the same on main, and main's are used there:"
+    printf '%s\n' "$helpers"
+  fi
   cd "$root" || exit 1
   echo "main is at $(git log -1 --format='%h %s')"
 fi

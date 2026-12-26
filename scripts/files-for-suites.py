@@ -21,6 +21,7 @@ Exits with 2 when a suite doesn't exist: xcodebuild would run 0 tests and call
 that a success.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -89,7 +90,16 @@ def files_for(suites, sources):
 
 
 def read(folder):
-    return {path.relative_to(folder): path.read_text() for path in Path(folder).rglob("*.swift")}
+    def stop(error):
+        # A folder that can't be read could hold some of a suite's tests.
+        raise error
+
+    return {
+        (Path(root) / name).relative_to(folder): (Path(root) / name).read_text()
+        for root, _, names in os.walk(folder, onerror=stop)
+        for name in names
+        if name.endswith(".swift")
+    }
 
 
 def main(folder, suites):
