@@ -1449,7 +1449,7 @@ private struct SnapshotSpaceLine: View {
             .foregroundStyle(AppColors.textTertiary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 480)
+            .frame(maxWidth: 560)
             .environment(\.openURL, OpenURLAction { _ in
                 if isEnabled { onShowSnapshots?() }
                 return .handled
