@@ -67,6 +67,9 @@ struct ScanSources {
     /// One app's bundle and leftovers, for the total on its tile. Nil, as in
     /// the app, looks in the Library folders.
     var appLeftovers: ((InstalledApp) -> AsyncStream<UninstallItem>)? = nil
+    /// The leftovers of removed apps, one at a time as their scan finds them.
+    /// Nil, as in the app, looks in the Library folders.
+    var orphanLeftovers: (() -> AsyncStream<UninstallItem>)? = nil
 
     static func live(
         cacheScanner: CacheScanner,

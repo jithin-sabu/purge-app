@@ -946,6 +946,9 @@ final class PurgeStore: ObservableObject {
     private var installedAppsScanGeneration = 0
     private var appScanBuffer = AppScanBuffer()
     private var orphanScanGeneration = 0
+    /// Leftovers the scan has found since it last published them.
+    private var unpublishedOrphans: [UninstallItem] = []
+    private let orphanScanBeat = ScanPublishBeat()
     private var commandLineToolScanGeneration = 0
     /// The in-flight duplicate pass, so a new scan can abandon gigabytes of
     /// hashing nobody is waiting for any more.
@@ -2531,6 +2534,8 @@ final class PurgeStore: ObservableObject {
     /// Takes the orphan leftovers whose standardized path is in `deletedPaths` off
     /// the Leftovers list and out of its selection.
     private func removeOrphanLeftoverRows(deletedPaths: Set<String>) {
+        // One of them can be found but not on the list yet.
+        flushOrphanScan()
         let clearedIDs = Set(
             orphanLeftovers
                 .filter { deletedPaths.contains($0.path.standardizedFileURL.path) }
@@ -3024,15 +3029,15 @@ final class PurgeStore: ObservableObject {
         let filter = largeFileFilter
         let minBytes = filter.size.bytes
         let staleDays = filter.age.days
-        var collected: [LargeFile] = []
+        // What the scan has found since it last published.
+        var unpublished: [LargeFile] = []
 
         // The scanner checks every file against the store before yielding it, off
         // the main actor. What it can't see is an exclusion added after it yielded:
-        // a row already in `collected`, or one still in the stream's buffer. Every
-        // publish of `collected` would put those back, so when the list changes
-        // mid-scan, `collected` is pruned once and later arrivals get a string
-        // check against the new keys. No per-file lock or disk access on the main
-        // actor either way.
+        // a row already found, or one still in the stream's buffer. So when the
+        // exclusions change mid-scan, the rows found so far are pruned once and later
+        // arrivals get a string check against the new keys. No per-file lock or disk
+        // access on the main actor either way.
         var seenExclusionRevision = exclusionRevision
         var lateExclusions: ScanExclusions?
         func syncExclusions() {
@@ -3040,11 +3045,25 @@ final class PurgeStore: ObservableObject {
             seenExclusionRevision = exclusionRevision
             let current = ScanExclusions(keys: excludedPaths)
             lateExclusions = current
-            collected.removeAll { current.covers(path: $0.id) }
+            unpublished.removeAll { current.covers(path: $0.id) }
+            if largeFiles.contains(where: { current.covers(path: $0.id) }) {
+                largeFiles.removeAll { current.covers(path: $0.id) }
+            }
         }
+        let beat = ScanPublishBeat()
+        // Adds to the list as it is now, so a row cleaned or excluded in the
+        // meantime stays gone.
         func publish() {
+            beat.willPublish()
             syncExclusions()
-            largeFiles = collected.sorted { $0.sizeBytes > $1.sizeBytes }
+            guard !unpublished.isEmpty else { return }
+            largeFiles = (largeFiles + unpublished).sorted { $0.sizeBytes > $1.sizeBytes }
+            unpublished = []
+        }
+        defer {
+            // A stopped scan still lists every file it found before Stop.
+            if largeFileScanGeneration == generation { publish() }
+            beat.cancel()
         }
 
         // Models in known stores resolve from a handful of manifests and
@@ -3060,7 +3079,7 @@ final class PurgeStore: ObservableObject {
         for await model in scanSources.aiModels(minBytes, staleDays, access, .knownStores) {
             guard largeFileScanGeneration == generation, !Task.isCancelled else { return }
             guard !ExcludedPathsStore.isExcluded(model.path) else { continue }
-            collected.append(model)
+            unpublished.append(model)
         }
         publish()
 
@@ -3071,8 +3090,9 @@ final class PurgeStore: ObservableObject {
             case .file(let file):
                 syncExclusions()
                 if let lateExclusions, lateExclusions.covers(path: file.id) { continue }
-                collected.append(file)
-                if collected.count % 25 == 0 {
+                unpublished.append(file)
+                beat.schedule {
+                    guard self.largeFileScanGeneration == generation else { return }
                     publish()
                 }
             case .finished(let finished):
@@ -3082,7 +3102,7 @@ final class PurgeStore: ObservableObject {
         for await model in looseWeights {
             guard largeFileScanGeneration == generation, !Task.isCancelled else { return }
             guard !ExcludedPathsStore.isExcluded(model.path) else { continue }
-            collected.append(model)
+            unpublished.append(model)
         }
         // Cancelling ends a `for await` quietly, so Stop during either wait
         // lands here; a stopped scan never counts as complete.
@@ -3630,7 +3650,7 @@ final class PurgeStore: ObservableObject {
         isScanningInstalledApps = true
         hasCompletedInstalledAppsScan = false
         lastScanListsStarted([.apps])
-        appScanBuffer.flushTask?.cancel()
+        appScanBuffer.beat.cancel()
         appScanBuffer = AppScanBuffer()
         installedApps = []
         removableTotalsTask?.cancel()
@@ -3704,31 +3724,53 @@ final class PurgeStore: ObservableObject {
         /// are published, so an app removed in the meantime stays gone.
         var bundleBytes: [String: Int64] = [:]
         var totals: [String: (items: [OverviewSizedItem], bytes: Int64)] = [:]
-        var flushTask: Task<Void, Never>?
-        var lastFlushAt = ContinuousClock.now
-        var mainThreadTimeAtFlush = AppScanBuffer.mainThreadTime()
+        let beat = ScanPublishBeat()
+    }
+
+    /// Spaces out a scan's list updates to the cache scans' beat. Like
+    /// `scheduleFlush`, a throttle counted from the last publish, not a debounce.
+    /// Each publish redraws the open tab, which takes about 0.3 s with 439 apps
+    /// listed, whichever list changed.
+    private final class ScanPublishBeat {
+        private var task: Task<Void, Never>?
+        private var lastPublishAt = ContinuousClock.now
+        private var mainThreadTimeAtPublish = ScanPublishBeat.mainThreadTime()
 
         /// CPU time the main thread has used so far.
-        static func mainThreadTime() -> Duration {
+        private static func mainThreadTime() -> Duration {
             .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)))
+        }
+
+        /// Runs `publish` on the next beat. Calls until then wait for that one.
+        func schedule(_ publish: @escaping @MainActor () -> Void) {
+            guard task == nil else { return }
+            task = Task {
+                try? await Task.sleep(until: lastPublishAt + ScanCoalesce.flushInterval, clock: .continuous)
+                // On an old Mac one redraw of a long list can fill the whole beat, so
+                // leave the main thread free for as long as it has been busy.
+                let busy = Self.mainThreadTime() - mainThreadTimeAtPublish
+                try? await Task.sleep(until: lastPublishAt + busy * 2, clock: .continuous)
+                // Cancelled when a new scan or an earlier publish took its place.
+                guard !Task.isCancelled else { return }
+                publish()
+            }
+        }
+
+        /// Every publish calls this first, scheduled or not.
+        func willPublish() {
+            cancel()
+            lastPublishAt = .now
+            mainThreadTimeAtPublish = Self.mainThreadTime()
+        }
+
+        func cancel() {
+            task?.cancel()
+            task = nil
         }
     }
 
-    /// Publishes the buffer on the cache scans' beat. Like `scheduleFlush`, a
-    /// throttle counted from the last publish, not a debounce.
     private func scheduleAppScanFlush() {
-        let buffer = appScanBuffer
-        guard buffer.flushTask == nil else { return }
-        buffer.flushTask = Task { [weak self] in
-            try? await Task.sleep(until: buffer.lastFlushAt + ScanCoalesce.flushInterval, clock: .continuous)
-            // On an old Mac one redraw of a long list can fill the whole beat, so
-            // leave the main thread free for as long as it has been busy.
-            let busy = AppScanBuffer.mainThreadTime() - buffer.mainThreadTimeAtFlush
-            try? await Task.sleep(until: buffer.lastFlushAt + busy * 2, clock: .continuous)
-            // Cancelled when a new scan or an earlier publish took its place.
-            guard !Task.isCancelled else { return }
-            self?.flushAppScan()
-        }
+        appScanBuffer.beat.schedule { [weak self] in self?.flushAppScan() }
     }
 
     /// Publishes what the app scan has buffered. Deletion safety: whatever acts on
@@ -3737,10 +3779,7 @@ final class PurgeStore: ObservableObject {
     /// Code that takes an app off the list calls it too, so the app stays off.
     private func flushAppScan() {
         let buffer = appScanBuffer
-        buffer.flushTask?.cancel()
-        buffer.flushTask = nil
-        buffer.lastFlushAt = .now
-        buffer.mainThreadTimeAtFlush = AppScanBuffer.mainThreadTime()
+        buffer.beat.willPublish()
 
         if !buffer.apps.isEmpty || !buffer.bundleBytes.isEmpty {
             var apps = installedApps + buffer.apps
@@ -3931,28 +3970,47 @@ final class PurgeStore: ObservableObject {
         isScanningOrphans = true
         hasCompletedOrphanScan = false
         lastScanListsStarted([.leftovers])
+        orphanScanBeat.cancel()
+        unpublishedOrphans = []
         orphanLeftovers = []
         orphanSelectedIDs = []
         defer {
             if orphanScanGeneration == generation {
+                // A stopped scan still lists every leftover it found before Stop.
+                flushOrphanScan()
                 isScanningOrphans = false
             }
         }
 
-        var collected: [UninstallItem] = []
-        for await item in orphanScanner.orphanStream() {
+        var hasShownFirst = false
+        for await item in scanSources.orphanLeftovers?() ?? orphanScanner.orphanStream() {
             guard orphanScanGeneration == generation, !Task.isCancelled else { return }
-            collected.append(item)
-            orphanLeftovers = collected.sorted { $0.sizeBytes > $1.sizeBytes }
+            unpublishedOrphans.append(item)
+            if hasShownFirst {
+                orphanScanBeat.schedule { [weak self] in self?.flushOrphanScan() }
+            } else {
+                hasShownFirst = true
+                flushOrphanScan()
+            }
         }
         // Only a stream that ran to completion counts as a finished scan, so a
         // cancelled or superseded run scans again rather than trusting a partial
         // list.
         guard orphanScanGeneration == generation, !Task.isCancelled else { return }
-        orphanLeftovers = collected.sorted { $0.sizeBytes > $1.sizeBytes }
+        flushOrphanScan()
         hasCompletedOrphanScan = true
         stampScanRecords([.leftovers])
         lastScanListsFinished([.leftovers])
+    }
+
+    /// Adds what the leftovers scan found since its last publish to the list as it
+    /// is now, so a row removed in the meantime stays gone.
+    private func flushOrphanScan() {
+        orphanScanBeat.willPublish()
+        guard !unpublishedOrphans.isEmpty else { return }
+        let found = unpublishedOrphans
+        unpublishedOrphans = []
+        orphanLeftovers = (orphanLeftovers + found).sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
     /// Only a row on the live list can be ticked, never one from the last scan's
@@ -6968,20 +7026,20 @@ final class PurgeStore: ObservableObject {
         guard !found.isEmpty || !sizes.isEmpty || filtersEveryRow else { return }
 
         var items = stagedGeneralCacheItems
+        // Changed in a copy and set once. Every change to the property itself
+        // announces the store as changed: 2,400 times for 1,100 folders.
+        var pendingPaths = pendingCacheSizePaths
         if !found.isEmpty {
             items.append(contentsOf: filtersEveryRow ? found : DeletionSafetyPolicy.filterCacheItems(found))
             for item in found {
-                pendingCacheSizePaths.formUnion(
-                    item.locations.map { $0.path.standardizedFileURL.path }
-                )
+                pendingPaths.formUnion(item.locations.map { $0.path.standardizedFileURL.path })
             }
         }
         if !sizes.isEmpty {
             items = applyCacheSizeUpdates(items, updates: sizes)
-            for path in sizes.keys {
-                pendingCacheSizePaths.remove(path)
-            }
+            pendingPaths.subtract(sizes.keys)
         }
+        if pendingPaths != pendingCacheSizePaths { pendingCacheSizePaths = pendingPaths }
 
         items = DefinitionCacheGrouper.group(items)
         items = dedupeCacheItemsByPath(items)

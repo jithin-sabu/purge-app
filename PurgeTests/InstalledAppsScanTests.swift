@@ -155,7 +155,7 @@ struct InstalledAppsScanTests {
         defer { old.cleanUp() }
         let new = try Fixture(apps: 8)
         defer { new.cleanUp() }
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         old.list = list
         let store = old.scans.makeStore()
         let first = Task { await store.scanInstalledApps() }
@@ -218,7 +218,7 @@ struct InstalledAppsScanTests {
         let fixture = try Fixture(apps: 12)
         defer { fixture.cleanUp() }
         await fixture.loadIcons()
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         fixture.list = list
         let store = fixture.scans.makeStore()
         let scan = Task { await store.scanInstalledApps() }
@@ -265,7 +265,7 @@ struct InstalledAppsScanTests {
     func anAppRemovedWhileTheListFillsStaysGone() async throws {
         let fixture = try Fixture(apps: 9)
         defer { fixture.cleanUp() }
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         fixture.list = list
         let store = fixture.scans.makeStore()
         let scan = Task { await store.scanInstalledApps() }
@@ -318,7 +318,7 @@ struct InstalledAppsScanTests {
         let fixture = try Fixture(apps: 2, bundleID: "com.purgetest.sharedcopy")
         defer { fixture.cleanUp() }
         let leftover = try fixture.makeSharedLeftover()
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         fixture.list = list
         let trash = FakeTrash()
         let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
@@ -342,7 +342,7 @@ struct InstalledAppsScanTests {
         let fixture = try Fixture(apps: 2, bundleID: "com.purgetest.sharedcopy")
         defer { fixture.cleanUp() }
         let leftover = try fixture.makeSharedLeftover()
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         fixture.list = list
         let trash = FakeTrash()
         trash.failNextCalls(1)
@@ -377,7 +377,7 @@ struct InstalledAppsScanTests {
         let fixture = try Fixture(apps: 3, bundleID: "com.purgetest.sharedcopy")
         defer { fixture.cleanUp() }
         let leftover = try fixture.makeSharedLeftover()
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         fixture.list = list
         let store = fixture.scans.makeStore(uninstallScanner: AppUninstallScanner(
             home: fixture.root, homebrewPrefixes: []
@@ -411,7 +411,7 @@ struct InstalledAppsScanTests {
     func tickingMidScanSeesAppsNotPublishedYet() async throws {
         let fixture = try Fixture(apps: 4)
         defer { fixture.cleanUp() }
-        let list = HeldList()
+        let list = HeldList<InstalledApp>()
         fixture.list = list
         let store = fixture.scans.makeStore()
         let scan = Task { await store.scanInstalledApps() }
@@ -458,7 +458,7 @@ struct InstalledAppsScanTests {
         let scans = FakeScans()
         /// The apps the next scan lists, all at once, unless `list` is set.
         var found: [InstalledApp]
-        var list: HeldList?
+        var list: HeldList<InstalledApp>?
         /// What an app's total counts beside its bundle, by its place in `apps`.
         var leftovers: (Int) -> [UninstallItem] = { _ in [] }
         /// The apps whose leftover scan waits for `letLeftoversGo`.
@@ -551,44 +551,6 @@ struct InstalledAppsScanTests {
             list?.finish()
             scans.cleanUp()
             try? FileManager.default.removeItem(at: root)
-        }
-    }
-
-    /// A list the test sends app by app. `taken` counts the apps the scan is done
-    /// with: it has come back for the next one.
-    @MainActor
-    private final class HeldList {
-        private var waiting: [InstalledApp] = []
-        private var isFinished = false
-        private var asker: CheckedContinuation<Void, Never>?
-        private var asked = 0
-        var taken: Int { asked - 1 }
-
-        func send(_ apps: some Sequence<InstalledApp>) {
-            waiting += apps
-            wake()
-        }
-
-        func finish() {
-            isFinished = true
-            wake()
-        }
-
-        func stream() -> AsyncStream<InstalledApp> {
-            AsyncStream { await self.next() } onCancel: { Task { @MainActor in self.finish() } }
-        }
-
-        private func next() async -> InstalledApp? {
-            asked += 1
-            while waiting.isEmpty, !isFinished {
-                await withCheckedContinuation { asker = $0 }
-            }
-            return waiting.isEmpty ? nil : waiting.removeFirst()
-        }
-
-        private func wake() {
-            asker?.resume()
-            asker = nil
         }
     }
 }
