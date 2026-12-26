@@ -1942,3 +1942,7 @@
 "VN Project, edited %@" = "VN Projesi, düzenlenme: %@";
 "VN Project, edited %@ (%lld clips)" = "VN Projesi, düzenlenme: %1$@ (%2$lld klip)";
 "The clips in it may be your only copies" = "İçindeki klipler elinizdeki tek kopya olabilir";
+"Time Machine snapshots may still hold this space for a while." = "Time Machine anlık görüntüleri bu alanı bir süre daha tutabilir.";
+"The disk gave back less than was deleted. Time Machine snapshots may hold the rest." = "Diskte silinenden daha az alan açıldı. Kalanını Time Machine anlık görüntüleri tutuyor olabilir.";
+"The disk gave back less than was deleted. Time Machine snapshots may have held the rest." = "Diskte silinenden daha az alan açıldı. Kalanını Time Machine anlık görüntüleri tutmuş olabilir.";
+"Show snapshots" = "Anlık görüntüleri göster";

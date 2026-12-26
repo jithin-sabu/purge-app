@@ -14,6 +14,9 @@ struct SafeCleanupCelebrationOverlay: View {
     var doneTitle = "Done"
     /// Onboarding passes `false`: that screen is still part of setup.
     var allowsSupportNudge = true
+    /// Closes the screen and shows the Overview's snapshots row (#608). Nil in
+    /// onboarding, where there is no Overview yet: the line has no link then.
+    let onShowSnapshots: (() -> Void)?
     let onDone: () -> Void
 
     @EnvironmentObject private var store: PurgeStore
@@ -85,11 +88,13 @@ struct SafeCleanupCelebrationOverlay: View {
         doneTitle: String = "Done",
         allowsSupportNudge: Bool = true,
         retryFailedIDs: Set<UUID> = [],
+        onShowSnapshots: (() -> Void)? = nil,
         onDone: @escaping () -> Void
     ) {
         self.session = session
         self.doneTitle = doneTitle
         self.allowsSupportNudge = allowsSupportNudge
+        self.onShowSnapshots = onShowSnapshots
         self.onDone = onDone
         _retryFailedIDs = State(initialValue: retryFailedIDs)
         // Sessions created already-complete mount straight into the final layout;
@@ -236,6 +241,12 @@ struct SafeCleanupCelebrationOverlay: View {
                 // A line that is about to go fades first, and gives up its
                 // room only after that.
                 .opacity(deleteNowExit == .fading && !reservesTrashDisclaimerSpace ? 0 : 1)
+            }
+
+            if let note = session.snapshotNote {
+                SnapshotSpaceLine(note: note, onShowSnapshots: onShowSnapshots)
+                    .disabled(session.isDeletingTrashedCopies || !retryingFailureIDs.isEmpty)
+                    .transition(.opacity)
             }
 
             // The helper moved a protected app but could not hand every file
@@ -646,14 +657,17 @@ struct SafeCleanupCelebrationOverlay: View {
     }
 
     /// What Delete Now changes on the screen besides its own exit: what stayed,
-    /// and the result line, which rolls like the figure above it.
+    /// the result line, which rolls like the figure above it, and the line about
+    /// snapshots.
     private struct TrashOfferOutcome: Equatable {
         let kept: [KeptInTrash]
         let wording: String
+        let snapshotNote: SnapshotSpaceNote?
     }
 
     private var trashOfferOutcome: TrashOfferOutcome {
-        TrashOfferOutcome(kept: session.keptInTrash, wording: session.removalWording)
+        TrashOfferOutcome(
+            kept: session.keptInTrash, wording: session.removalWording, snapshotNote: session.snapshotNote)
     }
 
     /// Whether the list of what stayed takes the Trash line's place.
@@ -1402,6 +1416,44 @@ private struct SupportFooterLink: View {
         }
         .font(AppStyle.Typography.callout)
         .foregroundStyle(AppColors.textTertiary)
+    }
+}
+
+/// Says that Time Machine snapshots may keep the space (#608), and leads to the
+/// Overview's row, where they can be removed.
+private struct SnapshotSpaceLine: View {
+    let note: SnapshotSpaceNote
+    let onShowSnapshots: (() -> Void)?
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// Never opened: the click is handled here.
+    private static let linkURL = URL(string: "purge-overview:snapshots")
+
+    /// One run of text, so the link wraps with the sentence.
+    private var text: AttributedString {
+        var text = AttributedString(note.text)
+        guard onShowSnapshots != nil else { return text }
+        var link = AttributedString(String(localized: "Show snapshots"))
+        link.link = Self.linkURL
+        link.foregroundColor = AppColors.textSecondary
+        link.underlineStyle = .single
+        text.append(AttributedString(" "))
+        text.append(link)
+        return text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(AppStyle.Typography.body.weight(.medium))
+            .foregroundStyle(AppColors.textTertiary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 480)
+            .environment(\.openURL, OpenURLAction { _ in
+                if isEnabled { onShowSnapshots?() }
+                return .handled
+            })
     }
 }
 

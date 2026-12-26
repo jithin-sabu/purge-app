@@ -1942,3 +1942,7 @@
 "VN Project, edited %@" = "VN 项目，编辑于 %@";
 "VN Project, edited %@ (%lld clips)" = "VN 项目，编辑于 %1$@（%2$lld 个片段）";
 "The clips in it may be your only copies" = "其中的片段可能是你仅有的副本";
+"Time Machine snapshots may still hold this space for a while." = "时间机器快照可能还会占用这部分空间一段时间。";
+"The disk gave back less than was deleted. Time Machine snapshots may hold the rest." = "磁盘释放的空间少于已删除的内容。其余空间可能仍被时间机器快照占用。";
+"The disk gave back less than was deleted. Time Machine snapshots may have held the rest." = "磁盘释放的空间少于已删除的内容。其余空间当时可能被时间机器快照占用。";
+"Show snapshots" = "显示快照";

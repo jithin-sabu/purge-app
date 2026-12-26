@@ -1876,3 +1876,7 @@
 "VN Project, edited %@" = "مشروع VN، عُدّل في %@";
 "The clips in it may be your only copies" = "قد تكون المقاطع التي فيه نسخك الوحيدة";
 "VN Project, edited %@ (%lld clips)" = "مشروع VN، عُدّل في %1$@ (%2$lld مقطع)";
+"Time Machine snapshots may still hold this space for a while." = "قد تظل لقطات Time Machine تشغل هذه المساحة لبعض الوقت.";
+"The disk gave back less than was deleted. Time Machine snapshots may hold the rest." = "استعاد القرص مساحة أقل مما حُذف. قد تكون لقطات Time Machine تشغل الباقي.";
+"The disk gave back less than was deleted. Time Machine snapshots may have held the rest." = "استعاد القرص مساحة أقل مما حُذف. ربما كانت لقطات Time Machine تشغل الباقي.";
+"Show snapshots" = "إظهار اللقطات";

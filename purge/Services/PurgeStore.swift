@@ -297,6 +297,18 @@ final class PurgeStore: ObservableObject {
         settingsSpotlight = row
         selectedTab = .settings
     }
+
+    /// The Overview row the finished screen sent the user to (#608). The Overview
+    /// clears it once it has shown the row.
+    @Published var overviewSpotlight: OverviewSpotlight?
+
+    /// Opens the Overview's summary at `row`.
+    func openOverview(at row: OverviewSpotlight) {
+        overviewSpotlight = row
+        overviewPage = .summary
+        selectedTab = .overview
+    }
+
     /// The tab the Overview opened on Safe for this one visit, without saving Safe as
     /// that tab's filter. Leaving the tab or picking a filter ends the visit.
     @Published private(set) var safetyFilterVisitTab: Tab?
@@ -881,6 +893,9 @@ final class PurgeStore: ObservableObject {
     var helperIsEnabled: () -> Bool = { PrivilegedHelperPreferenceStore.shared.isEnabled }
     /// Turns the helper on: the one-time setup a held app's first tap starts.
     var enableHelper: () -> Void = { PrivilegedHelperPreferenceStore.shared.setEnabled(true) }
+    /// Whether local snapshots keep the space a clean should free (#608). Tests
+    /// swap in fixed readings.
+    var snapshotSpace: SnapshotSpaceReader = TestHost.isActive() ? .idle : .live
     private let uninstallScanner = AppUninstallScanner()
     private let orphanScanner = OrphanLeftoverScanner()
     private let duplicateDetector = DuplicateFileDetector()
@@ -1905,6 +1920,7 @@ final class PurgeStore: ObservableObject {
             let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
             liveSession.checksBuildCachesInUse = checksInUse
             liveSession.vnProjectsByPath = vnProjectsByPath
+            liveSession.readSnapshots(with: snapshotSpace)
             manualDeletionSession = liveSession
             session = liveSession
             progressPoller = liveSession.pollProgress(from: progressBuffer)
@@ -1957,7 +1973,8 @@ final class PurgeStore: ObservableObject {
                 elapsedSeconds: elapsedSeconds,
                 failedItems: report.userVisibleFailures,
                 movedToTrashCount: report.movedToTrashCount,
-                removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount
+                removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount,
+                bytesTrashedOnStartupDisk: report.bytesTrashedOnStartupDisk
             )
             // Only the helper's moves can leave root-owned files in the Trash.
             if !report.ownershipWarningPaths.isEmpty { session?.noteTrashOwnershipWarning() }
@@ -1965,7 +1982,10 @@ final class PurgeStore: ObservableObject {
                 session?.addNote(kept.note)
             }
             let entryID = recordCleanup(report, trigger: trigger, source: .clean)
-            if let session { await offerTrashedCopies(report.trashedCopies, entryID: entryID, in: session) }
+            if let session {
+                checkSpaceFreedDirectly(report, entryID: entryID, session: session)
+                await offerTrashedCopies(report.trashedCopies, entryID: entryID, in: session)
+            }
         } catch {
             if session != nil {
                 manualDeletionSession = nil
@@ -1983,6 +2003,40 @@ final class PurgeStore: ObservableObject {
         guard PermanentDeletionOffer.isEnabled(userDefaults: defaults) else { return }
         session.allowPermanentDeletion(historyEntryID: entryID)
         session.offerTrashedCopies(await trashedCopyRemover.offered(copies))
+    }
+
+    /// Simulators and runtimes are deleted permanently, so their space should be
+    /// back already. Says so when it isn't and snapshots may be why (#608). Not when
+    /// Apple kept a runtime's download: that explains the gap, and has its own note.
+    private func checkSpaceFreedDirectly(_ report: DeletionReport, entryID: UUID?, session: DeletionSession) {
+        guard report.bytesRemovedDirectly >= SnapshotSpaceNote.minimumBytes,
+              report.keptRuntimeDownloads.isEmpty, let snapshots = session.snapshotRead else { return }
+        checkFreedSpace(
+            deletedBytes: report.bytesRemovedDirectly,
+            leftTrash: 0,
+            since: .init(availableBytes: report.capacityBefore?.availableBytes, snapshots: snapshots),
+            entryID: entryID,
+            session: session
+        )
+    }
+
+    /// Runs beside everything else: it waits for the disk's free space to settle,
+    /// and neither the finished screen nor the next clean waits for it.
+    private func checkFreedSpace(
+        deletedBytes: Int64,
+        leftTrash: Int64,
+        since before: SnapshotSpaceReader.Before,
+        entryID: UUID?,
+        session: DeletionSession
+    ) {
+        let reader = snapshotSpace
+        session.freedSpaceCheck = Task {
+            let verdict = await reader.verdict(deletedBytes: deletedBytes, since: before)
+            session.noteFreedSpace(verdict, leftTrash: leftTrash)
+            if verdict == .heldBySnapshots, let entryID {
+                CleanupHistoryStore.shared.noteSnapshotsHeldSpace(entryID: entryID)
+            }
+        }
     }
 
     /// How many items are deleted between two saves of Cleanup History.
@@ -2007,6 +2061,8 @@ final class PurgeStore: ObservableObject {
         defer { isDeleting = false }
         let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
         defer { session.endDeletingTrashedCopies() }
+        let before = await snapshotSpace.readBefore()
+        var deletedBytes: Int64 = 0
         let copiesByItem = Dictionary(grouping: copies, by: \.itemPath)
         let totalWeight = Double(copies.reduce(Int64(0)) { $0 + $1.progressWeight })
         var settledWeight: Int64 = 0
@@ -2029,6 +2085,7 @@ final class PurgeStore: ObservableObject {
             }
             settledWeight += batchCopies.reduce(Int64(0)) { $0 + $1.progressWeight }
             session.noteDeletedTrashedCopies(result)
+            deletedBytes += result.deleted.reduce(Int64(0)) { $0 + $1.sizeBytes }
             if let entryID = session.historyEntryID {
                 CleanupHistoryStore.shared.markDeletedFromTrash(
                     entryID: entryID, result, stillFailing: session.failedItems.map(\.path))
@@ -2036,6 +2093,9 @@ final class PurgeStore: ObservableObject {
         }
         progress.finish()
         await showsProgress.value
+        checkFreedSpace(
+            deletedBytes: deletedBytes, leftTrash: deletedBytes, since: before,
+            entryID: session.historyEntryID, session: session)
         return true
     }
 
@@ -3391,6 +3451,7 @@ final class PurgeStore: ObservableObject {
     ) async {
         let progressBuffer = DeletionProgressBuffer()
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+        liveSession.readSnapshots(with: snapshotSpace)
         manualDeletionSession = liveSession
         let progressPoller = liveSession.pollProgress(from: progressBuffer)
 
@@ -3427,7 +3488,8 @@ final class PurgeStore: ObservableObject {
                 failedItems: report.userVisibleFailures.map {
                     $0.markingScriptsFolder(approvedWithFiles: scriptsFoldersApprovedWithFiles)
                 },
-                movedToTrashCount: report.movedToTrashCount
+                movedToTrashCount: report.movedToTrashCount,
+                bytesTrashedOnStartupDisk: report.bytesTrashedOnStartupDisk
             )
             if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
             let entryID = recordCleanup(report, trigger: .manual, source: source)
@@ -4848,6 +4910,7 @@ final class PurgeStore: ObservableObject {
             }
         }
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: totalItems)
+        liveSession.readSnapshots(with: snapshotSpace)
         manualDeletionSession = liveSession
         let progressPoller = liveSession.pollProgress(from: progressBuffer)
 
@@ -5134,7 +5197,8 @@ final class PurgeStore: ObservableObject {
                 $0.markingScriptsFolder(approvedWithFiles: scriptsFoldersApprovedWithFiles)
             } + heldFailures + keptSharedFailures,
             movedToTrashCount: report.movedToTrashCount,
-            removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount
+            removedPermanentlyCount: report.deletedItems.count - report.movedToTrashCount,
+            bytesTrashedOnStartupDisk: report.bytesTrashedOnStartupDisk
         )
         if !report.ownershipWarningPaths.isEmpty { liveSession.noteTrashOwnershipWarning() }
         homebrewNotes.forEach { liveSession.addNote($0) }
@@ -6124,6 +6188,7 @@ final class PurgeStore: ObservableObject {
                 totalItems: orderedPaths.count,
                 startedAt: startedAt
             )
+            liveSession.readSnapshots(with: snapshotSpace)
             interactiveSafeCleanupSession = liveSession
             let buffer = DeletionProgressBuffer()
             interactiveSafeCleanupProgressBuffer = buffer
@@ -6166,7 +6231,9 @@ final class PurgeStore: ObservableObject {
                 bytesMovedToTrash: summary.bytesMovedToTrash,
                 elapsedSeconds: summary.elapsedSeconds,
                 failedItems: summary.failedItems,
-                movedToTrashCount: summary.movedToTrashCount
+                movedToTrashCount: summary.movedToTrashCount,
+                // A safe clean takes only things in the home folder.
+                bytesTrashedOnStartupDisk: summary.bytesMovedToTrash
             )
         } else {
             let elapsedSeconds = interactiveCleanupStartedAt.map {

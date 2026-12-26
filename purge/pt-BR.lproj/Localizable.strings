@@ -1868,3 +1868,7 @@
 "VN Project, edited %@" = "Projeto do VN, editado em %@";
 "The clips in it may be your only copies" = "Os clipes nele podem ser suas únicas cópias";
 "VN Project, edited %@ (%lld clips)" = "Projeto do VN, editado em %1$@ (%2$lld clipes)";
+"Time Machine snapshots may still hold this space for a while." = "Os snapshots do Time Machine ainda podem ocupar este espaço por um tempo.";
+"The disk gave back less than was deleted. Time Machine snapshots may hold the rest." = "O disco recuperou menos espaço do que foi apagado. Os snapshots do Time Machine podem estar ocupando o restante.";
+"The disk gave back less than was deleted. Time Machine snapshots may have held the rest." = "O disco recuperou menos espaço do que foi apagado. Os snapshots do Time Machine podem ter ocupado o restante.";
+"Show snapshots" = "Mostrar snapshots";

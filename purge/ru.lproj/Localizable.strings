@@ -1901,3 +1901,7 @@
 "VN Project, edited %@" = "Проект VN, изменён %@";
 "The clips in it may be your only copies" = "Клипы в нём могут быть единственными копиями";
 "VN Project, edited %@ (%lld clips)" = "Проект VN, изменён %1$@ (клипов: %2$lld)";
+"Time Machine snapshots may still hold this space for a while." = "Снимки Time Machine могут ещё какое-то время занимать это место.";
+"The disk gave back less than was deleted. Time Machine snapshots may hold the rest." = "Освободилось меньше места, чем было удалено. Остальное могут занимать снимки Time Machine.";
+"The disk gave back less than was deleted. Time Machine snapshots may have held the rest." = "Освободилось меньше места, чем было удалено. Остальное могли занимать снимки Time Machine.";
+"Show snapshots" = "Показать снимки";

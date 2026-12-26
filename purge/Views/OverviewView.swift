@@ -27,6 +27,7 @@ struct OverviewView: View {
             content(now: context.date)
         }
         .task { await refreshReadings() }
+        .task(id: store.overviewSpotlight) { await showSpotlight() }
         // A clean adds to the year, so the recap is read again after one.
         .onChange(of: store.totalMovedToTrashBytes) { _ in
             Task { await recapStore.refresh() }
@@ -42,6 +43,21 @@ struct OverviewView: View {
         async let models: Void = appleIntelligenceStore.refresh()
         async let recaps: Void = recapStore.refresh()
         _ = await (snapshots, models, recaps)
+    }
+
+    /// Lifts the row the finished screen sent the user to (#608), the way pointing
+    /// at its bar segment does, once that screen has faded.
+    private func showSpotlight() async {
+        guard store.overviewSpotlight == .timeMachineSnapshots else { return }
+        // Also when the user leaves the page early, so a later visit lifts nothing.
+        defer { store.overviewSpotlight = nil }
+        try? await Task.sleep(for: .milliseconds(450))
+        guard !Task.isCancelled else { return }
+        highlightedID = OverviewSnapshotRow.id
+        // The list on the page can be from before the clean.
+        if !isRunningAsTestHost { await snapshotStore.refresh() }
+        try? await Task.sleep(for: .milliseconds(1600))
+        if highlightedID == OverviewSnapshotRow.id { highlightedID = nil }
     }
 
     @ViewBuilder
@@ -231,6 +247,7 @@ struct OverviewView: View {
                     now: now,
                     linkedState: snapshotLinkedState
                 )
+                .id(OverviewSpotlight.timeMachineSnapshots)
                 // Apple Intelligence's models, macOS 27 only, and only when there is
                 // something on the Mac, a block in place, or a removal to report (#133).
                 if appleIntelligenceStore.isRelevant {

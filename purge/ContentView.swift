@@ -58,9 +58,12 @@ struct ContentView: View {
             .disabled(store.isManualCleaningInProgress)
             .overlay {
                 if isLifecycleActive, let session = store.interactiveSafeCleanupSession {
-                    SafeCleanupCelebrationOverlay(session: session) {
+                    SafeCleanupCelebrationOverlay(session: session, onShowSnapshots: {
                         completeInteractiveSafeCleanupCelebration()
-                    }
+                        store.openOverview(at: .timeMachineSnapshots)
+                    }, onDone: {
+                        completeInteractiveSafeCleanupCelebration()
+                    })
                     .transition(reduceMotion ? .opacity : .safeCleanupCelebrationBlur)
                     .zIndex(90)
                 }
@@ -74,9 +77,12 @@ struct ContentView: View {
                 }
 
                 if isLifecycleActive, let session = store.manualDeletionSession {
-                    SafeCleanupCelebrationOverlay(session: session) {
+                    SafeCleanupCelebrationOverlay(session: session, onShowSnapshots: {
                         completeDeletionSummary()
-                    }
+                        store.openOverview(at: .timeMachineSnapshots)
+                    }, onDone: {
+                        completeDeletionSummary()
+                    })
                     .transition(reduceMotion ? .opacity : .safeCleanupCelebrationBlur)
                     .zIndex(90)
                 }
@@ -626,16 +632,27 @@ struct ContentView: View {
 
     /// The Overview tab is two pages: the summary, and Everything else opened (#220).
     private var overviewScrollView: some View {
-        ScrollView {
-            switch store.overviewPage {
-            case .summary:
-                OverviewView()
-            case .everythingElse:
-                EverythingElseView()
+        ScrollViewReader { proxy in
+            ScrollView {
+                switch store.overviewPage {
+                case .summary:
+                    OverviewView()
+                case .everythingElse:
+                    EverythingElseView()
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppColors.surfaceBase)
+            // A row the finished screen sent the user to (#608) comes to the
+            // middle, once the page is laid out, as in Settings.
+            .task(id: store.overviewSpotlight) {
+                guard let row = store.overviewSpotlight else { return }
+                try? await Task.sleep(for: .milliseconds(80))
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                    proxy.scrollTo(row, anchor: .center)
+                }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AppColors.surfaceBase)
     }
 
     private var isOnEverythingElsePage: Bool {
