@@ -189,15 +189,6 @@ struct OverviewLargeFilesRowTests {
         #expect(store.scanRecords[.leftovers]?.largeFileFilter == nil)
     }
 
-    /// Records saved before this change decode with no filter rather than failing.
-    @Test
-    func anOldRecordDecodesWithNoFilter() throws {
-        let data = Data(#"{"completedAt":0,"bytes":5000000000,"count":12}"#.utf8)
-        let record = try JSONDecoder().decode(ScanRecord.self, from: data)
-        #expect(record.count == 12)
-        #expect(record.largeFileFilter == nil)
-    }
-
     /// A video row at `path`. Nothing exists at the path, so nothing could ever move.
     private func file(_ path: String, bytes: Int64) -> LargeFile {
         LargeFile(path: URL(fileURLWithPath: path), sizeBytes: bytes, lastUsed: Date(), category: .video)

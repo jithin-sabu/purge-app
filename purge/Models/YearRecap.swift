@@ -165,7 +165,8 @@ nonisolated struct YearRecap: Equatable {
         year: Int,
         sessions: [CleanupLedgerSession],
         baseline: CleanupLedgerBaseline? = nil,
-        calendar userCalendar: Calendar = .current
+        calendar userCalendar: Calendar = .current,
+        names: YearRecapNames = YearRecapNames()
     ) -> YearRecap {
         let calendar = CleanupLedgerCalendar.gregorian(from: userCalendar)
         let totals = CleanupYearTotals.compute(
@@ -186,7 +187,7 @@ nonisolated struct YearRecap: Equatable {
         for session in ordered {
             var rowsThisSession = Set<YearRecapGrouping.Row>()
             for item in session.items where isRealPath(item.path) {
-                let label = YearRecapGrouping.nameToday(item.label)
+                let label = names.nameToday(item.label)
                 if !item.movedToTrash,
                    !seenDirectRemovals.insert("\(item.path)\u{0}\(item.bytes)").inserted {
                     continue
@@ -200,16 +201,13 @@ nonisolated struct YearRecap: Equatable {
                     bucketBytes[.largeFiles, default: 0] += item.bytes
                 case .leftovers:
                     bucketBytes[.leftovers, default: 0] += item.bytes
-                    let row = YearRecapGrouping.row(label: label, recorded: item.label, path: item.path)
+                    let row = names.row(for: item)
                     if row != .unnamed, item.bytes > (biggest?.bytes ?? 0) {
                         biggest = (row, item.bytes, item.path)
                         rows[row, default: NamedRow()].note(label: label)
                     }
                 case .clean, .retry, .commandLineTools:
-                    let row = YearRecapGrouping.row(
-                        label: label, recorded: item.label, path: item.path,
-                        mayBeTheUsersFile: session.source == .retry
-                    )
+                    let row = names.row(for: item, mayBeTheUsersFile: session.source == .retry)
                     guard row != .unnamed else {
                         // The user's own file, cleaned from the main list.
                         bucketBytes[.otherCaches, default: 0] += item.bytes
@@ -484,8 +482,9 @@ nonisolated enum YearRecapGrouping {
 
     private static func carries(_ label: String, _ kind: UserNamed) -> Bool {
         (translations.userNamed[kind] ?? []).contains { format in
-            label.count > format.before.count + format.after.count
-                && label.hasPrefix(format.before) && label.hasSuffix(format.after)
+            // Counting is the slow part, so only a name that fits is counted.
+            label.hasPrefix(format.before) && label.hasSuffix(format.after)
+                && label.count > format.before.count + format.after.count
         }
     }
 
@@ -559,6 +558,44 @@ nonisolated enum YearRecapGrouping {
             }
         }
         return .own(label)
+    }
+}
+
+/// Every name and row one reading of the ledger has asked for so far.
+///
+/// The same few hundred caches come back clean after clean, and working out a
+/// name or a row looks it up in every language Purge ships. Kept for one reading
+/// and then dropped, so no answer can outlive the language it was given in.
+nonisolated final class YearRecapNames {
+    private struct Entry: Hashable {
+        let label: String
+        let path: String
+        let mayBeTheUsersFile: Bool
+    }
+
+    private var names: [String: String] = [:]
+    private var rows: [Entry: YearRecapGrouping.Row] = [:]
+    /// Names and rows worked out and not looked up again, for the tests.
+    private(set) var workedOut = 0
+
+    func nameToday(_ label: String) -> String {
+        if let known = names[label] { return known }
+        let name = YearRecapGrouping.nameToday(label)
+        names[label] = name
+        workedOut += 1
+        return name
+    }
+
+    func row(for item: CleanupLedgerItem, mayBeTheUsersFile: Bool = false) -> YearRecapGrouping.Row {
+        let entry = Entry(label: item.label, path: item.path, mayBeTheUsersFile: mayBeTheUsersFile)
+        if let known = rows[entry] { return known }
+        let row = YearRecapGrouping.row(
+            label: nameToday(item.label), recorded: item.label, path: item.path,
+            mayBeTheUsersFile: mayBeTheUsersFile
+        )
+        rows[entry] = row
+        workedOut += 1
+        return row
     }
 }
 

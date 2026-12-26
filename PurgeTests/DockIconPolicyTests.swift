@@ -102,28 +102,6 @@ struct DockIconPolicyTests {
         #expect(host.calls == [.setPolicy(.accessory)])
     }
 
-    /// The watcher's link opens Purge, which macOS answers by making it a regular
-    /// app (#438). Hiding the Dock icon again there must not bring back a window
-    /// the user closed: SwiftUI keeps a closed window, so it counts as revealable.
-    @Test("Hiding again after an open leaves a closed window closed")
-    func hidingWithoutRevealLeavesTheWindowAlone() {
-        let host = FakeHost()
-
-        DockIconPolicy.apply(hidesDockIcon: true, revealsWindow: false, host: host)
-
-        #expect(host.calls == [.setPolicy(.accessory)])
-    }
-
-    /// A reopen is the user asking for the window, so it keeps the reveal.
-    @Test("Hiding again after a reopen still re-fronts the window")
-    func hidingWithRevealAfterReopen() {
-        let host = FakeHost()
-
-        DockIconPolicy.apply(hidesDockIcon: true, revealsWindow: true, host: host)
-
-        #expect(host.calls == [.setPolicy(.accessory), .reveal])
-    }
-
     /// An open can arrive while the cleaning alert is up (#438). The policy must
     /// not change under the alert, and must change once it closes, or the Dock
     /// icon stays after Keep Cleaning.

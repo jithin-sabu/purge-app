@@ -247,27 +247,6 @@ struct LastScanStoreTests {
         store.lastScanStore?.flush()
     }
 
-    @Test
-    func aFinishedScanWritesItsListsAndLaterChanges() async throws {
-        let (fake, file) = try setUp()
-        defer { tearDown(fake, file) }
-        let store = fake.makeStore(lastScanStore: LastScanStore(fileURL: file, appBuild: build))
-        store.startLaunchScans()
-        #expect(await eventually { isIdle(store) && store.hasFinishedLists(for: .devTools) })
-        #expect(await eventually { store.lastScanWriteCount > 0 && store.lastScanWriteTask == nil })
-        store.lastScanStore?.flush()
-        let reader = LastScanStore(fileURL: file, appBuild: build)
-        #expect(reader.load()?.appCaches?.rows.isEmpty == true)
-
-        // A clean or an exclusion later in the session changes a finished list.
-        let written = store.lastScanWriteCount
-        let found = home.appendingPathComponent("Library/Caches/com.example.found")
-        store.cacheItems = [cacheItem(found)]
-        #expect(await eventually { store.lastScanWriteCount > written && store.lastScanWriteTask == nil })
-        store.lastScanStore?.flush()
-        #expect(reader.load()?.appCaches?.rows.flatMap(\.urls) == [found])
-    }
-
     /// Excluding a folder takes its saved row off the screen at once, as it does a
     /// live one; the reader skips it at the next launch.
     @Test

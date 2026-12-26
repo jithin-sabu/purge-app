@@ -762,7 +762,7 @@ struct ICloudDownloadSourceAuditTests {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    @Test func evictionIsCalledFromOnePlace() throws {
+    @Test(.tags(.goodTest)) func evictionIsCalledFromOnePlace() throws {
         let appRoot = Self.repoRoot.appendingPathComponent("purge", isDirectory: true)
         let enumerator = try #require(FileManager.default.enumerator(at: appRoot, includingPropertiesForKeys: nil))
         var evictCallers: [String] = []

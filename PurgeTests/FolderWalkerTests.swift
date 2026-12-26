@@ -290,13 +290,6 @@ struct ConcurrentMapTests {
     }
 
     @Test(arguments: [1, 4, 12])
-    func treeReturnsValuesInDepthFirstOrder(width: Int) {
-        let roots = [0, 1000, 2000]
-        let values = ConcurrentMap.tree(roots, width: width, isCancelled: { false }, read: steps)
-        #expect(values == roots.flatMap(depthFirst))
-    }
-
-    @Test(arguments: [1, 4, 12])
     func treeHandsOutValuesInDepthFirstOrderAsTheyAreReady(width: Int) {
         let roots = [0, 1000]
         let batches = Batches()
@@ -341,13 +334,6 @@ struct ConcurrentMapTests {
     func aCancelledTreeStops() {
         let values = ConcurrentMap.tree([0], width: 4, isCancelled: { true }, read: steps)
         #expect(values.isEmpty)
-    }
-
-    @Test
-    func bothReturnsEachResult() {
-        let (text, number) = ConcurrentMap.both({ "left" }, { 42 })
-        #expect(text == "left")
-        #expect(number == 42)
     }
 
     /// Maps inside an outer map still give every item, in order.

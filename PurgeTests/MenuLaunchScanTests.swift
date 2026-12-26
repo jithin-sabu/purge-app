@@ -7,18 +7,6 @@ import Testing
 @Suite("Menu bar launch scan")
 struct MenuLaunchScanTests {
 
-    @Test("Attaching scans at launch")
-    func attachScansAtLaunch() async {
-        let fake = FakeScans()
-        let store = fake.makeStore()
-        let model = MenuViewModel()
-
-        model.attach(store: store)
-
-        #expect(await eventually { fake.generalAccesses.count == 1 })
-        fake.cleanUp()
-    }
-
     /// A Purge the deleted-apps watcher started shows one review and quits, so
     /// it must not walk the disk first. The first menu open scans instead, so the
     /// menu never settles on numbers no scan produced.

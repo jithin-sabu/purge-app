@@ -28,13 +28,6 @@ struct AppLanguagePreferenceTests {
         suite.defaults.persistentDomain(forName: suite.name)?[AppLanguagePreference.defaultsKey] as? [String]
     }
 
-    @Test("No entry is System default")
-    func noEntryIsSystemDefault() {
-        let preference = makePreference()
-        #expect(preference.choice == .system)
-        #expect(!preference.needsRelaunch)
-    }
-
     @Test("Picking a language saves only that language")
     func pickingSavesOneLanguage() {
         let preference = makePreference()

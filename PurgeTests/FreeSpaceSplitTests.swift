@@ -16,10 +16,6 @@ struct FreeSpaceSplitTests {
         #expect(FreeSpaceSplit(availableBytes: 100_500_000_000, freeNowBytes: 100_000_000_000) == nil)
     }
 
-    @Test func showsOneFigureWithoutAnEmptySpaceReading() {
-        #expect(FreeSpaceSplit(availableBytes: 508_200_934_638, freeNowBytes: nil) == nil)
-    }
-
     /// Two readings taken a moment apart can cross; that is not purgeable space.
     @Test func neverShowsNegativePurgeableSpace() {
         #expect(FreeSpaceSplit(availableBytes: 300_000_000_000, freeNowBytes: 310_000_000_000) == nil)

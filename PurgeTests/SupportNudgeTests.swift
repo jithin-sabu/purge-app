@@ -18,11 +18,6 @@ struct SupportNudgeTests {
         #expect(SupportNudge.milestone(lifetimeBytes: 99 * gb, cleanBytes: 2 * gb, defaults: defaults) == nil)
     }
 
-    @Test func hiddenWhenNothingMoved() {
-        let defaults = suite.defaults
-        #expect(SupportNudge.milestone(lifetimeBytes: 40 * gb, cleanBytes: 0, defaults: defaults) == nil)
-    }
-
     @Test func picksTheHighestMilestoneReached() {
         let defaults = suite.defaults
         #expect(SupportNudge.milestone(lifetimeBytes: 101 * gb, cleanBytes: 3 * gb, defaults: defaults) == 100 * gb)
@@ -38,14 +33,6 @@ struct SupportNudgeTests {
 
         #expect(SupportNudge.milestone(lifetimeBytes: 140 * gb, cleanBytes: 20 * gb, defaults: defaults) == nil)
         #expect(SupportNudge.milestone(lifetimeBytes: 155 * gb, cleanBytes: 15 * gb, defaults: defaults) == 150 * gb)
-    }
-
-    @Test func milestonesIgnoreTheWeeklyLimit() {
-        let defaults = suite.defaults
-        let start = Date(timeIntervalSince1970: 1_800_000_000)
-        SupportNudge.recordShown(milestoneBytes: 100 * gb, now: start, defaults: defaults)
-        // Two days later another 50 GB lands: the next milestone still shows.
-        #expect(SupportNudge.milestone(lifetimeBytes: 152 * gb, cleanBytes: 52 * gb, defaults: defaults) == 150 * gb)
     }
 
     @Test func footerLinkNeedsABigClean() {

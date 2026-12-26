@@ -582,7 +582,7 @@ struct EverythingElseFolderStoreTests {
     /// However the sizing after a walk is stopped, the folders it had not
     /// sized again keep their old contents marked stale, and reopening one
     /// sizes it, so its tiles add up to the new figures.
-    @Test func aStoppedSizingLeavesFoldersToSizeAgain() async throws {
+    @Test(.tags(.goodTest)) func aStoppedSizingLeavesFoldersToSizeAgain() async throws {
         let fake = FakeScans()
         let store = await measuredStore(fake)
         let root = EverythingElseMeasureRoot(group: .documents, url: URL(fileURLWithPath: base, isDirectory: true), kind: .children, isLockedWithoutAccess: false)
@@ -990,10 +990,12 @@ struct EverythingElseFolderStoreTests {
         #expect(store.everythingElseStaleContents.isEmpty)
         #expect(fake.everythingElseAccesses.count == walks)
 
+        #expect(await eventually { store.everythingElseLastWatchResize != nil })
+        let firstEnded = try #require(store.everythingElseLastWatchResize)
         fake.sendFolderChanges(EverythingElseFolderChanges(folders: ["\(base)/Work"]))
-        try await Task.sleep(nanoseconds: 300_000_000)
-        #expect(fake.everythingElseFolderRequests.count == requests + 1)
-        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count == requests + 2 })
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 2 })
+        let second = try #require(fake.everythingElseFolderRequestTimes.last)
+        #expect(firstEnded.duration(to: second) >= PurgeStore.everythingElseWatchInterval)
         fake.cleanUp()
     }
 
@@ -1071,7 +1073,10 @@ struct EverythingElseFolderStoreTests {
         #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 1 })
         // Renders goes too while that sizing reads, after it counted Renders.
         fake.sendFolderChanges(EverythingElseFolderChanges(folders: [work]))
-        try await Task.sleep(for: .milliseconds(2500))
+        // Longer than the gap, so a gap counted from when this sizing began
+        // would be over by the time it ends.
+        try await Task.sleep(for: PurgeStore.everythingElseWatchInterval + .milliseconds(100))
+        let released = ContinuousClock.now
         fake.holdsEverythingElseFolders = false
         fake.finishHeldEverythingElseFolders()
         #expect(await eventually { store.everythingElseFolderContents[work] == withoutSource })
@@ -1080,9 +1085,9 @@ struct EverythingElseFolderStoreTests {
         fake.everythingElseFolders[work] = EverythingElseFolderContents(
             path: work, folders: [], openablePaths: [], looseFileBytes: 2 * gb
         )
-        try await Task.sleep(for: .milliseconds(800))
-        #expect(fake.everythingElseFolderRequests.count == requests + 1)
-        #expect(await eventually(timeout: 5) { fake.everythingElseFolderRequests.count == requests + 2 })
+        #expect(await eventually { fake.everythingElseFolderRequests.count == requests + 2 })
+        let second = try #require(fake.everythingElseFolderRequestTimes.last)
+        #expect(released.duration(to: second) >= PurgeStore.everythingElseWatchInterval)
         #expect(await eventually { store.everythingElseFolderContents[work]?.folders.isEmpty == true })
         #expect(await eventually { store.everythingElseStaleContents.isEmpty })
         fake.cleanUp()
