@@ -188,6 +188,54 @@ struct ScanListRowBuildTests {
         #expect(await eventually { list.everyRow() == store.cacheItems.sorted { $0.sizeBytes > $1.sizeBytes }.map(\.id) })
     }
 
+    /// Whether the rows on screen stay put when others land above them is up to
+    /// macOS, and differs between versions. The stack around a row changes nothing
+    /// about it: a list without it, as these were, ends up on the same row.
+    @Test func rowsLandingAboveMoveTheListAsTheyDidWithoutTheStack() async {
+        for start in [CGFloat(0), 700] {
+            let model = PlacedRows()
+            let bare = HostedList(PlacedList(model: model, isStacked: false))
+            defer { bare.close() }
+            let stacked = HostedList(PlacedList(model: model, isStacked: true))
+            defer { stacked.close() }
+            for list in [bare, stacked] { list.scroll(to: start) }
+            #expect(await eventually { bare.topRow == stacked.topRow }, "at \(start)")
+
+            for change in [Array(-6..<200), Array(-6..<200).filter { $0 % 7 != 0 }] {
+                model.rows = change
+                #expect(await eventually { bare.rowCount == change.count && stacked.rowCount == change.count })
+                #expect(await eventually { bare.topRow == stacked.topRow },
+                        "at \(start), \(change.count) rows: \(bare.topRow) without the stack, \(stacked.topRow) with it")
+            }
+        }
+    }
+
+    private final class PlacedRows: ObservableObject {
+        @Published var rows = Array(0..<200)
+    }
+
+    private struct PlacedList: View {
+        @ObservedObject var model: PlacedRows
+        let isStacked: Bool
+
+        // Two whole lists: an `if` inside the `ForEach` would undo the stack.
+        var body: some View {
+            if isStacked {
+                List {
+                    ForEach(model.rows, id: \.self) { index in
+                        ScanListRowStack { BranchingRow(index: index) { _ in } }.listRowSeparator(.hidden)
+                    }
+                }
+            } else {
+                List {
+                    ForEach(model.rows, id: \.self) { index in
+                        BranchingRow(index: index) { _ in }.listRowSeparator(.hidden)
+                    }
+                }
+            }
+        }
+    }
+
     /// Rows are built as they scroll in, from an index into the list. Once the
     /// list shrank, a row built late must not read past its new end.
     @Test func scrollingAListThatJustShrankIsSafe() async {
@@ -353,7 +401,15 @@ struct ScanListRowBuildTests {
     ) async {
         let fresh = HostedList(view, store: store, defaults: scans.defaults)
         defer { fresh.close() }
-        #expect(await eventually { list.picture() == fresh.picture() }, "\(name)", sourceLocation: sourceLocation)
+        // From the top: some versions of macOS keep the rows on screen where they
+        // are when others land above them, and a new list starts at the first row.
+        let isSame = await eventually {
+            list.scroll(to: 0)
+            fresh.scroll(to: 0)
+            return list.picture() == fresh.picture()
+        }
+        #expect(isSame, "\(name): \(list.difference(from: fresh))", sourceLocation: sourceLocation)
+        #expect(await eventually { list.everyRow() == fresh.everyRow() }, "\(name): the order", sourceLocation: sourceLocation)
     }
 
     // MARK: - Hosting
@@ -429,6 +485,16 @@ private final class HostedList {
     var rowCount: Int { table?.numberOfRows ?? 0 }
     var offset: CGFloat { table?.visibleRect.minY ?? 0 }
     func height(ofRow row: Int) -> CGFloat { table?.rect(ofRow: row).height ?? 0 }
+    /// The row at the top of what is on screen.
+    var topRow: Int { table.map { $0.row(at: NSPoint(x: 10, y: $0.visibleRect.minY + 1)) } ?? -1 }
+
+    /// What a failed comparison shows: the place, the size and how much of the picture.
+    func difference(from other: HostedList) -> String {
+        let (a, b) = (picture(), other.picture())
+        let changed = a.count == b.count ? zip(a, b).reduce(0) { $0 + ($1.0 == $1.1 ? 0 : 1) } : -1
+        return "\(changed) of \(a.count) bytes differ, offset \(offset) and \(other.offset), "
+            + "\(rowCount) and \(other.rowCount) rows, first rows \(everyRow().prefix(4)) and \(other.everyRow().prefix(4))"
+    }
 
     func scroll(to y: CGFloat) {
         table?.scroll(NSPoint(x: 0, y: y))
