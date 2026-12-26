@@ -2102,13 +2102,13 @@ final class PurgeStore: ObservableObject {
         let copies = session.beginDeletingTrashedCopies().filter { confirmed?.contains($0.url) ?? true }
         defer { session.endDeletingTrashedCopies() }
         // What snapshots hold can only be asked while the files are there (#608).
-        // The list is read again: one may have been taken since the clean.
+        // The list is read again: one may have been taken since the clean. Without a
+        // new list nothing is said, because the older one may miss the one that counts.
         var deletion = SnapshotSpaceReader.Deletion()
         var held: [String: Int64] = [:]
         var leftTrash: Int64 = 0
         if copies.reduce(0, { $0 + $1.sizeBytes }) >= SnapshotSpaceNote.minimumBytes,
-           let snapshots = await snapshotSpace.snapshotsBeforeDelete() ?? session.snapshotsBefore,
-           !snapshots.all.isEmpty {
+           let snapshots = await snapshotSpace.snapshotsBeforeDelete(), !snapshots.all.isEmpty {
             deletion.snapshots = snapshots
             held = await snapshotSpace.readHeldBytes(
                 of: Dictionary(copies.map { ($0.url.path, $0.sizeBytes) }, uniquingKeysWith: max))

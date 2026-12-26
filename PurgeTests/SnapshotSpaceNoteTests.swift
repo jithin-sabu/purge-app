@@ -207,7 +207,8 @@ struct FreedSpaceVerdictTests {
 @Suite("Delete Now says when the space didn't come back")
 struct DeleteNowSnapshotTests {
     private func deleteNow(
-        held: Int64, byRetry: Bool = false, atClean: LocalSnapshots? = hourly, isGoneAlready: Bool = false
+        held: Int64, byRetry: Bool = false, atClean: LocalSnapshots? = hourly, isGoneAlready: Bool = false,
+        now: LocalSnapshots? = hourly
     ) async throws -> (DeletionSession, CleanupHistoryEntry) {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath()
             .appendingPathComponent("purge-608-\(UUID().uuidString)", isDirectory: true)
@@ -238,7 +239,7 @@ struct DeleteNowSnapshotTests {
         let store = scans.makeStore(trashedCopyRemover: TrashedCopyRemover(trashFolder: trash))
         store.defaults.set(true, forKey: PermanentDeletionOffer.userDefaultsKey)
         store.snapshotSpace = SnapshotSpaceReader(
-            snapshots: { hourly },
+            snapshots: { now },
             // Asked while the file is still there, by its place in the Trash.
             heldBytes: { FileManager.default.fileExists(atPath: file.path) ? $0.mapValues { _ in held } : [:] },
             delay: .zero)
@@ -266,6 +267,14 @@ struct DeleteNowSnapshotTests {
             #expect(session.snapshotNote == .gaveBackLess)
             #expect(entry.snapshotsHeldSpace == true)
         }
+    }
+
+    /// The delete goes on, but the clean's older list is not used to blame anything.
+    @Test func aListThatCannotBeReadNamesNoSnapshots() async throws {
+        let (session, entry) = try await deleteNow(held: 10 * gigabyte, now: nil)
+        #expect(entry.permanentlyDeletedItems.count == 1)
+        #expect(session.snapshotNote == nil)
+        #expect(entry.snapshotsHeldSpace == nil)
     }
 
     /// The user emptied the Trash or put the item back. Purge deleted nothing, so
