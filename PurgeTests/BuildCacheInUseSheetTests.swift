@@ -873,8 +873,8 @@ struct BuildCacheInUseSheetTests {
     }
 
     /// A VN project in use stays with Clean Anyway too, because the sheet said so,
-    /// even if VN quits before the engine looks (#591). The row is a cache path
-    /// here, which the engine would move, so only the store can keep it.
+    /// even if VN quits before the engine looks (#591). The engine never gets it:
+    /// it would refuse this made-up folder too, and say so as a skipped item.
     @Test func cleanAnywayLeavesAVNProjectThatIsInUse() async throws {
         let (row, free) = cacheRows()
         let identity = try #require(TrashedCopy.Identity(at: FileManager.default.temporaryDirectory))
@@ -892,6 +892,7 @@ struct BuildCacheInUseSheetTests {
         store.userConfirmedDeletionFromPrimarySheet(cleaningAnyway: true)
         #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
         #expect(trash.trashedPaths == [free.path.standardizedFileURL.path])
+        #expect(store.lastDeletionReport?.skippedItems.isEmpty == true)
     }
 
     /// Some tools start again by themselves. A pick the sheet showed as free is
