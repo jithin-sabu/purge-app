@@ -74,14 +74,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACTIONS: repos/${{ github.repository }}/actions
         run: |
+          misses=0
           for _ in $(seq 100); do
             run=$(gh api -X GET "$ACTIONS/workflows/build.yml/runs" -f head_sha="$GITHUB_SHA" -f branch=main -f event=push \
               --jq '.workflow_runs[0] | if . == null then "none" else "\(.id) \(.status) \(.conclusion)" end') || run=unknown
             echo "Main's run of $GITHUB_SHA: $run"
+            # A run can take a moment to be listed, and a request can fail. Five
+            # misses in a row mean there is nothing to wait for, so the tag builds.
             case "$run" in
-              none | *" completed "*) break ;;
-              *) sleep 30 ;;
+              *" completed "*) break ;;
+              none | unknown) misses=$((misses + 1)); [ "$misses" -lt 5 ] || break ;;
+              *) misses=0 ;;
             esac
+            sleep 30
           done
           case "$run" in
             *" completed success") ;;
