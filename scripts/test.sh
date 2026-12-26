@@ -4,7 +4,21 @@
 # Usage: scripts/test.sh                          every test
 #        scripts/test.sh <suite>...               only these suites
 #        scripts/test.sh '<suite>/<test>()'...    only these tests
+#        scripts/test.sh --main <suite>...        the same, on GitHub's main
 # Example: scripts/test.sh FolderWalkerTests SharedBlocksTests
+#
+# --main is for "before" screenshots and for showing that a new test fails
+# without the change. It runs in one checkout of main that all worktrees of this
+# clone share, with its own build folder, so main isn't built from nothing each
+# time. Test files git doesn't track yet, and the ones that hold the suites you
+# name, are copied from this checkout. If main has a different version of one, it
+# stops, because it would run main's tests and not yours. A test
+# can tell the two apart by the PURGE_TEST_SIDE environment variable, which is
+# "main" there and "branch" here.
+#
+# That checkout is the script's own, but it never throws work away there. It
+# removes only the copies it made, and only while they are unchanged. If it
+# finds anything else, it stops and says so.
 #
 # It prints compile errors, failed tests with their messages, and one summary
 # line. The full log and the result bundle stay in the build folder, and the
@@ -60,9 +74,138 @@ cd "$(dirname "$0")/.." || exit 1
 root=$PWD
 scripts=$root/scripts
 
+builds=$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex
+
+side=branch
+if [ "${1:-}" = --main ]; then
+  side=main
+  shift
+  # A git hook, for one, sets GIT_DIR. Git would then act on that checkout, even
+  # when told to work in this script's own.
+  unset $(git rev-parse --local-env-vars)
+  # One checkout for each clone, shared by all its worktrees. Another clone has
+  # its own, because git can only check out commits its own clone has. It is in
+  # the clone's git folder and not in DerivedData, because Purge and Xcode clear
+  # that, and someone's edits in the checkout would go with it.
+  clone=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
+  main=$clone/purge-tests-main
+  root=$main
+  copies=$main-copies
+  # A build folder set by hand is split too, so main and the branch don't undo
+  # each other's builds.
+  [ -z "$dd" ] || dd=$dd/main
+
+  # Git can leave a process running in the background, such as its file watcher.
+  # Without the locks' files, it can't keep a lock after this script ends. They
+  # are closed in a subshell, because bash would otherwise pass on a spare copy.
+  git() { (exec 8>&- 9>&-; exec git "$@"); }
+
+  # One --main run at a time, because they share the checkout.
+  exec 9>"$main.lock"
+  take_lock 9 "Waiting for another --main run to finish." || exit 1
+
+  # From the project itself, not from origin, which is your own copy in a fork.
+  latest=refs/purge-tests/main
+  if ! git fetch -q https://github.com/jithin-sabu/purge-app.git "+refs/heads/main:$latest"; then
+    git rev-parse -q --verify "$latest" >/dev/null || { echo "Can't reach GitHub to get main." >&2; exit 1; }
+    echo "Can't reach GitHub, so this uses the last main it fetched." >&2
+  fi
+
+  if [ ! -e "$root" ] && [ ! -L "$root" ]; then
+    # -f, because git may still list a checkout that someone deleted.
+    git worktree add -q -f --detach "$root" "$latest" || exit 1
+  else
+    # It has to be a checkout, at exactly this place, that belongs to this clone.
+    top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)
+    owner=$(cd "$root" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
+    if [ "$top" != "$root" ] || [ "$owner" != "$clone" ]; then
+      echo "$root isn't a checkout this script made. Move it away and try again." >&2
+      exit 1
+    fi
+    # Take out the copies the last run made, if nobody changed them since, or
+    # staged or committed them.
+    if [ -f "$copies" ]; then
+      while IFS= read -r -d '' sum && IFS= read -r -d '' file; do
+        git --literal-pathspecs -C "$root" ls-files --error-unmatch -- "$file" >/dev/null 2>&1 </dev/null && continue
+        if [ -f "$root/$file" ] && [ "$(shasum <"$root/$file")" = "$sum" ]; then rm "$root/$file"; fi
+      done <"$copies"
+    fi
+    # Files git ignores count too: they could be someone's, and could change the
+    # build. Finder's own files don't.
+    found=$(git -C "$root" status --porcelain --ignored --untracked-files=all) || exit 1
+    # Git says nothing about a change in a file marked assume-unchanged or
+    # skip-worktree, so a file with either mark counts as changed.
+    marked=$(git -C "$root" ls-files -v) || exit 1
+    found=$(printf '%s\n%s\n' "$found" "$(grep '^[a-zS]' <<<"$marked")" | grep -v -e '\.DS_Store$' -e '^$')
+    if [ -n "$found" ]; then
+      echo "Someone changed files in $root, so this stops here and leaves them alone:" >&2
+      printf '%s\n' "$found" >&2
+      echo "Move what you need out of there, then undo the changes and try again." >&2
+      exit 1
+    fi
+    if ! git -C "$root" merge-base --is-ancestor HEAD "$latest"; then
+      echo "$root has commits that aren't on main, so this stops here and leaves them alone." >&2
+      exit 1
+    fi
+    git -C "$root" checkout -q --no-overwrite-ignore --detach "$latest" || exit 1
+  fi
+
+  # Copies in the test files git doesn't track, and the ones that hold the suites
+  # you named. Every one has to get there, as you wrote it. Otherwise the run
+  # could pass and say nothing about your test.
+  : >"$copies" || exit 1
+  wanted=()
+  for name in "$@"; do
+    name=${name#PurgeTests/}
+    wanted+=("${name%%/*}")
+  done
+  git ls-files -z --others --exclude-standard PurgeTests >"$main-files" || exit 1
+  # With no names too, because this reads every file and git skips a folder it
+  # can't read.
+  python3 "$scripts/files-for-suites.py" --declaring PurgeTests ${wanted[@]+"${wanted[@]}"} >>"$main-files" || {
+    echo "Couldn't read every test file in PurgeTests, so nothing ran." >&2
+    exit 1
+  }
+  extra=$(python3 "$scripts/files-for-suites.py" --extra PurgeTests "$root/PurgeTests" ${wanted[@]+"${wanted[@]}"}) || exit 1
+  if [ -n "$extra" ]; then
+    echo "main has more of a suite you named, in files that aren't here or don't hold it here:" >&2
+    printf '%s\n' "$extra" >&2
+    echo "This would run those tests too. Put yours in a suite with a new name and try again." >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' file; do
+    case "$file" in
+      */.DS_Store) continue ;;
+    esac
+    if [ -e "$root/$file" ]; then
+      cmp -s "$file" "$root/$file" && continue
+      echo "main has a different $file, so this would run main's tests and not yours." >&2
+      echo "Put your test in a new file, in a suite with a new name, and try again." >&2
+      exit 1
+    fi
+    # Copied next to the checkout and moved in whole, so a copy that is cut short
+    # never ends up inside. The record comes first, so none is left without one.
+    # -p keeps the dates, so an unchanged file isn't compiled again.
+    cp -p "$file" "$main-copying" && cmp -s "$file" "$main-copying" &&
+      printf '%s\0%s\0' "$(shasum <"$main-copying")" "$file" >>"$copies" &&
+      mkdir -p "$root/$(dirname "$file")" && mv "$main-copying" "$root/$file" || {
+      echo "Couldn't copy $file to main's checkout, so nothing ran." >&2
+      exit 1
+    }
+    echo "Copied $file"
+  done <"$main-files"
+  helpers=$(git diff --name-only "$latest" -- PurgeTests/Support)
+  if [ -n "$helpers" ]; then
+    echo "Note: these test helpers aren't the same on main, and main's are used there:"
+    printf '%s\n' "$helpers"
+  fi
+  cd "$root" || exit 1
+  echo "main is at $(git log -1 --format='%h %s')"
+fi
+
 if [ -z "$dd" ]; then
   key=$(basename "$root")-$(printf '%s' "$root" | shasum | cut -c1-8)
-  dd=$HOME/Library/Developer/Xcode/DerivedData/purge-tests.noindex/$key
+  dd=$builds/$key
 fi
 # One spelling of the path, with no link and no trailing slash. The time limit
 # below looks for it on the compilers' command lines.
@@ -125,8 +268,11 @@ ls -1t "$dd/purge-runs" | grep -E '^[0-9]{8}-[0-9]{6}-[0-9]+\.log$' | tail -n +1
 done
 
 settings=()
-[ -f scripts/local-build.xcconfig ] && settings=(-xcconfig scripts/local-build.xcconfig)
+# From this checkout for --main too, so both sides build with the same settings.
+[ -f "$scripts/local-build.xcconfig" ] && settings=(-xcconfig "$scripts/local-build.xcconfig")
 
+# xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
+export TEST_RUNNER_PURGE_TEST_SIDE=$side
 start=$SECONDS
 xcodebuild test \
   -project purge.xcodeproj \
@@ -143,7 +289,7 @@ xcodebuild test \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGNING_ALLOWED=NO \
-  >"$log" 2>&1 8>&- &
+  >"$log" 2>&1 8>&- 9>&- &
 build=$!
 
 # Stops xcodebuild and the compile jobs it leaves behind.
@@ -185,7 +331,7 @@ trap 'stop=${stop:-limit}' USR1
       told=1
       kill -USR1 $$
     fi
-    sleep 1 8>&-
+    sleep 1 8>&- 9>&-
   done
   stop_build
 ) >/dev/null 2>&1 &
