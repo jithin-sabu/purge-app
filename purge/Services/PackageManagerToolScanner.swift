@@ -73,11 +73,14 @@ nonisolated enum PackageManagerToolScanner {
     }
 
     /// What `brew` runs with: its own `bin` first on `PATH`, no auto-update, no
-    /// hints, no cleanup pass, and no prompts. Shared with the cask uninstall
-    /// (`HomebrewCaskCatalog`, #254).
+    /// hints, no cleanup pass, and no prompts. No autoremove either: by default
+    /// `brew uninstall` goes on to remove every formula nothing needs any more,
+    /// and the user only confirmed the tools the sheet names. Shared with the
+    /// cask uninstall (`HomebrewCaskCatalog`, #254).
     static func homebrewEnvironment(prefix: URL, home: URL) -> [String: String] {
         environment(roots: Roots(home: home, homebrewPrefixes: [prefix]), path: [prefix.appendingPathComponent("bin").path], extra: [
             "HOMEBREW_NO_AUTO_UPDATE": "1",
+            "HOMEBREW_NO_AUTOREMOVE": "1",
             "HOMEBREW_NO_ENV_HINTS": "1",
             "HOMEBREW_NO_INSTALL_CLEANUP": "1",
             "NONINTERACTIVE": "1"

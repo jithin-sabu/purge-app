@@ -56,6 +56,9 @@ struct PackageManagerToolScannerTests {
         #expect(jq.executable?.path == prefix.appendingPathComponent("bin/brew").path)
         #expect(jq.arguments == ["uninstall", "--formula", "jq"])
         #expect(jq.environment["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        // Without it `brew uninstall` also removes every formula nothing needs
+        // any more, none of which the confirm sheet named.
+        #expect(jq.environment["HOMEBREW_NO_AUTOREMOVE"] == "1")
         #expect(jq.environment["PATH"]?.hasPrefix(prefix.appendingPathComponent("bin").path + ":") == true)
         #expect(jq.locations.map(\.path) == [prefix.appendingPathComponent("Cellar/jq").path])
     }

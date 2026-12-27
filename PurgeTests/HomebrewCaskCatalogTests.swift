@@ -174,6 +174,7 @@ struct HomebrewCaskCatalogTests {
         #expect(tool.command == "brew uninstall --cask orbstack")
         #expect(tool.environment["HOME"] == home.path)
         #expect(tool.environment["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        #expect(tool.environment["HOMEBREW_NO_AUTOREMOVE"] == "1")
         #expect(tool.environment["NONINTERACTIVE"] == "1")
         #expect(tool.environment["PATH"]?.hasPrefix(fixture.prefix.appendingPathComponent("bin").path + ":") == true)
         #expect(!tool.arguments.contains("--force"))
