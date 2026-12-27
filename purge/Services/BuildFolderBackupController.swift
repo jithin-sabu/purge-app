@@ -117,8 +117,9 @@ final class BuildFolderBackupController: ObservableObject {
             // went off marks nothing.
             guard self.isOn else { return }
             let result = await Task.detached(priority: .utility) {
+                BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger)
                 // Off the main actor: the added folders may be read from disk.
-                BuildFolderBackupExclusion.mark(BuildFolderBackupExclusion.candidates(artifacts), ledger: ledger)
+                return BuildFolderBackupExclusion.mark(BuildFolderBackupExclusion.candidates(artifacts), ledger: ledger)
             }.value
             self.failedToClearCount = 0
             self.listUnreadable = result.listUnreadable

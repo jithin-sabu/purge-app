@@ -259,11 +259,14 @@ nonisolated enum ProjectArtifactCatalog {
 
         // MARK: .NET
 
+        // A project file, not a solution: `dotnet build` writes `bin` and `obj`
+        // beside each project file, so a `bin` beside a lone `.sln` is as likely
+        // the user's own scripts, which no build brings back.
         .init(kind: .dotnetBin, projectType: .dotnet, folder: "bin",
-              rootMarkers: [], rootMarkerExtensions: ["csproj", "fsproj", "vbproj", "sln"], rebuildMarkers: [],
+              rootMarkers: [], rootMarkerExtensions: ["csproj", "fsproj", "vbproj"], rebuildMarkers: [],
               reinstall: .command("cd \"{root}\" && dotnet build")),
         .init(kind: .dotnetObj, projectType: .dotnet, folder: "obj",
-              rootMarkers: [], rootMarkerExtensions: ["csproj", "fsproj", "vbproj", "sln"], rebuildMarkers: [],
+              rootMarkers: [], rootMarkerExtensions: ["csproj", "fsproj", "vbproj"], rebuildMarkers: [],
               reinstall: .command("cd \"{root}\" && dotnet build")),
 
         // MARK: PHP / Ruby

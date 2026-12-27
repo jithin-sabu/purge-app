@@ -159,6 +159,28 @@ struct BuildFolderBackupExclusionTests {
         #expect(try Data(contentsOf: ledger.fileURL) == garbage)
     }
 
+    /// v1.22.0 took a `bin` beside a lone `.sln` for build output.
+    @Test("A listed bin that no project file vouches for goes back into backups")
+    func unprovenBuildOutputIsUnmarked() throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let scripts = try fixture.folder("solution/bin")
+        let output = try fixture.folder("project/bin")
+        let modules = try fixture.folder("app/node_modules")
+        let theirs = try fixture.folder("other/bin")
+        _ = BuildFolderBackupExclusion.mark([scripts.path, output.path, modules.path], ledger: ledger)
+        try setExcluded(true, theirs)
+
+        BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger) { $0.path == output.path }
+
+        #expect(BuildFolderBackupExclusion.isExcluded(scripts.path) == false)
+        for kept in [output, modules, theirs] {
+            #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
+        }
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 2)
+    }
+
     @Test("When the list can't be saved, nothing is marked")
     func unsavedListMarksNothing() throws {
         let fixture = try Fixture()
