@@ -235,42 +235,10 @@ nonisolated final class DevScanner {
             )
         }
         let key = toolExplanationKeys[toolLabel] ?? toolLabel
-        if toolLabel == "Xcode Archives", let path = primaryPath {
-            let base = SafetyInfo.fromExplanationDatabase(
-                key: key,
-                friendlyFallback: toolLabel
-            )
-            if folderContainsXCArchive(at: path) { return base }
-            return SafetyInfo(
-                level: .safe,
-                headline: base.headline,
-                explanation: base.explanation,
-                recoverySteps: base.recoverySteps,
-                reinstallCommand: base.reinstallCommand
-            )
-        }
         return SafetyInfo.fromExplanationDatabase(
             key: key,
             friendlyFallback: toolLabel
         )
-    }
-
-    nonisolated static func folderContainsXCArchive(at root: URL) -> Bool {
-        guard FileManager.default.fileExists(atPath: root.path) else { return false }
-        guard let enumerator = FileManager.default.enumerator(
-            at: root,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) else { return false }
-
-        for case let url as URL in enumerator {
-            guard url.lastPathComponent.hasSuffix(".xcarchive") else { continue }
-            var isDir: ObjCBool = false
-            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
-                return true
-            }
-        }
-        return false
     }
 
     func scanDevToolsStream(access: ScanAccess) -> AsyncStream<DeveloperScanEvent> {

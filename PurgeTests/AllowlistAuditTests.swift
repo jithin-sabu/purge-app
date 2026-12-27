@@ -368,6 +368,26 @@ struct AllowlistBugTests {
         #expect(info.level == .safe)
     }
 
+    /// The folder used to turn Safe when it held no `.xcarchive`, so Clean Safe
+    /// Items and scheduled cleans took zipped archives and exported apps.
+    @Test
+    func xcodeArchivesAreCheckFirstWhateverTheyHold() throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: folder) }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        func level(_ path: URL?) -> SafetyLevel {
+            DevScanner.automaticSafetyInfo(forDevToolLabel: "Xcode Archives", primaryPath: path).level
+        }
+        #expect(level(nil) == .medium)
+        #expect(level(folder) == .medium)
+        #expect(level(folder.appendingPathComponent("missing")) == .medium)
+        try Data("zip".utf8).write(to: folder.appendingPathComponent("App.xcarchive.zip"))
+        #expect(level(folder) == .medium)
+        try fm.createDirectory(at: folder.appendingPathComponent("2026-12-01/App.xcarchive"), withIntermediateDirectories: true)
+        #expect(level(folder) == .medium)
+    }
+
     @Test
     func macOSInstallersAreFoundByBundleIDNotName() throws {
         let fm = FileManager.default
