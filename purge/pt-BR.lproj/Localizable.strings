@@ -839,6 +839,7 @@
 "Purge couldn't check whether an app has this file open." = "O Purge não conseguiu verificar se algum app está com este arquivo aberto.";
 "Purge couldn't check whether an app or tool is using this, so it left it alone." = "O Purge não conseguiu verificar se algum app ou ferramenta está usando este item, então não mexeu nele.";
 "An app or tool is using this, so Purge left it alone." = "Um app ou ferramenta está usando este item, então o Purge não mexeu nele.";
+"One of these copies is missing or has changed since the scan, so Purge left this one alone. Scan again to compare them." = "Uma destas cópias sumiu ou mudou desde a análise, então o Purge não mexeu nesta. Analise de novo para compará-las.";
 "Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "Nada foi movido. Algo que é seguro limpar estava em uso, ou o Purge não conseguiu verificar.";
 "Purge couldn't check whether these tools are in use, so it left them alone. Try again in a moment." = "O Purge não conseguiu verificar se estas ferramentas estão em uso, então não mexeu nelas. Tente de novo daqui a pouco.";
 "Purge couldn't find %@ on this Mac. Copy the command and run it in Terminal." = "O Purge não encontrou %@ neste Mac. Copie o comando e execute-o no Terminal.";
@@ -1846,6 +1847,7 @@
 "Kept in the Trash" = "Mantido no Lixo";
 "Locked or protected, so it can't be deleted here." = "Bloqueado ou protegido, não pode ser apagado aqui.";
 "Couldn't be deleted. Try again." = "Não foi possível apagar. Tente de novo.";
+"The copy you kept is missing or has changed, so this one stayed in the Trash." = "A cópia que você manteve sumiu ou mudou, então esta ficou no Lixo.";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "Não foi possível apagar. Está na pasta %@ no Lixo.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Alguns itens não estavam mais no Lixo, então o Purge não mexeu neles.";
 "In use by %@." = "Em uso por %@.";

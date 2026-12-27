@@ -158,7 +158,7 @@ nonisolated enum RetryOutcome: Sendable, Equatable {
     /// Nothing was at the path any more. Something else removed it since the clean.
     case alreadyGone
     /// Still there, with the reason the route gave this time. A gate's refusal
-    /// comes back as `.safetySkipped`, which offers no Retry.
+    /// comes back as a reason that offers no Retry, `.safetySkipped` for most.
     case failed(CleanFailureReason)
 }
 
@@ -988,7 +988,8 @@ nonisolated final class FileDeleter: Sendable {
     /// to… (#434), whose originals are always Large Files rows. `beforeTrash`
     /// is asked about each path right before it moves, after every gate, and
     /// a no leaves it where it is: Move to… uses it to check the original is
-    /// still the file whose copy it checked.
+    /// still the file whose copy it checked. `duplicateKeeperCheck` is asked
+    /// last of all, for Delete extra copies.
     @concurrent func deleteUserSelectedFiles(
         at urls: [URL],
         pathToDisplayName: [String: String] = [:],
@@ -999,6 +1000,7 @@ nonisolated final class FileDeleter: Sendable {
         privilegedBundlePaths: Set<String> = [],
         largeFilesOnly: Bool = false,
         beforeTrash: (@Sendable (URL) -> Bool)? = nil,
+        duplicateKeeperCheck: DuplicateKeeperCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
     ) async throws -> DeletionReport {
         var bytesMovedToTrash: Int64 = 0
@@ -1077,6 +1079,16 @@ nonisolated final class FileDeleter: Sendable {
                     path: url.path,
                     displayName: friendlyTitle,
                     reason: "This file changed, so it was left in place",
+                    isUserVisible: true,
+                    route: route
+                ))
+                continue
+            }
+            if let duplicateKeeperCheck, !duplicateKeeperCheck.mayTrash(url) {
+                skippedItems.append(SkippedDeletionItem(
+                    path: url.path,
+                    displayName: friendlyTitle,
+                    reason: DuplicateKeeperCheck.reasonKey,
                     isUserVisible: true,
                     route: route
                 ))
@@ -1212,7 +1224,7 @@ nonisolated final class FileDeleter: Sendable {
                     sizeBytes: item.sizeBytes,
                     route: item.route
                 )
-            case .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
+            case .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept, .keptForOtherApp,
                  .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing,
                  .moveInFinder:
                 return item
@@ -1229,7 +1241,7 @@ nonisolated final class FileDeleter: Sendable {
                 return true
             case .needsFullDiskAccess:
                 return isChosenBundle(item.path)
-            case .needsAdministrator, .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked,
+            case .needsAdministrator, .needsAdministratorAccount, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept,
                  .keptForOtherApp, .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart,
                  .simulatorToolsMissing, .moveInFinder:
                 return false
@@ -1673,7 +1685,8 @@ nonisolated final class FileDeleter: Sendable {
         route: DeletionRoute,
         simulatorRuntimeID: String? = nil,
         xcodeComponent: XcodeComponent.Kind? = nil,
-        vnProject: TrashedCopy.Identity? = nil
+        vnProject: TrashedCopy.Identity? = nil,
+        duplicateKeeperCheck: DuplicateKeeperCheck? = nil
     ) async -> RetryOutcome {
         let key = url.standardizedFileURL.path
         // A runtime, device or Xcode component row's path is only a handle for
@@ -1706,7 +1719,8 @@ nonisolated final class FileDeleter: Sendable {
                     pathToDisplayName: names,
                     pathToExpectedSizeBytes: sizes,
                     aiModelPaths: isAIModel ? [key] : [],
-                    privilegedEligiblePaths: privilegedEligible ? [key] : []
+                    privilegedEligiblePaths: privilegedEligible ? [key] : [],
+                    duplicateKeeperCheck: duplicateKeeperCheck
                 )
             case .lockedUninstall:
                 // A held app is finished bundle first by the store, never one path
@@ -1728,7 +1742,7 @@ nonisolated final class FileDeleter: Sendable {
             )
         }
         if let failed = report.failedItems.first { return .failed(failed.reason) }
-        if !report.skippedItems.isEmpty { return .failed(.safetySkipped) }
+        if let skipped = report.skippedItems.first { return .failed(.skipped(skipped.reason)) }
         // The move found nothing there: it went some other way since the clean.
         return .alreadyGone
     }

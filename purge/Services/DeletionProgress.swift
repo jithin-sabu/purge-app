@@ -74,6 +74,9 @@ final class DeletionSession: ObservableObject, Identifiable {
     /// The folder each VN project in this clean stood for when the user picked it,
     /// so a Retry moves that one or nothing (#591).
     var vnProjectsByPath: [String: TrashedCopy.Identity] = [:]
+    /// Set for Delete extra copies. A Retry and Delete Now… can come long after
+    /// the clean, so they look at the kept copy again too.
+    var duplicateKeeperCheck: DuplicateKeeperCheck?
 
     @Published private(set) var phase: Phase
     @Published private(set) var bytesMovedToTrash: Int64 = 0

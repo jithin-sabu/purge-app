@@ -1359,6 +1359,7 @@
 "Purge couldn't check whether an app has this file open." = "Purge 无法确认是否有应用打开了此文件。";
 "Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge 无法确认是否有应用或工具正在使用此项目，因此未作处理。";
 "An app or tool is using this, so Purge left it alone." = "有应用或工具正在使用此项目，因此 Purge 未作处理。";
+"One of these copies is missing or has changed since the scan, so Purge left this one alone. Scan again to compare them." = "其中一份副本已不存在，或在扫描后已更改，因此 Purge 未处理这一份。请重新扫描以再次比较。";
 "Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "未移动任何项目。有可安全清理的项目正在使用中，或 Purge 无法检查。";
 "Keep this file only in iCloud?" = "只在 iCloud 中保留此文件吗？";
 "Keep Only in iCloud" = "只在 iCloud 中保留";
@@ -1920,6 +1921,7 @@
 "Kept in the Trash" = "仍留在废纸篓中";
 "Locked or protected, so it can't be deleted here." = "已锁定或受保护，无法在此删除。";
 "Couldn't be deleted. Try again." = "无法删除。请重试。";
+"The copy you kept is missing or has changed, so this one stayed in the Trash." = "保留的那份副本已不存在或已更改，因此这一份仍留在废纸篓中。";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "无法删除。它在废纸篓的“%@”文件夹中。";
 "Some items were no longer in the Trash, so Purge left them alone." = "部分项目已不在废纸篓中，Purge 未对其进行任何操作。";
 "In use by %@." = "正被 %@ 使用。";

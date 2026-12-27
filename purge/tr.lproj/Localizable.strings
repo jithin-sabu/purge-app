@@ -1338,6 +1338,7 @@
 "Purge couldn't check whether an app has this file open." = "Purge bir uygulamanın bu dosyayı açık tutup tutmadığını denetleyemedi.";
 "Purge couldn't check whether an app or tool is using this, so it left it alone." = "Purge bunu bir uygulamanın veya aracın kullanıp kullanmadığını denetleyemedi, bu yüzden dokunmadı.";
 "An app or tool is using this, so Purge left it alone." = "Bir uygulama veya araç bunu kullanıyor, bu yüzden Purge dokunmadı.";
+"One of these copies is missing or has changed since the scan, so Purge left this one alone. Scan again to compare them." = "Bu kopyalardan biri yok veya taramadan sonra değişmiş, bu yüzden Purge buna dokunmadı. Karşılaştırmak için tekrar tarayın.";
 "Nothing moved. Something safe to clean was in use, or Purge couldn't check it." = "Hiçbir şey taşınmadı. Güvenle temizlenebilecek bir öğe kullanımdaydı ya da Purge denetleyemedi.";
 "Keep this file only in iCloud?" = "Bu dosya yalnızca iCloud'da tutulsun mu?";
 "Keep Only in iCloud" = "Yalnızca iCloud'da Tut";
@@ -1920,6 +1921,7 @@
 "Kept in the Trash" = "Çöp Sepeti'nde kaldı";
 "Locked or protected, so it can't be deleted here." = "Kilitli veya korumalı, burada silinemez.";
 "Couldn't be deleted. Try again." = "Silinemedi. Tekrar deneyin.";
+"The copy you kept is missing or has changed, so this one stayed in the Trash." = "Sakladığınız kopya yok veya değişmiş, bu yüzden bu kopya Çöp Sepeti'nde kaldı.";
 "Couldn't be deleted. It's in the folder %@ in your Trash." = "Silinemedi. Çöp Sepeti'ndeki %@ klasöründe duruyor.";
 "Some items were no longer in the Trash, so Purge left them alone." = "Bazı öğeler artık Çöp Sepeti'nde değildi, bu yüzden Purge onlara dokunmadı.";
 "In use by %@." = "%@ tarafından kullanılıyor.";

@@ -921,6 +921,8 @@ struct SafeCleanupCelebrationOverlay: View {
             String(localized: "Couldn't be deleted. Try again.")
         case .stranded(let folder):
             String(localized: "Couldn't be deleted. It's in the folder \(folder) in your Trash.")
+        case .keptCopyChanged:
+            String(localized: "The copy you kept is missing or has changed, so this one stayed in the Trash.")
         }
     }
 

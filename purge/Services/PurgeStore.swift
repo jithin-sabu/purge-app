@@ -63,6 +63,8 @@ nonisolated struct DuplicateCopySet: Identifiable {
     let id: String
     let copies: [LargeFile]
     let suggestedKeeperID: String
+    /// Each copy as it was when their contents were compared, by `LargeFile.id`.
+    var stamps: [String: DuplicateFileStamp] = [:]
 }
 
 /// A pending "keep one of each, delete the rest" review across every duplicate
@@ -2124,13 +2126,15 @@ final class PurgeStore: ObservableObject {
                     itemPath: update.itemPath, fraction: Double(update.settledWeight) / totalWeight)
             }
         }
+        let keeperCheck = session.duplicateKeeperCheck
+        let mayDelete: (@Sendable (TrashedCopy) -> Bool)? = keeperCheck.map { check in { check.mayDelete($0) } }
         var waiting = copiesByItem.keys.sorted()[...]
         while !waiting.isEmpty {
             let batch = waiting.prefix(Self.trashedItemsPerHistorySave)
             waiting = waiting.dropFirst(batch.count)
             let batchCopies = batch.flatMap { copiesByItem[$0] ?? [] }
             let settledBefore = settledWeight
-            let result = await trashedCopyRemover.remove(batchCopies) { update in
+            let result = await trashedCopyRemover.remove(batchCopies, mayDelete: mayDelete) { update in
                 progress.yield(.init(itemPath: update.itemPath, settledWeight: settledBefore + update.settledWeight))
             }
             settledWeight += batchCopies.reduce(Int64(0)) { $0 + $1.progressWeight }
@@ -2243,7 +2247,8 @@ final class PurgeStore: ObservableObject {
             route: item.route,
             simulatorRuntimeID: simulatorRuntimeIDsByPath()[key],
             xcodeComponent: xcodeComponentsByPath()[key],
-            vnProject: session.vnProjectsByPath[key]
+            vnProject: session.vnProjectsByPath[key],
+            duplicateKeeperCheck: session.duplicateKeeperCheck
         )
         switch outcome {
         case .deleted(
@@ -3393,7 +3398,10 @@ final class PurgeStore: ObservableObject {
         let sets: [DuplicateCopySet] = sections.map { section in
             let copies = section.memberIndices.map { largeFiles[$0] }
             let keeper = DuplicateKeeper.suggestedKeeperID(among: copies) ?? copies[0].id
-            return DuplicateCopySet(id: section.groupID, copies: copies, suggestedKeeperID: keeper)
+            return DuplicateCopySet(
+                id: section.groupID, copies: copies, suggestedKeeperID: keeper,
+                stamps: index.group(forFileID: keeper)?.stamps ?? [:]
+            )
         }
         guard !sets.isEmpty else { return }
         pendingDuplicateCleanup = DuplicateCleanupRequest(sets: sets)
@@ -3406,7 +3414,8 @@ final class PurgeStore: ObservableObject {
     /// Trashes every copy except the chosen keeper in each set. `keeperByGroupID`
     /// carries the user's final pick per set (defaulting to the suggestion). Runs
     /// through the same delete path as the selection flow, so it gets the same
-    /// Trash safety, progress overlay, and history entry.
+    /// Trash safety, progress overlay, and history entry. Each copy moves only
+    /// while the kept one is still there and unchanged, checked right before.
     func confirmDuplicateCleanup(keeperByGroupID: [String: String]) async {
         guard let request = pendingDuplicateCleanup else { return }
         pendingDuplicateCleanup = nil
@@ -3415,7 +3424,10 @@ final class PurgeStore: ObservableObject {
             let keeper = keeperByGroupID[copySet.id] ?? copySet.suggestedKeeperID
             targets.append(contentsOf: copySet.copies.filter { $0.id != keeper })
         }
-        await performLargeFileDeletion(targets: targets)
+        await performLargeFileDeletion(
+            targets: targets,
+            keeperCheck: DuplicateKeeperCheck(sets: request.sets, keeperByGroupID: keeperByGroupID)
+        )
     }
 
     func confirmLargeFileDeletion() async {
@@ -3427,7 +3439,7 @@ final class PurgeStore: ObservableObject {
         await performLargeFileDeletion(targets: targets)
     }
 
-    private func performLargeFileDeletion(targets: [LargeFile]) async {
+    private func performLargeFileDeletion(targets: [LargeFile], keeperCheck: DuplicateKeeperCheck? = nil) async {
         // A row selected before its folder was excluded must not be trashed, and
         // a file from iCloud Drive's own folder is never offered for the Trash.
         let targets = targets.filter { $0.canMoveToTrash && !ExcludedPathsStore.isExcluded($0.path) }
@@ -3470,6 +3482,7 @@ final class PurgeStore: ObservableObject {
             totalBytes: targets.reduce(Int64(0)) { $0 + $1.sizeBytes },
             source: .largeFiles,
             offersPermanentDeletion: true,
+            keeperCheck: keeperCheck,
             removeRows: { deletedPaths in
                 // A row is gone only when every path it stood for is gone. Matching
                 // on `id` alone would drop a model as soon as its manifest trashed,
@@ -3490,7 +3503,8 @@ final class PurgeStore: ObservableObject {
     /// History entry. `removeRows` gets the standardized paths that went.
     /// When the engine throws, `beforeFailureCloses` runs, the overlay closes and
     /// `failureMessage` shows. `offersPermanentDeletion` lets the finished screen
-    /// delete from the Trash what this moved (#368).
+    /// delete from the Trash what this moved (#368). `keeperCheck` is Delete extra
+    /// copies' last look at the files it keeps, which a Retry takes again.
     private func runUserSelectedDeletion(
         urls: [URL],
         pathToDisplayName: [String: String],
@@ -3501,6 +3515,7 @@ final class PurgeStore: ObservableObject {
         totalBytes: Int64,
         source: CleanupSource,
         offersPermanentDeletion: Bool,
+        keeperCheck: DuplicateKeeperCheck? = nil,
         removeRows: (Set<String>) -> Void,
         failureMessage: String,
         beforeFailureCloses: () -> Void = {},
@@ -3509,6 +3524,7 @@ final class PurgeStore: ObservableObject {
     ) async {
         let progressBuffer = DeletionProgressBuffer()
         let liveSession = DeletionSession(totalBytes: totalBytes, totalItems: urls.count)
+        liveSession.duplicateKeeperCheck = keeperCheck
         liveSession.expectedTrashBytes = pathToExpectedSizeBytes.reduce(Int64(0)) {
             SnapshotSpaceNote.isOnStartupDisk($1.key) ? $0 + $1.value : $0
         }
@@ -3534,6 +3550,7 @@ final class PurgeStore: ObservableObject {
                 pathToExpectedSizeBytes: pathToExpectedSizeBytes,
                 aiModelPaths: aiModelPaths,
                 privilegedEligiblePaths: privilegedEligiblePaths,
+                duplicateKeeperCheck: keeperCheck,
                 onProgress: { @Sendable event in progressBuffer.ingest(event) }
             )
             let elapsedSeconds = Date().timeIntervalSince(engineStart)
