@@ -11,6 +11,44 @@ that belongs here, [SECURITY.md](../SECURITY.md) says how to report it.
 
 Newest first.
 
+## 2026-12-28: DaVinci Resolve's optimized media was Safe to Clean
+
+**Found internally** while reviewing which video editors Purge covers, no report. **Fixed:** not shipped yet. **Affected:** v1.8.1 to v1.23.0.
+
+### What happened
+
+DaVinci Resolve keeps two kinds of files in `~/Movies/CacheClip`. It renders
+the render cache again by itself while caching is on. Optimized media is
+different: these are lighter copies of the user's clips, made only when the
+user picks Generate Optimized Media. The
+[Resolve 14.3 manual](https://documents.blackmagicdesign.com/UserManuals/DaVinci_Resolve_14_Reference_Manual.pdf)
+says both go to the same folder and that optimized media is kept until it is
+deleted. In a
+[thread on Blackmagic's forum](https://forum.blackmagicdesign.com/viewtopic.php?t=60000),
+one user deleted the folder's contents and saw clips go offline until they
+generated the media again.
+
+Purge offered the whole folder as Safe to Clean, and its explanation said
+Resolve renders everything again as you work.
+
+### Who was affected
+
+Nobody reported a loss. Anyone who ran Clean Safe Items or a scheduled clean
+with this folder present had it moved to the Trash. The original clips were
+never touched, but making optimized media again takes time on a large project.
+
+### What changed
+
+The folder is Check First, so only a clean where the user picks it can take it.
+The explanation says which part Resolve makes again only when asked.
+
+### What would have caught it earlier
+
+Checking each part of a folder against the app's own manual, not only the part
+the folder is best known for. `resolveCacheClipIsNotSafeCleanup` in
+[`PurgeTests/AllowlistAuditTests.swift`](../PurgeTests/AllowlistAuditTests.swift)
+fails if the folder counts as Safe again.
+
 ## 2026-12-26: An audit found five removals that could take too much
 
 **Found internally** in an audit of the whole code base, no report. **Fixed:** [#651](https://github.com/jithin-sabu/purge-app/pull/651), [#652](https://github.com/jithin-sabu/purge-app/pull/652), [#653](https://github.com/jithin-sabu/purge-app/pull/653), [#654](https://github.com/jithin-sabu/purge-app/pull/654) and [#655](https://github.com/jithin-sabu/purge-app/pull/655), shipped in v1.23.0. **Affected:** the versions named below, up to v1.22.0.

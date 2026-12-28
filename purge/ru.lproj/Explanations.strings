@@ -318,7 +318,7 @@
 "Rebar3 Cache" = "Кэш Rebar3";
 "Records of app crashes saved by macOS. Safe to delete. These are only useful if you are reporting a bug to an app developer." = "Записи macOS о сбоях приложений. Можно удалить. Они нужны, только если вы сообщаете разработчику об ошибке.";
 "Reminders Service" = "Служба напоминаний";
-"Render cache and optimized media DaVinci Resolve keeps in your Movies folder. Resolve renders it again as you work, which takes time on large projects." = "Кэш рендеринга и оптимизированные медиа DaVinci Resolve в «Фильмах». Resolve создаст их снова по ходу работы, это долго.";
+"Render cache and optimized media from DaVinci Resolve. Resolve renders the cache again as you work, but makes optimized media again only if you ask it to." = "Кэш рендеринга и оптимизированные медиа DaVinci Resolve. Кэш создаётся снова сам, оптимизированные медиа — только по запросу.";
 "Rendered frames EffectCraft keeps so effects preview without rendering again. Safe to delete; EffectCraft renders them again when you open a project." = "Кадры EffectCraft для превью эффектов без рендеринга. Можно удалить: EffectCraft отрендерит их при открытии проекта.";
 "Rendered previews and conformed audio from Premiere Pro and After Effects. The apps rebuild them on next launch, which can take minutes on large projects." = "Превью и подготовленное аудио Premiere Pro и After Effects. Создаются заново при запуске; на больших проектах это минуты.";
 "RevenueCat Purchases" = "Покупки RevenueCat";

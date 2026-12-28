@@ -101,6 +101,47 @@ struct AllowlistNoLongerSafeTests {
         #expect(info.level == .medium, "\(label) is \(info.level)")
     }
 
+    /// DaVinci Resolve's `CacheClip` holds its render cache, which Resolve renders
+    /// again by itself, and optimized media, which it makes again only when the
+    /// user picks Generate Optimized Media. The second half forces the same row
+    /// Safe, to show the first is kept out by its level. Nothing is moved.
+    @MainActor
+    @Test
+    func resolveCacheClipIsNotSafeCleanup() throws {
+        let info = ExplanationResolver.initialSafetyForCacheFolder(
+            folderName: "CacheClip", friendlyHeadline: "CacheClip", path: AuditPaths.url("Movies/CacheClip")
+        )
+        #expect(info.level == .medium)
+
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        let store = scans.makeStore()
+        func row(_ safetyInfo: SafetyInfo) -> CacheItem {
+            CacheItem(
+                definitionKey: "davinci-cacheclip",
+                location: CacheLocation(
+                    path: AuditPaths.url("Movies/CacheClip"),
+                    sizeBytes: 1_000,
+                    lastModified: .distantPast,
+                    folderName: "CacheClip"
+                ),
+                appName: safetyInfo.headline,
+                safetyInfo: safetyInfo,
+                gitStatus: .clean
+            )
+        }
+
+        store.cacheItems = [row(info)]
+        #expect(store.manualSafeCleanupCandidates().isEmpty)
+        #expect(store.safeCleanupSummary.appCacheBytes == 0)
+
+        store.cacheItems = [row(SafetyInfo(
+            level: .safe, headline: "CacheClip", explanation: "", recoverySteps: "", reinstallCommand: nil
+        ))]
+        #expect(store.safeCleanupSummary.appCacheBytes == 1_000)
+    }
+
     /// Project `.gradle` folders share the old key and stay Safe; only the global
     /// `~/.gradle/caches` row moved.
     @Test
@@ -811,7 +852,7 @@ struct AllowlistAdditionTests {
 
     @Test(arguments: [
         ("Device Software Updates", SafetyLevel.safe),
-        ("CacheClip", .safe),
+        ("CacheClip", .medium),
         ("Aerial Wallpaper Videos", .medium),
         ("Messages Previews", .safe),
         ("Mail Downloads", .medium),

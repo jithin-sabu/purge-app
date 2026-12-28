@@ -1084,7 +1084,7 @@
 
 /* davinci-cacheclip */
 "DaVinci Resolve Render Cache" = "DaVinci Resolve 渲染缓存";
-"Render cache and optimized media DaVinci Resolve keeps in your Movies folder. Resolve renders it again as you work, which takes time on large projects." = "DaVinci Resolve 保存在“影片”文件夹中的渲染缓存与优化媒体。继续工作时 Resolve 会重新渲染，大型项目需要一些时间。";
+"Render cache and optimized media from DaVinci Resolve. Resolve renders the cache again as you work, but makes optimized media again only if you ask it to." = "DaVinci Resolve 的渲染缓存与优化媒体。继续工作时 Resolve 会重新渲染缓存，但只有在你要求时才会重新生成优化媒体。";
 
 /* aerial-wallpaper-videos */
 "Aerial Wallpaper Videos" = "航拍壁纸视频";
