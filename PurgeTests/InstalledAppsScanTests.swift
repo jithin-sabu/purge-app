@@ -522,16 +522,18 @@ struct InstalledAppsScanTests {
         await scan.value
     }
 
-    /// An app folder that is there and can't be read may hold an app that uses the
-    /// files, so they stay, and the review offers none of them.
-    @Test
-    func leftoversStayWhileAnAppFolderCannotBeRead() async throws {
+    /// An app folder that is there and can't be read, or a folder inside one, may
+    /// hold an app that uses the files. They stay, and the review offers none of
+    /// them. Retry asks again: it takes them only once every folder can be read and
+    /// no app in them uses the files.
+    @Test(arguments: ["", "Vendor"], ["com.purgetest.sharedcopy", "com.purgetest.unrelated"])
+    func leftoversStayWhileAnAppFolderCannotBeRead(folder: String, otherAppID: String) async throws {
         let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
         defer { fixture.cleanUp() }
         let leftover = try fixture.makeSharedLeftover()
-        let folder = try fixture.makeCopyOnADrive().deletingLastPathComponent()
-        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.path)
-        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        let locked = try fixture.makeCopyOnADrive(bundleID: otherAppID, in: folder).deletingLastPathComponent()
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
         let trash = FakeTrash()
         let store = fixture.scans.makeStore(
             fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash),
@@ -550,7 +552,56 @@ struct InstalledAppsScanTests {
         }
         #expect(trash.trashedPaths == [fixture.apps[0].id])
         let session = try #require(store.manualDeletionSession)
-        #expect(session.failedItems.first { $0.path == leftover.path }?.reason == .safetySkipped)
+        let kept = try #require(session.failedItems.first { $0.path == leftover.path })
+        #expect(kept.reason.showsRetry)
+
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let stillKept = try #require(session.failedItems.first { $0.path == leftover.path })
+        #expect(stillKept.reason.showsRetry)
+
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(stillKept, session: session) }
+        if otherAppID == "com.purgetest.sharedcopy" {
+            #expect(trash.trashedPaths == [fixture.apps[0].id])
+            #expect(session.failedItems.first { $0.path == leftover.path }?.reason == .keptForOtherApp)
+        } else {
+            #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
+            #expect(session.failedItems.isEmpty)
+        }
+    }
+
+    /// The same for the leftovers of a held app, once its bundle has gone on Retry.
+    @Test
+    func aHeldAppsLeftoversCanBeRetriedOnceTheAppFoldersCanBeRead() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let locked = try fixture.makeCopyOnADrive(bundleID: "com.purgetest.unrelated").deletingLastPathComponent()
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let trash = FakeTrash()
+        trash.failNextCalls(1)
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(
+            privilegedMover: { PrivilegedMoveResult(moved: [], failed: $0, indeterminate: [], helperAvailable: false) },
+            home: fixture.root, trash: trash.trash, fullDiskAccessGranted: { false }
+        ))
+        store.helperIsEnabled = { true }
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        let session = try #require(store.manualDeletionSession)
+        let held = try #require(session.failedItems.first { $0.path == fixture.apps[0].id })
+        _ = try await fixture.withDrives { await store.retryCleanFailure(held, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let kept = try #require(session.failedItems.first { $0.path == leftover.path })
+        #expect(kept.reason.showsRetry)
+
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
+        #expect(session.failedItems.isEmpty)
     }
 
     /// With no other copy anywhere, a removal during a scan still takes the files.
@@ -683,8 +734,10 @@ struct InstalledAppsScanTests {
         /// The held list never sends it, so only a read of the disk finds it.
         /// Without a bundle id it is a second copy of the fixture's first app.
         @discardableResult
-        func makeCopyOnADrive(bundleID: String? = nil) throws -> URL {
-            let bundle = root.appendingPathComponent("Volumes/SSD/Applications/Second Copy.app", isDirectory: true)
+        func makeCopyOnADrive(bundleID: String? = nil, in folder: String = "") throws -> URL {
+            let bundle = root.appendingPathComponent("Volumes/SSD/Applications", isDirectory: true)
+                .appendingPathComponent(folder, isDirectory: true)
+                .appendingPathComponent("Second Copy.app", isDirectory: true)
             let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
             try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
             let info: NSDictionary = ["CFBundleIdentifier": bundleID ?? apps[0].bundleID ?? ""]

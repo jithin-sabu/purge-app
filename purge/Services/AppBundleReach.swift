@@ -76,8 +76,13 @@ nonisolated enum AppBundleReach {
     /// Returns nil when `root` cannot be listed, including when it is absent, so
     /// each caller decides what a missing or unreadable root means. A subfolder
     /// that cannot be listed is skipped: it only hides the apps inside it, and
-    /// so is one `skipsFolder` names.
-    static func appBundleURLs(in root: URL, skipsFolder: ((URL) -> Bool)? = nil) -> [URL]? {
+    /// so is one `skipsFolder` names. `onUnreadableFolder` is called for the first
+    /// kind, for a caller that must know when an app may be missing.
+    static func appBundleURLs(
+        in root: URL,
+        skipsFolder: ((URL) -> Bool)? = nil,
+        onUnreadableFolder: (() -> Void)? = nil
+    ) -> [URL]? {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]
         guard let entries = try? fm.contentsOfDirectory(
@@ -101,11 +106,15 @@ nonisolated enum AppBundleReach {
                       values?.isPackage != true,
                       values?.isSymbolicLink != true else { continue }
                 if let skipsFolder, skipsFolder(entry) { continue }
-                let children = (try? fm.contentsOfDirectory(
+                guard let children = try? fm.contentsOfDirectory(
                     at: entry,
                     includingPropertiesForKeys: keys,
                     options: [.skipsHiddenFiles]
-                )) ?? []
+                ) else {
+                    // One that has gone since its parent was listed hides nothing.
+                    if fm.fileExists(atPath: entry.path) { onUnreadableFolder?() }
+                    continue
+                }
                 walk(children, depth: depth + 1)
             }
         }

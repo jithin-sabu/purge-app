@@ -130,9 +130,8 @@ nonisolated final class AppUninstallScanner {
         var listed: [InstalledApp] = []
         /// What `protectedApps` returns.
         var protected: [InstalledApp] = []
-        /// False when an app folder is there and can't be read, so an app may be
-        /// missing here. A folder inside one that can't be read doesn't count,
-        /// as in `OrphanLeftoverScanPolicy.makeInstalledAppIndex`.
+        /// False when an app folder, or a folder inside one, is there and can't be
+        /// read, so an app may be missing here.
         var isComplete = true
     }
 
@@ -176,15 +175,16 @@ nonisolated final class AppUninstallScanner {
         readAppFolders().bundles
     }
 
-    /// `isComplete` is false when a root is there and could not be listed. A root
-    /// that is not there, such as `~/Applications` on most Macs, holds no apps.
+    /// `isComplete` is false when a root, or a folder inside one, is there and could
+    /// not be listed. A root that is not there, such as `~/Applications` on most
+    /// Macs, holds no apps.
     private static func readAppFolders() -> (bundles: [URL], isComplete: Bool) {
         var seen = Set<String>()
         var result: [URL] = []
         var isComplete = true
 
         for root in AppUninstallScanPolicy.installedAppRoots() {
-            guard let bundles = AppFolders.appBundleURLs(in: root) else {
+            guard let bundles = AppFolders.appBundleURLs(in: root, onUnreadableFolder: { isComplete = false }) else {
                 if FileManager.default.fileExists(atPath: root.path) { isComplete = false }
                 continue
             }

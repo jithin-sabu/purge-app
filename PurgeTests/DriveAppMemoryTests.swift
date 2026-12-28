@@ -226,4 +226,25 @@ struct DriveAppMemoryTests {
         )
         #expect(extra.map(\.id) == [unplugged.id])
     }
+
+    /// Two drives can hold different apps at one path (#99). The one that is plugged
+    /// in must not hide the other, whose app still uses its files.
+    @Test("An app on an unplugged drive counts when another app is listed at its path")
+    func anAppAtTheSamePathOnAnotherDriveStillCounts() {
+        func app(_ id: String) -> InstalledApp {
+            InstalledApp(
+                name: "Foo",
+                bundleURL: URL(fileURLWithPath: "/Volumes/SSD/Applications/Foo.app", isDirectory: true),
+                bundleID: id,
+                bundleSizeBytes: 0,
+                isRunning: false
+            )
+        }
+        let extra = PurgeStore.unlistedDriveApps(
+            besides: [app("com.purgetest.foo-b")],
+            removing: [],
+            remembered: [app("com.purgetest.foo-a"), app("com.purgetest.foo-b")]
+        )
+        #expect(extra.map(\.bundleID) == ["com.purgetest.foo-a"])
+    }
 }

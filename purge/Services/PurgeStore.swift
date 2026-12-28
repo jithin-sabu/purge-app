@@ -2246,9 +2246,17 @@ final class PurgeStore: ObservableObject {
         // A leftover's owner can come back between the clean and the retry, or
         // another app that shares its files can be installed. The clean checked
         // that before anything moved; the retry checks it again.
-        if case .userSelected(isAIModel: false, _) = item.route, await leftoverIsClaimedNow(at: url) {
-            session.replaceFailure(id: item.id, with: [item.replacingReason(.keptForOtherApp)])
-            return nil
+        if case .userSelected(isAIModel: false, _) = item.route {
+            switch await leftoverClaim(at: url) {
+            case .claimed:
+                session.replaceFailure(id: item.id, with: [item.replacingReason(.keptForOtherApp)])
+                return nil
+            case .unknown:
+                // The row and its Retry stay, for when every app folder can be read.
+                return nil
+            case .none:
+                break
+            }
         }
         // A scripts folder the user approved as empty stays once files land in
         // it (#352). Every clean reads the folder right before the move, and a
@@ -2488,21 +2496,18 @@ final class PurgeStore: ObservableObject {
 
     /// Whether an app claims a leftover now. The clean checked that before anything
     /// moved. A retry can come minutes later, after the app was put back or another
-    /// app that shares its files was installed, so it checks again, against a fresh
-    /// listing rather than the one on screen. Only a leftover path is checked: a
+    /// app that shares its files was installed, so it checks again, against
+    /// every app `keptApps` finds now. Only a leftover path is checked: a
     /// Large Files row or a model component has no owner to come back.
-    private func leftoverIsClaimedNow(at url: URL) async -> Bool {
-        guard let category = AppUninstallScanPolicy.leftoverCategory(for: url) else { return false }
+    private func leftoverClaim(at url: URL) async -> LeftoverClaim {
+        guard let category = AppUninstallScanPolicy.leftoverCategory(for: url, home: fileDeleter.home) else { return .none }
         if let bundleID = Self.bundleIDNaming(url, category: category) {
             let present = await Task.detached(priority: .userInitiated) {
                 OrphanLeftoverScanPolicy.isOwnerPresent(bundleID: bundleID)
             }.value
-            if present { return true }
+            if present { return .claimed }
         }
-        var apps: [InstalledApp] = []
-        for await app in uninstallScanner.installedAppsStream() {
-            apps.append(app)
-        }
+        let kept = await keptApps(removing: [])
         let probe = UninstallItem(
             path: url,
             sizeBytes: 0,
@@ -2518,8 +2523,18 @@ final class PurgeStore: ObservableObject {
             matchReason: category == .applicationScripts ? .groupID : .bundleID,
             isSelected: false
         )
-        let claims = await AppGroupClaims.gatherOffMain(for: apps, leftovers: [probe])
-        return Self.appClaimingLeftover(at: url, among: apps, appGroupClaims: claims) != nil
+        let claims = await AppGroupClaims.gatherOffMain(for: kept.listed, leftovers: [probe])
+        if Self.appClaimingLeftover(
+            at: url, among: kept.claimants, appGroupClaims: claims, home: fileDeleter.home
+        ) != nil { return .claimed }
+        return kept.isComplete ? .none : .unknown
+    }
+
+    private enum LeftoverClaim {
+        case claimed
+        /// An app folder could not be read, so an app that uses it may be missing.
+        case unknown
+        case none
     }
 
     /// The installed app, if any, that a leftover belongs to by the uninstaller's
@@ -2701,8 +2716,12 @@ final class PurgeStore: ObservableObject {
                 return false
             }
             // The app may have waited a long time for this retry.
-            if !kept.isComplete || AppUninstallScanPolicy.scriptsFolderGainedFiles(leftover) {
-                keptSharedFailures.append(leftForSafetyFailure(item: leftover, appName: owner.name))
+            if AppUninstallScanPolicy.scriptsFolderGainedFiles(leftover) {
+                keptSharedFailures.append(scriptsGainedFilesFailure(item: leftover, appName: owner.name))
+                return false
+            }
+            if !kept.isComplete {
+                keptSharedFailures.append(uncheckedLeftoverFailure(item: leftover, appName: owner.name))
                 return false
             }
             return true
@@ -5016,14 +5035,19 @@ final class PurgeStore: ObservableObject {
 
     /// Remembered apps on drives the list doesn't hold now, most often because
     /// the drive is unplugged (#99). They claim their leftovers like any app
-    /// the user keeps. An app being removed never counts.
+    /// the user keeps. An app being removed never counts. Two drives can hold
+    /// different apps at one path, so a listed app stands in only for itself.
     nonisolated static func unlistedDriveApps(
         besides listed: [InstalledApp],
         removing: Set<String>,
         remembered: [InstalledApp] = DriveAppMemory.apps()
     ) -> [InstalledApp] {
-        let listedIDs = Set(listed.map(\.id))
-        return remembered.filter { !listedIDs.contains($0.id) && !removing.contains($0.id) }
+        let bundleIDsByPath = Dictionary(listed.map { ($0.id, $0.bundleID) }, uniquingKeysWith: { first, _ in first })
+        return remembered.filter { app in
+            if removing.contains(app.id) { return false }
+            guard let listedBundleID = bundleIDsByPath[app.id] else { return true }
+            return listedBundleID != app.bundleID
+        }
     }
 
     /// The other still-installed app, if any, that a leftover also belongs to.
@@ -5048,10 +5072,23 @@ final class PurgeStore: ObservableObject {
         )
     }
 
-    /// The notice for a leftover Purge left alone to be safe: a scripts folder that
-    /// was empty when the sheet listed it and holds files now (#352), or any
-    /// leftover while an app folder can't be read.
-    private func leftForSafetyFailure(item: UninstallItem, appName: String) -> CleanFailureItem {
+    /// The row for a leftover kept because an app folder could not be read. Its app is
+    /// already gone, so it has a Retry, which checks every app again first
+    /// (`leftoverClaim`).
+    private func uncheckedLeftoverFailure(item: UninstallItem, appName: String) -> CleanFailureItem {
+        CleanFailureItem(
+            path: item.path.path,
+            displayName: "\(appName) \(item.category.displayName)",
+            reason: .unknown,
+            sizeBytes: item.sizeBytes,
+            route: .userSelected(isAIModel: false, privilegedEligible: pathNeedsPrivilege(item.path)),
+            holdsAddedScripts: item.holdsAddedScripts
+        )
+    }
+
+    /// The notice for a scripts folder that was empty when the sheet listed it and
+    /// holds files now (#352): Purge left it alone.
+    private func scriptsGainedFilesFailure(item: UninstallItem, appName: String) -> CleanFailureItem {
         CleanFailureItem(
             path: item.path.path,
             displayName: "\(appName) \(item.category.displayName)",
@@ -5383,8 +5420,12 @@ final class PurgeStore: ObservableObject {
                         keptSharedFailures.append(keptSharedFailure(item: item, otherApp: otherApp))
                         continue
                     }
-                    if !kept.isComplete || AppUninstallScanPolicy.scriptsFolderGainedFiles(item) {
-                        keptSharedFailures.append(leftForSafetyFailure(item: item, appName: app.name))
+                    if AppUninstallScanPolicy.scriptsFolderGainedFiles(item) {
+                        keptSharedFailures.append(scriptsGainedFilesFailure(item: item, appName: app.name))
+                        continue
+                    }
+                    if !kept.isComplete {
+                        keptSharedFailures.append(uncheckedLeftoverFailure(item: item, appName: app.name))
                         continue
                     }
                     urls.append(item.path)
