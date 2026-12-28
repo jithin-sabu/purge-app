@@ -3,6 +3,30 @@
   <channel>
     <title>Purge</title>
     <item>
+      <title>Version 1.23.0</title>
+      <pubDate>Mon, 28 Dec 2026 12:05:22 +0000</pubDate>
+      <sparkle:version>54</sparkle:version>
+      <sparkle:shortVersionString>1.23.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Safer cleaning</strong>: Fixes five cases where a clean could take too much: Xcode Archives, extra copies of a file, bin and obj folders, old editor data, and Homebrew tools.</li>
+          <li><strong>Untrusted projects</strong>: A project you downloaded can no longer make git start a program when Purge scans it.</li>
+          <li><strong>Faster scans</strong>: The window is smoother while Purge scans, and the App Uninstaller lists hundreds of apps in seconds. Ticking a row in a long list is quicker too.</li>
+          <li><strong>Less memory and battery</strong>: Checking large files for duplicates needs far less memory, and Purge does less work while nothing has changed.</li>
+          <li><strong>Command-line tools</strong>: They show at once, grouped by package manager. pnpm and go install tools are listed too.</li>
+          <li><strong>Quit or stop what's in the way</strong>: When an app or tool is using a build cache or a tool you want to remove, Purge names it and offers Quit or Stop.</li>
+          <li><strong>Installers</strong>: Large Files has an Installers list that shows installers of any size in Downloads and on the Desktop.</li>
+          <li><strong>VN projects</strong>: Projects from the VN video editor are listed as Check First.</li>
+          <li><strong>Time Machine snapshots</strong>: After a large clean, Purge says when snapshots may still hold the space.</li>
+          <li><strong>Scan when Purge opens</strong>: A new switch in Settings turns that scan off.</li>
+          <li><strong>Delete Now</strong>: A progress bar shows how far it is.</li>
+          <li><strong>Cleaned size</strong>: A file with two names is counted once, so the finished screen no longer shows too much.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/jithin-sabu/purge-app/releases/download/v1.23.0/Purgev1.23.0.dmg" sparkle:edSignature="+VVVu7RCizhYhwecSRUHJt2eOnP0gTZquLsnBu+6ODgxSyARe+SvTwj15u8LNxBBkgEwNK4AfWnVoJlgB5jEAg==" length="16903418" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.22.0</title>
       <pubDate>Fri, 18 Dec 2026 22:07:54 +0000</pubDate>
       <sparkle:version>53</sparkle:version>
