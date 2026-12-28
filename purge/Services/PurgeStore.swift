@@ -31,6 +31,11 @@ final class LargeFileDuplicateIndex: ObservableObject {
         $index.eraseToAnyPublisher()
     }
 
+    /// For `AppNapGuard`, which only needs to know whether a check runs.
+    var isCheckingPublisher: AnyPublisher<Bool, Never> {
+        $isChecking.eraseToAnyPublisher()
+    }
+
     func beginChecking() {
         index = .empty
         isChecking = true
@@ -415,6 +420,8 @@ final class PurgeStore: ObservableObject {
     /// Duplicate groups among `largeFiles`, likewise in its own observable so the
     /// badges and the Duplicates chip can update without re-rendering the List.
     let largeFileDuplicates = LargeFileDuplicateIndex()
+
+    let appNapGuard = AppNapGuard()
     /// See `ScanSelection` — decoupled selection for the App Caches / Dev Tools tabs.
     let scanSelection = ScanSelection()
     @Published var isScanningLargeFiles = false
@@ -1053,6 +1060,27 @@ final class PurgeStore: ObservableObject {
             lastScanSafeRecoverableBytes = Int64(defaults.integer(forKey: StorageKeys.lastScanSafeRecoverableBytes))
         }
         scanRecords = self.scanRecordStore.allRecords()
+        holdOffAppNapWhileBusy()
+    }
+
+    /// Every scan `isAnyScanRunning` counts, the work that goes on after one, and
+    /// every clean. A step that only waits in the queue does not count.
+    private func holdOffAppNapWhileBusy() {
+        appNapGuard.watch([
+            $scanQueue.map { $0.active != nil }.eraseToAnyPublisher(),
+            $isScanningAll.eraseToAnyPublisher(),
+            $isScanningGeneral.eraseToAnyPublisher(),
+            $isScanningDeveloper.eraseToAnyPublisher(),
+            $isScanningProjects.eraseToAnyPublisher(),
+            $isScanningLargeFiles.eraseToAnyPublisher(),
+            $isScanningInstalledApps.eraseToAnyPublisher(),
+            $isMeasuringRemovableTotals.eraseToAnyPublisher(),
+            $isScanningOrphans.eraseToAnyPublisher(),
+            $isScanningCommandLineTools.eraseToAnyPublisher(),
+            $isMeasuringEverythingElse.eraseToAnyPublisher(),
+            largeFileDuplicates.isCheckingPublisher,
+            $isDeleting.eraseToAnyPublisher()
+        ])
     }
 
     var selectedTotalBytes: Int64 {
