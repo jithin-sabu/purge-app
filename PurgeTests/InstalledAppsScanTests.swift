@@ -581,6 +581,38 @@ struct InstalledAppsScanTests {
         }
     }
 
+    /// So does an app that is there and won't say which one it is: it may be a second
+    /// copy. One that just has no bundle id, as some old apps, keeps nothing.
+    @Test(arguments: [true, false])
+    func leftoversStayWhileAnAppsInfoCannotBeRead(infoIsThere: Bool) async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let copy = try fixture.makeCopyOnADrive()
+        let info = copy.appendingPathComponent("Contents/Info.plist")
+        if infoIsThere {
+            try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: info.path)
+        } else {
+            try fm.removeItem(at: info)
+        }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(
+            fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash),
+            uninstallScanner: AppUninstallScanner(home: fixture.root, homebrewPrefixes: [])
+        )
+        store.installedApps = fixture.apps
+        store.selectedAppIDs = [fixture.apps[0].id]
+
+        try await fixture.withDrives { await store.requestUninstallSelectedApps() }
+        let unreadable = store.uninstallPlan?.unreadableAppFolders.map(\.standardizedFileURL.path)
+        #expect(unreadable == (infoIsThere ? [copy.standardizedFileURL.path] : []))
+
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id] + (infoIsThere ? [] : [leftover.path]))
+    }
+
     /// The same for the leftovers of a held app, once its bundle has gone on Retry.
     @Test
     func aHeldAppsLeftoversCanBeRetriedOnceTheAppFoldersCanBeRead() async throws {
@@ -704,7 +736,7 @@ struct InstalledAppsScanTests {
     }
 
     /// A startup item's job stops before its plist moves on Retry too (#462), and
-    /// quitting asks first from the stop until the job is settled.
+    /// quitting asks first meanwhile.
     @Test
     func aRetriedStartupItemStopsItsJobFirst() async throws {
         let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
@@ -720,7 +752,9 @@ struct InstalledAppsScanTests {
         let moveToTrash = trash.trash
         let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: {
             events.add("move \($0.lastPathComponent)")
-            return try moveToTrash($0)
+            try moveToTrash($0)
+            // Gone, as after a real move, so nothing starts its job again.
+            if $0.standardizedFileURL.path == leftover.path { try FileManager.default.removeItem(at: $0) }
         }))
         // Both run off the main thread, while the Retry waits for them.
         let holdsQuit: @Sendable () -> Bool = { [weak store] in
@@ -731,7 +765,7 @@ struct InstalledAppsScanTests {
             return .stopped
         }
         store.startupJobStarter = { _ in
-            events.add("start, holds quit \(holdsQuit())")
+            events.add("start")
             return true
         }
         let (kept, session) = try await keepLeftover(
@@ -743,11 +777,9 @@ struct InstalledAppsScanTests {
         try unlock(locked)
         _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
         #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
-        // The fake Trash leaves the plist where it is, so its job starts again.
         #expect(events.all.dropFirst() == [
             "stop com.purgetest.sharedcopy, holds quit true",
-            "move com.purgetest.sharedcopy.plist",
-            "start, holds quit true"
+            "move com.purgetest.sharedcopy.plist"
         ])
         #expect(!store.holdsQuit)
         #expect(session.startupRestart == .finishRemoving)
@@ -924,12 +956,14 @@ struct InstalledAppsScanTests {
             return bundle
         }
 
-        /// Runs `body` with the made-up drives attached and the app records in a
-        /// temporary folder.
+        /// Runs `body` with the made-up drives attached, no app folder of this Mac in
+        /// sight, and the app records in a temporary folder.
         func withDrives<T>(_ body: () async throws -> T) async throws -> T {
             try await withTemporaryHandoffRoot {
-                try await AppFolders.$volumes.withValue(root.appendingPathComponent("Volumes", isDirectory: true)) {
-                    try await body()
+                let volumes = root.appendingPathComponent("Volumes", isDirectory: true)
+                let apps = volumes.appendingPathComponent("SSD/Applications", isDirectory: true)
+                return try await AppFolders.$volumes.withValue(volumes) {
+                    try await AppUninstallScanner.$appsOnDiskRoots.withValue([apps]) { try await body() }
                 }
             }
         }

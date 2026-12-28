@@ -135,11 +135,26 @@ nonisolated enum AppBundleReach {
     /// bundle's `Info.plist`. A wrapped app with no id would stop claiming the
     /// container it shares with a Mac app of the same id (#185).
     static func bundleID(at bundleURL: URL) -> String? {
-        for relative in ["Contents/Info.plist", "WrappedBundle/Info.plist", "Info.plist"] {
+        for relative in infoPlistPaths {
             let info = NSDictionary(contentsOf: bundleURL.appendingPathComponent(relative)) as? [String: Any] ?? [:]
             if let id = bundleID(in: info) { return id }
         }
         return nil
+    }
+
+    private static let infoPlistPaths = ["Contents/Info.plist", "WrappedBundle/Info.plist", "Info.plist"]
+
+    /// Whether the bundle has an Info.plist, or a folder on the way to one, that
+    /// Purge may not read. `bundleID(at:)` is nil then too, but the app has an id.
+    static func isInfoUnreadable(at bundleURL: URL) -> Bool {
+        infoPlistPaths.contains { relative in
+            let file = open(bundleURL.appendingPathComponent(relative).path, O_RDONLY | O_NONBLOCK)
+            guard file < 0 else {
+                close(file)
+                return false
+            }
+            return errno == EACCES || errno == EPERM
+        }
     }
 
     static func bundleID(in info: [String: Any]) -> String? {

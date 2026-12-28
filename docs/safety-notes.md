@@ -32,11 +32,11 @@ separately, so 1.23.0 did count those.
 
 All three now read the app folders from disk each time, away from the main
 thread, and add what they find to the list (`PurgeStore.keptApps`). They don't
-wait for the scan. When an app folder, or a folder inside one, is there and
-can't be read, an app may be missing, so every leftover stays. It has a Retry,
-which checks again, and so does the Retry of a single leftover that failed. An
-app on an unplugged drive also counts when another drive has a different app at
-the same path.
+wait for the scan. When an app folder, a folder inside one, or an app's
+`Info.plist` is there and can't be read, an app may be missing, so every
+leftover stays. It has a Retry, which checks again, and so does the Retry of a
+single leftover that failed. An app on an unplugged drive also counts when
+another drive has a different app at the same path.
 
 ### What would have caught it earlier
 

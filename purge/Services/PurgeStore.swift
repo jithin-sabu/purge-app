@@ -5050,7 +5050,7 @@ final class PurgeStore: ObservableObject {
         /// their app groups are not read, which would mean reading the signatures
         /// of some 60 system bundles on every review.
         let claimants: [InstalledApp]
-        /// The app folders that could not be read. With any, an app may be missing and
+        /// The app folders and apps that could not be read. With any, one may be missing and
         /// no leftover can be told to be unused.
         let unreadableFolders: [URL]
         var isComplete: Bool { unreadableFolders.isEmpty }
@@ -5076,7 +5076,10 @@ final class PurgeStore: ObservableObject {
             listed: listed,
             claimants: listed + onDisk.protected
                 + Self.unlistedDriveApps(besides: listed, removing: removing, remembered: onDisk.remembered),
-            unreadableFolders: onDisk.unreadableFolders
+            // An app that goes can't be the one that is missing.
+            unreadableFolders: onDisk.unreadableFolders.filter { url in
+                !removing.contains { $0.id == url.standardizedFileURL.path }
+            }
         )
     }
 
