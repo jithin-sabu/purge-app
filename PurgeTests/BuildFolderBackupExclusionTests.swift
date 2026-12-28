@@ -169,16 +169,57 @@ struct BuildFolderBackupExclusionTests {
         let output = try fixture.folder("project/bin")
         let modules = try fixture.folder("app/node_modules")
         let theirs = try fixture.folder("other/bin")
+        try Data().write(to: scripts.deletingLastPathComponent().appendingPathComponent("All.sln"))
+        try Data().write(to: output.deletingLastPathComponent().appendingPathComponent("App.csproj"))
         _ = BuildFolderBackupExclusion.mark([scripts.path, output.path, modules.path], ledger: ledger)
         try setExcluded(true, theirs)
 
-        BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger) { $0.path == output.path }
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, access: { .full }) == [scripts.path])
 
         #expect(BuildFolderBackupExclusion.isExcluded(scripts.path) == false)
         for kept in [output, modules, theirs] {
             #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
         }
         #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 2)
+    }
+
+    @Test("Without Full Disk Access, a listed bin a limited scan may not look at keeps its mark")
+    func limitedScanLeavesProtectedMarks() throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let home = try fixture.folder("home")
+        let open = try fixture.folder("home/Developer/solution/bin")
+        let guarded = try fixture.folder("home/Documents/solution/bin")
+        let outside = try fixture.folder("drive/solution/bin")
+        _ = BuildFolderBackupExclusion.mark([open.path, guarded.path, outside.path], ledger: ledger)
+
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .limited }) == [open.path])
+        for kept in [guarded, outside] {
+            #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
+        }
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .full }) == [guarded.path, outside.path])
+    }
+
+    @Test("A folder that just lost its mark isn't marked again by the same pass")
+    func clearedFolderIsNotMarkedAgain() async throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let bin = try fixture.folder("app/bin")
+        let project = bin.deletingLastPathComponent().appendingPathComponent("App.csproj")
+        try Data().write(to: project)
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger, access: { .full })
+        controller.setOn(true, artifacts: [artifact(.dotnetBin, at: bin)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(bin.path) == true)
+
+        // The project file goes after the scan listed the folder.
+        try FileManager.default.removeItem(at: project)
+        controller.markIfOn([artifact(.dotnetBin, at: bin)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(bin.path) == false)
+        #expect(controller.listedCount == 0)
     }
 
     @Test("When the list can't be saved, nothing is marked")
