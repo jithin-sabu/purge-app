@@ -212,43 +212,43 @@ actor GitStatusChecker {
 
     /// Purge runs `git status` by itself, in projects it finds in Downloads, Desktop
     /// and Documents, so the repository's own config is untrusted. These turn off
-    /// what it can use to run a program: an fsmonitor command, hooks (a status that
-    /// rewrites the index runs post-index-change), and submodules, which carry
-    /// config of their own.
+    /// what it can use to run a program. `GitWorktreeInspector.git` adds them to
+    /// every call, with an environment that stops a partial clone from fetching.
+    /// - `--no-optional-locks`: a status that rewrites the index runs the
+    ///   post-index-change hook. This alone stops one named in config, which
+    ///   `core.hooksPath` doesn't cover.
+    /// - The signature check starts the repository's own `gpg.program` when `log`
+    ///   meets a signed commit.
+    /// - Renormalizing makes `merge-tree` run filters, the user's own among them.
+    ///
+    /// The last one runs nothing. It keeps `log` from writing stash messages in
+    /// another encoding, which would hide them.
     nonisolated static let untrustedRepositoryArguments = [
         "--no-optional-locks",
         "-c", "core.fsmonitor=false",
         "-c", "core.hooksPath=/dev/null",
+        "-c", "log.showSignature=false",
+        "-c", "merge.renormalize=false",
+        "-c", "i18n.logOutputEncoding=UTF-8",
     ]
 
-    /// Whether the repository's own config names a filter driver. A clean or
+    /// Whether the repository's own config names a filter driver, or makes it a
+    /// partial clone that this git can't be told not to fetch for. A clean or
     /// process filter runs on any file `git status` has to re-read, and every file
     /// of a freshly extracted archive needs that. Filters from the user's global
     /// or system config, such as Git LFS, are the user's own and allowed. `git
     /// config` only reads files, includes too, and runs nothing. Nil when the
     /// answer is unclear.
-    nonisolated static func repositoryDefinesFilters(_ repository: URL) -> Bool? {
-        guard let result = ProcessRunner.run(
-            executablePath: "/usr/bin/git",
-            arguments: ["-C", repository.path] + untrustedRepositoryArguments
-                + ["config", "--show-scope", "--includes", "--get-regexp", "^filter\\."],
+    nonisolated static func repositoryCanRunPrograms(
+        _ repository: URL,
+        gitVersion: (Int, Int)? = GitWorktreeInspector.installedVersion
+    ) -> Bool? {
+        guard let allowed = GitWorktreeInspector.ownConfigNamesNone(
+            of: GitWorktreeInspector.filterKeys + GitWorktreeInspector.partialCloneKeys(gitVersion: gitVersion),
+            in: repository.path,
             timeout: 10
-        ), !result.timedOut else {
-            return nil
-        }
-        switch result.status {
-        case 0:
-            let trusted: Set<String> = ["global", "system"]
-            return result.stdoutText.split(whereSeparator: \.isNewline).contains { line in
-                let scope = line.split(separator: "\t", maxSplits: 1).first.map(String.init) ?? ""
-                return !trusted.contains(scope)
-            }
-        case 1:
-            // `git config --get-regexp` exits 1 when nothing matches.
-            return result.stdout.isEmpty ? false : nil
-        default:
-            return nil
-        }
+        ) else { return nil }
+        return !allowed
     }
 
     /// Returns `.unknown` if Git is unavailable or the repository could make it run
@@ -257,7 +257,7 @@ actor GitStatusChecker {
     /// `/usr/bin/git` is a shim. On a Mac without a developer directory it does not
     /// fail but asks to install the command line developer tools (#298), so git is
     /// only run once `DeveloperDirectory` says there is one. That check comes
-    /// first: `repositoryDefinesFilters` runs git too.
+    /// first: `repositoryCanRunPrograms` runs git too.
     nonisolated static func invokeGit(
         repository: URL,
         developerDirectoryExists: () -> Bool = { DeveloperDirectory.exists }
@@ -268,19 +268,21 @@ actor GitStatusChecker {
         if FileManager.default.fileExists(atPath: repository.appendingPathComponent(".gitmodules").path) {
             return .unknown
         }
-        guard repositoryDefinesFilters(repository) == false else {
+        guard repositoryCanRunPrograms(repository) == false else {
             return .unknown
         }
-        guard let result = ProcessRunner.run(
-            executablePath: "/usr/bin/git",
-            arguments: ["-C", repository.path] + untrustedRepositoryArguments
-                + ["status", "--porcelain", "--ignore-submodules=all"],
+        // Its config can also point git at another folder, or hide untracked
+        // files, and a status that saw neither would read as clean.
+        guard let result = GitWorktreeInspector.git(
+            repository.path,
+            ["--work-tree=" + repository.path, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=all"],
             timeout: gitStatusTimeout
         ), result.succeeded else {
             return .unknown
         }
 
-        let trimmed = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? .clean : .dirty
+        // Read as bytes: a path need not be UTF-8, and decoding the listing as
+        // text would turn it into nothing, which reads as clean.
+        return result.stdout.isEmpty ? .clean : .dirty
     }
 }

@@ -14,8 +14,10 @@ import os
 /// untrusted repository, and only once `DeveloperDirectory` says the tools are
 /// there, since `/usr/bin/git` is a shim that asks to install them (#298). A
 /// repository whose own config names a filter or a merge driver is never run,
-/// because either can start a program. Any error, timeout or output that
-/// doesn't parse means not finished.
+/// because either can start a program, and neither is a partial clone when git
+/// is too old to be told not to fetch. Any error, timeout or output that
+/// doesn't parse means not finished. `git` is the one place Purge starts git in
+/// a repository, `GitStatusChecker` included.
 nonisolated enum GitWorktreeInspector {
     /// One entry of `git worktree list --porcelain`.
     struct Entry: Equatable, Sendable {
@@ -110,13 +112,22 @@ nonisolated enum GitWorktreeInspector {
     /// holding a newline reads as two entries, so older git lists nothing.
     static let worktreeListMinimumVersion = (2, 36)
 
+    /// `GIT_NO_LAZY_FETCH` came in Git 2.45. Older git ignores it.
+    static let noLazyFetchMinimumVersion = (2, 45)
+
     // MARK: - Running git
 
     /// The app's environment without any `GIT_` variable, so nothing set
     /// around Purge points git at another repository or object store.
-    static func baseEnvironment() -> [String: String] {
-        ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
-            .merging(["GIT_TERMINAL_PROMPT": "0"]) { _, new in new }
+    /// `GIT_NO_LAZY_FETCH` keeps a partial clone from fetching an object it
+    /// lacks: the fetch runs the repository's own `core.sshCommand`. The C
+    /// locale lets `config --get-regexp` match a key that isn't UTF-8. In a
+    /// UTF-8 one it says nothing matched, and the filter behind it would run.
+    static func baseEnvironment(
+        from environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> [String: String] {
+        environment.filter { !$0.key.hasPrefix("GIT_") }
+            .merging(["GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C"]) { _, new in new }
     }
 
     /// Nothing starts once `deadline` has passed, and nothing runs past it:
@@ -168,30 +179,60 @@ nonisolated enum GitWorktreeInspector {
 
     // MARK: - Trust
 
+    /// Filter drivers. A clean or process filter runs on a file git re-reads.
+    /// The user's own Git LFS filter also runs what a repository names as an
+    /// extension or a transfer agent.
+    static let filterKeys = ["filter\\..*", "lfs\\.(extension|customtransfer)\\..*"]
+    static let mergeDriverKeys = "merge\\..*\\.driver"
+
+    /// What makes a repository a partial clone, for a git too old to be told
+    /// not to fetch what it lacks. Empty for a git that can be.
+    static func partialCloneKeys(gitVersion: (Int, Int)?) -> [String] {
+        if let gitVersion, gitVersion >= noLazyFetchMinimumVersion { return [] }
+        return ["extensions\\.partialclone", "remote\\..*\\.(promisor|partialclonefilter)"]
+    }
+
     /// Whether git may run in `directory` at all: the developer tools are
     /// there, there are no submodules, which carry config of their own, and
     /// the repository's own config (worktree config included, so it is asked
-    /// in the worktree) names no filter and no merge driver. Filters and
-    /// drivers from the user's global or system config, such as Git LFS, are
-    /// the user's own and allowed.
+    /// in the worktree) names no filter and no merge driver, and is not a
+    /// partial clone this git would fetch for. Filters and drivers from the
+    /// user's global or system config, such as Git LFS, are the user's own
+    /// and allowed.
     static func mayRunGit(
         in directory: String,
         developerDirectoryExists: () -> Bool = { DeveloperDirectory.exists },
+        gitVersion: (Int, Int)? = installedVersion,
         deadline: Date = .distantFuture
     ) -> Bool {
         guard developerDirectoryExists() else { return false }
         guard !FileManager.default.fileExists(atPath: directory + "/.gitmodules") else { return false }
+        return ownConfigNamesNone(
+            of: filterKeys + [mergeDriverKeys] + partialCloneKeys(gitVersion: gitVersion),
+            in: directory,
+            deadline: deadline
+        ) ?? false
+    }
+
+    /// Whether the repository's own config names none of `keys`, each a
+    /// pattern for a whole config key. Nil when git can't say.
+    static func ownConfigNamesNone(
+        of keys: [String],
+        in directory: String,
+        timeout: TimeInterval = quickTimeout,
+        deadline: Date = .distantFuture
+    ) -> Bool? {
         guard let result = git(directory, [
-            "config", "--show-scope", "--includes", "--get-regexp", "^(filter\\..*|merge\\..*\\.driver)$",
-        ], deadline: deadline), !result.timedOut else { return false }
+            "config", "--show-scope", "--includes", "--get-regexp", "^(" + keys.joined(separator: "|") + ")$",
+        ], timeout: timeout, deadline: deadline), !result.timedOut else { return nil }
         switch result.status {
         case 0:
             return onlyTrustedScopes(inConfigListing: result.stdout)
         case 1:
             // Nothing matched.
-            return result.stdout.isEmpty
+            return result.stdout.isEmpty ? true : nil
         default:
-            return false
+            return nil
         }
     }
 
@@ -332,7 +373,7 @@ nonisolated enum GitWorktreeInspector {
             defaultRef: branch.ref,
             defaultName: branch.name,
             defaultHead: branch.head,
-            stashSubjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init)
+            stashSubjects: stashSubjects(inListing: stash.stdout)
         )
     }
 
@@ -419,7 +460,7 @@ nonisolated enum GitWorktreeInspector {
               !checksOutDefaultBranch(entry.branch, in: entry.path, repository: repository, deadline: deadline),
               let stash = git(entry.path, ["stash", "list", "--format=%gs"], deadline: deadline), stash.succeeded
         else { return .kept(.unknown) }
-        guard hasNoStash(onBranch: entry.branch, subjects: stash.stdoutText.split(whereSeparator: \.isNewline).map(String.init))
+        guard hasNoStash(onBranch: entry.branch, subjects: stashSubjects(inListing: stash.stdout))
         else { return .kept(.stash) }
         return .offered(work)
     }
@@ -447,8 +488,10 @@ nonisolated enum GitWorktreeInspector {
         // refspec can give the two different names.
         guard let result = git(worktree, [
             "for-each-ref", "--format=%(upstream)%0a%(upstream:remoteref)", "refs/heads/" + branch,
-        ], deadline: deadline), result.succeeded else { return true }
-        return result.stdoutText.split(whereSeparator: \.isNewline).contains {
+        ], deadline: deadline), result.succeeded,
+              // A ref name need not be UTF-8. Then it can't be compared.
+              let upstream = String(data: result.stdout, encoding: .utf8) else { return true }
+        return upstream.split(whereSeparator: \.isNewline).contains {
             localName(ofDefaultRef: $0.trimmingCharacters(in: .whitespaces)) == defaultBranch
         }
     }
@@ -497,6 +540,13 @@ nonisolated enum GitWorktreeInspector {
         }
     }
 
+    /// The lines of a `stash list --format=%gs`. A message need not be UTF-8,
+    /// so a byte that isn't becomes a placeholder. Decoded as strict text, one
+    /// such message would empty the whole list and hide every stash.
+    static func stashSubjects(inListing data: Data) -> [String] {
+        String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
+    }
+
     /// Stash entries are named "WIP on <branch>: …" or "On <branch>: …". One
     /// made on a detached HEAD says "(no branch)" and could be from any of
     /// them, so it keeps every detached worktree.
@@ -524,26 +574,47 @@ nonisolated enum GitWorktreeInspector {
 
     /// Nil when git failed or ran out of time, so the row can say it couldn't
     /// tell rather than that something changed.
+    ///
+    /// A repository added inside this one without a `.gitmodules` file has
+    /// config of its own, which `mayRunGit` never sees. `status` would start
+    /// git in it to look for edits, and that git runs its filters.
+    /// `--ignore-submodules=dirty` compares only the commit it is at. Such a
+    /// worktree counts as changed all the same. In a new worktree the inner
+    /// folder starts empty, and git never mentions what is put in it.
+    ///
+    /// `--work-tree`, because the worktree's own config can point git at another
+    /// folder, which may well be clean. From one above the worktree, `ls-files`
+    /// lists nothing at all.
     static func cleanliness(_ worktree: String, deadline: Date = .distantFuture) -> Cleanliness? {
-        guard let result = git(worktree, ["status", "--porcelain", "--untracked-files=normal"], timeout: statusTimeout, deadline: deadline),
-              result.succeeded else { return nil }
-        guard result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .changed }
+        guard let result = git(
+            worktree,
+            ["--work-tree=" + worktree, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=dirty"],
+            timeout: statusTimeout, deadline: deadline
+        ), result.succeeded else { return nil }
+        // Read as bytes, like the listing below: strict text decoding would
+        // turn a listing with one path that isn't UTF-8 into nothing.
+        guard result.stdout.isEmpty else { return .changed }
         // Status leaves out an edited file marked assume-unchanged or
         // skip-worktree (sparse checkout uses the second), so one such file
         // keeps the worktree. The index is only read, never changed.
-        guard let flags = git(worktree, ["ls-files", "-v", "-z"], timeout: statusTimeout, deadline: deadline),
-              flags.succeeded else { return nil }
+        guard let flags = git(
+            worktree,
+            ["--work-tree=" + worktree, "ls-files", "-v", "--stage", "-z"],
+            timeout: statusTimeout, deadline: deadline
+        ), flags.succeeded else { return nil }
         return hasHiddenEdits(inFileList: flags.stdout) ? .changed : .clean
     }
 
-    /// Whether a `git ls-files -v -z` listing has a file git may skip in
-    /// status: a lowercase tag is assume-unchanged, `S` is skip-worktree.
+    /// Whether a `git ls-files -v --stage -z` listing has something status may
+    /// say nothing about: a file with a lowercase tag (assume-unchanged) or `S`
+    /// (skip-worktree), or another repository's folder (mode 160000).
     /// Read as bytes: a path need not be UTF-8, and decoding the listing as
     /// text would turn it into nothing.
     static func hasHiddenEdits(inFileList data: Data) -> Bool {
         data.split(separator: 0).contains { record in
             guard let tag = record.first else { return false }
             return tag == UInt8(ascii: "S") || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(tag)
+                || record.dropFirst(2).starts(with: gitlinkMode)
         }
     }
 
@@ -556,8 +627,10 @@ nonisolated enum GitWorktreeInspector {
     static func hasNothingMissingFromUpstream(_ entry: Entry, repository: String, deadline: Date = .distantFuture) -> Bool {
         guard let branch = entry.branch else { return true }
         guard let result = git(repository, ["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], deadline: deadline),
-              result.succeeded else { return false }
-        let upstream = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+              result.succeeded,
+              // A name that isn't UTF-8 must not read as no upstream.
+              let name = String(data: result.stdout, encoding: .utf8) else { return false }
+        let upstream = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !upstream.isEmpty else { return true }
         // Only an upstream git says is gone passes here. One that can't be
         // read, or a timeout, keeps the worktree.
@@ -668,6 +741,12 @@ nonisolated enum GitWorktreeInspector {
         let candidates = squashCandidates(inLog: log.stdoutText, changing: files)
         guard !candidates.isEmpty else { return nil }
 
+        // merge-tree opens a repository inside this one to compare its commits,
+        // and an older git fetches one it lacks with that repository's config.
+        // A worktree that holds one always stays, so there is nothing to learn.
+        guard let holdsAnother = holdsGitlink(head, in: repo, deadline: deadline) else { return unknown() }
+        guard !holdsAnother else { return nil }
+
         // merge-tree writes the trees it makes. They go to a folder of
         // Purge's own, read through to the repository's objects, so the scan
         // writes nothing into the repository.
@@ -689,6 +768,15 @@ nonisolated enum GitWorktreeInspector {
             }
         }
         return nil
+    }
+
+    /// The mode of an entry that is another repository's commit.
+    private static let gitlinkMode = Data("160000 ".utf8)
+
+    /// Whether the commit holds another repository. Nil when git can't say.
+    static func holdsGitlink(_ commit: String, in repository: String, deadline: Date = .distantFuture) -> Bool? {
+        guard let tree = git(repository, ["ls-tree", "-r", "-z", commit], deadline: deadline), tree.succeeded else { return nil }
+        return tree.stdout.split(separator: 0).contains { $0.starts(with: gitlinkMode) }
     }
 
     /// A branch that changed more files than this is never compared.

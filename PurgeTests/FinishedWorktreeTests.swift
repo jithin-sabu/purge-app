@@ -409,6 +409,26 @@ struct FinishedWorktreeInspectorTests {
         #expect(!Inspector.onlyTrustedScopes(inConfigListing: Data("global\tfilter.lfs.clean x\nlocal\tmerge.y.driver true\n".utf8)))
     }
 
+    /// Git before 2.45 can't be told not to fetch what a partial clone lacks,
+    /// so such a clone isn't run there at all.
+    @Test func aPartialCloneNeedsAGitThatCanBeToldNotToFetch() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        for version in [(2, 39), (2, 45)] {
+            #expect(Inspector.mayRunGit(in: fixture.repo.path, gitVersion: version))
+            #expect(GitStatusChecker.repositoryCanRunPrograms(fixture.repo, gitVersion: version) == false)
+        }
+        for (key, value) in [("remote.up.promisor", "true"), ("remote.up.partialCloneFilter", "blob:none"), ("extensions.partialClone", "up")] {
+            try fixture.git("config", key, value)
+            #expect(!Inspector.mayRunGit(in: fixture.repo.path, gitVersion: (2, 44)), "\(key)")
+            #expect(!Inspector.mayRunGit(in: fixture.repo.path, gitVersion: nil), "\(key)")
+            #expect(GitStatusChecker.repositoryCanRunPrograms(fixture.repo, gitVersion: (2, 44)) == true, "\(key)")
+            #expect(Inspector.mayRunGit(in: fixture.repo.path, gitVersion: (2, 45)), "\(key)")
+            #expect(GitStatusChecker.repositoryCanRunPrograms(fixture.repo, gitVersion: (2, 45)) == false, "\(key)")
+            try fixture.git("config", "--unset", key)
+        }
+    }
+
     /// An `origin/HEAD` that names a branch git can't read is not a reason
     /// to compare with `main` instead.
     @Test func aBrokenOriginHeadIsNoDefaultBranch() throws {
@@ -589,6 +609,30 @@ struct FinishedWorktreeInspectorTests {
         // A path that isn't UTF-8 doesn't hide the flag on another file.
         let raw = Data("H ".utf8) + Data([0xFF]) + Data("\0h b.txt\0".utf8)
         #expect(Inspector.hasHiddenEdits(inFileList: raw))
+        // With `--stage`, as the check asks for it.
+        let id = String(repeating: "a", count: 40)
+        #expect(!Inspector.hasHiddenEdits(inFileList: Data("H 100644 \(id) 0\ta.txt\0".utf8)))
+        #expect(Inspector.hasHiddenEdits(inFileList: Data("h 100644 \(id) 0\ta.txt\0".utf8)))
+        #expect(Inspector.hasHiddenEdits(inFileList: Data("H 160000 \(id) 0\tinner\0".utf8)))
+    }
+
+    /// `mayRunGit` can't see a submodule's own config, so none is run.
+    @Test func submodulesStopEverything() throws {
+        let fixture = try TemporaryGitRepository.make()
+        defer { fixture.remove() }
+        #expect(Inspector.mayRunGit(in: fixture.repo.path))
+        try fixture.write(".gitmodules", "[submodule \"lib\"]\n\tpath = lib\n")
+        #expect(!Inspector.mayRunGit(in: fixture.repo.path))
+    }
+
+    @Test func gitGetsNoneOfTheEnvironmentsOwnGitSettings() {
+        let environment = Inspector.baseEnvironment(from: [
+            "GIT_DIR": "/elsewhere", "GIT_EXTERNAL_DIFF": "/bin/true", "GIT_NO_LAZY_FETCH": "0",
+            "LC_ALL": "en_US.UTF-8", "LANG": "en_US.UTF-8", "PATH": "/usr/bin",
+        ])
+        #expect(environment == [
+            "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C", "LANG": "en_US.UTF-8", "PATH": "/usr/bin",
+        ])
     }
 
     @Test func aBisectUnderWayKeepsIt() throws {
