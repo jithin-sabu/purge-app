@@ -813,7 +813,7 @@
 "iPhone, iPad or iPod updates Finder downloaded to update or restore a device, often 5 to 8 GB each. Finder downloads the current one again when needed." = "Finder'ın aygıt güncelleme veya geri yükleme için indirdiği iPhone, iPad, iPod güncellemeleri (çoğu 5 ila 8 GB). Finder gerekince en yenisini indirir.";
 
 "DaVinci Resolve Render Cache" = "DaVinci Resolve Render Önbelleği";
-"Render cache and optimized media DaVinci Resolve keeps in your Movies folder. Resolve renders it again as you work, which takes time on large projects." = "DaVinci Resolve'un Filmler klasöründeki render önbelleği ve optimize medya. Siz çalışırken Resolve yeniden işler; büyük projelerde zaman alır.";
+"Render cache and optimized media from DaVinci Resolve. Resolve renders the cache again as you work, but makes optimized media again only if you ask it to." = "DaVinci Resolve'un render önbelleği ve optimize medyası. Resolve önbelleği siz çalışırken yeniden işler, optimize medyayı ise yalnızca isterseniz.";
 
 "Aerial Wallpaper Videos" = "Aerial Duvar Kâğıdı Videoları";
 "Videos for the macOS aerial wallpapers and screen savers, often several GB. Nothing is lost, but the ones you use, and maybe others, download again." = "macOS aerial duvar kâğıtları ve ekran koruyucuları için videolar; çoğunlukla birkaç GB. Hiçbir şey kaybolmaz ancak kullandıklarınız ve belki diğerleri yeniden indirilir.";

@@ -3363,8 +3363,8 @@
   {
     "key": "davinci-cacheclip",
     "display_name": "DaVinci Resolve Render Cache",
-    "tag": "safe",
-    "explanation": "Render cache and optimized media DaVinci Resolve keeps in your Movies folder. Resolve renders it again as you work, which takes time on large projects.",
+    "tag": "medium",
+    "explanation": "Render cache and optimized media from DaVinci Resolve. Resolve renders the cache again as you work, but makes optimized media again only if you ask it to.",
     "bundle_ids": [],
     "aliases": [
       "CacheClip"

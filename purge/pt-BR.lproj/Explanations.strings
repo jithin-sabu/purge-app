@@ -317,7 +317,7 @@
 "Rebar3 Cache" = "Cache do Rebar3";
 "Records of app crashes saved by macOS. Safe to delete. These are only useful if you are reporting a bug to an app developer." = "Registros de falhas de apps salvos pelo macOS. Pode apagar. Só servem para relatar um bug ao desenvolvedor do app.";
 "Reminders Service" = "Serviço de Lembretes";
-"Render cache and optimized media DaVinci Resolve keeps in your Movies folder. Resolve renders it again as you work, which takes time on large projects." = "Cache de render e mídia otimizada do DaVinci Resolve na pasta Filmes. O Resolve renderiza de novo ao trabalhar, o que demora em projetos grandes.";
+"Render cache and optimized media from DaVinci Resolve. Resolve renders the cache again as you work, but makes optimized media again only if you ask it to." = "Cache de render e mídia otimizada do DaVinci Resolve. O Resolve renderiza o cache de novo ao trabalhar, mas só recria a mídia otimizada se você pedir.";
 "Rendered frames EffectCraft keeps so effects preview without rendering again. Safe to delete; EffectCraft renders them again when you open a project." = "Quadros que o EffectCraft guarda para prévias sem renderizar de novo. Pode apagar; o EffectCraft os renderiza de novo ao abrir um projeto.";
 "Rendered previews and conformed audio from Premiere Pro and After Effects. The apps rebuild them on next launch, which can take minutes on large projects." = "Prévias renderizadas e áudio conformado do Premiere Pro e do After Effects. Os apps os recriam ao abrir, o que pode levar minutos em projetos grandes.";
 "RevenueCat Purchases" = "Compras RevenueCat";
