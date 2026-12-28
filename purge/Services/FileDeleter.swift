@@ -273,7 +273,7 @@ nonisolated final class FileDeleter: Sendable {
     /// rustup's, then uv's, then pyenv's, then an Android build-tools or platform version's (#467),
     /// then an Xcode build folder's (#480), then a finished worktree's (#483), then an orphaned agent
     /// worktree's (#528), then Claude's Cowork VM disk's (#468), then a browser
-    /// cache's shape (#440). Tests pass a throwaway home and fake reads to prove each part runs.
+    /// cache's shape (#440), then old editor data's project. Tests pass a throwaway home and fake reads to prove each part runs.
     static func defaultImmediateMoveCheck(
         home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
         nvm: NvmNodeVersionPolicy.Context? = nil,
@@ -284,7 +284,8 @@ nonisolated final class FileDeleter: Sendable {
         androidSDKVersions: AndroidSDKVersionPolicy.Context? = nil,
         openFiles: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         agentWorktreeLive: AgentWorktreeScanPolicy.LiveContext? = nil,
-        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil
+        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil,
+        access: @escaping @Sendable () -> ScanAccess = { PermissionChecker().hasFullDiskAccess() ? .full : .limited }
     ) -> @Sendable (URL) -> Bool {
         { url in
             NvmNodeVersionPolicy.passesImmediateTrashBoundary(url, home: home, context: nvm)
@@ -298,6 +299,7 @@ nonisolated final class FileDeleter: Sendable {
                 && AgentWorktreeScanPolicy.passesMoveCheck(url, home: home, live: agentWorktreeLive)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
+                && EditorWorkspaceStoragePolicy.passesImmediateTrashBoundary(url, home: home, access: access)
         }
     }
 

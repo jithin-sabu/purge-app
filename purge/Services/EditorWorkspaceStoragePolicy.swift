@@ -53,14 +53,21 @@ nonisolated enum EditorWorkspaceStoragePolicy {
         entry: URL,
         access: ScanAccess,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        shares: () -> Set<String> = AppFolders.nonLocalMountPaths
     ) -> Bool {
         guard let project = projectURL(forEntry: entry, fileManager: fileManager) else { return false }
         let projectPath = project.path
-        if projectPath.hasPrefix("/Volumes/") {
+        if access == .limited {
             // Looking at a removable or network volume can ask for permission to
-            // reach it, and a limited scan must not ask for anything (#183).
-            guard access == .full else { return false }
+            // reach it, and a limited scan must not ask for anything (#183). A
+            // link in home can lead to one too, so each is read before it is
+            // followed. A share can also be mounted in home.
+            guard ProtectedLocations.readablePath(
+                of: project, home: home, fileManager: fileManager, alsoStoppingAt: otherVolumes + shares()
+            ).path != nil else { return false }
+        }
+        if projectPath.hasPrefix("/Volumes/") {
             let parts = projectPath.split(separator: "/")
             guard parts.count >= 2 else { return false }
             let volume = "/Volumes/\(parts[1])"
@@ -70,7 +77,7 @@ nonisolated enum EditorWorkspaceStoragePolicy {
         guard ProtectedLocations.isReadable(project, access: access, home: home, fileManager: fileManager) else {
             return false
         }
-        return isConfirmedMissing(projectPath)
+        return isConfirmedMissing(projectPath) && !mayBeOnAnAbsentDrive(projectPath, home: home.path, shares: shares)
     }
 
     /// True only when the lookup itself says the path does not exist. `fileExists`
@@ -81,6 +88,59 @@ nonisolated enum EditorWorkspaceStoragePolicy {
         var info = stat()
         guard lstat(path, &info) != 0 else { return false }
         return errno == ENOENT || errno == ENOTDIR
+    }
+
+    /// Where macOS puts drives and shares, however the path is spelled.
+    private static let otherVolumes = PlaywrightBuildScanPolicy.otherVolumeRoots + ["/System/Volumes/Data/Volumes"]
+
+    /// Where cloud providers put their folders. One is gone once its account is
+    /// signed out, and its files still exist.
+    private static let cloudFolders = ["Library/CloudStorage", "Library/Mobile Documents"]
+
+    /// `FileDeleter`'s last check. The project may have come back since the scan:
+    /// put back from the Trash, renamed back, or its drive plugged in. Any path
+    /// that is not an editor's entry passes. `access` is asked for an entry only.
+    /// Without Full Disk Access this looks no further than a limited scan does.
+    static func passesImmediateTrashBoundary(_ url: URL, home: String, access: () -> ScanAccess) -> Bool {
+        guard isEntryPath(url.standardizedFileURL.path, home: home) else { return true }
+        return isOrphaned(entry: url, access: access(), home: URL(fileURLWithPath: home, isDirectory: true))
+    }
+
+    /// Whether a missing path may only be out of reach: a link on the way leads
+    /// nowhere, as one to an unplugged drive does; nothing of it is left below
+    /// `/`, below the top of a drive, or below a folder that drives, shares or
+    /// cloud providers come and go in; or the deepest folder that is left is
+    /// empty, as a folder in home is once the disk or share mounted on it is
+    /// gone. True as well when Purge can't tell.
+    static func mayBeOnAnAbsentDrive(
+        _ path: String, home: String, shares: () -> Set<String> = AppFolders.nonLocalMountPaths
+    ) -> Bool {
+        let clouds = cloudFolders.map { "\(home)/\($0)" }
+        var folder = (path as NSString).deletingLastPathComponent
+        while folder.count > 1 {
+            var info = stat()
+            if lstat(folder, &info) == 0 {
+                // `stat` follows the link, and fails when nothing is behind it.
+                guard stat(folder, &info) == 0 else { return true }
+                if clouds.contains(where: { PathContainment.isInside(path, $0) && !PathContainment.isInside(folder, $0) }) { return true }
+                guard folder != home, info.st_mode & S_IFMT == S_IFDIR else { return false }
+                // The top of a drive: another one may be mounted under its name.
+                var parent = stat()
+                if stat(folder + "/..", &parent) == 0, parent.st_dev != info.st_dev { return true }
+                // Also through a link, in another case, or by the Data volume's path.
+                let identity = FileIdentity(path: folder)
+                if (otherVolumes + clouds).contains(where: { FileIdentity(path: $0).map { $0 == identity } ?? false }) { return true }
+                // A tool that mounts shares side by side may remove the folder of
+                // one that is off. The mount table names the others.
+                let real = XcodeBuildFolderScanPolicy.realPath(folder)
+                if shares().contains(where: { ($0 as NSString).deletingLastPathComponent == real }) { return true }
+                guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return true }
+                return names.allSatisfy { $0.hasPrefix(".") }
+            }
+            guard errno == ENOENT || errno == ENOTDIR else { return true }
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        return true
     }
 
     /// The orphaned entries under one editor's root.

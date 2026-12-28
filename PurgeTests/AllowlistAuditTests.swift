@@ -148,6 +148,71 @@ struct EditorWorkspaceStoragePolicyTests {
         }
     }
 
+    /// A project on a drive that isn't there counts as present however its path
+    /// is spelled: through a link in home, or in a folder a disk is mounted on.
+    /// Its editor data can hold months of AI chats.
+    @Test
+    func aProjectOnAnAbsentDriveCountsAsPresent() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("workspaceStorage", isDirectory: true)
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        let drive = base.appendingPathComponent("drive", isDirectory: true)
+        try fm.createDirectory(at: home.appendingPathComponent("mnt"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: drive.appendingPathComponent("other"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("unplugged"), withDestinationURL: base.appendingPathComponent("no-drive"))
+        try fm.createSymbolicLink(at: home.appendingPathComponent("plugged"), withDestinationURL: drive)
+        func orphaned(_ project: String) throws -> Bool {
+            let entry = try makeEntry(in: root, json: #"{"folder":"\#(home.appendingPathComponent(project).absoluteString)"}"#)
+            return EditorWorkspaceStoragePolicy.isOrphaned(entry: entry, access: .full, home: home)
+        }
+
+        #expect(try !orphaned("unplugged/app"))
+        #expect(try !orphaned("unplugged/team/app"))
+        #expect(try !orphaned("mnt/app"))
+        #expect(try !orphaned("mnt/team/app"))
+        for name in [".DS_Store", ".localized"] {
+            try Data().write(to: home.appendingPathComponent("mnt/\(name)"))
+            #expect(try !orphaned("mnt/app"))
+        }
+        // Other ways to spell a drive that isn't there.
+        let name = "Purge-Test-\(UUID().uuidString)"
+        try fm.createSymbolicLink(at: home.appendingPathComponent("drives"), withDestinationURL: URL(fileURLWithPath: "/Volumes"))
+        #expect(try !orphaned("drives/\(name)/app"))
+        for path in ["/volumes/\(name)/app", "/System/Volumes/Data/Volumes/\(name)/app", "/\(name)/app"] {
+            let entry = try makeEntry(in: root, json: #"{"folder":"file://\#(path)"}"#)
+            #expect(!EditorWorkspaceStoragePolicy.isOrphaned(entry: entry, access: .full, home: home), "\(path)")
+        }
+        // A folder that can't be listed says nothing.
+        let unlisted = home.appendingPathComponent("unlisted", isDirectory: true)
+        try fm.createDirectory(at: unlisted.appendingPathComponent("other"), withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0o311], ofItemAtPath: unlisted.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: unlisted.path) }
+        #expect(try !orphaned("unlisted/app"))
+        // A cloud provider's folder goes when its account is signed out, and the
+        // others stay. With the provider there, a missing project was deleted.
+        for cloud in ["Library/CloudStorage", "Library/Mobile Documents"] {
+            #expect(try !orphaned("\(cloud)/Provider/app"), "no folder for any provider yet")
+            try fm.createDirectory(at: home.appendingPathComponent("\(cloud)/Other/files"), withIntermediateDirectories: true)
+            #expect(try !orphaned("\(cloud)/Provider/app"))
+            #expect(try !orphaned("\(cloud)/Provider/team/app"))
+            #expect(try orphaned("\(cloud)/Other/app"))
+        }
+        // Only the top of a drive is left, so it may be another with that name.
+        #expect(EditorWorkspaceStoragePolicy.mayBeOnAnAbsentDrive("/dev/\(name)/app", home: home.path))
+        // A share mounted beside the one that is off.
+        try fm.createDirectory(at: home.appendingPathComponent("shares/on"), withIntermediateDirectories: true)
+        let missing = home.appendingPathComponent("shares/off/app").path
+        let on = try #require(XcodeBuildFolderScanPolicy.realPath(home.appendingPathComponent("shares/on").path))
+        #expect(EditorWorkspaceStoragePolicy.mayBeOnAnAbsentDrive(missing, home: home.path, shares: { [on] }))
+        #expect(!EditorWorkspaceStoragePolicy.mayBeOnAnAbsentDrive(missing, home: home.path, shares: { [on + "/deeper"] }))
+        // The drive is there and the project isn't on it.
+        #expect(try orphaned("plugged/app"))
+        #expect(try orphaned("deleted"))
+        #expect(try orphaned("deleted/team/app"))
+    }
+
     @Test
     func projectsInLockedFoldersCountAsPresentWithoutFullDiskAccess() throws {
         let fm = FileManager.default
@@ -187,6 +252,58 @@ struct EditorWorkspaceStoragePolicyTests {
 
         #expect(!EditorWorkspaceStoragePolicy.isOrphaned(entry: entry, access: .limited, fileManager: spy))
         #expect(!spy.paths.contains { $0.hasPrefix("/Volumes") })
+    }
+
+    /// A link in home can lead to a volume as well.
+    @Test(arguments: ["/Volumes", "/System/Volumes/Data/Volumes", "/Network", "/net"])
+    func aLimitedScanDoesNotFollowALinkToAVolume(volumes: String) throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("drive"), withDestinationURL: URL(fileURLWithPath: "\(volumes)/Purge-Test"))
+        let entry = try makeEntry(
+            in: home.appendingPathComponent("workspaceStorage"),
+            json: #"{"folder":"\#(home.appendingPathComponent("drive/app").absoluteString)"}"#
+        )
+        let spy = SpyFileManager()
+        #expect(!EditorWorkspaceStoragePolicy.isOrphaned(entry: entry, access: .limited, home: home, fileManager: spy))
+        #expect(!spy.paths.contains { $0.hasPrefix(volumes) })
+        // One that stays in home is still judged.
+        try fm.createDirectory(at: home.appendingPathComponent("real/other"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("link"), withDestinationURL: home.appendingPathComponent("real"))
+        let inHome = try makeEntry(
+            in: home.appendingPathComponent("workspaceStorage"),
+            json: #"{"folder":"\#(home.appendingPathComponent("link/app").absoluteString)"}"#
+        )
+        #expect(EditorWorkspaceStoragePolicy.isOrphaned(entry: inHome, access: .limited, home: home))
+        // Unless a share is mounted there.
+        let share = try #require(XcodeBuildFolderScanPolicy.realPath(home.appendingPathComponent("real").path))
+        #expect(!EditorWorkspaceStoragePolicy.isOrphaned(entry: inHome, access: .limited, home: home, shares: { [share] }))
+    }
+
+    /// The project can come back between the scan and the click.
+    @Test
+    func anEntryIsReadAgainRightBeforeTheMove() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+        let root = URL(fileURLWithPath: EditorWorkspaceStoragePolicy.roots(home: home.path)[0], isDirectory: true)
+        try fm.createDirectory(at: home.appendingPathComponent("Developer/other"), withIntermediateDirectories: true)
+        let project = home.appendingPathComponent("Developer/app", isDirectory: true)
+        let entry = try makeEntry(in: root, json: #"{"folder":"\#(project.absoluteString)"}"#)
+        let mayMove = FileDeleter.defaultImmediateMoveCheck(home: home.path, access: { .full })
+        #expect(mayMove(entry))
+        // Full Disk Access was turned off after the scan: a project in a folder
+        // it guards is not looked at, so its entry stays.
+        let documents = home.appendingPathComponent("Documents", isDirectory: true)
+        try fm.createDirectory(at: documents.appendingPathComponent("other"), withIntermediateDirectories: true)
+        let guarded = try makeEntry(in: root, json: #"{"folder":"\#(documents.appendingPathComponent("app").absoluteString)"}"#)
+        #expect(mayMove(guarded))
+        #expect(!FileDeleter.defaultImmediateMoveCheck(home: home.path, access: { .limited })(guarded))
+        try fm.createDirectory(at: project, withIntermediateDirectories: true)
+        #expect(!mayMove(entry))
+        #expect(mayMove(project))
     }
 }
 

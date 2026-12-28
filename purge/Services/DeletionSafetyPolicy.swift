@@ -1847,8 +1847,9 @@ enum DeletionSafetyPolicy {
 
     /// One entry directly inside VS Code's or Cursor's `User/workspaceStorage`.
     /// This only proves the shape. Which entries belong to projects that no longer
-    /// exist is decided by `EditorWorkspaceStoragePolicy` at scan time, and the
-    /// row is Check First, so nothing here is ever cleaned without the user.
+    /// exist is decided by `EditorWorkspaceStoragePolicy` at scan time, and again
+    /// right before the move. The row is Check First, so nothing here is ever
+    /// cleaned without the user.
     nonisolated static func isWhitelistedEditorWorkspaceStorageEntry(_ path: String, home: String) -> Bool {
         EditorWorkspaceStoragePolicy.isEntryPath(path, home: home)
     }
