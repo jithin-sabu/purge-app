@@ -94,8 +94,22 @@ struct PackageManagerUninstallerTests {
             try fm.removeItem(at: file)
         }
 
+        // With the other folder named, the usual one still counts: Homebrew
+        // goes back to it when a later line empties the name.
+        let usual = home.appendingPathComponent(".homebrew/brew.env")
+        for line in ["HOMEBREW_XDG_CONFIG_HOME=\(elsewhere.path)\nHOMEBREW_XDG_CONFIG_HOME=\n", "HOMEBREW_XDG_CONFIG_HOME=\(elsewhere.path)"] {
+            try settings(line, at: prefixFile)
+            try settings("HOMEBREW_NO_AUTOREMOVE=\(value)\n", at: usual)
+            guard case .failed = await uninstall() else {
+                Issue.record("ran with \(line)")
+                return
+            }
+        }
+        #expect(ran.path == nil)
+
         // A file that leaves it off, or only mentions it, stops nothing.
-        try settings("#HOMEBREW_NO_AUTOREMOVE=0\nHOMEBREW_NO_AUTOREMOVE=1\n", at: home.appendingPathComponent(".homebrew/brew.env"))
+        try fm.removeItem(at: prefixFile)
+        try settings("#HOMEBREW_NO_AUTOREMOVE=0\nHOMEBREW_NO_AUTOREMOVE=1\n", at: usual)
         #expect(await uninstall() == .stillPresent)
         #expect(ran.path != nil)
     }

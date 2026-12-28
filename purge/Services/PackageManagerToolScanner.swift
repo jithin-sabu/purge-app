@@ -90,12 +90,14 @@ nonisolated enum PackageManagerToolScanner {
     /// The Homebrew settings file that turns `HOMEBREW_NO_AUTOREMOVE` off
     /// again, or nil. `bin/brew` loads these three after the environment Purge
     /// passes, and a line in one wins. Homebrew reads each value as it stands,
-    /// and takes these and an empty one for off.
+    /// and takes these and an empty one for off. Any line that turns it off
+    /// counts, in any folder the user's file may be read from: Homebrew skips a
+    /// last line with no line break, so the last one doesn't always win.
     static func homebrewFileTurningAutoremoveOn(
         prefix: URL, home: URL,
         systemFile: URL = URL(fileURLWithPath: "/etc/homebrew/brew.env")
     ) -> URL? {
-        var userFolder = home.appendingPathComponent(".homebrew", isDirectory: true)
+        var userFolders = [home.appendingPathComponent(".homebrew", isDirectory: true)]
         func turnsItOn(_ file: URL) -> Bool {
             guard let data = try? Data(contentsOf: file) else { return false }
             return String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).reduce(false) { found, line in
@@ -103,15 +105,14 @@ nonisolated enum PackageManagerToolScanner {
                     .map { $0.trimmingCharacters(in: .whitespaces) }
                 guard parts.count == 2 else { return found }
                 if parts[0] == "HOMEBREW_XDG_CONFIG_HOME", !parts[1].isEmpty {
-                    userFolder = URL(fileURLWithPath: parts[1], isDirectory: true).appendingPathComponent("homebrew", isDirectory: true)
+                    userFolders.append(URL(fileURLWithPath: parts[1], isDirectory: true).appendingPathComponent("homebrew", isDirectory: true))
                 }
                 return found || parts[0] == "HOMEBREW_NO_AUTOREMOVE"
                     && ["", "0", "false", "no", "off", "nil"].contains(parts[1].lowercased())
             }
         }
-        if let file = [systemFile, prefix.appendingPathComponent("etc/homebrew/brew.env")].first(where: turnsItOn) { return file }
-        let userFile = userFolder.appendingPathComponent("brew.env")
-        return turnsItOn(userFile) ? userFile : nil
+        return [systemFile, prefix.appendingPathComponent("etc/homebrew/brew.env")].first(where: turnsItOn)
+            ?? userFolders.map { $0.appendingPathComponent("brew.env") }.first(where: turnsItOn)
     }
 
     /// Whether any installed version's receipt says the user asked for it.
