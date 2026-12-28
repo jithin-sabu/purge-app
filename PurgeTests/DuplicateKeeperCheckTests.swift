@@ -142,6 +142,81 @@ struct DuplicateKeeperCheckTests {
         #expect(!keepsB.mayTrash(urls[2]))
     }
 
+    /// Files read again by the check, in order.
+    private final class Reads: @unchecked Sendable {
+        private let lock = NSLock()
+        private var names: [String] = []
+        func add(_ url: URL) { lock.lock(); defer { lock.unlock() }; names.append(url.lastPathComponent) }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return names }
+    }
+
+    /// Three copies of one file and a check that keeps "a", with its reads noted.
+    /// `whileReading` runs during each read.
+    private func threeCopies(
+        in folder: URL, reads: Reads, keepsChangeTime: Bool = true,
+        whileReading: @escaping @Sendable (URL) -> Void = { _ in }
+    ) throws -> (urls: [URL], check: DuplicateKeeperCheck) {
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let urls = ["a", "b", "c"].map { folder.appendingPathComponent($0) }
+        for url in urls { try Data("same".utf8).write(to: url) }
+        let files = urls.map { LargeFile(path: $0, sizeBytes: 4, lastUsed: Date(), category: .other) }
+        let set = DuplicateCopySet(
+            id: try #require(DuplicateFileDetector.contentDigest(of: urls[0])), copies: files, suggestedKeeperID: files[0].id,
+            stamps: Dictionary(uniqueKeysWithValues: files.compactMap { file in DuplicateFileStamp(path: file.id).map { (file.id, $0) } })
+        )
+        return (urls, DuplicateKeeperCheck(sets: [set], keeperByGroupID: [:], digest: { url in
+            reads.add(url)
+            whileReading(url)
+            return DuplicateFileDetector.contentDigest(of: url)
+        }, keepsChangeTime: { _ in keepsChangeTime }))
+    }
+
+    /// Every copy in a set shares the kept file, so a tag on it must not mean
+    /// one read of a large file for each.
+    @Test func aTaggedKeptFileIsReadOnce() throws {
+        let folder = fm.temporaryDirectory.appendingPathComponent("purge-keeper-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: folder) }
+        let reads = Reads()
+        let (urls, check) = try threeCopies(in: folder, reads: reads)
+        try #require(setxattr(urls[0].path, "com.example.tag", "red", 3, 0, 0) == 0)
+        #expect(check.mayTrash(urls[1]) && check.mayTrash(urls[2]) && check.mayTrash(urls[1]))
+        #expect(reads.all == ["a"])
+
+        // Written to since that read, with the date put back.
+        let date = try #require(fm.attributesOfItem(atPath: urls[0].path)[.modificationDate] as? Date)
+        try Data("edit".utf8).write(to: urls[0])
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: urls[0].path)
+        #expect(!check.mayTrash(urls[1]) && !check.mayTrash(urls[2]))
+    }
+
+    /// Reading the copy can take a while, and the kept file can change meanwhile.
+    @Test(arguments: ["a", "b"])
+    func anEditDuringTheOtherFilesReadIsSeen(edited: String) throws {
+        let folder = fm.temporaryDirectory.appendingPathComponent("purge-keeper-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: folder) }
+        let reads = Reads()
+        let (urls, check) = try threeCopies(in: folder, reads: reads) { url in
+            guard url.lastPathComponent != edited else { return }
+            try? Data("edit".utf8).write(to: folder.appendingPathComponent(edited))
+        }
+        for url in urls.prefix(2) { try #require(setxattr(url.path, "com.example.tag", "red", 3, 0, 0) == 0) }
+        #expect(!check.mayTrash(urls[1]))
+        #expect(!reads.all.isEmpty)
+    }
+
+    /// exFAT and FAT give the modified time as the change time (checked on
+    /// macOS 27.0), so an edit that puts the date back leaves no trace there.
+    @Test func aDriveWithoutChangeTimesIsReadEveryTime() throws {
+        let folder = fm.temporaryDirectory.appendingPathComponent("purge-keeper-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: folder) }
+        let reads = Reads()
+        let (urls, check) = try threeCopies(in: folder, reads: reads, keepsChangeTime: false)
+        #expect(check.mayTrash(urls[1]) && check.mayTrash(urls[2]))
+        #expect(reads.all == ["b", "a", "c", "a"])
+        #expect(DuplicateKeeperCheck.driveKeepsChangeTime(folder.path))
+        #expect(!DuplicateKeeperCheck.driveKeepsChangeTime(folder.appendingPathComponent("missing").path))
+    }
+
     /// The list drops rows and restates sizes after the pass. What each file
     /// looked like has to come along.
     @Test func theStampsOutliveChangesToTheList() async throws {
@@ -151,7 +226,11 @@ struct DuplicateKeeperCheckTests {
         #expect(Set(group.stamps.keys) == [fixture.keeper.standardizedFileURL.path, fixture.copyPath])
         var three = group
         three = DuplicateGroup(id: group.id, fileIDs: group.fileIDs + ["/gone"], sizeBytes: 1, stamps: group.stamps)
-        let index = DuplicateIndex(groups: [three]).removing(fileIDs: ["/gone"]).withDisplaySizes(from: [])
+        let restated = group.fileIDs.map {
+            LargeFile(path: URL(fileURLWithPath: $0), sizeBytes: 2, lastUsed: Date(), category: .other)
+        }
+        let index = DuplicateIndex(groups: [three]).removing(fileIDs: ["/gone"]).withDisplaySizes(from: restated)
+        #expect(index.groups.first?.sizeBytes == 2)
         #expect(index.groups.first?.stamps == group.stamps)
     }
 
@@ -164,6 +243,13 @@ struct DuplicateKeeperCheckTests {
         try fm.createSymbolicLink(at: linkedFile.keeper, withDestinationURL: linkedFile.copy)
         try await linkedFile.confirm()
         try expectCopyStayed(linkedFile, "the kept file became a link")
+
+        let hardLinked = try await Fixture()
+        defer { hardLinked.cleanUp() }
+        try fm.removeItem(at: hardLinked.keeper)
+        try fm.linkItem(at: hardLinked.copy, to: hardLinked.keeper)
+        try await hardLinked.confirm()
+        try expectCopyStayed(hardLinked, "the kept file became a second name for the copy")
 
         let linkedFolder = try await Fixture(keeperName: "Movies/film.bin", copyName: "Downloads/film.bin")
         defer { linkedFolder.cleanUp() }

@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The last check before Delete extra copies moves a file, and before Delete Now…
 /// deletes one it moved: the copy that is kept is still there, and still the file
@@ -21,8 +22,20 @@ nonisolated struct DuplicateKeeperCheck: Sendable {
 
     /// By the standardized path of each copy that is to go.
     private let pairs: [String: Pair]
+    private let digest: @Sendable (URL) -> String?
+    private let keepsChangeTime: @Sendable (String) -> Bool
+    /// What each file read again turned out to be, by path, with the stamp it
+    /// had. Every copy in a set shares one kept file, which can be 20 GB.
+    private let answers = OSAllocatedUnfairLock(initialState: [String: (stamp: DuplicateFileStamp, holds: Bool)]())
 
-    init(sets: [DuplicateCopySet], keeperByGroupID: [String: String]) {
+    /// Tests hand in their own `digest` and `keepsChangeTime`.
+    init(
+        sets: [DuplicateCopySet], keeperByGroupID: [String: String],
+        digest: @escaping @Sendable (URL) -> String? = { DuplicateFileDetector.contentDigest(of: $0) },
+        keepsChangeTime: @escaping @Sendable (String) -> Bool = { Self.driveKeepsChangeTime($0) }
+    ) {
+        self.digest = digest
+        self.keepsChangeTime = keepsChangeTime
         var pairs: [String: Pair] = [:]
         for set in sets {
             let keeper = keeperByGroupID[set.id] ?? set.suggestedKeeperID
@@ -40,25 +53,50 @@ nonisolated struct DuplicateKeeperCheck: Sendable {
     /// Blocking: it can read a whole file.
     func mayTrash(_ url: URL) -> Bool {
         let copy = url.standardizedFileURL.path
-        guard let pair = pairs[copy] else { return false }
-        return Self.stillHolds(pair.keeper, pair.keeperStamp, digest: pair.digest)
-            && Self.stillHolds(copy, pair.copyStamp, digest: pair.digest)
+        // The kept file last. Each check can read a whole file, so both are
+        // looked at once more after.
+        guard let pair = pairs[copy],
+              let copyNow = stampIfItHolds(copy, pair.copyStamp, digest: pair.digest),
+              let keeperNow = stampIfItHolds(pair.keeper, pair.keeperStamp, digest: pair.digest) else { return false }
+        return DuplicateFileStamp(path: copy) == copyNow
+            && DuplicateFileStamp(path: pair.keeper) == keeperNow
             && Self.areTwoFiles(pair.keeper, copy)
     }
 
     /// The same about the kept file alone, for a copy already in the Trash.
     /// Blocking, as `mayTrash`.
     func mayDelete(_ trashed: TrashedCopy) -> Bool {
-        guard let pair = pairs[URL(fileURLWithPath: trashed.itemPath).standardizedFileURL.path] else { return false }
-        return Self.stillHolds(pair.keeper, pair.keeperStamp, digest: pair.digest)
+        guard let pair = pairs[URL(fileURLWithPath: trashed.itemPath).standardizedFileURL.path],
+              let keeperNow = stampIfItHolds(pair.keeper, pair.keeperStamp, digest: pair.digest) else { return false }
+        return DuplicateFileStamp(path: pair.keeper) == keeperNow
             && Self.areTwoFiles(pair.keeper, trashed.url.path)
     }
 
-    /// When only the change time moved, it may be a Finder tag, or an edit that
-    /// put the date back. Reading the file again tells the two apart.
-    private static func stillHolds(_ path: String, _ stamp: DuplicateFileStamp, digest: String) -> Bool {
-        guard let now = DuplicateFileStamp(path: path), now.hasSameSizeAndDate(as: stamp) else { return false }
-        return now == stamp || DuplicateFileDetector.contentDigest(of: URL(fileURLWithPath: path)) == digest
+    /// The file's stamp now, when it still holds what was compared. When only
+    /// the change time moved, it may be a Finder tag, or an edit that put the
+    /// date back. Reading the file again tells the two apart. The answer stands
+    /// while the stamp does. On a drive that keeps no change time such an edit
+    /// leaves no trace, so there the file is read every time.
+    private func stampIfItHolds(_ path: String, _ stamp: DuplicateFileStamp, digest expected: String) -> DuplicateFileStamp? {
+        guard let now = DuplicateFileStamp(path: path), now.hasSameSizeAndDate(as: stamp) else { return nil }
+        let showsEveryWrite = keepsChangeTime(path)
+        if showsEveryWrite {
+            if now == stamp { return now }
+            if let answer = answers.withLock({ $0[path] }), answer.stamp == now { return answer.holds ? now : nil }
+        }
+        let holds = digest(URL(fileURLWithPath: path)) == expected
+        guard DuplicateFileStamp(path: path) == now else { return nil }
+        if showsEveryWrite { answers.withLock { $0[path] = (now, holds) } }
+        return holds ? now : nil
+    }
+
+    /// False on exFAT and FAT, where macOS gives the modified time as the change
+    /// time, and when the drive can't be asked.
+    static func driveKeepsChangeTime(_ path: String) -> Bool {
+        var info = statfs()
+        guard statfs(path, &info) == 0 else { return false }
+        let type = withUnsafeBytes(of: info.f_fstypename) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return !["exfat", "msdos"].contains(type)
     }
 
     private static func areTwoFiles(_ one: String, _ other: String) -> Bool {

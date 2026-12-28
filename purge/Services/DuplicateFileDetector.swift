@@ -186,7 +186,9 @@ nonisolated final class DuplicateFileDetector {
                 .map(\.fileID)
                 .sorted()
             guard ids.count > 1 else { return nil }
-            return DuplicateGroup(id: digest, fileIDs: ids, sizeBytes: size, stamps: stamps.filter { ids.contains($0.key) })
+            return DuplicateGroup(id: digest, fileIDs: ids, sizeBytes: size, stamps: Dictionary(
+                ids.compactMap { id in stamps[id].map { (id, $0) } }, uniquingKeysWith: { first, _ in first }
+            ))
         }
     }
 
