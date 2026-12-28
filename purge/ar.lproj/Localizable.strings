@@ -897,6 +897,7 @@
 "Purge looks in Applications, your home Applications folder, the Applications folder on each drive, and folders you add in Settings." = "يبحث Purge في Applications، ومجلد Applications في مجلد المنزل، ومجلد Applications على كل قرص، والمجلدات التي تضيفها في الإعدادات.";
 "Purge looks for tools a script installed in your home folder, tools installed with Homebrew, npm, pnpm, pipx, uv, or Cargo, and programs go install left." = "يبحث Purge عن الأدوات التي ثبّتها سكربت في مجلدك الرئيسي، والأدوات المثبّتة عبر Homebrew أو npm أو pnpm أو pipx أو uv أو Cargo، والبرامج التي تركها الأمر go install.";
 "pnpm's global packages changed since the scan, so Purge removed nothing. Scan again." = "تغيّرت حزم pnpm العامة منذ الفحص، لذلك لم يُزِل Purge شيئًا. افحص مجددًا.";
+"The Homebrew settings file %@ lets it remove other formulae too, so Purge didn't run Homebrew. Delete its HOMEBREW_NO_AUTOREMOVE line, then try again." = "يسمح ملف إعدادات Homebrew %@ له بإزالة صيغ أخرى أيضًا، لذلك لم يُشغِّل Purge أداة Homebrew. احذف منه سطر HOMEBREW_NO_AUTOREMOVE، ثم حاول مجددًا.";
 "Purge moves each app and the items you keep ticked to the Trash. Nothing is deleted permanently, so you can put anything back if you change your mind." = "ينقل Purge كل تطبيق والعناصر التي تُبقيها محددة إلى سلة المهملات. لا يُحذف أي شيء نهائيًا، لذا يمكنك إعادة أي شيء إذا غيّرت رأيك.";
 "Purge needs Full Disk Access to remove this." = "يحتاج Purge إلى الوصول الكامل إلى القرص لإزالة هذا.";
 "Purge never removes Apple's built-in apps." = "لا يزيل Purge أبدًا تطبيقات Apple المضمّنة.";

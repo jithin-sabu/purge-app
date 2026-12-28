@@ -211,6 +211,7 @@ struct HomebrewCaskCatalogTests {
         #expect(seen.path == fixture.prefix.appendingPathComponent("bin/brew").path)
         #expect(seen.arguments == ["cleanup", "--scrub", "keka"])
         #expect(seen.environment?["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        #expect(seen.environment?["HOMEBREW_NO_AUTOREMOVE"] == "1")
 
         let failed = await HomebrewCaskCatalog.cleanup(cask, home: fixture.root) { _, _, _ in
             ProcessRunner.Output(status: 1, stdout: Data(), stderr: Data("Error: No available cask with the name \"keka\".\n".utf8), timedOut: false)
