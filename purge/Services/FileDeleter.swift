@@ -284,7 +284,8 @@ nonisolated final class FileDeleter: Sendable {
         androidSDKVersions: AndroidSDKVersionPolicy.Context? = nil,
         openFiles: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         agentWorktreeLive: AgentWorktreeScanPolicy.LiveContext? = nil,
-        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil
+        coworkVMImage: CoworkVMImageScanPolicy.Context? = nil,
+        access: @escaping @Sendable () -> ScanAccess = { PermissionChecker().hasFullDiskAccess() ? .full : .limited }
     ) -> @Sendable (URL) -> Bool {
         { url in
             NvmNodeVersionPolicy.passesImmediateTrashBoundary(url, home: home, context: nvm)
@@ -298,7 +299,7 @@ nonisolated final class FileDeleter: Sendable {
                 && AgentWorktreeScanPolicy.passesMoveCheck(url, home: home, live: agentWorktreeLive)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
-                && EditorWorkspaceStoragePolicy.passesImmediateTrashBoundary(url, home: home)
+                && EditorWorkspaceStoragePolicy.passesImmediateTrashBoundary(url, home: home, access: access)
         }
     }
 
