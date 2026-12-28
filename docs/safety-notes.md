@@ -13,7 +13,7 @@ Newest first.
 
 ## 2026-12-26: An audit found five removals that could take too much
 
-**Found internally** in an audit of the whole code base, no report. **Fixed:** not yet shipped. **Affected:** the versions named below, up to v1.22.0.
+**Found internally** in an audit of the whole code base, no report. **Fixed:** [#651](https://github.com/jithin-sabu/purge-app/pull/651), [#652](https://github.com/jithin-sabu/purge-app/pull/652), [#653](https://github.com/jithin-sabu/purge-app/pull/653), [#654](https://github.com/jithin-sabu/purge-app/pull/654) and [#655](https://github.com/jithin-sabu/purge-app/pull/655), shipped in v1.23.0. **Affected:** the versions named below, up to v1.22.0.
 
 ### What happened
 
@@ -72,7 +72,7 @@ checks in `PurgeTests/PackageManagerToolScannerTests.swift`,
 
 ## 2026-12-18: An open file read as closed when its name had an accent or a narrow space
 
-**Found internally** in a live run for [#368](https://github.com/jithin-sabu/purge-app/issues/368), no report ([#576](https://github.com/jithin-sabu/purge-app/issues/576)). **Fixed:** [#576](https://github.com/jithin-sabu/purge-app/issues/576), not yet shipped. **Affected:** v1.13.0 to v1.21.1.
+**Found internally** in a live run for [#368](https://github.com/jithin-sabu/purge-app/issues/368), no report ([#576](https://github.com/jithin-sabu/purge-app/issues/576)). **Fixed:** [#577](https://github.com/jithin-sabu/purge-app/pull/577), shipped in v1.22.0. **Affected:** v1.13.0 to v1.21.1.
 
 ### What happened
 
