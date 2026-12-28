@@ -13,7 +13,7 @@ Newest first.
 
 ## 2026-12-28: DaVinci Resolve's optimized media was Safe to Clean
 
-**Found internally** while reviewing which video editors Purge covers, no report. **Fixed:** not shipped yet. **Affected:** v1.8.1 to v1.23.0.
+**Found internally** while reviewing which video editors Purge covers, no report. **Fixed:** [#664](https://github.com/jithin-sabu/purge-app/pull/664), not shipped yet. **Affected:** v1.8.1 to v1.23.0.
 
 ### What happened
 
