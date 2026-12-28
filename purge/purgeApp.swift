@@ -157,11 +157,12 @@ struct PurgeApp: App {
     /// SwiftUI can write it while it updates the scene, so the store hears about
     /// it on the next turn of the main actor. If the login item will not come
     /// off, the store keeps the menu bar mode and the getter still reads `true`,
-    /// so the icon stays.
+    /// so the icon stays. The unit-test host never shows it: its Clean button works.
     private var menuBarIconBinding: Binding<Bool> {
         Binding(
-            get: { showsMenuBarIcon },
+            get: { showsMenuBarIcon && !TestHost.isActive() },
             set: { inserted in
+                guard !TestHost.isActive() else { return }
                 let reportedAt = Date()
                 Task { @MainActor in
                     if inserted {
@@ -192,36 +193,42 @@ struct PurgeApp: App {
 
     var body: some Scene {
         WindowGroup(id: AppWindowID.main) {
-            AppRootView()
-                .environmentObject(store)
-                .environmentObject(diskStore)
-                .environmentObject(trashStore)
-                .environmentObject(appDelegate.updater)
-                .onAppear {
-                    // Model/service wiring lives in `AppBootstrapper` — it has to run
-                    // windowless. Only the window-scoped appearance work is left here.
-                    applyAppAppearance()
-                    systemThemeObserver = AppAppearance.addSystemThemeObserver {
-                        guard appearanceMode == .system else { return }
+            if TestHost.isActive() {
+                TestHostNotice()
+            } else {
+                AppRootView()
+                    .environmentObject(store)
+                    .environmentObject(diskStore)
+                    .environmentObject(trashStore)
+                    .environmentObject(appDelegate.updater)
+                    .onAppear {
+                        // Model/service wiring lives in `AppBootstrapper` — it has to run
+                        // windowless. Only the window-scoped appearance work is left here.
+                        applyAppAppearance()
+                        systemThemeObserver = AppAppearance.addSystemThemeObserver {
+                            guard appearanceMode == .system else { return }
+                            applyAppAppearance()
+                        }
+                    }
+                    .font(AppStyle.Typography.body)
+                    .preferredColorScheme(activeColorScheme)
+                    .onChange(of: appearanceModeRaw) { _ in
                         applyAppAppearance()
                     }
-                }
-                .font(AppStyle.Typography.body)
-                .preferredColorScheme(activeColorScheme)
-                .onChange(of: appearanceModeRaw) { _ in
-                    applyAppAppearance()
-                }
-                .onDisappear {
-                    if let systemThemeObserver {
-                        DistributedNotificationCenter.default().removeObserver(systemThemeObserver)
+                    .onDisappear {
+                        if let systemThemeObserver {
+                            DistributedNotificationCenter.default().removeObserver(systemThemeObserver)
+                        }
                     }
-                }
+            }
         }
         .defaultSize(width: AppWindowLayout.width, height: AppWindowLayout.defaultHeight)
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
-            PurgeCommands(store: store, updater: appDelegate.updater)
+            if !TestHost.isActive() {
+                PurgeCommands(store: store, updater: appDelegate.updater)
+            }
         }
 
         MenuBarExtra(isInserted: menuBarIconBinding) {
