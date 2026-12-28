@@ -1508,6 +1508,60 @@ struct OpencodeCacheTests {
     }
 }
 
+// MARK: - sccache's cache
+
+@Suite("sccache cache (#600): offered, never Safe")
+struct SccacheCacheTests {
+    /// Compiled results, the preprocessor results beside them, and a write that
+    /// didn't finish.
+    @Test(arguments: [
+        "Library/Caches/Mozilla.sccache",
+        "Library/Caches/Mozilla.sccache/a/b/ab12cd34",
+        "Library/Caches/Mozilla.sccache/preprocessor/a/b/ab12cd34",
+        "Library/Caches/Mozilla.sccache/.sccachetmp1a2b3c",
+    ])
+    func cacheIsOffered(relative: String) {
+        #expect(AuditPaths.evaluate(relative) == .allow, "\(relative)")
+    }
+
+    /// The Dev Tools scan lists the folder, so it is a row and not only allowed.
+    /// A throwaway home, so the row list reads no real folder.
+    @Test
+    func devToolsScanListsTheFolder() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("sccache-audit-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let claimed = DevScanner.claimedGlobalCachePaths(home: home)
+        #expect(claimed.contains(home.appendingPathComponent("Library/Caches/Mozilla.sccache").standardizedFileURL.path))
+    }
+
+    /// Every project that uses sccache compiles from scratch without it, so Clean
+    /// Safe Items and scheduled cleans must not take the folder.
+    @Test
+    func rowIsNeverSafe() {
+        #expect(DevScanner.automaticSafetyInfo(forDevToolLabel: "sccache Compiler Cache", primaryPath: nil).level == .medium)
+        #expect(bundledLevel("sccache-cache") == .medium)
+    }
+
+    /// No alias, so App Caches doesn't list the folder a second time, and a folder
+    /// that is only named `sccache` somewhere else is not this row.
+    @Test(arguments: ["Mozilla.sccache", "sccache"])
+    func nameAloneMatchesNothing(name: String) {
+        #expect(ExplanationDatabase.matchBundledDatabase(folderName: name) == nil)
+    }
+
+    /// The settings, which can hold keys for a shared remote cache.
+    @Test(arguments: [
+        "Library/Application Support/Mozilla.sccache",
+        "Library/Application Support/Mozilla.sccache/config",
+        ".config/sccache",
+        ".config/sccache/config",
+    ])
+    func settingsStayOut(relative: String) {
+        #expect(AuditPaths.evaluate(relative) != .allow, "\(relative)")
+    }
+}
+
 // MARK: - Allowlisted rows reached through a link (#422)
 
 /// The allowlist accepts `.gradle/caches` by its text. With `~/.gradle` a link

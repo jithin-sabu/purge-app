@@ -1334,6 +1334,15 @@
     "kind": "build"
   },
   {
+    "key": "sccache-cache",
+    "display_name": "sccache Compiler Cache",
+    "tag": "medium",
+    "explanation": "Compiled output sccache keeps to speed up builds. Stop sccache first, or it saves nothing new until it restarts. The next builds take longer.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "build"
+  },
+  {
     "key": "terraform",
     "display_name": "Terraform Plugin Cache",
     "tag": "safe",

@@ -62,6 +62,7 @@ nonisolated final class DevScanner {
         "Composer Cache": "composer",
         "Cargo Registry": "cargo",
         CargoTargetDirScanPolicy.label: CargoTargetDirScanPolicy.explanationKey,
+        "sccache Compiler Cache": "sccache-cache",
         "Terraform Cache": "terraform",
         "GitHub Actions Cache": "githubactions",
         "Vagrant Cache": "vagrant",
@@ -1047,6 +1048,9 @@ nonisolated final class DevScanner {
             // The build folder Cargo shares across projects, when one is set.
             // Check First: every project that uses it rebuilds from scratch.
             (CargoTargetDirScanPolicy.label, CargoTargetDirScanPolicy.rowPaths()),
+            // Check First: every C, C++ and Rust project that uses it compiles from
+            // scratch (#600). A cache moved with `SCCACHE_DIR` is not listed.
+            ("sccache Compiler Cache", [home.appendingPathComponent("Library/Caches/Mozilla.sccache", isDirectory: true)]),
 
             ("Terraform Cache", [
                 home.appendingPathComponent(".terraform.d/plugin-cache", isDirectory: true)
