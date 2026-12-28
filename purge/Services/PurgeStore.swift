@@ -4953,12 +4953,17 @@ final class PurgeStore: ObservableObject {
         if Task.isCancelled { return }
         Self.markSharedWithSurvivors(in: &appPlans, survivors: kept.claimants, appGroupClaims: appGroupClaims)
         // An app may be missing from that check, and then the deletion pass keeps
-        // every leftover, so none can be ticked.
-        if !kept.isComplete { Self.lockLeftovers(in: &appPlans) }
+        // every leftover, so none can be ticked. An app picked here that has no id
+        // is itself the one that can't be read. Only here: once its bundle has moved,
+        // what can't be read at its path is another app.
+        let unreadableFolders = kept.unreadableFolders.filter { url in
+            !appPlans.contains { $0.app.bundleID == nil && $0.app.id == url.standardizedFileURL.path }
+        }
+        if !unreadableFolders.isEmpty { Self.lockLeftovers(in: &appPlans) }
 
         let id = appPlans.map(\.app.id).sorted().joined(separator: "|")
         let suites = suiteContext(for: removingIDs)
-        uninstallPlan = UninstallPlan(id: id, apps: appPlans, suiteGroups: suites.groups, suiteApps: suites.apps, unreadableAppFolders: kept.unreadableFolders)
+        uninstallPlan = UninstallPlan(id: id, apps: appPlans, suiteGroups: suites.groups, suiteApps: suites.apps, unreadableAppFolders: unreadableFolders)
     }
 
     /// Unticks and labels any leftover that an app the user is keeping also claims,
@@ -5076,11 +5081,7 @@ final class PurgeStore: ObservableObject {
             listed: listed,
             claimants: listed + onDisk.protected
                 + Self.unlistedDriveApps(besides: listed, removing: removing, remembered: onDisk.remembered),
-            // An app that goes can't be the one that is missing. One that had a bundle
-            // id is not the app that can't be read there now.
-            unreadableFolders: onDisk.unreadableFolders.filter { url in
-                !removing.contains { $0.bundleID == nil && $0.id == url.standardizedFileURL.path }
-            }
+            unreadableFolders: onDisk.unreadableFolders
         )
     }
 

@@ -613,9 +613,10 @@ struct InstalledAppsScanTests {
         #expect(trash.trashedPaths == [fixture.apps[0].id] + (infoIsThere ? [] : [leftover.path]))
     }
 
-    /// An app that took the removed one's place counts too, when it can't be read.
-    @Test
-    func leftoversStayWhenAnUnreadableAppTookThePlace() async throws {
+    /// An app that took the removed one's place counts too, when it can't be read,
+    /// also when the removed one had no bundle id.
+    @Test(arguments: ["com.purgetest.sharedcopy", nil])
+    func leftoversStayWhenAnUnreadableAppTookThePlace(removedID: String?) async throws {
         let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
         defer { fixture.cleanUp() }
         let leftover = try fixture.makeSharedLeftover()
@@ -624,11 +625,20 @@ struct InstalledAppsScanTests {
         let info = place.appendingPathComponent("Contents/Info.plist")
         try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: info.path)
         let removed = InstalledApp(
-            name: "Second Copy", bundleURL: place, bundleID: "com.purgetest.sharedcopy", bundleSizeBytes: 0, isRunning: false
+            name: "Second Copy", bundleURL: place, bundleID: removedID, bundleSizeBytes: 0, isRunning: false
         )
         let trash = FakeTrash()
-        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        let store = fixture.scans.makeStore(
+            fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash),
+            uninstallScanner: AppUninstallScanner(home: fixture.root, homebrewPrefixes: [])
+        )
+        store.installedApps = [removed]
+        store.selectedAppIDs = [removed.id]
         try await fixture.withDrives {
+            // Before the move, an app that never had an id is itself the unreadable one,
+            // so it doesn't lock its own leftovers.
+            await store.requestUninstallSelectedApps()
+            #expect(store.uninstallPlan?.unreadableAppFolders.isEmpty == (removedID == nil))
             await store.confirmUninstallPlan(Self.plan(for: removed, leftover: leftover))
         }
         #expect(trash.trashedPaths == [removed.id])
