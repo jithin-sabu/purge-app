@@ -157,11 +157,12 @@ struct PurgeApp: App {
     /// SwiftUI can write it while it updates the scene, so the store hears about
     /// it on the next turn of the main actor. If the login item will not come
     /// off, the store keeps the menu bar mode and the getter still reads `true`,
-    /// so the icon stays.
+    /// so the icon stays. The unit-test host never shows it: its Clean button works.
     private var menuBarIconBinding: Binding<Bool> {
         Binding(
-            get: { showsMenuBarIcon },
+            get: { showsMenuBarIcon && !TestHost.isActive() },
             set: { inserted in
+                guard !TestHost.isActive() else { return }
                 let reportedAt = Date()
                 Task { @MainActor in
                     if inserted {
@@ -177,10 +178,14 @@ struct PurgeApp: App {
     init() {
         // Must precede anything that touches user defaults — the gate reads the persisted domain to
         // tell a clean install apart from an update.
-        let firstRun = FirstRunGate.resolve()
+        // The unit-test host shares the user's defaults, so there these write elsewhere.
+        let defaults: UserDefaults = TestHost.isActive() ? TestHost.defaults : .standard
+        let firstRun = TestHost.isActive()
+            ? FirstRunGate.resolve(defaults: defaults, domainName: TestHost.defaultsName)
+            : FirstRunGate.resolve()
         // Before the Dock policy below reads the preference it may repair.
-        StartupPreferenceStore.resolvePersistedModes(isFreshInstall: firstRun == .freshInstall)
-        LargeFileFilterDefaults.register()
+        StartupPreferenceStore.resolvePersistedModes(isFreshInstall: firstRun == .freshInstall, userDefaults: defaults)
+        LargeFileFilterDefaults.register(userDefaults: defaults)
         if !TestHost.isActive() {
             LargeFileFilterDefaults.removeLegacyCategory()
         }
@@ -191,37 +196,44 @@ struct PurgeApp: App {
     }
 
     var body: some Scene {
-        WindowGroup(id: AppWindowID.main) {
-            AppRootView()
-                .environmentObject(store)
-                .environmentObject(diskStore)
-                .environmentObject(trashStore)
-                .environmentObject(appDelegate.updater)
-                .onAppear {
-                    // Model/service wiring lives in `AppBootstrapper` — it has to run
-                    // windowless. Only the window-scoped appearance work is left here.
-                    applyAppAppearance()
-                    systemThemeObserver = AppAppearance.addSystemThemeObserver {
-                        guard appearanceMode == .system else { return }
+        // macOS saves a window's frame in the defaults under its name.
+        WindowGroup(id: TestHost.isActive() ? TestHostNotice.windowID : AppWindowID.main) {
+            if TestHost.isActive() {
+                TestHostNotice()
+            } else {
+                AppRootView()
+                    .environmentObject(store)
+                    .environmentObject(diskStore)
+                    .environmentObject(trashStore)
+                    .environmentObject(appDelegate.updater)
+                    .onAppear {
+                        // Model/service wiring lives in `AppBootstrapper` — it has to run
+                        // windowless. Only the window-scoped appearance work is left here.
+                        applyAppAppearance()
+                        systemThemeObserver = AppAppearance.addSystemThemeObserver {
+                            guard appearanceMode == .system else { return }
+                            applyAppAppearance()
+                        }
+                    }
+                    .font(AppStyle.Typography.body)
+                    .preferredColorScheme(activeColorScheme)
+                    .onChange(of: appearanceModeRaw) { _ in
                         applyAppAppearance()
                     }
-                }
-                .font(AppStyle.Typography.body)
-                .preferredColorScheme(activeColorScheme)
-                .onChange(of: appearanceModeRaw) { _ in
-                    applyAppAppearance()
-                }
-                .onDisappear {
-                    if let systemThemeObserver {
-                        DistributedNotificationCenter.default().removeObserver(systemThemeObserver)
+                    .onDisappear {
+                        if let systemThemeObserver {
+                            DistributedNotificationCenter.default().removeObserver(systemThemeObserver)
+                        }
                     }
-                }
+            }
         }
         .defaultSize(width: AppWindowLayout.width, height: AppWindowLayout.defaultHeight)
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
-            PurgeCommands(store: store, updater: appDelegate.updater)
+            if !TestHost.isActive() {
+                PurgeCommands(store: store, updater: appDelegate.updater)
+            }
         }
 
         MenuBarExtra(isInserted: menuBarIconBinding) {

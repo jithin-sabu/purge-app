@@ -41,6 +41,9 @@ final class MenuViewModel: ObservableObject {
     /// True when the notification's Clean action came in while a scan was
     /// running. The clean starts once the scan settles.
     private var notificationCleanAwaitsScan = false
+    /// Asked about each item right before the notification's clean moves it. A test
+    /// passes its own.
+    var notificationCleanInUseCheck: FileDeleter.InUseCheck = { BuildCacheInUseCheck.check($0) }
 
     private weak var store: PurgeStore?
     private var hasAttached = false
@@ -219,6 +222,10 @@ final class MenuViewModel: ObservableObject {
     /// The clean then waits for it. When nothing is left to clean, the tap gets
     /// an answer instead of silence, and no flag is left set for a later clean
     /// from the panel to pick up (#183).
+    ///
+    /// The clean can start minutes after the tap, when the scan ends, and nobody
+    /// looks at a list first. So a build cache in use stays, as in a scheduled
+    /// clean and the Clean Safe Junk shortcut (#567).
     func performCleanFromNotification() {
         switch state {
         case .cleaning, .cleaned:
@@ -241,7 +248,7 @@ final class MenuViewModel: ObservableObject {
             break
         }
         cleanFromNotification = true
-        guard clean() else {
+        guard clean(inUseCheck: notificationCleanInUseCheck) else {
             cleanFromNotification = false
             if case .clear = state, !isPanelVisible {
                 Task { await MenuScanNotifier.notifyScanResult(readyBytes: 0) }
@@ -385,8 +392,12 @@ final class MenuViewModel: ObservableObject {
     /// the current scan so the store does not re-scan, then routes the deletion
     /// through `performManualSafeCleanNow` (allowlist + trash-by-default).
     /// Returns whether a clean started.
+    ///
+    /// Only the notification's clean passes `inUseCheck`. The panel's own Clean
+    /// starts at once, on a click by someone at the Mac, so like Clean Safe Items
+    /// it takes every safe item (#567).
     @discardableResult
-    func clean() -> Bool {
+    func clean(inUseCheck: FileDeleter.InUseCheck? = nil) -> Bool {
         // The Overview's Clean claims its targets before `isDeleting` turns on, so
         // check both or the two runs race and one reports 0 bytes.
         guard let store, case .ready = state, !store.isDeleting,
@@ -404,13 +415,16 @@ final class MenuViewModel: ObservableObject {
         setState(.cleaning(cleaned: 0, total: total))
 
         activeWorkTask = Task { @MainActor [weak self] in
-            await self?.runClean(candidates: candidates)
+            await self?.runClean(candidates: candidates, inUseCheck: inUseCheck)
             self?.activeWorkTask = nil
         }
         return true
     }
 
-    private func runClean(candidates: [PurgeStore.DeletionCandidate]) async {
+    private func runClean(
+        candidates: [PurgeStore.DeletionCandidate],
+        inUseCheck: FileDeleter.InUseCheck?
+    ) async {
         guard let store else { return }
 
         // The menu says "Moved X of Y to trash", so X must be what the engine has
@@ -425,7 +439,8 @@ final class MenuViewModel: ObservableObject {
 
         let summary = await store.performManualSafeCleanNow(
             pinnedCandidates: candidates,
-            progressBuffer: progress
+            progressBuffer: progress,
+            inUseCheck: inUseCheck
         )
         poller.cancel()
         let fromNotification = cleanFromNotification
@@ -433,15 +448,26 @@ final class MenuViewModel: ObservableObject {
         guard !Task.isCancelled else { return }
 
         // Nothing moved: no "cleaned" beat and no "Moved 0 KB" notification.
-        // The menu shows what the scan still holds.
+        // The menu shows what the scan still holds. A tap still gets an answer
+        // when everything was in use, or an item failed. It gets one with the panel
+        // open too, because Ready there doesn't say why nothing moved.
         guard !summary.skippedForAnotherClean, !summary.failed, summary.bytesMovedToTrash > 0 else {
+            if fromNotification, let message = MenuScanNotifier.nothingMovedMessage(for: summary) {
+                Task { await MenuScanNotifier.notifyNothingMoved(message) }
+            }
             settleOnCleanableBytes()
             return
         }
 
         setState(.cleaned(bytes: summary.bytesMovedToTrash))
-        if fromNotification, !isPanelVisible {
-            Task { await MenuScanNotifier.notifyCleaned(bytesMovedToTrash: summary.bytesMovedToTrash) }
+        // The open panel shows what moved, but not that something stayed.
+        if fromNotification, !isPanelVisible || summary.failedCount > 0 {
+            Task {
+                await MenuScanNotifier.notifyCleaned(
+                    bytesMovedToTrash: summary.bytesMovedToTrash,
+                    failedCount: summary.failedCount
+                )
+            }
         }
 
         // Settle on what is left and let the all-time total tick up. Rows that

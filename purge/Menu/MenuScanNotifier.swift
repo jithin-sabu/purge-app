@@ -44,12 +44,40 @@ enum MenuScanNotifier {
         await deliver(content)
     }
 
-    static func notifyCleaned(bytesMovedToTrash bytes: Int64) async {
+    /// The line under "Moved … to Trash", with how many items stayed, as the Clean
+    /// Safe Junk shortcut says it. A build cache in use counts as one.
+    static func cleanedBody(failedCount: Int) -> String {
+        String(localized: "Empty the trash to reclaim the space.") + IntentRouter.CleanOutcome.failureNote(failedCount)
+    }
+
+    static func notifyCleaned(bytesMovedToTrash bytes: Int64, failedCount: Int) async {
         guard !TestHost.isActive() else { return }
         guard await ScheduledCleanupNotifier.requestAuthorizationIfNeeded() else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Moved \(formatBytes(bytes)) to Trash")
-        content.body = String(localized: "Empty the trash to reclaim the space.")
+        content.body = cleanedBody(failedCount: failedCount)
+        content.sound = .default
+        await deliver(content)
+    }
+
+    /// What the notification's clean says when nothing moved, or nil when there is
+    /// nothing to say. A failure comes first: it can hide a build cache that stayed.
+    static func nothingMovedMessage(for summary: PurgeStore.ScheduledCleaningSummary) -> String? {
+        if summary.failed {
+            return String(localized: "The clean couldn't finish, so nothing was moved. Try again in a moment.")
+        }
+        if summary.movedNothingWithCacheInUse {
+            return String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
+        }
+        return nil
+    }
+
+    static func notifyNothingMoved(_ message: String) async {
+        guard !TestHost.isActive() else { return }
+        guard await ScheduledCleanupNotifier.requestAuthorizationIfNeeded() else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Clean Safe Files")
+        content.body = message
         content.sound = .default
         await deliver(content)
     }

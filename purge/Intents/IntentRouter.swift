@@ -13,9 +13,18 @@ final class IntentRouter {
     static let shared = IntentRouter(
         store: AppEnvironment.store,
         reveal: revealWindow,
-        onboardingDone: { FirstRunGate.hasCompletedOnboarding },
+        onboardingDone: { takesRequests() },
         showRefusal: ExternalUninstallHandler.showRefusal
     )
+
+    /// Whether the app may act on a request at all. Never in the unit-test host: it
+    /// would act on the user's real files, with no window to show what it did.
+    static func takesRequests(
+        onboardingCompleted: Bool = FirstRunGate.hasCompletedOnboarding,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        onboardingCompleted && !TestHost.isActive(environment: environment)
+    }
 
     private let store: PurgeStore
     private let reveal: @MainActor () -> Void
