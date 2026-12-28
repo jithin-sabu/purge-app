@@ -45,7 +45,7 @@ struct SafetyAllowlistSummaryTests {
         }
     }
 
-    /// DaVinci Resolve's `~/Movies/CacheClip` is allowlisted and Safe, so the
+    /// DaVinci Resolve's `~/Movies/CacheClip` is allowlisted (Check First), so the
     /// line must not say cleaning never touches movies.
     @Test
     func moviesIsNotNamedWhileCacheClipIsCleaned() {
