@@ -6,7 +6,7 @@ import Testing
 /// overlay, so a scheduled clean, the menu bar's Clean, an uninstall or a
 /// leftover review, which run with `isDeleting` and no overlay, could be cut off
 /// by Cmd-Q or a window close without a word (#173). `AppBootstrapper` wires the
-/// guard to `isAnyCleanInProgress`.
+/// guard to `holdsQuit`, which is `isAnyCleanInProgress` or a running Retry.
 @Suite("Cleaning quit guard")
 @MainActor
 struct CleaningQuitGuardTests {

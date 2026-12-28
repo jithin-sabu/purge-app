@@ -703,7 +703,8 @@ struct InstalledAppsScanTests {
         #expect(session.failedItems.map(\.reason) == [.keptForOtherApp])
     }
 
-    /// A startup item's job stops before its plist moves on Retry too (#462).
+    /// A startup item's job stops before its plist moves on Retry too (#462), and
+    /// quitting asks first from the stop until the job is settled.
     @Test
     func aRetriedStartupItemStopsItsJobFirst() async throws {
         let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
@@ -715,18 +716,40 @@ struct InstalledAppsScanTests {
         let locked = try fixture.makeCopyOnADrive(bundleID: "com.purgetest.unrelated").deletingLastPathComponent()
         defer { try? unlock(locked) }
         let trash = FakeTrash()
-        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
-        let stopped = LockedPaths()
-        store.startupJobStopper = { stopped.set([$0.label]); return .stopped }
+        let events = EventLog()
+        let moveToTrash = trash.trash
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: {
+            events.add("move \($0.lastPathComponent)")
+            return try moveToTrash($0)
+        }))
+        // Both run off the main thread, while the Retry waits for them.
+        let holdsQuit: @Sendable () -> Bool = { [weak store] in
+            DispatchQueue.main.sync { MainActor.assumeIsolated { store?.holdsQuit ?? false } }
+        }
+        store.startupJobStopper = {
+            events.add("stop \($0.label), holds quit \(holdsQuit())")
+            return .stopped
+        }
+        store.startupJobStarter = { _ in
+            events.add("start, holds quit \(holdsQuit())")
+            return true
+        }
         let (kept, session) = try await keepLeftover(
             leftover, category: .launchAgents, fixture: fixture, store: store, locked: locked
         )
-        #expect(stopped.all().isEmpty)
+        #expect(events.all == ["move \(fixture.apps[0].bundleURL.lastPathComponent)"])
+        #expect(!store.holdsQuit)
 
         try unlock(locked)
         _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
         #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
-        #expect(stopped.all() == ["com.purgetest.sharedcopy"])
+        // The fake Trash leaves the plist where it is, so its job starts again.
+        #expect(events.all.dropFirst() == [
+            "stop com.purgetest.sharedcopy, holds quit true",
+            "move com.purgetest.sharedcopy.plist",
+            "start, holds quit true"
+        ])
+        #expect(!store.holdsQuit)
         #expect(session.startupRestart == .finishRemoving)
     }
 
@@ -796,6 +819,14 @@ struct InstalledAppsScanTests {
             safetyInfo: SafetyInfo(level: .medium, headline: "Example", explanation: "", recoverySteps: "", reinstallCommand: nil),
             matchReason: reason, isSelected: true
         )
+    }
+
+    /// What the fakes were asked to do, in order.
+    private final class EventLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var events: [String] = []
+        var all: [String] { lock.withLock { events } }
+        func add(_ event: String) { lock.withLock { events.append(event) } }
     }
 
     /// Made-up bundles in a temporary home, and what a scan of them finds.

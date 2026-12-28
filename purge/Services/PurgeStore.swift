@@ -1312,7 +1312,7 @@ final class PurgeStore: ObservableObject {
     }
 
     /// `true` while the cleanup overlay is in its cleaning phase — used to gate
-    /// navigation. Window close and app quit read `isAnyCleanInProgress`.
+    /// navigation. Window close and app quit read `holdsQuit`.
     var isManualCleaningInProgress: Bool {
         manualDeletionSession?.phase == .cleaning
             || interactiveSafeCleanupSession?.phase == .cleaning
@@ -1327,6 +1327,14 @@ final class PurgeStore: ObservableObject {
     var isAnyCleanInProgress: Bool {
         isDeleting || isManualCleaningInProgress
     }
+
+    /// Whether app quit and window close ask first: during any clean, and during a
+    /// Retry, which can have stopped a startup item's job it still has to start again.
+    var holdsQuit: Bool {
+        isAnyCleanInProgress || runningRetries > 0
+    }
+    /// A count, because Retry all runs them side by side.
+    private var runningRetries = 0
 
     /// `true` while any scan or measurement runs, in the queue or beside it.
     /// Relaunch Now in Settings waits for it, because quitting throws the work
@@ -2210,6 +2218,8 @@ final class PurgeStore: ObservableObject {
     /// decides again and a retry never reaches further than the clean did. Returns
     /// the bytes that went, or `nil` when the row is still there or was already gone.
     func retryCleanFailure(_ item: CleanFailureItem, session: DeletionSession) async -> Int64? {
+        runningRetries += 1
+        defer { runningRetries -= 1 }
         let url = URL(fileURLWithPath: item.path)
         guard !session.isDeletingTrashedCopies, !awaitsPullRequest(url) else { return nil }
         let key = url.standardizedFileURL.path
