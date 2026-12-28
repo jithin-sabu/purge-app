@@ -8,7 +8,8 @@ import Foundation
 /// `AppBootstrapper` wires them up from the app delegate.
 @MainActor
 enum AppEnvironment {
-    static let store = PurgeStore()
+    /// In the unit-test host its figures stay out of the user's real defaults.
+    static let store = PurgeStore(defaults: TestHost.isActive() ? TestHost.defaults : .standard)
     static let diskStore = DiskSummaryStore()
     static let trashStore = TrashStore()
     static let menuModel = MenuViewModel()

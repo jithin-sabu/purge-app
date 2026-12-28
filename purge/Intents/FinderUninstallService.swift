@@ -20,6 +20,8 @@ enum ExternalUninstallHandler {
     /// A slow drive can make an earlier request finish after a later one, so
     /// a request that is no longer the newest is dropped.
     static func handle(urls: [URL]) {
+        // The unit-test host has no window to show the review in.
+        guard !TestHost.isActive() else { return }
         latestRequest += 1
         let request = latestRequest
         Task {
