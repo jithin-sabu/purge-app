@@ -1,5 +1,37 @@
 import Foundation
 
+/// What a file looked like when its contents were compared. While all of it
+/// still matches, the comparison still holds. Not the device or inode, which can
+/// change when a drive is plugged in again.
+nonisolated struct DuplicateFileStamp: Hashable, Sendable {
+    let size: Int64
+    let modifiedSeconds: Int
+    let modifiedNanoseconds: Int
+    /// Moves on every write, and on a rename or a Finder tag too. It can't be
+    /// set back by hand, as an app that edits a file and keeps its date does
+    /// with the modified time.
+    let changedSeconds: Int
+    let changedNanoseconds: Int
+
+    /// The file at `path` now. Nil when nothing is there, when it is a link or
+    /// anything else that isn't a regular file, and when its contents are only
+    /// in the cloud.
+    init?(path: String) {
+        var info = stat()
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        size = Int64(info.st_size)
+        modifiedSeconds = info.st_mtimespec.tv_sec
+        modifiedNanoseconds = info.st_mtimespec.tv_nsec
+        changedSeconds = info.st_ctimespec.tv_sec
+        changedNanoseconds = info.st_ctimespec.tv_nsec
+    }
+
+    func hasSameSizeAndDate(as other: DuplicateFileStamp) -> Bool {
+        size == other.size && modifiedSeconds == other.modifiedSeconds && modifiedNanoseconds == other.modifiedNanoseconds
+    }
+}
+
 /// A set of Large Files whose contents are byte-for-byte identical.
 ///
 /// Membership is by `LargeFile.id` (the standardized path) rather than by value,
@@ -20,6 +52,10 @@ nonisolated struct DuplicateGroup: Identifiable, Hashable {
     /// then restates it in the allocated bytes the rows show, so a group header
     /// and the cards inside it never quote different numbers.
     let sizeBytes: Int64
+
+    /// Each copy as it was when it was read, by `LargeFile.id`. Delete extra
+    /// copies compares the kept file with it right before each move.
+    var stamps: [String: DuplicateFileStamp] = [:]
 
     var copyCount: Int { fileIDs.count }
 
@@ -111,7 +147,7 @@ nonisolated struct DuplicateIndex: Equatable {
         }
         let restated = groups.map { group -> DuplicateGroup in
             guard let size = group.fileIDs.compactMap({ sizeByFileID[$0] }).min() else { return group }
-            return DuplicateGroup(id: group.id, fileIDs: group.fileIDs, sizeBytes: size)
+            return DuplicateGroup(id: group.id, fileIDs: group.fileIDs, sizeBytes: size, stamps: group.stamps)
         }
         return DuplicateIndex(groups: restated)
     }
@@ -126,7 +162,7 @@ nonisolated struct DuplicateIndex: Equatable {
             let kept = group.fileIDs.filter { !removed.contains($0) }
             guard kept.count > 1 else { return nil }
             guard kept.count != group.fileIDs.count else { return group }
-            return DuplicateGroup(id: group.id, fileIDs: kept, sizeBytes: group.sizeBytes)
+            return DuplicateGroup(id: group.id, fileIDs: kept, sizeBytes: group.sizeBytes, stamps: group.stamps)
         }
         return DuplicateIndex(groups: surviving)
     }

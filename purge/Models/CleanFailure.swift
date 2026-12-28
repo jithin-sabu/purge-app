@@ -52,6 +52,8 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
     case cacheInUse
     /// A build cache left alone because Purge couldn't tell if something uses it.
     case cacheNotChecked
+    /// An extra copy left alone because it or the one to keep is gone or has changed.
+    case extraCopyKept
     case keptForOtherApp
     /// Xcode was updated and its license waits to be accepted, so `simctl` won't run.
     case xcodeLicenseNotAccepted
@@ -83,6 +85,8 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
             String(localized: "An app or tool is using this, so Purge left it alone.")
         case .cacheNotChecked:
             String(localized: "Purge couldn't check whether an app or tool is using this, so it left it alone.")
+        case .extraCopyKept:
+            String(localized: "One of these copies is missing or has changed since the scan, so Purge left this one alone. Scan again to compare them.")
         case .keptForOtherApp:
             String(localized: "Another app you still have installed uses this too, so Purge kept it.")
         case .xcodeLicenseNotAccepted:
@@ -110,7 +114,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
             "app.badge.fill"
         case .systemProtected:
             "lock.shield.fill"
-        case .safetySkipped, .cacheInUse, .cacheNotChecked:
+        case .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept:
             "hand.raised.fill"
         case .keptForOtherApp:
             "square.on.square"
@@ -138,7 +142,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
         case .inUse, .unknown, .needsAdministrator, .needsAdministratorAccount, .xcodeLicenseNotAccepted,
              .moveInFinder:
             true
-        case .needsFullDiskAccess, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
+        case .needsFullDiskAccess, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept, .keptForOtherApp,
              .simulatorServiceNeedsRestart, .simulatorToolsMissing:
             false
         }
@@ -147,7 +151,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
     /// Whether Purge chose to leave the item, rather than tried and failed.
     var isSafetySkip: Bool {
         switch self {
-        case .safetySkipped, .cacheInUse, .cacheNotChecked:
+        case .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept:
             true
         case .needsFullDiskAccess, .needsAdministrator, .needsAdministratorAccount, .inUse, .systemProtected,
              .keptForOtherApp, .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing,
@@ -161,6 +165,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
         switch reasonKey {
         case BuildCacheInUseCheck.inUseReasonKey: .cacheInUse
         case BuildCacheInUseCheck.unavailableReasonKey: .cacheNotChecked
+        case DuplicateKeeperCheck.reasonKey: .extraCopyKept
         default: .safetySkipped
         }
     }
@@ -174,7 +179,7 @@ nonisolated enum CleanFailureReason: String, Equatable, Error {
             String(localized: "Set Up Secure Removal")
         case .needsAdministratorAccount:
             String(localized: "Enter Password")
-        case .needsFullDiskAccess, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
+        case .needsFullDiskAccess, .inUse, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept, .keptForOtherApp,
              .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing,
              .moveInFinder, .unknown:
             String(localized: "Retry")
@@ -356,7 +361,7 @@ struct CleanFailureItem: Identifiable, Equatable {
         switch reason {
         case .needsAdministratorAccount, .inUse, .moveInFinder, .unknown:
             return true
-        case .needsFullDiskAccess, .needsAdministrator, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .keptForOtherApp,
+        case .needsFullDiskAccess, .needsAdministrator, .systemProtected, .safetySkipped, .cacheInUse, .cacheNotChecked, .extraCopyKept, .keptForOtherApp,
              .xcodeLicenseNotAccepted, .simulatorServiceNeedsRestart, .simulatorToolsMissing:
             return false
         }

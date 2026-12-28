@@ -97,7 +97,7 @@ nonisolated struct KeptInTrash: Identifiable, Equatable, Sendable {
         func rank(_ reason: TrashedCopyRemover.KeptReason) -> Int {
             switch reason {
             case .stranded: 0
-            case .locked: 1
+            case .locked, .keptCopyChanged: 1
             case .failed: 2
             }
         }
@@ -187,8 +187,13 @@ nonisolated struct TrashedCopyRemover: Sendable {
     ///
     /// `onProgress` hears when the check starts, about each copy as its delete starts and, inside a large
     /// folder, about ten times a second, measured by how many of its files went.
+    ///
+    /// `mayDelete` is asked about each copy right before it moves out of its
+    /// place, and a no leaves it in the Trash. Delete extra copies uses it to
+    /// look at the file it kept once more, since nothing deleted here comes back.
     @concurrent func remove(
         _ copies: [TrashedCopy],
+        mayDelete: (@Sendable (TrashedCopy) -> Bool)? = nil,
         onProgress: (@Sendable (Progress) -> Void)? = nil
     ) async -> Result {
         var result = Result()
@@ -231,6 +236,10 @@ nonisolated struct TrashedCopyRemover: Sendable {
             - movable.reduce(Int64(0)) { $0 + $1.copy.progressWeight }
         for (copy, entries) in movable {
             defer { settled += copy.progressWeight }
+            guard mayDelete?(copy) ?? true else {
+                result.keep([copy], .keptCopyChanged)
+                continue
+            }
             let name = copy.url.lastPathComponent
             guard renameatx_np(trash, name, staging, name, UInt32(RENAME_EXCL)) == 0 else {
                 if errno == ENOENT {
@@ -290,6 +299,9 @@ nonisolated struct TrashedCopyRemover: Sendable {
         /// The delete failed and the copy couldn't go back to its place. It is
         /// in this run's folder inside the Trash, which has this name.
         case stranded(folder: String)
+        /// An extra copy whose kept file is gone or has changed, so this may be
+        /// the last good one.
+        case keptCopyChanged
 
         /// Trying later can change a failure. A locked copy would end the same way.
         var canRetry: Bool {
@@ -297,7 +309,7 @@ nonisolated struct TrashedCopyRemover: Sendable {
             case .failed: true
             // A second try looks only directly in the Trash, so it would not
             // find a stranded copy.
-            case .locked, .stranded: false
+            case .locked, .stranded, .keptCopyChanged: false
             }
         }
     }

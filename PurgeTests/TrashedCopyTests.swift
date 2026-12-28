@@ -601,6 +601,40 @@ struct TrashedCopyAccountingTests {
         #expect(CleanupLedgerStore.HistorySnapshot(saved).bytesMovedToTrash == 5)
     }
 
+    /// Delete extra copies kept one file and moved the other here. Nothing deleted
+    /// from the Trash comes back, so the kept one is looked at once more.
+    @Test func anExtraCopyStaysInTheTrashOnceTheKeptOneIsGone() async throws {
+        defer { fixture.cleanUp() }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let kept = ["one", "two"].map { fixture.root.appendingPathComponent($0) }
+        var sets: [DuplicateCopySet] = []
+        var copies: [TrashedCopy] = []
+        for (index, url) in kept.enumerated() {
+            try Data("same".utf8).write(to: url)
+            let stamp = try #require(DuplicateFileStamp(path: url.path))
+            let item = "/368/copy\(index)"
+            copies.append(try fixture.trashFile("copy\(index)", item: item, size: 2))
+            let files = [url, URL(fileURLWithPath: item)].map {
+                LargeFile(path: $0, sizeBytes: 4, lastUsed: Date(), category: .other)
+            }
+            sets.append(DuplicateCopySet(
+                id: "set\(index)", copies: files, suggestedKeeperID: files[0].id,
+                stamps: [files[0].id: stamp, files[1].id: stamp]
+            ))
+        }
+        let session = session(copies, moved: 2)
+        session.duplicateKeeperCheck = DuplicateKeeperCheck(sets: sets, keeperByGroupID: [:])
+        try FileManager.default.removeItem(at: kept[0])
+
+        await scans.makeOfferingStore(trashedCopyRemover: fixture.remover).deleteTrashedCopies(of: session)
+
+        #expect(session.keptInTrash == [KeptInTrash(itemPath: "/368/copy0", reason: .keptCopyChanged)])
+        #expect(session.trashedCopies.isEmpty, "a second try would end the same way")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == ["copy0"])
+        #expect(session.movedToTrashCount == 1 && session.removedPermanentlyCount == 1)
+    }
+
     /// One entry of a folder was put back and one is locked, so neither is claimed.
     @Test func aFolderDeletedInPartIsSplitInHistory() async throws {
         defer { fixture.cleanUp() }

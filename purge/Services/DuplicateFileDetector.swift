@@ -154,7 +154,17 @@ nonisolated final class DuplicateFileDetector {
     /// Both reads run with access-time updates off. A file not read since it
     /// was written would otherwise read "Last used Today" at the next scan
     /// (#373).
+    ///
+    /// A file that changed while it was read is dropped: its digest may be of
+    /// neither the old contents nor the new. A new tag counts as a change, and
+    /// the next scan reads the file again. exFAT and FAT keep no change time, so
+    /// there an edit that puts the date back goes unseen here, and
+    /// `DuplicateKeeperCheck` finds it.
     private static func confirmedGroups(paths: [Candidate], size: Int64) async -> [DuplicateGroup] {
+        let stamps = Dictionary(
+            paths.compactMap { path in DuplicateFileStamp(path: path.url.path).map { (path.fileID, $0) } },
+            uniquingKeysWith: { first, _ in first }
+        )
         let sampled = await digest(paths) { url in
             AccessTimeUpdates.off { sampleDigest(of: url, size: size) }
         }
@@ -167,15 +177,21 @@ nonisolated final class DuplicateFileDetector {
         if Task.isCancelled { return [] }
 
         let full = await digest(contested) { url in
-            AccessTimeUpdates.off { fullDigest(of: url) }
+            contentDigest(of: url)
         }
 
         return full.compactMap { digest, members in
-            guard members.count > 1 else { return nil }
             let ids = members
+                .filter { member in
+                    guard let before = stamps[member.fileID], let now = DuplicateFileStamp(path: member.url.path) else { return false }
+                    return now == before
+                }
                 .map(\.fileID)
                 .sorted()
-            return DuplicateGroup(id: digest, fileIDs: ids, sizeBytes: size)
+            guard ids.count > 1 else { return nil }
+            return DuplicateGroup(id: digest, fileIDs: ids, sizeBytes: size, stamps: Dictionary(
+                ids.compactMap { id in stamps[id].map { (id, $0) } }, uniquingKeysWith: { first, _ in first }
+            ))
         }
     }
 
@@ -254,6 +270,11 @@ nonisolated final class DuplicateFileDetector {
         }
 
         return hexString(hasher.finalize())
+    }
+
+    /// The digest a `DuplicateGroup` is named by, read now.
+    static func contentDigest(of url: URL) -> String? {
+        AccessTimeUpdates.off { fullDigest(of: url) }
     }
 
     /// Stage 3 digest: the whole file, streamed. Returns nil on cancellation so a
