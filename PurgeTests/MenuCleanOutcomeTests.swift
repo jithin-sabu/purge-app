@@ -273,6 +273,31 @@ struct MenuCleanOutcomeTests {
         #expect(await eventually { isReady(model.state, bytes: 2_000_000) })
     }
 
+    /// A tap that moved nothing gets an answer, also when a cache stayed and another
+    /// item failed: the report then counts as failed, not as in use.
+    @Test func aNotificationCleanThatMovedNothingSaysWhy() async throws {
+        func summary(_ rows: [CacheItem], failing: Int) async -> PurgeStore.ScheduledCleaningSummary {
+            let scans = FakeScans()
+            defer { scans.cleanUp() }
+            scans.hasAccess = true
+            let trash = FakeTrash()
+            trash.failNextCalls(failing)
+            let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+            store.cacheItems = rows
+            let busy = rows[0].path.standardizedFileURL.path
+            return await store.performManualSafeCleanNow(
+                pinnedCandidates: store.manualSafeCleanupCandidates(),
+                inUseCheck: { $0.standardizedFileURL.path == busy ? .inUse : .free }
+            )
+        }
+        let inUse = "Nothing moved. Something safe to clean was in use, or Purge couldn't check it."
+        let failed = "The clean couldn't finish, so nothing was moved. Try again in a moment."
+
+        #expect(MenuScanNotifier.nothingMovedMessage(for: await summary([Self.row()], failing: 0)) == inUse)
+        #expect(MenuScanNotifier.nothingMovedMessage(for: await summary([Self.row(), Self.row()], failing: 1)) == failed)
+        #expect(MenuScanNotifier.nothingMovedMessage(for: .init(deletedCount: 0, bytesMovedToTrash: 0)) == nil)
+    }
+
     /// The tap can start a scan and the clean follows when it ends, minutes later. A
     /// build that started in between counts, and a clean that moved nothing goes back
     /// to Ready.

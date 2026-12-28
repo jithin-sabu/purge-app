@@ -448,11 +448,11 @@ final class MenuViewModel: ObservableObject {
         guard !Task.isCancelled else { return }
 
         // Nothing moved: no "cleaned" beat and no "Moved 0 KB" notification.
-        // The menu shows what the scan still holds. A tap that left everything alone
-        // because it was in use still gets an answer.
+        // The menu shows what the scan still holds. A tap still gets an answer
+        // when everything was in use, or an item failed.
         guard !summary.skippedForAnotherClean, !summary.failed, summary.bytesMovedToTrash > 0 else {
-            if fromNotification, summary.movedNothingWithCacheInUse, !isPanelVisible {
-                Task { await MenuScanNotifier.notifyNothingMovedWithCacheInUse() }
+            if fromNotification, !isPanelVisible, let message = MenuScanNotifier.nothingMovedMessage(for: summary) {
+                Task { await MenuScanNotifier.notifyNothingMoved(message) }
             }
             settleOnCleanableBytes()
             return

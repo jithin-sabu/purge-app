@@ -54,12 +54,24 @@ enum MenuScanNotifier {
         await deliver(content)
     }
 
-    static func notifyNothingMovedWithCacheInUse() async {
+    /// What the notification's clean says when nothing moved, or nil when there is
+    /// nothing to say. A failure comes first: it can hide a build cache that stayed.
+    static func nothingMovedMessage(for summary: PurgeStore.ScheduledCleaningSummary) -> String? {
+        if summary.failed {
+            return String(localized: "The clean couldn't finish, so nothing was moved. Try again in a moment.")
+        }
+        if summary.movedNothingWithCacheInUse {
+            return String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
+        }
+        return nil
+    }
+
+    static func notifyNothingMoved(_ message: String) async {
         guard !TestHost.isActive() else { return }
         guard await ScheduledCleanupNotifier.requestAuthorizationIfNeeded() else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Clean Safe Files")
-        content.body = String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
+        content.body = message
         content.sound = .default
         await deliver(content)
     }
