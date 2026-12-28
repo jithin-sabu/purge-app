@@ -3,12 +3,13 @@ import Foundation
 /// Whether something on this Mac is using a build cache that a clean nobody is
 /// watching is about to move.
 ///
-/// A scheduled clean starts by itself when Purge opens, and a Shortcuts automation
-/// can run Clean Safe Junk. Nobody looks at a list first. A build can be writing to DerivedData just then, or a server
-/// started with `npx` can be running from `~/.npm/_npx`. Both are Safe, so the
-/// clean asks this about every item, right before the move, and leaves alone a
-/// build cache that is in use. Any other item is free without a look: browsers
-/// and most apps keep their caches open all day.
+/// A scheduled clean starts by itself when Purge opens, a Shortcuts automation can
+/// run Clean Safe Junk, and Clean Safe Files on a notification can start minutes
+/// after the tap, when its scan ends. Nobody looks at a list first. A build can be
+/// writing to DerivedData just then, or a server started with `npx` can be running
+/// from `~/.npm/_npx`. Both are Safe, so the clean asks this about every item, right
+/// before the move, and leaves alone a build cache that is in use. Any other item is
+/// free without a look: browsers and most apps keep their caches open all day.
 ///
 /// Three signs count, because none of them is enough alone:
 ///

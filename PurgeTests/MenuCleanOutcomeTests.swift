@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import os
 import Testing
 @testable import Purge
 
@@ -243,6 +244,116 @@ struct MenuCleanOutcomeTests {
         #expect(await eventually { isReady(model.state, bytes: 1_000_000) })
         try? await Task.sleep(for: .milliseconds(500))
         #expect(trash.trashedPaths.isEmpty)
+    }
+
+    /// The banner can be answered with nobody looking at a list, so a build cache in
+    /// use stays, as in a scheduled clean. The rest still goes.
+    @Test func aNotificationCleanLeavesABuildCacheInUse() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let busy = Self.row(), unknown = Self.row(), idle = Self.row()
+        let (store, model) = try await readyMenu(scans, trash: trash, rows: [busy, unknown, idle])
+        // The model holds the store weakly, as the app does.
+        defer { withExtendedLifetime(store) {} }
+        let busyPath = busy.path.standardizedFileURL.path
+        let unknownPath = unknown.path.standardizedFileURL.path
+        model.notificationCleanInUseCheck = { url in
+            switch url.standardizedFileURL.path {
+            case busyPath: return .inUse
+            case unknownPath: return .unavailable
+            default: return .free
+            }
+        }
+
+        model.performCleanFromNotification()
+
+        #expect(await eventually { !model.cleanFromNotification && !store.isDeleting })
+        #expect(trash.trashedPaths == [idle.path.standardizedFileURL.path])
+        #expect(await eventually { isReady(model.state, bytes: 2_000_000) })
+    }
+
+    /// A tap that moved nothing gets an answer, also when a cache stayed and another
+    /// item failed: the report then counts as failed, not as in use.
+    /// A clean that moved the rest says how many stayed.
+    @Test func aNotificationCleanSaysWhatStayed() async throws {
+        func summary(_ rows: [CacheItem], failing: Int) async -> PurgeStore.ScheduledCleaningSummary {
+            let scans = FakeScans()
+            defer { scans.cleanUp() }
+            scans.hasAccess = true
+            let trash = FakeTrash()
+            trash.failNextCalls(failing)
+            let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+            store.cacheItems = rows
+            let busy = rows[0].path.standardizedFileURL.path
+            return await store.performManualSafeCleanNow(
+                pinnedCandidates: store.manualSafeCleanupCandidates(),
+                inUseCheck: { $0.standardizedFileURL.path == busy ? .inUse : .free }
+            )
+        }
+        let inUse = "Nothing moved. Something safe to clean was in use, or Purge couldn't check it."
+        let failed = "The clean couldn't finish, so nothing was moved. Try again in a moment."
+
+        #expect(MenuScanNotifier.nothingMovedMessage(for: await summary([Self.row()], failing: 0)) == inUse)
+        #expect(MenuScanNotifier.nothingMovedMessage(for: await summary([Self.row(), Self.row()], failing: 1)) == failed)
+        #expect(MenuScanNotifier.nothingMovedMessage(for: .init(deletedCount: 0, bytesMovedToTrash: 0)) == nil)
+
+        let some = await summary([Self.row(), Self.row()], failing: 0)
+        #expect(some.bytesMovedToTrash == 1_000_000)
+        #expect(MenuScanNotifier.cleanedBody(failedCount: some.failedCount)
+            == "Empty the trash to reclaim the space. 1 item couldn't be moved.")
+        #expect(MenuScanNotifier.cleanedBody(failedCount: 0) == "Empty the trash to reclaim the space.")
+    }
+
+    /// The tap can start a scan and the clean follows when it ends, minutes later. A
+    /// build that started in between counts, and a clean that moved nothing goes back
+    /// to Ready.
+    @Test func aNotificationCleanLooksForABuildAfterItsScan() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        scans.holdsGeneral = true
+        let row = Self.row()
+        scans.generalEvents = [
+            .found(row),
+            .sizeResolved(path: row.path.standardizedFileURL.path, sizeBytes: 1_000_000, lastModified: .distantPast),
+        ]
+        let trash = FakeTrash()
+        let store = scans.makeStore(fileDeleter: FileDeleter(trash: trash.trash))
+        let model = MenuViewModel()
+        let buildRuns = OSAllocatedUnfairLock(initialState: false)
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        model.notificationCleanInUseCheck = { _ in
+            asked.withLock { $0 += 1 }
+            return buildRuns.withLock { $0 } ? .inUse : .free
+        }
+        model.attach(store: store, scansAtLaunch: false, scansForNotificationClean: true)
+
+        model.performCleanFromNotification()
+        try #require(await eventually { scans.generalAccesses.count == 1 })
+        buildRuns.withLock { $0 = true }
+        scans.finishHeldGeneral()
+
+        #expect(await eventually { asked.withLock { $0 } == 1 })
+        #expect(await eventually { !model.cleanFromNotification && isReady(model.state, bytes: 1_000_000) })
+        #expect(trash.trashedPaths.isEmpty)
+    }
+
+    /// The panel's own Clean starts at once, on a click by someone at the Mac, so it
+    /// takes every safe item, as Clean Safe Items does (#567).
+    @Test func theMenusOwnCleanDoesNotAsk() async throws {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let trash = FakeTrash()
+        let row = Self.row()
+        let (store, model) = try await readyMenu(scans, trash: trash, rows: [row])
+        // The model holds the store weakly, as the app does.
+        defer { withExtendedLifetime(store) {} }
+        model.notificationCleanInUseCheck = { _ in .inUse }
+
+        #expect(model.clean())
+
+        #expect(await eventually { trash.trashedPaths == [row.path.standardizedFileURL.path] })
     }
 
     /// Two banners can be up at once. A tap on the second while the first one's
