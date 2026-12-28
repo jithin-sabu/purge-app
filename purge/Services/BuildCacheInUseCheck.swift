@@ -252,6 +252,7 @@ nonisolated enum BuildCacheInUseCheck {
             (".cache/firebase", ["firebase"]),
             (".nvm/.cache", ["nvm"]),
             (".cargo", ["cargo", "rustc"]),
+            ("Library/Caches/Mozilla.sccache", ["sccache"]),
             ("Library/Caches/go-build", go),
             (".cache/go-build", go),
             (".gradle", gradle),

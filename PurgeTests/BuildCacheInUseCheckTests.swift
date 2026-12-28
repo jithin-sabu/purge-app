@@ -75,6 +75,8 @@ struct BuildCacheInUseCheckTests {
         ("/Users/a/.npm/_npx", "node /opt/homebrew/lib/node_modules/npm/bin/npx-cli.js -y some-server"),
         ("/Users/a/Library/Caches/go-build", "go test ./..."),
         ("/Users/a/.cargo/registry", "/Users/a/.cargo/bin/cargo build"),
+        // sccache's server stays up between builds.
+        ("/Users/a/Library/Caches/Mozilla.sccache", "/opt/homebrew/bin/sccache"),
         ("/Users/a/.gradle/caches", "/usr/bin/java -Xmx512m -cp /x/launcher.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.9"),
         ("/Users/a/Library/Caches/Homebrew", "/bin/bash -p /opt/homebrew/bin/brew upgrade"),
         ("/Users/a/Library/Caches/pip", "/usr/bin/python3.12 -m pip install x"),
