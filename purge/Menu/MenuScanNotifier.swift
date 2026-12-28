@@ -54,6 +54,16 @@ enum MenuScanNotifier {
         await deliver(content)
     }
 
+    static func notifyNothingMovedWithCacheInUse() async {
+        guard !TestHost.isActive() else { return }
+        guard await ScheduledCleanupNotifier.requestAuthorizationIfNeeded() else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Clean Safe Files")
+        content.body = String(localized: "Nothing moved. Something safe to clean was in use, or Purge couldn't check it.")
+        content.sound = .default
+        await deliver(content)
+    }
+
     private static func deliver(_ content: UNMutableNotificationContent) async {
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         _ = await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
