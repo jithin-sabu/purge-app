@@ -34,6 +34,7 @@ nonisolated enum TestHost {
 /// on December 28 someone took it for the installed Purge: Full Disk Access was
 /// turned on from it, it scanned the real disk, and an app went to the Trash.
 struct TestHostNotice: View {
+    static let windowID = "purge.tests"
     static let windowTitle = "Purge test run"
 
     var body: some View {
@@ -41,5 +42,23 @@ struct TestHostNotice: View {
             .padding(AppStyle.Spacing.xLarge)
             .fixedSize()
             .navigationTitle(Text(verbatim: Self.windowTitle))
+            .background(FrameSavingOff())
+    }
+
+    /// Keeps the window's frame out of the real defaults. Quitting the host by hand
+    /// still saves it, under `windowID`, which the app never reads.
+    private struct FrameSavingOff: NSViewRepresentable {
+        final class Probe: NSView {
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                // SwiftUI names the frame after it has put the content in.
+                DispatchQueue.main.async { [weak self] in
+                    self?.window?.setFrameAutosaveName("")
+                }
+            }
+        }
+
+        func makeNSView(context: Context) -> Probe { Probe() }
+        func updateNSView(_ view: Probe, context: Context) {}
     }
 }

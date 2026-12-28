@@ -178,10 +178,12 @@ struct PurgeApp: App {
     init() {
         // Must precede anything that touches user defaults — the gate reads the persisted domain to
         // tell a clean install apart from an update.
-        let firstRun = FirstRunGate.resolve()
+        // The unit-test host shares the user's defaults, so there these write elsewhere.
+        let defaults: UserDefaults = TestHost.isActive() ? TestHost.defaults : .standard
+        let firstRun = FirstRunGate.resolve(defaults: defaults)
         // Before the Dock policy below reads the preference it may repair.
-        StartupPreferenceStore.resolvePersistedModes(isFreshInstall: firstRun == .freshInstall)
-        LargeFileFilterDefaults.register()
+        StartupPreferenceStore.resolvePersistedModes(isFreshInstall: firstRun == .freshInstall, userDefaults: defaults)
+        LargeFileFilterDefaults.register(userDefaults: defaults)
         if !TestHost.isActive() {
             LargeFileFilterDefaults.removeLegacyCategory()
         }
@@ -192,7 +194,8 @@ struct PurgeApp: App {
     }
 
     var body: some Scene {
-        WindowGroup(id: AppWindowID.main) {
+        // macOS saves a window's frame in the defaults under its name.
+        WindowGroup(id: TestHost.isActive() ? TestHostNotice.windowID : AppWindowID.main) {
             if TestHost.isActive() {
                 TestHostNotice()
             } else {
