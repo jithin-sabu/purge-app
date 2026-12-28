@@ -120,19 +120,52 @@ nonisolated final class AppUninstallScanner {
     /// leftover another app still uses, so taking out a second copy that carries
     /// an Apple bundle id never takes the system app's settings with it.
     static func protectedApps(systemRoots: [URL] = systemAppRoots) -> [InstalledApp] {
-        let protectedInRoots = discoverAppBundleURLs().filter { url in
-            AppUninstallScanPolicy.isProtectedApp(bundleURL: url, bundleID: AppBundleReach.bundleID(at: url))
-        }
-        let system = systemRoots.flatMap { AppBundleReach.appBundleURLs(in: $0) ?? [] }
-        return (system + protectedInRoots).map { url in
+        readAppsOnDisk(systemRoots: systemRoots).protected
+    }
+
+    /// Every app on this Mac as the disk has it now, for the check that holds
+    /// back a leftover another app still uses.
+    struct AppsOnDisk: Sendable {
+        /// The apps the uninstaller lists, with no size.
+        var listed: [InstalledApp] = []
+        /// What `protectedApps` returns.
+        var protected: [InstalledApp] = []
+        /// False when an app folder is there and can't be read, so an app may be
+        /// missing here. A folder inside one that can't be read doesn't count,
+        /// as in `OrphanLeftoverScanPolicy.makeInstalledAppIndex`.
+        var isComplete = true
+    }
+
+    /// `AppsOnDisk`, read off the main actor. It reads the app folders and each
+    /// app's Info.plist and measures nothing, so it doesn't wait for a scan.
+    @concurrent static func appsOnDisk() async -> AppsOnDisk {
+        readAppsOnDisk(systemRoots: systemAppRoots)
+    }
+
+    private static func readAppsOnDisk(systemRoots: [URL]) -> AppsOnDisk {
+        func app(at url: URL, bundleID: String?) -> InstalledApp {
             InstalledApp(
                 name: displayName(for: url, bundle: Bundle(url: url)),
                 bundleURL: url,
-                bundleID: AppBundleReach.bundleID(at: url),
+                bundleID: bundleID,
                 bundleSizeBytes: 0,
                 isRunning: false
             )
         }
+        let folders = readAppFolders()
+        var result = AppsOnDisk(isComplete: folders.isComplete)
+        for url in systemRoots.flatMap({ AppBundleReach.appBundleURLs(in: $0) ?? [] }) {
+            result.protected.append(app(at: url, bundleID: AppBundleReach.bundleID(at: url)))
+        }
+        for url in folders.bundles {
+            let bundleID = AppBundleReach.bundleID(at: url)
+            if AppUninstallScanPolicy.isProtectedApp(bundleURL: url, bundleID: bundleID) {
+                result.protected.append(app(at: url, bundleID: bundleID))
+            } else {
+                result.listed.append(app(at: url, bundleID: bundleID))
+            }
+        }
+        return result
     }
 
     /// `.app` bundles in each app root at any depth (vendors that group their
@@ -140,18 +173,29 @@ nonisolated final class AppUninstallScanner {
     /// `/Applications/Autodesk/AutoCAD 2026/…`). `AppBundleReach` owns the
     /// reach, so the delete gate accepts exactly what is listed here.
     private static func discoverAppBundleURLs() -> [URL] {
+        readAppFolders().bundles
+    }
+
+    /// `isComplete` is false when a root is there and could not be listed. A root
+    /// that is not there, such as `~/Applications` on most Macs, holds no apps.
+    private static func readAppFolders() -> (bundles: [URL], isComplete: Bool) {
         var seen = Set<String>()
         var result: [URL] = []
+        var isComplete = true
 
         for root in AppUninstallScanPolicy.installedAppRoots() {
-            for url in AppFolders.appBundleURLs(in: root) ?? [] {
+            guard let bundles = AppFolders.appBundleURLs(in: root) else {
+                if FileManager.default.fileExists(atPath: root.path) { isComplete = false }
+                continue
+            }
+            for url in bundles {
                 let key = url.standardizedFileURL.path
                 guard !seen.contains(key) else { continue }
                 seen.insert(key)
                 result.append(url)
             }
         }
-        return result
+        return (result, isComplete)
     }
 
     /// Also read by `OrphanLeftoverScanPolicy.makeInstalledAppIndex`, so the

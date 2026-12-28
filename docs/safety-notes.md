@@ -11,6 +11,37 @@ that belongs here, [SECURITY.md](../SECURITY.md) says how to report it.
 
 Newest first.
 
+## 2026-12-28: An uninstall during an app scan could miss another app that shares the files
+
+**Found internally** in the safety review of 1.23.0, no report. **Fixed:** not yet shipped. **Affected:** v1.5.1 to v1.23.0.
+
+### What happened
+
+When Purge uninstalls an app, it holds back any leftover another installed app
+still uses, such as the settings two copies of one app share. The review sheet,
+the removal and the Retry of an app that would not move took the other installed
+apps from the list on screen. An app scan empties that list when it starts and
+fills it app by app, and Stop leaves it short. Remove an app before the scan had
+come to the second copy, and the shared files were offered and moved with it.
+Everything went to the Trash.
+
+Apple's own apps, and apps Purge remembers from unplugged drives, are read
+separately, so 1.23.0 did count those.
+
+### What changed
+
+All three now read the app folders from disk each time, away from the main
+thread, and add what they find to the list (`PurgeStore.keptApps`). They don't
+wait for the scan. When an app folder is there and can't be read, an app may be
+missing, so every leftover stays.
+
+### What would have caught it earlier
+
+A test where the second app is on disk and the scan has not reached it. The tests
+from before sent every app through the scan first. `anUninstallMidScanSeesAppsTheScanHasNotReached`,
+`aRetryMidScanSeesAppsTheScanHasNotReached`, `aReviewMidScanSeesAppsTheScanHasNotReached` and
+`leftoversStayWhileAnAppFolderCannotBeRead` in `PurgeTests/InstalledAppsScanTests.swift`.
+
 ## 2026-12-26: An audit found five removals that could take too much
 
 **Found internally** in an audit of the whole code base, no report. **Fixed:** [#651](https://github.com/jithin-sabu/purge-app/pull/651), [#652](https://github.com/jithin-sabu/purge-app/pull/652), [#653](https://github.com/jithin-sabu/purge-app/pull/653), [#654](https://github.com/jithin-sabu/purge-app/pull/654) and [#655](https://github.com/jithin-sabu/purge-app/pull/655), shipped in v1.23.0. **Affected:** the versions named below, up to v1.22.0.
