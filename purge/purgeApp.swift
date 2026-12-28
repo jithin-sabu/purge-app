@@ -180,7 +180,9 @@ struct PurgeApp: App {
         // tell a clean install apart from an update.
         // The unit-test host shares the user's defaults, so there these write elsewhere.
         let defaults: UserDefaults = TestHost.isActive() ? TestHost.defaults : .standard
-        let firstRun = FirstRunGate.resolve(defaults: defaults)
+        let firstRun = TestHost.isActive()
+            ? FirstRunGate.resolve(defaults: defaults, domainName: TestHost.defaultsName)
+            : FirstRunGate.resolve()
         // Before the Dock policy below reads the preference it may repair.
         StartupPreferenceStore.resolvePersistedModes(isFreshInstall: firstRun == .freshInstall, userDefaults: defaults)
         LargeFileFilterDefaults.register(userDefaults: defaults)

@@ -42,6 +42,8 @@ struct TestHostWindowTests {
     /// `PurgeApp.init` runs before any test and fills in settings that are missing.
     @Test func launchFillsInSettingsOutsideTheRealDefaults() {
         #expect(TestHost.defaults.object(forKey: StartupPreferenceStore.showMenuBarIconKey) != nil)
+        // Missing there on every Mac, also one where Purge is set up.
+        #expect(TestHost.defaults.object(forKey: FirstRunGate.firstSeenAtKey) != nil)
     }
 
     /// Never call the shared router's own actions here. If this gate broke, they

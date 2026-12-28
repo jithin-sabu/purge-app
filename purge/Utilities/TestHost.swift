@@ -17,9 +17,8 @@ nonisolated enum TestHost {
 
     /// What the app's shared store reads and writes while the tests run, in place of
     /// the user's defaults. The suite name is a path, so its file is in that folder.
-    static let defaults = UserDefaults(
-        suiteName: runSupportDirectory.appendingPathComponent("defaults").path
-    )!
+    static let defaults = UserDefaults(suiteName: defaultsName)!
+    static let defaultsName = runSupportDirectory.appendingPathComponent("defaults").path
 
     /// A later run can get the same process ID, and an earlier run's folder can still
     /// be there, so the name also carries an ID made once per run.
