@@ -130,6 +130,9 @@ nonisolated final class AppUninstallScanner {
         var listed: [InstalledApp] = []
         /// What `protectedApps` returns.
         var protected: [InstalledApp] = []
+        /// Apps on drives and in added folders that may still be installed
+        /// (`DriveAppMemory`), whether or not they can be seen now.
+        var remembered: [InstalledApp] = []
         /// The app folders, and the folders inside them, that are there and can't be
         /// read. With any, an app may be missing here.
         var unreadableFolders: [URL] = []
@@ -138,7 +141,9 @@ nonisolated final class AppUninstallScanner {
     /// `AppsOnDisk`, read off the main actor. It reads the app folders and each
     /// app's Info.plist and measures nothing, so it doesn't wait for a scan.
     @concurrent static func appsOnDisk() async -> AppsOnDisk {
-        readAppsOnDisk(systemRoots: systemAppRoots)
+        var apps = readAppsOnDisk(systemRoots: systemAppRoots)
+        apps.remembered = DriveAppMemory.apps()
+        return apps
     }
 
     private static func readAppsOnDisk(systemRoots: [URL]) -> AppsOnDisk {

@@ -221,7 +221,7 @@ struct DriveAppMemoryTests {
 
         let extra = PurgeStore.unlistedDriveApps(
             besides: [listed],
-            removing: [going.id],
+            removing: [going],
             remembered: [listed, unplugged, going]
         )
         #expect(extra.map(\.id) == [unplugged.id])
