@@ -13,7 +13,7 @@ Newest first.
 
 ## 2026-12-28: An uninstall during an app scan could miss another app that shares the files
 
-**Found internally** in the safety review of 1.23.0, no report. **Fixed:** not yet shipped. **Affected:** v1.5.1 to v1.23.0.
+**Found internally** in the safety review of 1.23.0, no report ([#662](https://github.com/jithin-sabu/purge-app/issues/662)). **Fixed:** [#661](https://github.com/jithin-sabu/purge-app/pull/661), not yet shipped. **Affected:** v1.5.1 to v1.23.0.
 
 ### What happened
 
