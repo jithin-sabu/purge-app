@@ -229,6 +229,43 @@ nonisolated enum BuildFolderBackupExclusion {
         return result
     }
 
+    /// v1.22.0 also marked a `bin` or `obj` beside a lone `.sln`, which can hold
+    /// the user's own files, and those then stayed out of backups. Takes the mark
+    /// off each listed one that no project file vouches for, so Time Machine
+    /// keeps it again, and returns those. Without Full Disk Access it looks only
+    /// where a limited scan may; the rest waits for a full one. Blocking: call
+    /// it off the main actor.
+    static func clearMarksOnUnprovenBuildOutput(
+        ledger: Ledger,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        access: () -> ScanAccess
+    ) -> Set<String> {
+        guard let listed = ledger.reload()?.filter({ ["bin", "obj"].contains(($0.key as NSString).lastPathComponent) }),
+              !listed.isEmpty else { return [] }
+        let access = access()
+        var cleared: [String: Mark] = [:]
+        for (path, mark) in listed {
+            let url = URL(fileURLWithPath: path, isDirectory: true)
+            let project = url.deletingLastPathComponent()
+            guard access == .full || (PathContainment.isInside(path, home.path)
+                      && ProtectedLocations.resolvedStayingInside(path, root: home) != nil),
+                  ProtectedLocations.isReadable(url, access: access, home: home),
+                  // A folder that can't be listed may still hold a project file.
+                  (try? FileManager.default.contentsOfDirectory(atPath: project.path)) != nil,
+                  let rules = ProjectArtifactCatalog.rulesByFolderName[url.lastPathComponent],
+                  !rules.contains(where: { $0.matchesRoot(project) }),
+                  case .ours(let identity) = ownership(path, mark),
+                  setExcluded(false, path: path, identity: identity) == .done else { continue }
+            cleared[path] = mark
+        }
+        guard !cleared.isEmpty else { return [] }
+        _ = ledger.update { entries in
+            for (path, mark) in cleared where entries[path] == mark { entries.removeValue(forKey: path) }
+            return true
+        }
+        return Set(cleared.keys)
+    }
+
     struct ClearResult: Equatable, Sendable {
         /// Marks taken away.
         var cleared = 0

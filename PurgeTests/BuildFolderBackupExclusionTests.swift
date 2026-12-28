@@ -159,6 +159,102 @@ struct BuildFolderBackupExclusionTests {
         #expect(try Data(contentsOf: ledger.fileURL) == garbage)
     }
 
+    /// v1.22.0 took a `bin` beside a lone `.sln` for build output.
+    @Test("A listed bin that no project file vouches for goes back into backups")
+    func unprovenBuildOutputIsUnmarked() throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let scripts = try fixture.folder("solution/bin")
+        let output = try fixture.folder("project/bin")
+        let modules = try fixture.folder("app/node_modules")
+        let theirs = try fixture.folder("other/bin")
+        try Data().write(to: scripts.deletingLastPathComponent().appendingPathComponent("All.sln"))
+        try Data().write(to: output.deletingLastPathComponent().appendingPathComponent("App.csproj"))
+        _ = BuildFolderBackupExclusion.mark([scripts.path, output.path, modules.path], ledger: ledger)
+        try setExcluded(true, theirs)
+
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, access: { .full }) == [scripts.path])
+
+        #expect(BuildFolderBackupExclusion.isExcluded(scripts.path) == false)
+        for kept in [output, modules, theirs] {
+            #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
+        }
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 2)
+    }
+
+    @Test("Without Full Disk Access, a listed bin a limited scan may not look at keeps its mark")
+    func limitedScanLeavesProtectedMarks() throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let home = try fixture.folder("home")
+        let open = try fixture.folder("home/Developer/solution/bin")
+        let guarded = try fixture.folder("home/Documents/solution/bin")
+        let outside = try fixture.folder("drive/solution/bin")
+        // Marked as a real folder, then moved away with a link left in its place.
+        let linked = try fixture.folder("home/Developer/moved/bin")
+        _ = BuildFolderBackupExclusion.mark([open.path, guarded.path, outside.path, linked.path], ledger: ledger)
+        let away = outside.deletingLastPathComponent().appendingPathComponent("moved")
+        try FileManager.default.moveItem(at: linked.deletingLastPathComponent(), to: away)
+        try FileManager.default.createSymbolicLink(at: linked.deletingLastPathComponent(), withDestinationURL: away)
+
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .limited }) == [open.path])
+        for kept in [guarded, outside, linked] {
+            #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
+        }
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .full }) == [guarded.path, outside.path, linked.path])
+    }
+
+    @Test("A mark stays when the folder beside it can't be listed, was replaced or is locked")
+    func marksTheRepairCannotJudgeOrChangeStay() throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let unlisted = try fixture.folder("unlisted/bin")
+        let replaced = try fixture.folder("replaced/bin")
+        let locked = try fixture.folder("locked/bin")
+        _ = BuildFolderBackupExclusion.mark([unlisted.path, replaced.path, locked.path], ledger: ledger)
+
+        let parent = unlisted.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: parent)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: parent) }
+        // The same name, marked by someone else.
+        try FileManager.default.moveItem(at: replaced, to: replaced.deletingLastPathComponent().appendingPathComponent("old"))
+        _ = try fixture.folder("replaced/bin")
+        try setExcluded(true, replaced)
+        try #require(chflags(locked.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(locked.path, 0) }
+
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, access: { .full }).isEmpty)
+        for kept in [unlisted, replaced, locked] {
+            #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
+        }
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 3, "a later scan tries again")
+    }
+
+    @Test("A folder that just lost its mark isn't marked again by the same pass")
+    func clearedFolderIsNotMarkedAgain() async throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let bin = try fixture.folder("app/bin")
+        let project = bin.deletingLastPathComponent().appendingPathComponent("App.csproj")
+        try Data().write(to: project)
+        let controller = BuildFolderBackupController(defaults: defaults.defaults, ledger: ledger, access: { .full })
+        controller.setOn(true, artifacts: [artifact(.dotnetBin, at: bin)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(bin.path) == true)
+
+        // The project file goes after the scan listed the folder.
+        try FileManager.default.removeItem(at: project)
+        let otherCase = bin.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("APP/bin", isDirectory: true)
+        controller.markIfOn([artifact(.dotnetBin, at: bin), artifact(.dotnetBin, at: otherCase)])
+        await controller.waitForPasses()
+        #expect(BuildFolderBackupExclusion.isExcluded(bin.path) == false)
+        #expect(controller.listedCount == 0)
+    }
+
     @Test("When the list can't be saved, nothing is marked")
     func unsavedListMarksNothing() throws {
         let fixture = try Fixture()

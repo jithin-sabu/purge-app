@@ -164,6 +164,20 @@ struct AnchoredArtifactTests {
         )
     }
 
+    /// `dotnet build` writes `bin` and `obj` beside each project file. Beside a
+    /// lone solution a `bin` is as likely the user's own scripts, and it would
+    /// be Safe, so a scheduled clean would take it.
+    @Test(arguments: ["bin", "obj"])
+    func aSolutionAloneDoesNotUnlockBuildOutput(folder: String) throws {
+        let solution = try ProjectFixture(files: ["All.sln", "\(folder)/deploy.sh"], folders: ["src/App/\(folder)"])
+        defer { solution.cleanUp() }
+        #expect(!DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(solution.url(folder), home: solution.containingHome))
+
+        let both = try ProjectFixture(files: ["All.sln", "App.csproj"], folders: [folder])
+        defer { both.cleanUp() }
+        #expect(DeletionSafetyPolicy.isWhitelistedProjectArtifactPath(both.url(folder), home: both.containingHome))
+    }
+
     @Test("a nested artifact anchors on the project root, not its parent folder")
     func nestedArtifactAnchorsOnRoot() throws {
         let fixture = try ProjectFixture(files: ["ios/Podfile"], folders: ["ios/Pods"])

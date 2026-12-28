@@ -34,9 +34,14 @@ final class BuildFolderBackupController: ObservableObject {
 
     private let defaults: UserDefaults
     let ledger: BuildFolderBackupExclusion.Ledger
+    private let access: @Sendable () -> ScanAccess
     private var lastPass: Task<Void, Never>?
 
-    init(defaults: UserDefaults, ledger: BuildFolderBackupExclusion.Ledger) {
+    init(
+        defaults: UserDefaults, ledger: BuildFolderBackupExclusion.Ledger,
+        access: @escaping @Sendable () -> ScanAccess = { PermissionChecker().hasFullDiskAccess() ? .full : .limited }
+    ) {
+        self.access = access
         self.defaults = defaults
         self.ledger = ledger
         isOn = defaults.bool(forKey: BuildFolderBackupExclusion.userDefaultsKey)
@@ -112,13 +117,18 @@ final class BuildFolderBackupController: ObservableObject {
 
     /// Marks the eligible folders in `artifacts` while the switch is on.
     func markIfOn(_ artifacts: [ProjectCacheArtifact]) {
-        enqueue { [ledger] in
+        enqueue { [ledger, access] in
             // Read when the pass starts, so a pass queued before the switch
             // went off marks nothing.
             guard self.isOn else { return }
             let result = await Task.detached(priority: .utility) {
+                let cleared = BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, access: access)
                 // Off the main actor: the added folders may be read from disk.
-                BuildFolderBackupExclusion.mark(BuildFolderBackupExclusion.candidates(artifacts), ledger: ledger)
+                // Not a folder that just lost its mark: its project file went
+                // after the scan listed it. Without case, as most drives compare.
+                let lost = Set(cleared.map { $0.lowercased() })
+                let candidates = BuildFolderBackupExclusion.candidates(artifacts).filter { !lost.contains($0.path.lowercased()) }
+                return BuildFolderBackupExclusion.mark(candidates, ledger: ledger)
             }.value
             self.failedToClearCount = 0
             self.listUnreadable = result.listUnreadable
