@@ -36,6 +36,12 @@ nonisolated struct InstalledApp: Identifiable, Hashable {
     /// startup disk (#99). Read once by the scan, so no view asks the disk.
     var volumeName: String? = nil
 
+    /// Whether `other` is this app and not another one at the same path: one that
+    /// replaced it, or one on another drive mounted there (#99).
+    func isSameInstall(as other: InstalledApp) -> Bool {
+        id == other.id && bundleID == other.bundleID
+    }
+
     /// The stem used for name-based leftover matching, e.g. "Rectangle". Kept
     /// separate from `name` so a future display tweak cannot loosen matching.
     var matchName: String { name }

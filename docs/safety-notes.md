@@ -11,6 +11,41 @@ that belongs here, [SECURITY.md](../SECURITY.md) says how to report it.
 
 Newest first.
 
+## 2026-12-28: An uninstall during an app scan could miss another app that shares the files
+
+**Found internally** in the safety review of 1.23.0, no report ([#662](https://github.com/jithin-sabu/purge-app/issues/662)). **Fixed:** [#661](https://github.com/jithin-sabu/purge-app/pull/661), not yet shipped. **Affected:** v1.5.1 to v1.23.0.
+
+### What happened
+
+When Purge uninstalls an app, it holds back any leftover another installed app
+still uses, such as the settings two copies of one app share. The review sheet,
+the removal and the Retry of an app that would not move took the other installed
+apps from the list on screen. An app scan empties that list when it starts and
+fills it app by app, and Stop leaves it short. Remove an app before the scan had
+come to the second copy, and the shared files were offered and moved with it.
+Everything went to the Trash.
+
+Apple's own apps, and apps Purge remembers from unplugged drives, are read
+separately, so 1.23.0 did count those.
+
+### What changed
+
+All three now read the app folders from disk each time, away from the main
+thread, and add what they find to the list (`PurgeStore.keptApps`). They don't
+wait for the scan. When an app folder, a folder inside one, or an app's
+`Info.plist` is there and can't be read, an app may be missing, so every
+leftover stays. It has a Retry, which checks again, and so does the Retry of a
+single leftover that failed. An app on an unplugged drive also counts when
+another drive has a different app at the same path.
+
+### What would have caught it earlier
+
+A test where the second app is on disk and the scan has not reached it. The tests
+from before sent every app through the scan first. `anUninstallMidScanSeesAppsTheScanHasNotReached`,
+`aRetryMidScanSeesAppsTheScanHasNotReached`, `aReviewMidScanSeesAppsTheScanHasNotReached` and
+`leftoversStayWhileAnAppFolderCannotBeRead` in `PurgeTests/InstalledAppsScanTests.swift`, and
+`anAppAtTheSamePathOnAnotherDriveStillCounts` in `PurgeTests/DriveAppMemoryTests.swift`.
+
 ## 2026-12-28: DaVinci Resolve's optimized media was Safe to Clean
 
 **Found internally** while reviewing which video editors Purge covers, no report. **Fixed:** [#664](https://github.com/jithin-sabu/purge-app/pull/664), not shipped yet. **Affected:** v1.8.1 to v1.23.0.

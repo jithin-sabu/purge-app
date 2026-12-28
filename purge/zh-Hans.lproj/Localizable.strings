@@ -309,6 +309,8 @@
 "Keep one copy of each set and review the rest before deleting" = "每组保留一份副本，删除前检查其余副本";
 "Keeping" = "保留";
 "Kept, still used by %@" = "已保留，仍被 %@ 使用";
+"Purge can't read %@. An app there may use these leftovers, so they stay." = "Purge 无法读取 %@。其中的应用可能仍在使用这些残留文件，因此它们会保留。";
+"Purge couldn't read %@. An app there may use the leftovers, so Purge kept them." = "Purge 无法读取 %@。其中的应用可能仍在使用这些残留文件，因此 Purge 保留了它们。";
 "Large Files" = "大文件";
 "Large Files and the uninstaller are open now too." = "现在也可以使用大文件和卸载功能。";
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "大文件和应用卸载已就绪，Purge 还找到了一些可清理内容。";

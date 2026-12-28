@@ -1057,7 +1057,7 @@ nonisolated enum RemovedAppPresence {
         return ReviewContext(
             stillRemoved: isStillRemoved(app, installedBundleIDs: index.bundleIDs),
             survivors: PurgeStore.unlistedDriveApps(
-                besides: Array(index.apps.values), removing: [app.id], remembered: remembered
+                besides: Array(index.apps.values), removing: [app], remembered: remembered
             ) + Array(index.apps.values),
             trashedBundleURL: RemovedAppWatchPolicy.trashedCopy(fileNumber: fileNumber, in: trash)
         )
@@ -1079,7 +1079,7 @@ nonisolated enum RemovedAppPresence {
         // Apps on drives that are unplugged keep what they share too (#99).
         let survivors = Array(index.apps.values) + PurgeStore.unlistedDriveApps(
             besides: Array(index.apps.values),
-            removing: [plan.app.id],
+            removing: [plan.app],
             remembered: DriveAppMemory.apps(excluding: plan.app.id)
         )
         let appGroupClaims = AppGroupClaims.gather(for: survivors, leftovers: plan.items)

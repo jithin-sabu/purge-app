@@ -43,9 +43,14 @@ nonisolated enum AppFolders {
     /// walked as before.
     static func appBundleURLs(
         in root: URL,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        onUnreadableFolder: ((URL) -> Void)? = nil
     ) -> [URL]? {
-        AppBundleReach.appBundleURLs(in: root, skipsFolder: skipRule(forRoot: root.standardizedFileURL.path, home: home))
+        AppBundleReach.appBundleURLs(
+            in: root,
+            skipsFolder: skipRule(forRoot: root.standardizedFileURL.path, home: home),
+            onUnreadableFolder: onUnreadableFolder
+        )
     }
 
     /// `AppBundleReach.folderDepth` with the same rule as `appBundleURLs`, so

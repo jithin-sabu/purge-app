@@ -428,12 +428,470 @@ struct InstalledAppsScanTests {
         await scan.value
     }
 
+    // MARK: Deletion safety for apps the scan has not reached
+
+    /// The other copy is on disk in an app folder, and the running scan has not
+    /// come to it. Its files stay all the same.
+    @Test
+    func anUninstallMidScanSeesAppsTheScanHasNotReached() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        try fixture.makeCopyOnADrive()
+        let list = HeldList<InstalledApp>()
+        fixture.list = list
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps)
+        #expect(await eventually { list.taken == 1 })
+
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let session = try #require(store.manualDeletionSession)
+        #expect(session.failedItems.first { $0.path == leftover.path }?.reason == .keptForOtherApp)
+        #expect(store.isScanningInstalledApps)
+        list.finish()
+        await scan.value
+    }
+
+    /// The same for Retry on an app that was held because its bundle would not move.
+    @Test
+    func aRetryMidScanSeesAppsTheScanHasNotReached() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        try fixture.makeCopyOnADrive()
+        let list = HeldList<InstalledApp>()
+        fixture.list = list
+        let trash = FakeTrash()
+        trash.failNextCalls(1)
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(
+            privilegedMover: { PrivilegedMoveResult(moved: [], failed: $0, indeterminate: [], helperAvailable: false) },
+            home: fixture.root, trash: trash.trash, fullDiskAccessGranted: { false }
+        ))
+        store.helperIsEnabled = { true }
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        let session = try #require(store.manualDeletionSession)
+        let held = try #require(session.failedItems.first { $0.path == fixture.apps[0].id })
+        #expect(trash.trashedPaths.isEmpty)
+
+        // Nothing is listed yet when Retry is tapped.
+        let scan = Task { await store.scanInstalledApps() }
+        #expect(await eventually { list.taken == 0 })
+        #expect(store.installedApps.isEmpty)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(held, session: session) }
+
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        #expect(session.failedItems.first { $0.path == leftover.path }?.reason == .keptForOtherApp)
+        list.finish()
+        await scan.value
+    }
+
+    /// The review unticks what such a copy still claims, and opens while the scan runs.
+    @Test
+    func aReviewMidScanSeesAppsTheScanHasNotReached() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        try fixture.makeCopyOnADrive()
+        let list = HeldList<InstalledApp>()
+        fixture.list = list
+        let store = fixture.scans.makeStore(uninstallScanner: AppUninstallScanner(
+            home: fixture.root, homebrewPrefixes: []
+        ))
+        store.selectedAppIDs = [fixture.apps[0].id]
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps)
+        #expect(await eventually { list.taken == 1 })
+
+        try await fixture.withDrives { await store.requestUninstallSelectedApps() }
+
+        #expect(store.isScanningInstalledApps)
+        let plan = try #require(store.uninstallPlan)
+        let shared = plan.apps.flatMap(\.items).filter { $0.id == leftover.path }
+        #expect(!shared.isEmpty)
+        #expect(shared.allSatisfy { $0.keptForApp == "Second Copy" && !$0.isSelected })
+        list.finish()
+        await scan.value
+    }
+
+    /// An app folder that is there and can't be read, or a folder inside one, may
+    /// hold an app that uses the files. They stay, and the review offers none of
+    /// them. Retry asks again: it takes them only once every folder can be read and
+    /// no app in them uses the files.
+    @Test(arguments: ["", "Vendor"], ["com.purgetest.sharedcopy", "com.purgetest.unrelated"])
+    func leftoversStayWhileAnAppFolderCannotBeRead(folder: String, otherAppID: String) async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let locked = try fixture.makeCopyOnADrive(bundleID: otherAppID, in: folder).deletingLastPathComponent()
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(
+            fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash),
+            uninstallScanner: AppUninstallScanner(home: fixture.root, homebrewPrefixes: [])
+        )
+        store.installedApps = fixture.apps
+        store.selectedAppIDs = [fixture.apps[0].id]
+
+        try await fixture.withDrives { await store.requestUninstallSelectedApps() }
+        let reviewed = try #require(store.uninstallPlan).apps.flatMap(\.items)
+        #expect(reviewed.contains { $0.id == leftover.path })
+        #expect(reviewed.allSatisfy { $0.isSelected == ($0.category == .bundle) })
+        // None can be ticked, on its own row or from the app's checkbox.
+        #expect(reviewed.allSatisfy { $0.isLockedInReview == ($0.category != .bundle) })
+        var toggled = try #require(store.uninstallPlan?.apps.first)
+        toggled.toggleAllFromHeader()
+        toggled.toggleAllFromHeader()
+        #expect(toggled.selectedItems.map(\.category) == [.bundle])
+        // The sheet and the finished screen name the folder.
+        #expect(store.uninstallPlan?.unreadableAppFolders.map(\.standardizedFileURL.path) == [locked.standardizedFileURL.path])
+
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let session = try #require(store.manualDeletionSession)
+        let kept = try #require(session.failedItems.first { $0.path == leftover.path })
+        #expect(kept.reason.showsRetry)
+        #expect(session.notes.count { $0.contains(locked.lastPathComponent) } == 1)
+
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let stillKept = try #require(session.failedItems.first { $0.path == leftover.path })
+        #expect(stillKept.reason.showsRetry)
+        #expect(session.notes.count { $0.contains(locked.lastPathComponent) } == 1)
+
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(stillKept, session: session) }
+        if otherAppID == "com.purgetest.sharedcopy" {
+            #expect(trash.trashedPaths == [fixture.apps[0].id])
+            #expect(session.failedItems.first { $0.path == leftover.path }?.reason == .keptForOtherApp)
+        } else {
+            #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
+            #expect(session.failedItems.isEmpty)
+        }
+    }
+
+    /// So does an app that is there and won't say which one it is: it may be a second
+    /// copy. One that just has no bundle id, as some old apps, keeps nothing.
+    @Test(arguments: [true, false])
+    func leftoversStayWhileAnAppsInfoCannotBeRead(infoIsThere: Bool) async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let copy = try fixture.makeCopyOnADrive()
+        let info = copy.appendingPathComponent("Contents/Info.plist")
+        if infoIsThere {
+            try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: info.path)
+        } else {
+            try fm.removeItem(at: info)
+        }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(
+            fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash),
+            uninstallScanner: AppUninstallScanner(home: fixture.root, homebrewPrefixes: [])
+        )
+        store.installedApps = fixture.apps
+        store.selectedAppIDs = [fixture.apps[0].id]
+
+        try await fixture.withDrives { await store.requestUninstallSelectedApps() }
+        let unreadable = store.uninstallPlan?.unreadableAppFolders.map(\.standardizedFileURL.path)
+        #expect(unreadable == (infoIsThere ? [copy.standardizedFileURL.path] : []))
+
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id] + (infoIsThere ? [] : [leftover.path]))
+    }
+
+    /// An app that took the removed one's place counts too, when it can't be read,
+    /// also when the removed one had no bundle id.
+    @Test(arguments: ["com.purgetest.sharedcopy", nil])
+    func leftoversStayWhenAnUnreadableAppTookThePlace(removedID: String?) async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        // The fake Trash leaves the bundle in place, as if another app came there.
+        let place = try fixture.makeCopyOnADrive()
+        let info = place.appendingPathComponent("Contents/Info.plist")
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: info.path)
+        let removed = InstalledApp(
+            name: "Second Copy", bundleURL: place, bundleID: removedID, bundleSizeBytes: 0, isRunning: false
+        )
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(
+            fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash),
+            uninstallScanner: AppUninstallScanner(home: fixture.root, homebrewPrefixes: [])
+        )
+        store.installedApps = [removed]
+        store.selectedAppIDs = [removed.id]
+        try await fixture.withDrives {
+            // Before the move, an app that never had an id is itself the unreadable one,
+            // so it doesn't lock its own leftovers.
+            await store.requestUninstallSelectedApps()
+            #expect(store.uninstallPlan?.unreadableAppFolders.isEmpty == (removedID == nil))
+            await store.confirmUninstallPlan(Self.plan(for: removed, leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [removed.id])
+    }
+
+    /// A folder the user added for apps still counts when Purge can't reach it, though
+    /// it is no longer listed as there.
+    @Test
+    func leftoversStayWhileAnAddedFolderCannotBeReached() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let parent = fixture.root.appendingPathComponent("Tools", isDirectory: true)
+        let added = parent.appendingPathComponent("Apps", isDirectory: true)
+        try fm.createDirectory(at: added, withIntermediateDirectories: true)
+        defer { try? unlock(parent) }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            #expect(AppFolders.add(added, home: fixture.root) == (nil, false))
+            try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: parent.path)
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let session = try #require(store.manualDeletionSession)
+        #expect(session.notes.contains { $0.contains("Tools/Apps") })
+    }
+
+    /// The same for the leftovers of a held app, once its bundle has gone on Retry.
+    @Test
+    func aHeldAppsLeftoversCanBeRetriedOnceTheAppFoldersCanBeRead() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let locked = try fixture.makeCopyOnADrive(bundleID: "com.purgetest.unrelated").deletingLastPathComponent()
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let trash = FakeTrash()
+        trash.failNextCalls(1)
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(
+            privilegedMover: { PrivilegedMoveResult(moved: [], failed: $0, indeterminate: [], helperAvailable: false) },
+            home: fixture.root, trash: trash.trash, fullDiskAccessGranted: { false }
+        ))
+        store.helperIsEnabled = { true }
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        let session = try #require(store.manualDeletionSession)
+        let held = try #require(session.failedItems.first { $0.path == fixture.apps[0].id })
+        _ = try await fixture.withDrives { await store.retryCleanFailure(held, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let kept = try #require(session.failedItems.first { $0.path == leftover.path })
+        #expect(kept.reason.showsRetry)
+        #expect(session.notes.count { $0.contains(locked.lastPathComponent) } == 1)
+
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
+        #expect(session.failedItems.isEmpty)
+    }
+
+    /// A listed app that another one replaced at the same path doesn't hide it: the
+    /// app on disk now keeps its files.
+    @Test
+    func anAppThatReplacedAListedOneKeepsItsFiles() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let copy = try fixture.makeCopyOnADrive()
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        store.installedApps = fixture.apps + [InstalledApp(
+            name: "Before", bundleURL: copy, bundleID: "com.purgetest.before", bundleSizeBytes: 0, isRunning: false
+        )]
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+    }
+
+    /// Two drives can hold different apps at one path (#99). Removing the one that is
+    /// plugged in takes nothing the other still uses.
+    @Test
+    func anotherDrivesAppAtTheRemovedPathKeepsItsFiles() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = fixture.root.appendingPathComponent("Library/Application Support/Field Kit", isDirectory: true)
+        try fm.createDirectory(at: leftover, withIntermediateDirectories: true)
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode([DriveAppMemory.Entry(
+                bundlePath: fixture.apps[0].id, bundleID: "com.purgetest.fieldkit", name: "Field Kit",
+                rootPath: fixture.apps[0].bundleURL.deletingLastPathComponent().path, lastSeen: Date(),
+                volumeID: "ANOTHER-DRIVE"
+            )]).write(to: DriveAppMemory.file)
+            await store.confirmUninstallPlan(
+                Self.plan(for: fixture.apps[0], leftover: leftover, category: .applicationSupport)
+            )
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+    }
+
+    // MARK: Retry of a leftover kept over an app folder that can't be read
+
+    /// Uninstalls the fixture's app while the drive's app folder can't be read, and
+    /// returns the leftover's row.
+    private func keepLeftover(
+        _ leftover: URL, category: UninstallCategory, fixture: Fixture, store: PurgeStore, locked: URL
+    ) async throws -> (CleanFailureItem, DeletionSession) {
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover, category: category))
+        }
+        let session = try #require(store.manualDeletionSession)
+        return (try #require(session.failedItems.first { $0.path == leftover.path }), session)
+    }
+
+    private func unlock(_ folder: URL) throws {
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+    }
+
+    /// A hidden home folder from the catalog (#228) is checked like any leftover.
+    @Test
+    func aRetriedHomeFolderStaysWhileItsAppIsInstalled() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.trae.app")
+        defer { fixture.cleanUp() }
+        let leftover = fixture.root.appendingPathComponent(".trae", isDirectory: true)
+        try fm.createDirectory(at: leftover, withIntermediateDirectories: true)
+        let locked = try fixture.makeCopyOnADrive().deletingLastPathComponent()
+        defer { try? unlock(locked) }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        let (kept, session) = try await keepLeftover(
+            leftover, category: .homeFolderData, fixture: fixture, store: store, locked: locked
+        )
+
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        try unlock(locked)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        #expect(session.failedItems.map(\.reason) == [.keptForOtherApp])
+    }
+
+    /// A startup item's job stops before its plist moves on Retry too (#462), and
+    /// quitting asks first meanwhile.
+    @Test
+    func aRetriedStartupItemStopsItsJobFirst() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = fixture.root.appendingPathComponent("Library/LaunchAgents/com.purgetest.sharedcopy.plist")
+        try fm.createDirectory(at: leftover.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let job: NSDictionary = ["Label": "com.purgetest.sharedcopy", "Program": "/nonexistent/purgetest"]
+        try job.write(to: leftover)
+        let locked = try fixture.makeCopyOnADrive(bundleID: "com.purgetest.unrelated").deletingLastPathComponent()
+        defer { try? unlock(locked) }
+        let trash = FakeTrash()
+        let events = EventLog()
+        let moveToTrash = trash.trash
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: {
+            events.add("move \($0.lastPathComponent)")
+            try moveToTrash($0)
+            // Gone, as after a real move, so nothing starts its job again.
+            if $0.standardizedFileURL.path == leftover.path { try FileManager.default.removeItem(at: $0) }
+        }))
+        // Both run off the main thread, while the Retry waits for them.
+        let holdsQuit: @Sendable () -> Bool = { [weak store] in
+            DispatchQueue.main.sync { MainActor.assumeIsolated { store?.holdsQuit ?? false } }
+        }
+        store.startupJobStopper = {
+            events.add("stop \($0.label), holds quit \(holdsQuit())")
+            return .stopped
+        }
+        store.startupJobStarter = { _ in
+            events.add("start")
+            return true
+        }
+        let (kept, session) = try await keepLeftover(
+            leftover, category: .launchAgents, fixture: fixture, store: store, locked: locked
+        )
+        #expect(events.all == ["move \(fixture.apps[0].bundleURL.lastPathComponent)"])
+        #expect(!store.holdsQuit)
+
+        try unlock(locked)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
+        #expect(events.all.dropFirst() == [
+            "stop com.purgetest.sharedcopy, holds quit true",
+            "move com.purgetest.sharedcopy.plist"
+        ])
+        #expect(!store.holdsQuit)
+        #expect(session.startupRestart == .finishRemoving)
+    }
+
+    /// One the user removed in Finder meanwhile leaves the list, whatever Purge can read.
+    @Test
+    func aKeptLeftoverThatIsGoneLeavesTheList() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let locked = try fixture.makeCopyOnADrive(bundleID: "com.purgetest.unrelated").deletingLastPathComponent()
+        defer { try? unlock(locked) }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        let (kept, session) = try await keepLeftover(
+            leftover, category: .preferences, fixture: fixture, store: store, locked: locked
+        )
+
+        try fm.removeItem(at: leftover)
+        _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
+        #expect(session.failedItems.isEmpty)
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+    }
+
+    /// With no other copy anywhere, a removal during a scan still takes the files.
+    @Test
+    func anUninstallMidScanTakesFilesNoOtherAppUses() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        try fixture.makeCopyOnADrive(bundleID: "com.purgetest.unrelated")
+        let list = HeldList<InstalledApp>()
+        fixture.list = list
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        let scan = Task { await store.scanInstalledApps() }
+        list.send(fixture.apps)
+        #expect(await eventually { list.taken == 1 })
+
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+
+        #expect(trash.trashedPaths == [fixture.apps[0].id, leftover.path])
+        list.finish()
+        await scan.value
+    }
+
     // MARK: Helpers
 
-    private static func plan(for app: InstalledApp, leftover: URL) -> UninstallPlan {
+    private static func plan(
+        for app: InstalledApp, leftover: URL, category: UninstallCategory = .preferences
+    ) -> UninstallPlan {
         UninstallPlan(id: app.id, apps: [UninstallAppPlan(app: app, items: [
             item(app.bundleURL, bytes: 4_096, category: .bundle, reason: .appBundle),
-            item(leftover, bytes: 512, category: .preferences)
+            item(leftover, bytes: 512, category: category)
         ])])
     }
 
@@ -448,6 +906,14 @@ struct InstalledAppsScanTests {
             safetyInfo: SafetyInfo(level: .medium, headline: "Example", explanation: "", recoverySteps: "", reinstallCommand: nil),
             matchReason: reason, isSelected: true
         )
+    }
+
+    /// What the fakes were asked to do, in order.
+    private final class EventLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var events: [String] = []
+        var all: [String] { lock.withLock { events } }
+        func add(_ event: String) { lock.withLock { events.append(event) } }
     }
 
     /// Made-up bundles in a temporary home, and what a scan of them finds.
@@ -528,6 +994,33 @@ struct InstalledAppsScanTests {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(repeating: 1, count: 512).write(to: url)
             return url
+        }
+
+        /// Another app, on disk in the `Applications` folder of a made-up drive.
+        /// The held list never sends it, so only a read of the disk finds it.
+        /// Without a bundle id it is a second copy of the fixture's first app.
+        @discardableResult
+        func makeCopyOnADrive(bundleID: String? = nil, in folder: String = "") throws -> URL {
+            let bundle = root.appendingPathComponent("Volumes/SSD/Applications", isDirectory: true)
+                .appendingPathComponent(folder, isDirectory: true)
+                .appendingPathComponent("Second Copy.app", isDirectory: true)
+            let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            let info: NSDictionary = ["CFBundleIdentifier": bundleID ?? apps[0].bundleID ?? ""]
+            try info.write(to: contents.appendingPathComponent("Info.plist"))
+            return bundle
+        }
+
+        /// Runs `body` with the made-up drives attached, no app folder of this Mac in
+        /// sight, and the app records in a temporary folder.
+        func withDrives<T>(_ body: () async throws -> T) async throws -> T {
+            try await withTemporaryHandoffRoot {
+                let volumes = root.appendingPathComponent("Volumes", isDirectory: true)
+                let apps = volumes.appendingPathComponent("SSD/Applications", isDirectory: true)
+                return try await AppFolders.$volumes.withValue(volumes) {
+                    try await AppUninstallScanner.$appsOnDiskRoots.withValue([apps]) { try await body() }
+                }
+            }
         }
 
         /// Files no app here claims, for a leftover scan to go through.

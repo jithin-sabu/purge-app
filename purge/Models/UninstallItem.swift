@@ -241,9 +241,15 @@ nonisolated struct UninstallItem: Identifiable, Hashable {
     /// The user may have written them, so the row starts unticked and only a
     /// click on the row itself ticks it.
     var holdsAddedScripts = false
+    /// Set when an app folder could not be read as the plan was built, so an app
+    /// Purge can't see may use this. The deletion pass keeps it.
+    var isUnchecked = false
 
     /// Shared with an app that is staying installed, so it must not be trashed.
     var isKeptForOtherApp: Bool { keptForApp != nil }
+    /// The review sheet locks these off: the deletion pass holds them back, so a
+    /// tick must not say otherwise.
+    var isLockedInReview: Bool { isKeptForOtherApp || isUnchecked }
 
     /// Whether the per-app header checkbox in the review sheet ticks this row.
     /// A row kept for a surviving app is locked off. A catalog dot folder (#228)
@@ -252,7 +258,7 @@ nonisolated struct UninstallItem: Identifiable, Hashable {
     /// it (#352) is the same. The header can still clear either, see
     /// `UninstallAppPlan.toggleAllFromHeader`.
     var isTickedByHeader: Bool {
-        !isKeptForOtherApp && category != .homeFolderData && !holdsAddedScripts
+        !isLockedInReview && category != .homeFolderData && !holdsAddedScripts
     }
 
     var formattedSize: String { formatBytes(sizeBytes) }
@@ -420,7 +426,7 @@ nonisolated struct UninstallAppPlan: Identifiable, Hashable {
     /// and a dot folder keeps whatever the user set on its own row.
     mutating func toggleAllFromHeader() {
         let allOn = headerSelection == .all
-        for index in items.indices where !items[index].isKeptForOtherApp {
+        for index in items.indices where !items[index].isLockedInReview {
             if allOn {
                 items[index].isSelected = false
             } else if items[index].isTickedByHeader {
@@ -439,6 +445,9 @@ nonisolated struct UninstallPlan: Identifiable, Hashable {
     /// them, so the sheet can warn as the user ticks and unticks bundles.
     var suiteGroups: [AppSuiteGroup] = []
     var suiteApps: [InstalledApp] = []
+    /// The app folders Purge could not read when it built the plan. An app in one
+    /// may use the leftovers, so they stay, and the sheet names the folders.
+    var unreadableAppFolders: [URL] = []
 
     /// What the sheet warns about, from the bundles ticked right now: an
     /// unticked bundle stays on disk, so its app is not being removed.

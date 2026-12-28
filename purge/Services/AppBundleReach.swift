@@ -76,8 +76,13 @@ nonisolated enum AppBundleReach {
     /// Returns nil when `root` cannot be listed, including when it is absent, so
     /// each caller decides what a missing or unreadable root means. A subfolder
     /// that cannot be listed is skipped: it only hides the apps inside it, and
-    /// so is one `skipsFolder` names.
-    static func appBundleURLs(in root: URL, skipsFolder: ((URL) -> Bool)? = nil) -> [URL]? {
+    /// so is one `skipsFolder` names. `onUnreadableFolder` is given each of the
+    /// first kind, for a caller that must know when an app may be missing.
+    static func appBundleURLs(
+        in root: URL,
+        skipsFolder: ((URL) -> Bool)? = nil,
+        onUnreadableFolder: ((URL) -> Void)? = nil
+    ) -> [URL]? {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]
         guard let entries = try? fm.contentsOfDirectory(
@@ -101,11 +106,15 @@ nonisolated enum AppBundleReach {
                       values?.isPackage != true,
                       values?.isSymbolicLink != true else { continue }
                 if let skipsFolder, skipsFolder(entry) { continue }
-                let children = (try? fm.contentsOfDirectory(
+                guard let children = try? fm.contentsOfDirectory(
                     at: entry,
                     includingPropertiesForKeys: keys,
                     options: [.skipsHiddenFiles]
-                )) ?? []
+                ) else {
+                    // One that has gone since its parent was listed hides nothing.
+                    if fm.fileExists(atPath: entry.path) { onUnreadableFolder?(entry) }
+                    continue
+                }
                 walk(children, depth: depth + 1)
             }
         }
@@ -126,11 +135,30 @@ nonisolated enum AppBundleReach {
     /// bundle's `Info.plist`. A wrapped app with no id would stop claiming the
     /// container it shares with a Mac app of the same id (#185).
     static func bundleID(at bundleURL: URL) -> String? {
-        for relative in ["Contents/Info.plist", "WrappedBundle/Info.plist", "Info.plist"] {
+        for relative in infoPlistPaths {
             let info = NSDictionary(contentsOf: bundleURL.appendingPathComponent(relative)) as? [String: Any] ?? [:]
             if let id = bundleID(in: info) { return id }
         }
         return nil
+    }
+
+    private static let infoPlistPaths = ["Contents/Info.plist", "WrappedBundle/Info.plist", "Info.plist"]
+
+    /// Whether the bundle has an Info.plist, or a folder on the way to one, that
+    /// Purge may not read. `bundleID(at:)` is nil then too, but the app has an id.
+    static func isInfoUnreadable(at bundleURL: URL) -> Bool {
+        infoPlistPaths.contains { isReadDenied(at: bundleURL.appendingPathComponent($0)) }
+    }
+
+    /// Whether macOS refuses to open the file or folder at `url`, or to reach it.
+    /// Something that is not there is not refused.
+    static func isReadDenied(at url: URL) -> Bool {
+        let file = open(url.path, O_RDONLY | O_NONBLOCK)
+        guard file < 0 else {
+            close(file)
+            return false
+        }
+        return errno == EACCES || errno == EPERM
     }
 
     static func bundleID(in info: [String: Any]) -> String? {

@@ -120,19 +120,76 @@ nonisolated final class AppUninstallScanner {
     /// leftover another app still uses, so taking out a second copy that carries
     /// an Apple bundle id never takes the system app's settings with it.
     static func protectedApps(systemRoots: [URL] = systemAppRoots) -> [InstalledApp] {
-        let protectedInRoots = discoverAppBundleURLs().filter { url in
-            AppUninstallScanPolicy.isProtectedApp(bundleURL: url, bundleID: AppBundleReach.bundleID(at: url))
+        readAppsOnDisk(systemRoots: systemRoots).protected
+    }
+
+    /// Every app on this Mac as the disk has it now, for the check that holds
+    /// back a leftover another app still uses.
+    struct AppsOnDisk: Sendable {
+        /// The apps the uninstaller lists, with no size.
+        var listed: [InstalledApp] = []
+        /// What `protectedApps` returns.
+        var protected: [InstalledApp] = []
+        /// Apps on drives and in added folders that may still be installed
+        /// (`DriveAppMemory`), whether or not they can be seen now.
+        var remembered: [InstalledApp] = []
+        /// The app folders, and the folders and apps inside them, that are there and
+        /// can't be read. With any, an app may be missing here, or its bundle id.
+        var unreadableFolders: [URL] = []
+    }
+
+    /// `AppsOnDisk`, read off the main actor. It reads the app folders and each
+    /// app's Info.plist and measures nothing, so it doesn't wait for a scan.
+    @concurrent static func appsOnDisk() async -> AppsOnDisk {
+        var apps = readAppsOnDisk(
+            systemRoots: systemAppRoots,
+            roots: appsOnDiskRoots ?? AppUninstallScanPolicy.installedAppRoots()
+        )
+        apps.remembered = DriveAppMemory.apps()
+        // `AppFolders.roots` leaves out a folder the user added once Purge can't reach
+        // it, so ask about each one.
+        for folder in AppFolders.pickedFolders() {
+            let url = URL(fileURLWithPath: folder.path, isDirectory: true)
+            if AppBundleReach.isReadDenied(at: url), !apps.unreadableFolders.contains(where: { $0.path == url.path }) {
+                apps.unreadableFolders.append(url)
+            }
         }
-        let system = systemRoots.flatMap { AppBundleReach.appBundleURLs(in: $0) ?? [] }
-        return (system + protectedInRoots).map { url in
+        return apps
+    }
+
+    /// The folders `appsOnDisk` reads instead of the real ones. Tests bind their own,
+    /// and the test host reads none by default, so what is on the Mac that runs the
+    /// tests never decides one.
+    @TaskLocal static var appsOnDiskRoots: [URL]? = RemovedAppHandoff.runsInTestHost ? [] : nil
+
+    private static func readAppsOnDisk(
+        systemRoots: [URL],
+        roots: [URL] = AppUninstallScanPolicy.installedAppRoots()
+    ) -> AppsOnDisk {
+        func app(at url: URL, bundleID: String?) -> InstalledApp {
             InstalledApp(
                 name: displayName(for: url, bundle: Bundle(url: url)),
                 bundleURL: url,
-                bundleID: AppBundleReach.bundleID(at: url),
+                bundleID: bundleID,
                 bundleSizeBytes: 0,
                 isRunning: false
             )
         }
+        let folders = readAppFolders(roots)
+        var result = AppsOnDisk(unreadableFolders: folders.unreadable)
+        for url in systemRoots.flatMap({ AppBundleReach.appBundleURLs(in: $0) ?? [] }) {
+            result.protected.append(app(at: url, bundleID: AppBundleReach.bundleID(at: url)))
+        }
+        for url in folders.bundles {
+            let bundleID = AppBundleReach.bundleID(at: url)
+            if bundleID == nil, AppBundleReach.isInfoUnreadable(at: url) { result.unreadableFolders.append(url) }
+            if AppUninstallScanPolicy.isProtectedApp(bundleURL: url, bundleID: bundleID) {
+                result.protected.append(app(at: url, bundleID: bundleID))
+            } else {
+                result.listed.append(app(at: url, bundleID: bundleID))
+            }
+        }
+        return result
     }
 
     /// `.app` bundles in each app root at any depth (vendors that group their
@@ -140,18 +197,30 @@ nonisolated final class AppUninstallScanner {
     /// `/Applications/Autodesk/AutoCAD 2026/…`). `AppBundleReach` owns the
     /// reach, so the delete gate accepts exactly what is listed here.
     private static func discoverAppBundleURLs() -> [URL] {
+        readAppFolders(AppUninstallScanPolicy.installedAppRoots()).bundles
+    }
+
+    /// `unreadable` holds each root, or folder inside one, that is there and could
+    /// not be listed. A root that is not there, such as `~/Applications` on most
+    /// Macs, holds no apps.
+    private static func readAppFolders(_ roots: [URL]) -> (bundles: [URL], unreadable: [URL]) {
         var seen = Set<String>()
         var result: [URL] = []
+        var unreadable: [URL] = []
 
-        for root in AppUninstallScanPolicy.installedAppRoots() {
-            for url in AppFolders.appBundleURLs(in: root) ?? [] {
+        for root in roots {
+            guard let bundles = AppFolders.appBundleURLs(in: root, onUnreadableFolder: { unreadable.append($0) }) else {
+                if FileManager.default.fileExists(atPath: root.path) { unreadable.append(root) }
+                continue
+            }
+            for url in bundles {
                 let key = url.standardizedFileURL.path
                 guard !seen.contains(key) else { continue }
                 seen.insert(key)
                 result.append(url)
             }
         }
-        return result
+        return (result, unreadable)
     }
 
     /// Also read by `OrphanLeftoverScanPolicy.makeInstalledAppIndex`, so the

@@ -309,6 +309,8 @@
 "Keep one copy of each set and review the rest before deleting" = "Her kümeden bir kopya saklayın ve silmeden önce gerisini inceleyin";
 "Keeping" = "Saklanıyor";
 "Kept, still used by %@" = "Saklandı, hâlâ %@ tarafından kullanılıyor";
+"Purge can't read %@. An app there may use these leftovers, so they stay." = "Purge şurayı okuyamıyor: %@. Oradaki bir uygulama bu artıkları kullanıyor olabilir, bu yüzden yerinde kalacaklar.";
+"Purge couldn't read %@. An app there may use the leftovers, so Purge kept them." = "Purge şurayı okuyamadı: %@. Oradaki bir uygulama artıkları kullanıyor olabilir, bu yüzden Purge onları korudu.";
 "Large Files" = "Büyük Dosyalar";
 "Large Files and the uninstaller are open now too." = "Büyük Dosyalar ve kaldırıcı da artık açık.";
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "Büyük Dosyalar ve kaldırıcı hazır, ayrıca Purge temizlenecek biraz daha şey buldu.";

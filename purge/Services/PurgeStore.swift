@@ -458,8 +458,10 @@ final class PurgeStore: ObservableObject {
 
     /// Apps the picker offers, as selectable tiles. Order is decided in the
     /// view (alphabetical by default); this array is not pre-sorted by size.
-    /// A running scan adds to it in batches, so code that acts on it, and any check
-    /// that protects a kept app's files, calls `flushAppScan()` first.
+    /// A running scan adds to it in batches, so code that acts on it calls
+    /// `flushAppScan()` first. It starts empty with each scan and stays short after
+    /// Stop, so a check that protects a kept app's files asks `keptApps(removing:)`,
+    /// never this list alone.
     @Published var installedApps: [InstalledApp] = [] {
         didSet {
             categoryInputsDidChange()
@@ -1310,7 +1312,7 @@ final class PurgeStore: ObservableObject {
     }
 
     /// `true` while the cleanup overlay is in its cleaning phase — used to gate
-    /// navigation. Window close and app quit read `isAnyCleanInProgress`.
+    /// navigation. Window close and app quit read `holdsQuit`.
     var isManualCleaningInProgress: Bool {
         manualDeletionSession?.phase == .cleaning
             || interactiveSafeCleanupSession?.phase == .cleaning
@@ -1325,6 +1327,14 @@ final class PurgeStore: ObservableObject {
     var isAnyCleanInProgress: Bool {
         isDeleting || isManualCleaningInProgress
     }
+
+    /// Whether app quit and window close ask first: during any clean, and during a
+    /// Retry, which can have stopped a startup item's job it still has to start again.
+    var holdsQuit: Bool {
+        isAnyCleanInProgress || runningRetries > 0
+    }
+    /// A count, because Retry all runs them side by side.
+    private var runningRetries = 0
 
     /// `true` while any scan or measurement runs, in the queue or beside it.
     /// Relaunch Now in Settings waits for it, because quitting throws the work
@@ -2208,6 +2218,8 @@ final class PurgeStore: ObservableObject {
     /// decides again and a retry never reaches further than the clean did. Returns
     /// the bytes that went, or `nil` when the row is still there or was already gone.
     func retryCleanFailure(_ item: CleanFailureItem, session: DeletionSession) async -> Int64? {
+        runningRetries += 1
+        defer { runningRetries -= 1 }
         let url = URL(fileURLWithPath: item.path)
         guard !session.isDeletingTrashedCopies, !awaitsPullRequest(url) else { return nil }
         let key = url.standardizedFileURL.path
@@ -2244,9 +2256,23 @@ final class PurgeStore: ObservableObject {
         // A leftover's owner can come back between the clean and the retry, or
         // another app that shares its files can be installed. The clean checked
         // that before anything moved; the retry checks it again.
-        if case .userSelected(isAIModel: false, _) = item.route, await leftoverIsClaimedNow(at: url) {
-            session.replaceFailure(id: item.id, with: [item.replacingReason(.keptForOtherApp)])
-            return nil
+        if case .userSelected(isAIModel: false, _) = item.route {
+            switch await leftoverClaim(at: url) {
+            case .claimed:
+                session.replaceFailure(id: item.id, with: [item.replacingReason(.keptForOtherApp)])
+                return nil
+            case .unknown(let unreadableFolders):
+                // One that is gone needs no check.
+                guard FileDeleter.stillOnDisk(url) else {
+                    dropGoneFailure(item, session: session)
+                    return nil
+                }
+                // The row and its Retry stay, for when every app folder can be read.
+                noteUnreadableAppFolders(unreadableFolders, in: session)
+                return nil
+            case .none:
+                break
+            }
         }
         // A scripts folder the user approved as empty stays once files land in
         // it (#352). Every clean reads the folder right before the move, and a
@@ -2279,6 +2305,14 @@ final class PurgeStore: ObservableObject {
             break
         }
 
+        // A startup item's job stops before its plist moves, as in the clean, and
+        // starts again if the plist stays (#462).
+        let isStartupItem = if case .userSelected(isAIModel: false, _) = item.route {
+            StartupItemCleanup.includesStartupItems([item.path], home: fileDeleter.home)
+        } else {
+            false
+        }
+        let stoppedJobs = isStartupItem ? await stopStartupJobs(among: [url]) : []
         let outcome = await fileDeleter.retryDeleteItem(
             at: url,
             displayName: item.displayName,
@@ -2289,6 +2323,7 @@ final class PurgeStore: ObservableObject {
             vnProject: session.vnProjectsByPath[key],
             duplicateKeeperCheck: session.duplicateKeeperCheck
         )
+        await restartStartupJobs(stoppedJobs, session: session)
         switch outcome {
         case .deleted(
             let bytes, let movedToTrash, let remaining, let keptRuntimeDownloads, let worktreeEntryKept,
@@ -2301,6 +2336,7 @@ final class PurgeStore: ObservableObject {
                 remaining: remaining,
                 session: session
             )
+            if isStartupItem { addRestartNote(to: session) }
             for kept in keptRuntimeDownloads {
                 session.addNote(kept.note)
             }
@@ -2319,11 +2355,7 @@ final class PurgeStore: ObservableObject {
             }
             return bytes
         case .alreadyGone:
-            // Something else removed it since the clean. The row goes, nothing is
-            // credited or recorded, and every list stops showing it.
-            session.removeResolvedFailure(id: item.id, additionalMovedBytes: 0)
-            removeScanRows { $0.standardizedFileURL.path == key }
-            removeUserSelectedRows(deletedPaths: [key])
+            dropGoneFailure(item, session: session)
             return nil
         case .failed(let reason):
             // The row shows what this attempt found. A gate's refusal reads as
@@ -2333,6 +2365,15 @@ final class PurgeStore: ObservableObject {
             }
             return nil
         }
+    }
+
+    /// Something else removed it since the clean. The row goes, nothing is
+    /// credited or recorded, and every list stops showing it.
+    private func dropGoneFailure(_ item: CleanFailureItem, session: DeletionSession) {
+        let key = URL(fileURLWithPath: item.path).standardizedFileURL.path
+        session.removeResolvedFailure(id: item.id, additionalMovedBytes: 0)
+        removeScanRows { $0.standardizedFileURL.path == key }
+        removeUserSelectedRows(deletedPaths: [key])
     }
 
     /// The rows a Full Disk Access grant retries by itself (#450): those that
@@ -2486,21 +2527,22 @@ final class PurgeStore: ObservableObject {
 
     /// Whether an app claims a leftover now. The clean checked that before anything
     /// moved. A retry can come minutes later, after the app was put back or another
-    /// app that shares its files was installed, so it checks again, against a fresh
-    /// listing rather than the one on screen. Only a leftover path is checked: a
+    /// app that shares its files was installed, so it checks again, against
+    /// every app `keptApps` finds now. Only a leftover path is checked: a
     /// Large Files row or a model component has no owner to come back.
-    private func leftoverIsClaimedNow(at url: URL) async -> Bool {
-        guard let category = AppUninstallScanPolicy.leftoverCategory(for: url) else { return false }
-        if let bundleID = Self.bundleIDNaming(url, category: category) {
+    private func leftoverClaim(at url: URL) async -> LeftoverClaim {
+        let home = fileDeleter.home
+        guard let category = Self.claimCategory(of: url, home: home) else { return .none }
+        let namedOwner = category == .homeFolderData
+            ? AppDotFolderCatalog.shared.entry(forFolderAt: url, home: home)?.bundleID
+            : Self.bundleIDNaming(url, category: category)
+        if let bundleID = namedOwner {
             let present = await Task.detached(priority: .userInitiated) {
                 OrphanLeftoverScanPolicy.isOwnerPresent(bundleID: bundleID)
             }.value
-            if present { return true }
+            if present { return .claimed }
         }
-        var apps: [InstalledApp] = []
-        for await app in uninstallScanner.installedAppsStream() {
-            apps.append(app)
-        }
+        let kept = await keptApps(removing: [])
         let probe = UninstallItem(
             path: url,
             sizeBytes: 0,
@@ -2516,8 +2558,18 @@ final class PurgeStore: ObservableObject {
             matchReason: category == .applicationScripts ? .groupID : .bundleID,
             isSelected: false
         )
-        let claims = await AppGroupClaims.gatherOffMain(for: apps, leftovers: [probe])
-        return Self.appClaimingLeftover(at: url, among: apps, appGroupClaims: claims) != nil
+        let claims = await AppGroupClaims.gatherOffMain(for: kept.listed, leftovers: [probe])
+        if Self.appClaimingLeftover(
+            at: url, among: kept.claimants, appGroupClaims: claims, home: home
+        ) != nil { return .claimed }
+        return kept.isComplete ? .none : .unknown(unreadableFolders: kept.unreadableFolders)
+    }
+
+    private enum LeftoverClaim {
+        case claimed
+        /// An app folder could not be read, so an app that uses it may be missing.
+        case unknown(unreadableFolders: [URL])
+        case none
     }
 
     /// The installed app, if any, that a leftover belongs to by the uninstaller's
@@ -2530,7 +2582,7 @@ final class PurgeStore: ObservableObject {
         appGroupClaims: AppGroupClaims,
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> InstalledApp? {
-        guard let category = AppUninstallScanPolicy.leftoverCategory(for: url, home: home) else { return nil }
+        guard let category = claimCategory(of: url, home: home) else { return nil }
         return AppUninstallScanPolicy.claimant(
             forLeftoverName: url.lastPathComponent,
             category: category,
@@ -2539,6 +2591,13 @@ final class PurgeStore: ObservableObject {
             appGroupClaims: appGroupClaims,
             path: url
         )
+    }
+
+    /// The kind of leftover at `url`, or nil when it is none: something in a leftover
+    /// folder, or a hidden home folder the catalog names (#228).
+    private nonisolated static func claimCategory(of url: URL, home: URL) -> UninstallCategory? {
+        if let category = AppUninstallScanPolicy.leftoverCategory(for: url, home: home) { return category }
+        return AppDotFolderCatalog.shared.entry(forFolderAt: url, home: home) == nil ? nil : .homeFolderData
     }
 
     /// The bundle id a leftover is named after, in the roots keyed that way, so
@@ -2682,19 +2741,17 @@ final class PurgeStore: ObservableObject {
 
         // A leftover that another still-installed app also claims is held back, so
         // finishing this app's removal never strips files a surviving copy needs.
-        // The removed app is already out of `installedApps` above.
         var keptSharedFailures: [CleanFailureItem] = []
         let owner = pending.app
-        let survivors = installedApps
-        let claimants = await survivorsWithProtectedApps(survivors, removing: [bundleKey])
+        let kept = await keptApps(removing: [owner])
         // Read last, after every other await, so the startup items' plists it
         // reads are as fresh as the move that follows (#462).
-        let appGroupClaims = await AppGroupClaims.gatherOffMain(for: survivors, leftovers: leftovers)
+        let appGroupClaims = await AppGroupClaims.gatherOffMain(for: kept.listed, leftovers: leftovers)
         let deletableLeftovers = leftovers.filter { leftover in
             if let otherApp = Self.appStillUsing(
                 leftover: leftover,
                 excludingOwner: owner,
-                among: claimants,
+                among: kept.claimants,
                 appGroupClaims: appGroupClaims
             ) {
                 keptSharedFailures.append(keptSharedFailure(item: leftover, otherApp: otherApp))
@@ -2703,6 +2760,11 @@ final class PurgeStore: ObservableObject {
             // The app may have waited a long time for this retry.
             if AppUninstallScanPolicy.scriptsFolderGainedFiles(leftover) {
                 keptSharedFailures.append(scriptsGainedFilesFailure(item: leftover, appName: owner.name))
+                return false
+            }
+            if !kept.isComplete {
+                noteUnreadableAppFolders(kept.unreadableFolders, in: session)
+                keptSharedFailures.append(uncheckedLeftoverFailure(item: leftover, appName: owner.name))
                 return false
             }
             return true
@@ -3809,10 +3871,10 @@ final class PurgeStore: ObservableObject {
         appScanBuffer.beat.schedule { [weak self] in self?.flushAppScan() }
     }
 
-    /// Publishes what the app scan has buffered. Deletion safety: whatever acts on
-    /// `installedApps` calls this first, so a check that holds back files a kept
-    /// app shares never reads a list that is missing an app the scan has found.
-    /// Code that takes an app off the list calls it too, so the app stays off.
+    /// Publishes what the app scan has buffered. Whatever acts on `installedApps`
+    /// calls this first, so it never reads a list that is missing an app the scan
+    /// has found. Code that takes an app off the list calls it too, so the app
+    /// stays off. It can't add an app the scan has not reached: `keptApps` does.
     private func flushAppScan() {
         let buffer = appScanBuffer
         buffer.beat.willPublish()
@@ -4312,7 +4374,7 @@ final class PurgeStore: ObservableObject {
     /// Stops the jobs among `urls` that run in the user's launchd domain, off
     /// the main actor, and returns the ones it stopped.
     private func stopStartupJobs(among urls: [URL]) async -> [LaunchAgentJob] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+        let home = fileDeleter.home
         let stopper = startupJobStopper
         return await Task.detached(priority: .userInitiated) {
             StartupItemCleanup.stop(StartupItemCleanup.userDomainJobs(among: urls, home: home), stopper: stopper)
@@ -4883,19 +4945,25 @@ final class PurgeStore: ObservableObject {
         }
 
         let removingIDs = Set(appPlans.map(\.app.id))
-        flushAppScan()
-        let survivors = installedApps.filter { !removingIDs.contains($0.id) }
+        let kept = await keptApps(removing: appPlans.map(\.app))
         let appGroupClaims = await AppGroupClaims.gatherOffMain(
-            for: survivors,
+            for: kept.listed,
             leftovers: appPlans.flatMap(\.items)
         )
-        let claimants = await survivorsWithProtectedApps(survivors, removing: removingIDs)
         if Task.isCancelled { return }
-        Self.markSharedWithSurvivors(in: &appPlans, survivors: claimants, appGroupClaims: appGroupClaims)
+        Self.markSharedWithSurvivors(in: &appPlans, survivors: kept.claimants, appGroupClaims: appGroupClaims)
+        // An app may be missing from that check, and then the deletion pass keeps
+        // every leftover, so none can be ticked. An app picked here that has no id
+        // is itself the one that can't be read. Only here: once its bundle has moved,
+        // what can't be read at its path is another app.
+        let unreadableFolders = kept.unreadableFolders.filter { url in
+            !appPlans.contains { $0.app.bundleID == nil && $0.app.id == url.standardizedFileURL.path }
+        }
+        if !unreadableFolders.isEmpty { Self.lockLeftovers(in: &appPlans) }
 
         let id = appPlans.map(\.app.id).sorted().joined(separator: "|")
         let suites = suiteContext(for: removingIDs)
-        uninstallPlan = UninstallPlan(id: id, apps: appPlans, suiteGroups: suites.groups, suiteApps: suites.apps)
+        uninstallPlan = UninstallPlan(id: id, apps: appPlans, suiteGroups: suites.groups, suiteApps: suites.apps, unreadableAppFolders: unreadableFolders)
     }
 
     /// Unticks and labels any leftover that an app the user is keeping also claims,
@@ -4926,6 +4994,16 @@ final class PurgeStore: ObservableObject {
                     appPlans[planIndex].items[itemIndex].isSelected = false
                     appPlans[planIndex].items[itemIndex].keptForApp = survivor.name
                 }
+            }
+        }
+    }
+
+    private nonisolated static func lockLeftovers(in appPlans: inout [UninstallAppPlan]) {
+        for planIndex in appPlans.indices {
+            for itemIndex in appPlans[planIndex].items.indices
+            where appPlans[planIndex].items[itemIndex].category != .bundle {
+                appPlans[planIndex].items[itemIndex].isSelected = false
+                appPlans[planIndex].items[itemIndex].isUnchecked = true
             }
         }
     }
@@ -4967,33 +5045,57 @@ final class PurgeStore: ObservableObject {
         AppUninstallScanPolicy.moveNeedsPrivilege(url)
     }
 
-    /// `survivors` plus the apps the uninstaller never lists, Apple's among them
-    /// (#176), and apps on drives that are unplugged (#99), so they hold back
-    /// leftovers that are theirs too. They claim by bundle id and name only:
-    /// their app groups are not read, which would mean reading the signatures
-    /// of some 60 system bundles on every review. `removing` holds the bundle
-    /// paths of the apps going now.
-    private func survivorsWithProtectedApps(
-        _ survivors: [InstalledApp],
-        removing: Set<String>
-    ) async -> [InstalledApp] {
-        let (protected, remembered) = await Task.detached(priority: .userInitiated) {
-            (AppUninstallScanner.protectedApps(), DriveAppMemory.apps())
-        }.value
-        return survivors + protected
-            + Self.unlistedDriveApps(besides: survivors, removing: removing, remembered: remembered)
+    /// The apps that stay on this Mac when the uninstaller removes some.
+    private struct KeptApps {
+        /// Those the uninstaller lists. Their app groups are read.
+        let listed: [InstalledApp]
+        /// `listed`, plus the apps the uninstaller never lists, Apple's among them
+        /// (#176), and apps on drives that are unplugged (#99), so they hold back
+        /// leftovers that are theirs too. These claim by bundle id and name only:
+        /// their app groups are not read, which would mean reading the signatures
+        /// of some 60 system bundles on every review.
+        let claimants: [InstalledApp]
+        /// The app folders and apps that could not be read. With any, one may be missing and
+        /// no leftover can be told to be unused.
+        let unreadableFolders: [URL]
+        var isComplete: Bool { unreadableFolders.isEmpty }
+    }
+
+    /// Every app that stays when the ones in `removing` go.
+    ///
+    /// Read from disk each time and not from `installedApps` alone: a scan empties
+    /// that list when it starts and fills it app by app, and Stop leaves it short,
+    /// so an app it had not reached lost its shared files. The apps on the list
+    /// count too, so one that is being updated in place, and is off the disk for a
+    /// moment, still keeps its files. Different apps can share a path, so each counts.
+    private func keptApps(removing: [InstalledApp]) async -> KeptApps {
+        let onDisk = await AppUninstallScanner.appsOnDisk()
+        flushAppScan()
+        func stays(_ app: InstalledApp) -> Bool { !removing.contains { $0.isSameInstall(as: app) } }
+        var listed = installedApps.filter(stays)
+        let known = Dictionary(grouping: listed, by: \.id)
+        listed += onDisk.listed.filter { app in
+            stays(app) && !(known[app.id] ?? []).contains { $0.isSameInstall(as: app) }
+        }
+        return KeptApps(
+            listed: listed,
+            claimants: listed + onDisk.protected
+                + Self.unlistedDriveApps(besides: listed, removing: removing, remembered: onDisk.remembered),
+            unreadableFolders: onDisk.unreadableFolders
+        )
     }
 
     /// Remembered apps on drives the list doesn't hold now, most often because
     /// the drive is unplugged (#99). They claim their leftovers like any app
-    /// the user keeps. An app being removed never counts.
+    /// the user keeps. An app being removed never counts. Two drives can hold
+    /// different apps at one path, so a listed app stands in only for itself.
     nonisolated static func unlistedDriveApps(
         besides listed: [InstalledApp],
-        removing: Set<String>,
+        removing: [InstalledApp],
         remembered: [InstalledApp] = DriveAppMemory.apps()
     ) -> [InstalledApp] {
-        let listedIDs = Set(listed.map(\.id))
-        return remembered.filter { !listedIDs.contains($0.id) && !removing.contains($0.id) }
+        let known = Dictionary(grouping: listed + removing, by: \.id)
+        return remembered.filter { app in !(known[app.id] ?? []).contains { $0.isSameInstall(as: app) } }
     }
 
     /// The other still-installed app, if any, that a leftover also belongs to.
@@ -5001,7 +5103,8 @@ final class PurgeStore: ObservableObject {
     /// needs, which is what happens when two copies share bundle-id-keyed support.
     /// Matching reuses the scanner's strict identifier/name rules, plus the app
     /// groups the remaining apps list in their entitlements, so only a genuinely
-    /// shared leftover is ever held back.
+    /// shared leftover is ever held back. Only the owner itself is left out, not
+    /// another app at its path.
     private nonisolated static func appStillUsing(
         leftover item: UninstallItem,
         excludingOwner owner: InstalledApp,
@@ -5011,15 +5114,34 @@ final class PurgeStore: ObservableObject {
         AppUninstallScanPolicy.claimant(
             forLeftoverName: item.path.lastPathComponent,
             category: item.category,
-            ownerID: owner.id,
-            among: remaining,
+            ownerID: "",
+            among: remaining.filter { !$0.isSameInstall(as: owner) },
             appGroupClaims: appGroupClaims,
             path: item.path
         )
     }
 
-    /// Builds the "kept, still used by another app" notice shown for a shared leftover
-    /// that Purge deliberately left in place.
+    /// Says once on the finished screen which folder kept the leftovers here.
+    private func noteUnreadableAppFolders(_ folders: [URL], in session: DeletionSession) {
+        let names = ListFormatter.localizedString(byJoining: folders.map { displayDirectoryPath(for: $0) })
+        let note = String(localized: "Purge couldn't read \(names). An app there may use the leftovers, so Purge kept them.")
+        if !session.notes.contains(note) { session.addNote(note) }
+    }
+
+    /// The row for a leftover kept because an app folder could not be read. Its app is
+    /// already gone, so it has a Retry, which checks every app again first
+    /// (`leftoverClaim`).
+    private func uncheckedLeftoverFailure(item: UninstallItem, appName: String) -> CleanFailureItem {
+        CleanFailureItem(
+            path: item.path.path,
+            displayName: "\(appName) \(item.category.displayName)",
+            reason: .unknown,
+            sizeBytes: item.sizeBytes,
+            route: .userSelected(isAIModel: false, privilegedEligible: pathNeedsPrivilege(item.path)),
+            holdsAddedScripts: item.holdsAddedScripts
+        )
+    }
+
     /// The notice for a scripts folder that was empty when the sheet listed it and
     /// holds files now (#352): Purge left it alone.
     private func scriptsGainedFilesFailure(item: UninstallItem, appName: String) -> CleanFailureItem {
@@ -5031,6 +5153,8 @@ final class PurgeStore: ObservableObject {
         )
     }
 
+    /// Builds the "kept, still used by another app" notice shown for a shared leftover
+    /// that Purge deliberately left in place.
     private func keptSharedFailure(item: UninstallItem, otherApp: InstalledApp) -> CleanFailureItem {
         CleanFailureItem(
             path: item.path.path,
@@ -5318,10 +5442,6 @@ final class PurgeStore: ObservableObject {
         // them also claims must be held back rather than swept away with the app being
         // removed. This is the two-copies case: removing one copy must not strip the
         // support files the surviving copy still reads.
-        flushAppScan()
-        let remainingApps = installedApps.filter {
-            !movedBundlePaths.contains($0.bundleURL.standardizedFileURL.path)
-        }
         var keptSharedFailures: [CleanFailureItem] = []
         // Kept for the failure rows, so a retry knows which scripts folders
         // were ticked with files in them (#362).
@@ -5329,11 +5449,11 @@ final class PurgeStore: ObservableObject {
 
         var leftoverReport: DeletionReport?
         if !leftoverBatch.isEmpty {
-            let claimants = await survivorsWithProtectedApps(remainingApps, removing: movedBundlePaths)
+            let kept = await keptApps(removing: bundleRemovingApps.map(\.app).filter { movedBundlePaths.contains($0.id) })
             // Read last, after every other await, so the startup items' plists
             // it reads are as fresh as the move that follows (#462).
             let appGroupClaims = await AppGroupClaims.gatherOffMain(
-                for: remainingApps,
+                for: kept.listed,
                 leftovers: leftoverBatch.flatMap { $0.1 }
             )
             var urls: [URL] = []
@@ -5350,7 +5470,7 @@ final class PurgeStore: ObservableObject {
                     if let otherApp = Self.appStillUsing(
                         leftover: item,
                         excludingOwner: app,
-                        among: claimants,
+                        among: kept.claimants,
                         appGroupClaims: appGroupClaims
                     ) {
                         keptSharedFailures.append(keptSharedFailure(item: item, otherApp: otherApp))
@@ -5358,6 +5478,11 @@ final class PurgeStore: ObservableObject {
                     }
                     if AppUninstallScanPolicy.scriptsFolderGainedFiles(item) {
                         keptSharedFailures.append(scriptsGainedFilesFailure(item: item, appName: app.name))
+                        continue
+                    }
+                    if !kept.isComplete {
+                        noteUnreadableAppFolders(kept.unreadableFolders, in: liveSession)
+                        keptSharedFailures.append(uncheckedLeftoverFailure(item: item, appName: app.name))
                         continue
                     }
                     urls.append(item.path)
