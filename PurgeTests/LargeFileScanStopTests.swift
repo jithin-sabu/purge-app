@@ -92,7 +92,7 @@ struct LargeFileScanStopTests {
         #expect(finished?.bytes == clipBytes)
         #expect(finished?.count == 25)
 
-        // The rescan lists the same rows again (published once 25 have arrived) and
+        // The rescan lists the same rows again (published on the next beat) and
         // is stopped. The first scan's rows are on the tab until the rescan clears
         // them, so wait for the rescan's walk to have started as well.
         fake.holdsLargeFiles = true

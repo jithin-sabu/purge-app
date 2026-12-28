@@ -27,6 +27,12 @@ final class FakeScans {
     /// Nil runs the real scan, so a test that calls `scanInstalledApps` sets both.
     var installedApps: (() -> AsyncStream<InstalledApp>)?
     var appLeftovers: ((InstalledApp) -> AsyncStream<UninstallItem>)?
+    /// The leftovers of removed apps. Nil runs the real scan, so a test that calls
+    /// `scanOrphanLeftovers` sets it.
+    var orphanLeftovers: (() -> AsyncStream<UninstallItem>)?
+    /// Large Files events sent by the test one at a time, in place of
+    /// `largeFileEvents`.
+    var largeFileList: HeldList<LargeFileScanEvent>?
     private(set) var everythingElseAccesses: [ScanAccess] = [] { didSet { scanStarted() } }
     /// The sizes each walk was handed as already measured, in call order.
     private(set) var everythingElseKnownSizes: [[String: Int64]] = []
@@ -309,6 +315,7 @@ final class FakeScans {
             largeFiles: { minBytes, _ in
                 self.largeFileScanCount += 1
                 self.events.append("largeFiles")
+                if let list = self.largeFileList { return list.stream() }
                 let (stream, continuation) = AsyncStream<LargeFileScanEvent>.makeStream()
                 self.largeFileEvents.forEach { continuation.yield($0) }
                 if self.holdsLargeFiles {
@@ -396,7 +403,8 @@ final class FakeScans {
             },
             trashEntryNames: { [trashNames] in trashNames.all() },
             installedApps: installedApps,
-            appLeftovers: appLeftovers
+            appLeftovers: appLeftovers,
+            orphanLeftovers: orphanLeftovers
         )
     }
 }
