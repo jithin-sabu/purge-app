@@ -449,9 +449,10 @@ final class MenuViewModel: ObservableObject {
 
         // Nothing moved: no "cleaned" beat and no "Moved 0 KB" notification.
         // The menu shows what the scan still holds. A tap still gets an answer
-        // when everything was in use, or an item failed.
+        // when everything was in use, or an item failed. It gets one with the panel
+        // open too, because Ready there doesn't say why nothing moved.
         guard !summary.skippedForAnotherClean, !summary.failed, summary.bytesMovedToTrash > 0 else {
-            if fromNotification, !isPanelVisible, let message = MenuScanNotifier.nothingMovedMessage(for: summary) {
+            if fromNotification, let message = MenuScanNotifier.nothingMovedMessage(for: summary) {
                 Task { await MenuScanNotifier.notifyNothingMoved(message) }
             }
             settleOnCleanableBytes()
