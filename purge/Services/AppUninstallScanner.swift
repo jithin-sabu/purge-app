@@ -130,9 +130,9 @@ nonisolated final class AppUninstallScanner {
         var listed: [InstalledApp] = []
         /// What `protectedApps` returns.
         var protected: [InstalledApp] = []
-        /// False when an app folder, or a folder inside one, is there and can't be
-        /// read, so an app may be missing here.
-        var isComplete = true
+        /// The app folders, and the folders inside them, that are there and can't be
+        /// read. With any, an app may be missing here.
+        var unreadableFolders: [URL] = []
     }
 
     /// `AppsOnDisk`, read off the main actor. It reads the app folders and each
@@ -152,7 +152,7 @@ nonisolated final class AppUninstallScanner {
             )
         }
         let folders = readAppFolders()
-        var result = AppsOnDisk(isComplete: folders.isComplete)
+        var result = AppsOnDisk(unreadableFolders: folders.unreadable)
         for url in systemRoots.flatMap({ AppBundleReach.appBundleURLs(in: $0) ?? [] }) {
             result.protected.append(app(at: url, bundleID: AppBundleReach.bundleID(at: url)))
         }
@@ -175,17 +175,17 @@ nonisolated final class AppUninstallScanner {
         readAppFolders().bundles
     }
 
-    /// `isComplete` is false when a root, or a folder inside one, is there and could
+    /// `unreadable` holds each root, or folder inside one, that is there and could
     /// not be listed. A root that is not there, such as `~/Applications` on most
     /// Macs, holds no apps.
-    private static func readAppFolders() -> (bundles: [URL], isComplete: Bool) {
+    private static func readAppFolders() -> (bundles: [URL], unreadable: [URL]) {
         var seen = Set<String>()
         var result: [URL] = []
-        var isComplete = true
+        var unreadable: [URL] = []
 
         for root in AppUninstallScanPolicy.installedAppRoots() {
-            guard let bundles = AppFolders.appBundleURLs(in: root, onUnreadableFolder: { isComplete = false }) else {
-                if FileManager.default.fileExists(atPath: root.path) { isComplete = false }
+            guard let bundles = AppFolders.appBundleURLs(in: root, onUnreadableFolder: { unreadable.append($0) }) else {
+                if FileManager.default.fileExists(atPath: root.path) { unreadable.append(root) }
                 continue
             }
             for url in bundles {
@@ -195,7 +195,7 @@ nonisolated final class AppUninstallScanner {
                 result.append(url)
             }
         }
-        return (result, isComplete)
+        return (result, unreadable)
     }
 
     /// Also read by `OrphanLeftoverScanPolicy.makeInstalledAppIndex`, so the

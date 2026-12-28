@@ -546,6 +546,14 @@ struct InstalledAppsScanTests {
         let reviewed = try #require(store.uninstallPlan).apps.flatMap(\.items)
         #expect(reviewed.contains { $0.id == leftover.path })
         #expect(reviewed.allSatisfy { $0.isSelected == ($0.category == .bundle) })
+        // None can be ticked, on its own row or from the app's checkbox.
+        #expect(reviewed.allSatisfy { $0.isLockedInReview == ($0.category != .bundle) })
+        var toggled = try #require(store.uninstallPlan?.apps.first)
+        toggled.toggleAllFromHeader()
+        toggled.toggleAllFromHeader()
+        #expect(toggled.selectedItems.map(\.category) == [.bundle])
+        // The sheet and the finished screen name the folder.
+        #expect(store.uninstallPlan?.unreadableAppFolders.map(\.standardizedFileURL.path) == [locked.standardizedFileURL.path])
 
         try await fixture.withDrives {
             await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
@@ -554,11 +562,13 @@ struct InstalledAppsScanTests {
         let session = try #require(store.manualDeletionSession)
         let kept = try #require(session.failedItems.first { $0.path == leftover.path })
         #expect(kept.reason.showsRetry)
+        #expect(session.notes.count { $0.contains(locked.lastPathComponent) } == 1)
 
         _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }
         #expect(trash.trashedPaths == [fixture.apps[0].id])
         let stillKept = try #require(session.failedItems.first { $0.path == leftover.path })
         #expect(stillKept.reason.showsRetry)
+        #expect(session.notes.count { $0.contains(locked.lastPathComponent) } == 1)
 
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
         _ = try await fixture.withDrives { await store.retryCleanFailure(stillKept, session: session) }
@@ -597,6 +607,7 @@ struct InstalledAppsScanTests {
         #expect(trash.trashedPaths == [fixture.apps[0].id])
         let kept = try #require(session.failedItems.first { $0.path == leftover.path })
         #expect(kept.reason.showsRetry)
+        #expect(session.notes.count { $0.contains(locked.lastPathComponent) } == 1)
 
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
         _ = try await fixture.withDrives { await store.retryCleanFailure(kept, session: session) }

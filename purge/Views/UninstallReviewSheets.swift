@@ -48,13 +48,18 @@ struct UninstallReviewSheet: View {
     }
 
     /// Header, then the permanent note when Homebrew would remove a cask app,
-    /// then one caution note for every partial suite (#508).
+    /// then why no leftover can go when an app folder can't be read, then one caution
+    /// note for every partial suite (#508).
     @ViewBuilder
     private var header: some View {
         RemovalSheetHeader(title: titleText, intro: Self.introText(for: plan))
 
         if let homebrew = Self.homebrewNotice(for: plan) {
             RemovalNotice(tone: .permanent, lead: homebrew.lead, points: homebrew.points)
+        }
+
+        if let unreadable = Self.unreadableFoldersText(for: plan) {
+            RemovalNotice(tone: .caution, lead: unreadable)
         }
 
         let suites = plan.partialSuites
@@ -75,6 +80,14 @@ struct UninstallReviewSheet: View {
                 }
             }
         }
+    }
+
+    /// Nil when every app folder could be read, or the plan has no leftovers.
+    static func unreadableFoldersText(for plan: UninstallPlan) -> String? {
+        guard !plan.unreadableAppFolders.isEmpty,
+              plan.apps.contains(where: { $0.items.contains { $0.category != .bundle } }) else { return nil }
+        let folders = ListFormatter.localizedString(byJoining: plan.unreadableAppFolders.map { displayDirectoryPath(for: $0) })
+        return String(localized: "Purge can't read \(folders). An app there may use these leftovers, so they stay.")
     }
 
     /// Why taking only part of a suite matters (#155).
@@ -190,10 +203,10 @@ struct UninstallReviewSheet: View {
                 UninstallItemRow(
                     item: item,
                     isSelected: $item.isSelected,
-                    // Locked off: while the other app is installed, the deletion
-                    // pass holds this file back regardless, so the tick must not
-                    // imply otherwise.
-                    isToggleDisabled: item.isKeptForOtherApp
+                    // Locked off: while the other app is installed, or an app
+                    // folder can't be read, the deletion pass holds this file back
+                    // regardless, so the tick must not imply otherwise.
+                    isToggleDisabled: item.isLockedInReview
                 )
             }
         }

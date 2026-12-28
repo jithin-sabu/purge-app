@@ -542,6 +542,8 @@
 "Kept" = "Mantido";
 "Kept only in iCloud" = "Mantido só no iCloud";
 "Kept, still used by %@" = "Mantido, ainda usado por %@";
+"Purge can't read %@. An app there may use these leftovers, so they stay." = "O Purge não consegue ler %@. Um app de lá pode usar estes restos, então eles ficam.";
+"Purge couldn't read %@. An app there may use the leftovers, so Purge kept them." = "O Purge não conseguiu ler %@. Um app de lá pode usar os restos, então o Purge os manteve.";
 "Large Files" = "Arquivos Grandes";
 "Large Files and the uninstaller are open now too." = "Arquivos Grandes e o desinstalador também estão abertos agora.";
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "Arquivos Grandes e o desinstalador estão prontos, e o Purge encontrou um pouco mais para limpar.";

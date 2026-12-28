@@ -545,6 +545,8 @@
 "Kept" = "Оставлено";
 "Kept only in iCloud" = "Оставлено только в iCloud";
 "Kept, still used by %@" = "Оставлено, всё ещё используется %@";
+"Purge can't read %@. An app there may use these leftovers, so they stay." = "Purge не может прочитать %@. Приложение оттуда может использовать эти остатки, поэтому они останутся.";
+"Purge couldn't read %@. An app there may use the leftovers, so Purge kept them." = "Purge не удалось прочитать %@. Приложение оттуда может использовать остатки, поэтому Purge оставил их.";
 "Large Files" = "Большие файлы";
 "Large Files and the uninstaller are open now too." = "«Большие файлы» и программа удаления тоже открыты.";
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "«Большие файлы» и удаление приложений готовы, и Purge нашёл ещё кое-что для очистки.";

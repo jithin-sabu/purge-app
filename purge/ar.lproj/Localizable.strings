@@ -545,6 +545,8 @@
 "Kept" = "مُبقى";
 "Kept only in iCloud" = "مُبقى في iCloud فقط";
 "Kept, still used by %@" = "مُبقى، لا يزال %@ يستخدمه";
+"Purge can't read %@. An app there may use these leftovers, so they stay." = "يتعذّر على Purge قراءة %@. قد يستخدم تطبيق هناك هذه الملفات المتبقية، لذا ستبقى في مكانها.";
+"Purge couldn't read %@. An app there may use the leftovers, so Purge kept them." = "تعذّر على Purge قراءة %@. قد يستخدم تطبيق هناك الملفات المتبقية، لذا أبقى عليها Purge.";
 "Large Files" = "الملفات الكبيرة";
 "Large Files and the uninstaller are open now too." = "أصبحت الملفات الكبيرة وأداة إلغاء التثبيت متاحتين الآن أيضًا.";
 "Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "الملفات الكبيرة وأداة إلغاء التثبيت جاهزتان، وعثر Purge أيضًا على المزيد مما يمكن تنظيفه.";

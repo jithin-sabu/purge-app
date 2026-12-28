@@ -2251,8 +2251,9 @@ final class PurgeStore: ObservableObject {
             case .claimed:
                 session.replaceFailure(id: item.id, with: [item.replacingReason(.keptForOtherApp)])
                 return nil
-            case .unknown:
+            case .unknown(let unreadableFolders):
                 // The row and its Retry stay, for when every app folder can be read.
+                noteUnreadableAppFolders(unreadableFolders, in: session)
                 return nil
             case .none:
                 break
@@ -2527,13 +2528,13 @@ final class PurgeStore: ObservableObject {
         if Self.appClaimingLeftover(
             at: url, among: kept.claimants, appGroupClaims: claims, home: fileDeleter.home
         ) != nil { return .claimed }
-        return kept.isComplete ? .none : .unknown
+        return kept.isComplete ? .none : .unknown(unreadableFolders: kept.unreadableFolders)
     }
 
     private enum LeftoverClaim {
         case claimed
         /// An app folder could not be read, so an app that uses it may be missing.
-        case unknown
+        case unknown(unreadableFolders: [URL])
         case none
     }
 
@@ -2721,6 +2722,7 @@ final class PurgeStore: ObservableObject {
                 return false
             }
             if !kept.isComplete {
+                noteUnreadableAppFolders(kept.unreadableFolders, in: session)
                 keptSharedFailures.append(uncheckedLeftoverFailure(item: leftover, appName: owner.name))
                 return false
             }
@@ -4910,12 +4912,12 @@ final class PurgeStore: ObservableObject {
         if Task.isCancelled { return }
         Self.markSharedWithSurvivors(in: &appPlans, survivors: kept.claimants, appGroupClaims: appGroupClaims)
         // An app may be missing from that check, and then the deletion pass keeps
-        // every leftover, so none starts ticked.
-        if !kept.isComplete { Self.untickLeftovers(in: &appPlans) }
+        // every leftover, so none can be ticked.
+        if !kept.isComplete { Self.lockLeftovers(in: &appPlans) }
 
         let id = appPlans.map(\.app.id).sorted().joined(separator: "|")
         let suites = suiteContext(for: removingIDs)
-        uninstallPlan = UninstallPlan(id: id, apps: appPlans, suiteGroups: suites.groups, suiteApps: suites.apps)
+        uninstallPlan = UninstallPlan(id: id, apps: appPlans, suiteGroups: suites.groups, suiteApps: suites.apps, unreadableAppFolders: kept.unreadableFolders)
     }
 
     /// Unticks and labels any leftover that an app the user is keeping also claims,
@@ -4950,11 +4952,12 @@ final class PurgeStore: ObservableObject {
         }
     }
 
-    private nonisolated static func untickLeftovers(in appPlans: inout [UninstallAppPlan]) {
+    private nonisolated static func lockLeftovers(in appPlans: inout [UninstallAppPlan]) {
         for planIndex in appPlans.indices {
             for itemIndex in appPlans[planIndex].items.indices
             where appPlans[planIndex].items[itemIndex].category != .bundle {
                 appPlans[planIndex].items[itemIndex].isSelected = false
+                appPlans[planIndex].items[itemIndex].isUnchecked = true
             }
         }
     }
@@ -5006,9 +5009,10 @@ final class PurgeStore: ObservableObject {
         /// their app groups are not read, which would mean reading the signatures
         /// of some 60 system bundles on every review.
         let claimants: [InstalledApp]
-        /// False when an app folder could not be read, so an app may be missing and
+        /// The app folders that could not be read. With any, an app may be missing and
         /// no leftover can be told to be unused.
-        let isComplete: Bool
+        let unreadableFolders: [URL]
+        var isComplete: Bool { unreadableFolders.isEmpty }
     }
 
     /// Every app that stays when the ones in `removing`, by bundle path, go.
@@ -5029,7 +5033,7 @@ final class PurgeStore: ObservableObject {
             listed: listed,
             claimants: listed + onDisk.protected
                 + Self.unlistedDriveApps(besides: listed, removing: removing, remembered: remembered),
-            isComplete: onDisk.isComplete
+            unreadableFolders: onDisk.unreadableFolders
         )
     }
 
@@ -5070,6 +5074,13 @@ final class PurgeStore: ObservableObject {
             appGroupClaims: appGroupClaims,
             path: item.path
         )
+    }
+
+    /// Says once on the finished screen which folder kept the leftovers here.
+    private func noteUnreadableAppFolders(_ folders: [URL], in session: DeletionSession) {
+        let names = ListFormatter.localizedString(byJoining: folders.map { displayDirectoryPath(for: $0) })
+        let note = String(localized: "Purge couldn't read \(names). An app there may use the leftovers, so Purge kept them.")
+        if !session.notes.contains(note) { session.addNote(note) }
     }
 
     /// The row for a leftover kept because an app folder could not be read. Its app is
@@ -5425,6 +5436,7 @@ final class PurgeStore: ObservableObject {
                         continue
                     }
                     if !kept.isComplete {
+                        noteUnreadableAppFolders(kept.unreadableFolders, in: liveSession)
                         keptSharedFailures.append(uncheckedLeftoverFailure(item: item, appName: app.name))
                         continue
                     }

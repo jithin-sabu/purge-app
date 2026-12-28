@@ -44,7 +44,7 @@ nonisolated enum AppFolders {
     static func appBundleURLs(
         in root: URL,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        onUnreadableFolder: (() -> Void)? = nil
+        onUnreadableFolder: ((URL) -> Void)? = nil
     ) -> [URL]? {
         AppBundleReach.appBundleURLs(
             in: root,
