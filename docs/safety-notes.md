@@ -45,15 +45,16 @@ Delete Now… removes, which are gone permanently.
 ### What changed
 
 Xcode Archives is always Check First. `DuplicateKeeperCheck` compares both files
-with what the scan read, right before each move, again on Retry, and before
-Delete Now… deletes a copy. On exFAT and FAT, which keep no change time, it
-compares the contents every time. Only a project file unlocks `bin` and `obj`, and the
-next Dev Projects scan puts the folders v1.22.0 marked back into backups. A
-missing project counts as present when a link on the way leads nowhere, when
-nothing of it is left below the top of a drive, when its cloud provider's folder
-is gone, or when the deepest folder left is empty, and `FileDeleter` reads it
-again right before the move. `brew` runs with `HOMEBREW_NO_AUTOREMOVE`, and not
-at all while one of Homebrew's own settings files turns that off again.
+with what the scan read, right before each move and again on Retry. Before
+Delete Now… deletes a copy, it compares the kept file. On exFAT and FAT, which
+keep no change time, it compares the contents every time. Only a project file
+unlocks `bin` and `obj`, and the next Dev Projects scan puts the folders v1.22.0
+marked back into backups. A missing project counts as present when a link on the
+way leads nowhere, when nothing of it is left below the top of a drive, when its
+cloud provider's folder is gone, or when the deepest folder left is empty, and
+`FileDeleter` reads it again right before the move. `brew` runs with
+`HOMEBREW_NO_AUTOREMOVE`, and not at all while one of Homebrew's own settings
+files turns that off again.
 
 ### What would have caught it earlier
 

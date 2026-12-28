@@ -156,7 +156,10 @@ nonisolated final class DuplicateFileDetector {
     /// (#373).
     ///
     /// A file that changed while it was read is dropped: its digest may be of
-    /// neither the old contents nor the new.
+    /// neither the old contents nor the new. A new tag counts as a change, and
+    /// the next scan reads the file again. exFAT and FAT keep no change time, so
+    /// there an edit that puts the date back goes unseen here, and
+    /// `DuplicateKeeperCheck` finds it.
     private static func confirmedGroups(paths: [Candidate], size: Int64) async -> [DuplicateGroup] {
         let stamps = Dictionary(
             paths.compactMap { path in DuplicateFileStamp(path: path.url.path).map { (path.fileID, $0) } },
@@ -181,7 +184,7 @@ nonisolated final class DuplicateFileDetector {
             let ids = members
                 .filter { member in
                     guard let before = stamps[member.fileID], let now = DuplicateFileStamp(path: member.url.path) else { return false }
-                    return now.hasSameSizeAndDate(as: before)
+                    return now == before
                 }
                 .map(\.fileID)
                 .sorted()

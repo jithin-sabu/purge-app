@@ -153,7 +153,7 @@ struct DuplicateKeeperCheckTests {
     /// Three copies of one file and a check that keeps "a", with its reads noted.
     /// `whileReading` runs during each read.
     private func threeCopies(
-        in folder: URL, reads: Reads, keepsChangeTime: Bool = true,
+        in folder: URL, reads: Reads, keepsChangeTime: Bool = true, failsFirstRead: Bool = false,
         whileReading: @escaping @Sendable (URL) -> Void = { _ in }
     ) throws -> (urls: [URL], check: DuplicateKeeperCheck) {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -167,6 +167,7 @@ struct DuplicateKeeperCheckTests {
         return (urls, DuplicateKeeperCheck(sets: [set], keeperByGroupID: [:], digest: { url in
             reads.add(url)
             whileReading(url)
+            if failsFirstRead, reads.all.count == 1 { return nil }
             return DuplicateFileDetector.contentDigest(of: url)
         }, keepsChangeTime: { _ in keepsChangeTime }))
     }
@@ -187,6 +188,16 @@ struct DuplicateKeeperCheckTests {
         try Data("edit".utf8).write(to: urls[0])
         try fm.setAttributes([.modificationDate: date], ofItemAtPath: urls[0].path)
         #expect(!check.mayTrash(urls[1]) && !check.mayTrash(urls[2]))
+    }
+
+    /// A drive that hiccups once must not turn into "this file has changed".
+    @Test func aFailedReadIsNotRemembered() throws {
+        let folder = fm.temporaryDirectory.appendingPathComponent("purge-keeper-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: folder) }
+        let (urls, check) = try threeCopies(in: folder, reads: Reads(), failsFirstRead: true)
+        try #require(setxattr(urls[0].path, "com.example.tag", "red", 3, 0, 0) == 0)
+        #expect(!check.mayTrash(urls[1]))
+        #expect(check.mayTrash(urls[1]))
     }
 
     /// Reading the copy can take a while, and the kept file can change meanwhile.

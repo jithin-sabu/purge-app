@@ -54,7 +54,8 @@ nonisolated struct DuplicateKeeperCheck: Sendable {
     func mayTrash(_ url: URL) -> Bool {
         let copy = url.standardizedFileURL.path
         // The kept file last. Each check can read a whole file, so both are
-        // looked at once more after.
+        // looked at once more after. On exFAT and FAT that last look misses an
+        // edit to the copy which puts the date back while the kept file is read.
         guard let pair = pairs[copy],
               let copyNow = stampIfItHolds(copy, pair.copyStamp, digest: pair.digest),
               let keeperNow = stampIfItHolds(pair.keeper, pair.keeperStamp, digest: pair.digest) else { return false }
@@ -84,8 +85,9 @@ nonisolated struct DuplicateKeeperCheck: Sendable {
             if now == stamp { return now }
             if let answer = answers.withLock({ $0[path] }), answer.stamp == now { return answer.holds ? now : nil }
         }
-        let holds = digest(URL(fileURLWithPath: path)) == expected
-        guard DuplicateFileStamp(path: path) == now else { return nil }
+        // A read that failed says nothing about the file, so it isn't kept.
+        guard let read = digest(URL(fileURLWithPath: path)), DuplicateFileStamp(path: path) == now else { return nil }
+        let holds = read == expected
         if showsEveryWrite { answers.withLock { $0[path] = (now, holds) } }
         return holds ? now : nil
     }
