@@ -613,6 +613,51 @@ struct InstalledAppsScanTests {
         #expect(trash.trashedPaths == [fixture.apps[0].id] + (infoIsThere ? [] : [leftover.path]))
     }
 
+    /// An app that took the removed one's place counts too, when it can't be read.
+    @Test
+    func leftoversStayWhenAnUnreadableAppTookThePlace() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        // The fake Trash leaves the bundle in place, as if another app came there.
+        let place = try fixture.makeCopyOnADrive()
+        let info = place.appendingPathComponent("Contents/Info.plist")
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: info.path)
+        let removed = InstalledApp(
+            name: "Second Copy", bundleURL: place, bundleID: "com.purgetest.sharedcopy", bundleSizeBytes: 0, isRunning: false
+        )
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        try await fixture.withDrives {
+            await store.confirmUninstallPlan(Self.plan(for: removed, leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [removed.id])
+    }
+
+    /// A folder the user added for apps still counts when Purge can't reach it, though
+    /// it is no longer listed as there.
+    @Test
+    func leftoversStayWhileAnAddedFolderCannotBeReached() async throws {
+        let fixture = try Fixture(apps: 1, bundleID: "com.purgetest.sharedcopy")
+        defer { fixture.cleanUp() }
+        let leftover = try fixture.makeSharedLeftover()
+        let parent = fixture.root.appendingPathComponent("Tools", isDirectory: true)
+        let added = parent.appendingPathComponent("Apps", isDirectory: true)
+        try fm.createDirectory(at: added, withIntermediateDirectories: true)
+        defer { try? unlock(parent) }
+        let trash = FakeTrash()
+        let store = fixture.scans.makeStore(fileDeleter: FileDeleter(home: fixture.root, trash: trash.trash))
+        store.installedApps = fixture.apps
+        try await fixture.withDrives {
+            #expect(AppFolders.add(added, home: fixture.root) == (nil, false))
+            try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: parent.path)
+            await store.confirmUninstallPlan(Self.plan(for: fixture.apps[0], leftover: leftover))
+        }
+        #expect(trash.trashedPaths == [fixture.apps[0].id])
+        let session = try #require(store.manualDeletionSession)
+        #expect(session.notes.contains { $0.contains("Tools/Apps") })
+    }
+
     /// The same for the leftovers of a held app, once its bundle has gone on Retry.
     @Test
     func aHeldAppsLeftoversCanBeRetriedOnceTheAppFoldersCanBeRead() async throws {

@@ -147,14 +147,18 @@ nonisolated enum AppBundleReach {
     /// Whether the bundle has an Info.plist, or a folder on the way to one, that
     /// Purge may not read. `bundleID(at:)` is nil then too, but the app has an id.
     static func isInfoUnreadable(at bundleURL: URL) -> Bool {
-        infoPlistPaths.contains { relative in
-            let file = open(bundleURL.appendingPathComponent(relative).path, O_RDONLY | O_NONBLOCK)
-            guard file < 0 else {
-                close(file)
-                return false
-            }
-            return errno == EACCES || errno == EPERM
+        infoPlistPaths.contains { isReadDenied(at: bundleURL.appendingPathComponent($0)) }
+    }
+
+    /// Whether macOS refuses to open the file or folder at `url`, or to reach it.
+    /// Something that is not there is not refused.
+    static func isReadDenied(at url: URL) -> Bool {
+        let file = open(url.path, O_RDONLY | O_NONBLOCK)
+        guard file < 0 else {
+            close(file)
+            return false
         }
+        return errno == EACCES || errno == EPERM
     }
 
     static func bundleID(in info: [String: Any]) -> String? {

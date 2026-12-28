@@ -146,6 +146,14 @@ nonisolated final class AppUninstallScanner {
             roots: appsOnDiskRoots ?? AppUninstallScanPolicy.installedAppRoots()
         )
         apps.remembered = DriveAppMemory.apps()
+        // `AppFolders.roots` leaves out a folder the user added once Purge can't reach
+        // it, so ask about each one.
+        for folder in AppFolders.pickedFolders() {
+            let url = URL(fileURLWithPath: folder.path, isDirectory: true)
+            if AppBundleReach.isReadDenied(at: url), !apps.unreadableFolders.contains(where: { $0.path == url.path }) {
+                apps.unreadableFolders.append(url)
+            }
+        }
         return apps
     }
 

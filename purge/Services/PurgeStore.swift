@@ -5076,9 +5076,10 @@ final class PurgeStore: ObservableObject {
             listed: listed,
             claimants: listed + onDisk.protected
                 + Self.unlistedDriveApps(besides: listed, removing: removing, remembered: onDisk.remembered),
-            // An app that goes can't be the one that is missing.
+            // An app that goes can't be the one that is missing. One that had a bundle
+            // id is not the app that can't be read there now.
             unreadableFolders: onDisk.unreadableFolders.filter { url in
-                !removing.contains { $0.id == url.standardizedFileURL.path }
+                !removing.contains { $0.bundleID == nil && $0.id == url.standardizedFileURL.path }
             }
         )
     }
