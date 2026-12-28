@@ -949,6 +949,9 @@ final class PurgeStore: ObservableObject {
     /// Leftovers the scan has found since it last published them.
     private var unpublishedOrphans: [UninstallItem] = []
     private let orphanScanBeat = ScanPublishBeat()
+    /// `exclusionRevision` when the leftovers scan started. The scan checks each
+    /// leftover itself, so only a later exclusion needs a second check here.
+    private var orphanScanExclusionRevision = 0
     private var commandLineToolScanGeneration = 0
     /// The in-flight duplicate pass, so a new scan can abandon gigabytes of
     /// hashing nobody is waiting for any more.
@@ -3972,6 +3975,7 @@ final class PurgeStore: ObservableObject {
         lastScanListsStarted([.leftovers])
         orphanScanBeat.cancel()
         unpublishedOrphans = []
+        orphanScanExclusionRevision = exclusionRevision
         orphanLeftovers = []
         orphanSelectedIDs = []
         defer {
@@ -4008,8 +4012,12 @@ final class PurgeStore: ObservableObject {
     private func flushOrphanScan() {
         orphanScanBeat.willPublish()
         guard !unpublishedOrphans.isEmpty else { return }
-        let found = unpublishedOrphans
+        var found = unpublishedOrphans
         unpublishedOrphans = []
+        if exclusionRevision != orphanScanExclusionRevision {
+            found.removeAll { ExcludedPathsStore.isExcluded($0.path) }
+            guard !found.isEmpty else { return }
+        }
         orphanLeftovers = (orphanLeftovers + found).sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
@@ -7860,6 +7868,18 @@ final class PurgeStore: ObservableObject {
         scanSelection.artifactIDs.formIntersection(projectGroups.flatMap(\.artifacts).map(\.id))
         scanSelection.simulatorIDs.formIntersection(simulatorDevices.map(\.id))
         pruneExcludedLargeFiles()
+        pruneExcludedOrphans()
+    }
+
+    /// The leftovers clean does not read the exclusions again, so an excluded one
+    /// must not stay on the list, ticked and ready to go.
+    private func pruneExcludedOrphans() {
+        let removedIDs = Set(orphanLeftovers.filter { ExcludedPathsStore.isExcluded($0.path) }.map(\.id))
+        guard !removedIDs.isEmpty else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            orphanLeftovers.removeAll { removedIDs.contains($0.id) }
+        }
+        orphanSelectedIDs.subtract(removedIDs)
     }
 
     /// Drops Large Files rows the exclusion list now covers, along with their

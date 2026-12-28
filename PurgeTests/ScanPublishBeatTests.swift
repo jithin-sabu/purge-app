@@ -92,6 +92,40 @@ struct ScanPublishBeatTests {
         #expect(store.hasCompletedOrphanScan)
     }
 
+    /// The leftovers clean does not read the exclusions again, so an excluded one
+    /// has to leave the list and its tick: one that is listed, one that waits for
+    /// the beat, and one that arrives later.
+    @Test
+    func aLeftoverExcludedMidScanStaysOffTheList() async {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        scans.hasAccess = true
+        let list = HeldList<UninstallItem>()
+        defer { list.finish() }
+        scans.orphanLeftovers = { list.stream() }
+        let store = scans.makeStore()
+        let scan = Task { await store.scanOrphanLeftovers() }
+        let folder = "/Users/someone/excluded-\(UUID().uuidString)"
+        let excluded = (0..<3).map { Self.leftover($0, in: folder) }
+        let kept = (3..<6).map { Self.leftover($0) }
+        list.send([excluded[0], kept[0]])
+        #expect(await eventually { store.orphanLeftovers.count == 2 })
+        store.setAllOrphansSelected(true, ids: [excluded[0].id, kept[0].id])
+        list.send([excluded[1], kept[1]])
+        #expect(await eventually { list.taken == 4 })
+
+        store.excludeFoldersFromScans([URL(fileURLWithPath: folder, isDirectory: true)])
+        defer { store.removeExclusion(path: URL(fileURLWithPath: folder, isDirectory: true)) }
+        #expect(!store.orphanLeftovers.contains { $0.id == excluded[0].id })
+        #expect(store.orphanSelectedIDs == [kept[0].id])
+        list.send([excluded[2], kept[2]])
+        list.finish()
+        await scan.value
+
+        #expect(Set(store.orphanLeftovers.map(\.id)) == Set(kept.map(\.id)))
+        #expect(store.orphanSelectedIDs == [kept[0].id])
+    }
+
     // MARK: Large Files
 
     @Test
@@ -261,9 +295,11 @@ struct ScanPublishBeatTests {
         }
     }
 
-    private static func leftover(_ index: Int) -> UninstallItem {
+    private static func leftover(
+        _ index: Int, in folder: String = "/Users/someone/Library/Application Support"
+    ) -> UninstallItem {
         UninstallItem(
-            path: URL(fileURLWithPath: "/Users/someone/Library/Application Support/com.purgetest.gone\(index)"),
+            path: URL(fileURLWithPath: "\(folder)/com.purgetest.gone\(index)"),
             // Not in size order, and no two alike.
             sizeBytes: Int64((index * 37) % 211) * 1_000 + Int64(index),
             category: .applicationSupport,
