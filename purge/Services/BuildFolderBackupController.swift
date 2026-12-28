@@ -125,8 +125,9 @@ final class BuildFolderBackupController: ObservableObject {
                 let cleared = BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, access: access)
                 // Off the main actor: the added folders may be read from disk.
                 // Not a folder that just lost its mark: its project file went
-                // after the scan listed it.
-                let candidates = BuildFolderBackupExclusion.candidates(artifacts).filter { !cleared.contains($0.path) }
+                // after the scan listed it. Without case, as most drives compare.
+                let lost = Set(cleared.map { $0.lowercased() })
+                let candidates = BuildFolderBackupExclusion.candidates(artifacts).filter { !lost.contains($0.path.lowercased()) }
                 return BuildFolderBackupExclusion.mark(candidates, ledger: ledger)
             }.value
             self.failedToClearCount = 0

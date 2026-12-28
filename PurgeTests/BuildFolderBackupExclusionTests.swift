@@ -192,13 +192,45 @@ struct BuildFolderBackupExclusionTests {
         let open = try fixture.folder("home/Developer/solution/bin")
         let guarded = try fixture.folder("home/Documents/solution/bin")
         let outside = try fixture.folder("drive/solution/bin")
-        _ = BuildFolderBackupExclusion.mark([open.path, guarded.path, outside.path], ledger: ledger)
+        // Marked as a real folder, then moved away with a link left in its place.
+        let linked = try fixture.folder("home/Developer/moved/bin")
+        _ = BuildFolderBackupExclusion.mark([open.path, guarded.path, outside.path, linked.path], ledger: ledger)
+        let away = outside.deletingLastPathComponent().appendingPathComponent("moved")
+        try FileManager.default.moveItem(at: linked.deletingLastPathComponent(), to: away)
+        try FileManager.default.createSymbolicLink(at: linked.deletingLastPathComponent(), withDestinationURL: away)
 
         #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .limited }) == [open.path])
-        for kept in [guarded, outside] {
+        for kept in [guarded, outside, linked] {
             #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
         }
-        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .full }) == [guarded.path, outside.path])
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, home: home, access: { .full }) == [guarded.path, outside.path, linked.path])
+    }
+
+    @Test("A mark stays when the folder beside it can't be listed, was replaced or is locked")
+    func marksTheRepairCannotJudgeOrChangeStay() throws {
+        let fixture = try Fixture()
+        let ledger = ledger()
+        defer { try? FileManager.default.removeItem(at: ledger.fileURL) }
+        let unlisted = try fixture.folder("unlisted/bin")
+        let replaced = try fixture.folder("replaced/bin")
+        let locked = try fixture.folder("locked/bin")
+        _ = BuildFolderBackupExclusion.mark([unlisted.path, replaced.path, locked.path], ledger: ledger)
+
+        let parent = unlisted.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: parent)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: parent) }
+        // The same name, marked by someone else.
+        try FileManager.default.moveItem(at: replaced, to: replaced.deletingLastPathComponent().appendingPathComponent("old"))
+        _ = try fixture.folder("replaced/bin")
+        try setExcluded(true, replaced)
+        try #require(chflags(locked.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(locked.path, 0) }
+
+        #expect(BuildFolderBackupExclusion.clearMarksOnUnprovenBuildOutput(ledger: ledger, access: { .full }).isEmpty)
+        for kept in [unlisted, replaced, locked] {
+            #expect(BuildFolderBackupExclusion.isExcluded(kept.path) == true, "\(kept.path)")
+        }
+        #expect(BuildFolderBackupExclusion.listedCount(ledger: ledger) == 3, "a later scan tries again")
     }
 
     @Test("A folder that just lost its mark isn't marked again by the same pass")
@@ -216,7 +248,8 @@ struct BuildFolderBackupExclusionTests {
 
         // The project file goes after the scan listed the folder.
         try FileManager.default.removeItem(at: project)
-        controller.markIfOn([artifact(.dotnetBin, at: bin)])
+        let otherCase = bin.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("APP/bin", isDirectory: true)
+        controller.markIfOn([artifact(.dotnetBin, at: bin), artifact(.dotnetBin, at: otherCase)])
         await controller.waitForPasses()
         #expect(BuildFolderBackupExclusion.isExcluded(bin.path) == false)
         #expect(controller.listedCount == 0)

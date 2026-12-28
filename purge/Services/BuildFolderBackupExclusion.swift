@@ -246,10 +246,14 @@ nonisolated enum BuildFolderBackupExclusion {
         var cleared: [String: Mark] = [:]
         for (path, mark) in listed {
             let url = URL(fileURLWithPath: path, isDirectory: true)
-            guard access == .full || PathContainment.isInside(path, home.path),
+            let project = url.deletingLastPathComponent()
+            guard access == .full || (PathContainment.isInside(path, home.path)
+                      && ProtectedLocations.resolvedStayingInside(path, root: home) != nil),
                   ProtectedLocations.isReadable(url, access: access, home: home),
+                  // A folder that can't be listed may still hold a project file.
+                  (try? FileManager.default.contentsOfDirectory(atPath: project.path)) != nil,
                   let rules = ProjectArtifactCatalog.rulesByFolderName[url.lastPathComponent],
-                  !rules.contains(where: { $0.matchesRoot(url.deletingLastPathComponent()) }),
+                  !rules.contains(where: { $0.matchesRoot(project) }),
                   case .ours(let identity) = ownership(path, mark),
                   setExcluded(false, path: path, identity: identity) == .done else { continue }
             cleared[path] = mark
