@@ -106,4 +106,20 @@ struct AppNapGuardTests {
         store.largeFileDuplicates.cancelChecking()
         #expect(!store.appNapGuard.isHolding)
     }
+
+    /// After the rescan a safe clean checks git and access before it moves anything,
+    /// with no scan and no deletion running. An empty list goes through only that part.
+    @Test
+    func buildingASafeCleansListHolds() async {
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let store = scans.makeStore()
+        var changes: [Bool] = []
+        store.appNapGuard.onChange = { changes.append($0) }
+
+        let summary = await store.performManualSafeCleanNow(pinnedCandidates: [])
+
+        #expect(summary.deletedCount == 0)
+        #expect(changes == [true, false])
+    }
 }

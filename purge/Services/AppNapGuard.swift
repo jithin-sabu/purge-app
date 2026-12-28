@@ -15,6 +15,8 @@ final class AppNapGuard {
 
     /// Whether macOS is being asked to leave Purge at full speed.
     var isHolding: Bool { activity != nil }
+    /// Called with each change to `isHolding`. Only tests set it.
+    var onChange: ((Bool) -> Void)?
 
     /// Holds App Nap off while any of `flags` is true. Each flag's own value is used,
     /// because `@Published` sends it before the property holds it.
@@ -29,13 +31,16 @@ final class AppNapGuard {
     private func set(_ flag: Int, _ isBusy: Bool) {
         if isBusy { busy.insert(flag) } else { busy.remove(flag) }
         if busy.isEmpty {
-            if let activity { ProcessInfo.processInfo.endActivity(activity) }
-            activity = nil
+            guard let activity else { return }
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+            onChange?(false)
         } else if activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(
                 options: .userInitiatedAllowingIdleSystemSleep,
                 reason: "Scanning or cleaning"
             )
+            onChange?(true)
         }
     }
 }

@@ -422,6 +422,9 @@ final class PurgeStore: ObservableObject {
     let largeFileDuplicates = LargeFileDuplicateIndex()
 
     let appNapGuard = AppNapGuard()
+    /// How many safe cleans are building their list. For `appNapGuard` only: the
+    /// checks after the rescan and before the first move set no other flag.
+    private let safeCleanPreparations = CurrentValueSubject<Int, Never>(0)
     /// See `ScanSelection` — decoupled selection for the App Caches / Dev Tools tabs.
     let scanSelection = ScanSelection()
     @Published var isScanningLargeFiles = false
@@ -1070,6 +1073,7 @@ final class PurgeStore: ObservableObject {
             $scanQueue.map { $0.active != nil }.eraseToAnyPublisher(),
             $isScanningAll.eraseToAnyPublisher(),
             $isScanningGeneral.eraseToAnyPublisher(),
+            $isEnrichingGeneral.eraseToAnyPublisher(),
             $isScanningDeveloper.eraseToAnyPublisher(),
             $isScanningProjects.eraseToAnyPublisher(),
             $isScanningLargeFiles.eraseToAnyPublisher(),
@@ -1079,6 +1083,7 @@ final class PurgeStore: ObservableObject {
             $isScanningCommandLineTools.eraseToAnyPublisher(),
             $isMeasuringEverythingElse.eraseToAnyPublisher(),
             largeFileDuplicates.isCheckingPublisher,
+            safeCleanPreparations.map { $0 > 0 }.eraseToAnyPublisher(),
             $isDeleting.eraseToAnyPublisher()
         ])
     }
@@ -6689,6 +6694,8 @@ final class PurgeStore: ObservableObject {
     /// access Purge has, not excluded, clean in git, and not inside a folder added
     /// in Settings. The scheduled clean's list (#331) shows exactly this.
     private func safeCleanupBatch(pinnedCandidates: [DeletionCandidate]?) async -> [DeletionCandidate] {
+        safeCleanPreparations.value += 1
+        defer { safeCleanPreparations.value -= 1 }
         // Pinned candidates skip the rescan that would otherwise set this, and the
         // checker must not keep `.full` from a scan made before access was revoked.
         await gitChecker.setAccess(currentScanAccess())
