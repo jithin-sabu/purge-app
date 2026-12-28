@@ -55,7 +55,8 @@ extension IntentRouter.CleanOutcome {
         }
     }
 
-    private static func failureNote(_ failedCount: Int) -> String {
+    /// Also ends the notification's own "Moved … to Trash".
+    static func failureNote(_ failedCount: Int) -> String {
         switch failedCount {
         case 0: return ""
         case 1: return String(localized: " 1 item couldn't be moved.")

@@ -275,7 +275,8 @@ struct MenuCleanOutcomeTests {
 
     /// A tap that moved nothing gets an answer, also when a cache stayed and another
     /// item failed: the report then counts as failed, not as in use.
-    @Test func aNotificationCleanThatMovedNothingSaysWhy() async throws {
+    /// A clean that moved the rest says how many stayed.
+    @Test func aNotificationCleanSaysWhatStayed() async throws {
         func summary(_ rows: [CacheItem], failing: Int) async -> PurgeStore.ScheduledCleaningSummary {
             let scans = FakeScans()
             defer { scans.cleanUp() }
@@ -296,6 +297,12 @@ struct MenuCleanOutcomeTests {
         #expect(MenuScanNotifier.nothingMovedMessage(for: await summary([Self.row()], failing: 0)) == inUse)
         #expect(MenuScanNotifier.nothingMovedMessage(for: await summary([Self.row(), Self.row()], failing: 1)) == failed)
         #expect(MenuScanNotifier.nothingMovedMessage(for: .init(deletedCount: 0, bytesMovedToTrash: 0)) == nil)
+
+        let some = await summary([Self.row(), Self.row()], failing: 0)
+        #expect(some.bytesMovedToTrash == 1_000_000)
+        #expect(MenuScanNotifier.cleanedBody(failedCount: some.failedCount)
+            == "Empty the trash to reclaim the space. 1 item couldn't be moved.")
+        #expect(MenuScanNotifier.cleanedBody(failedCount: 0) == "Empty the trash to reclaim the space.")
     }
 
     /// The tap can start a scan and the clean follows when it ends, minutes later. A

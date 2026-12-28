@@ -460,8 +460,14 @@ final class MenuViewModel: ObservableObject {
         }
 
         setState(.cleaned(bytes: summary.bytesMovedToTrash))
-        if fromNotification, !isPanelVisible {
-            Task { await MenuScanNotifier.notifyCleaned(bytesMovedToTrash: summary.bytesMovedToTrash) }
+        // The open panel shows what moved, but not that something stayed.
+        if fromNotification, !isPanelVisible || summary.failedCount > 0 {
+            Task {
+                await MenuScanNotifier.notifyCleaned(
+                    bytesMovedToTrash: summary.bytesMovedToTrash,
+                    failedCount: summary.failedCount
+                )
+            }
         }
 
         // Settle on what is left and let the all-time total tick up. Rows that

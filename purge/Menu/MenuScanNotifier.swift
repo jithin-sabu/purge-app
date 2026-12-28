@@ -44,12 +44,18 @@ enum MenuScanNotifier {
         await deliver(content)
     }
 
-    static func notifyCleaned(bytesMovedToTrash bytes: Int64) async {
+    /// The line under "Moved … to Trash", with how many items stayed, as the Clean
+    /// Safe Junk shortcut says it. A build cache in use counts as one.
+    static func cleanedBody(failedCount: Int) -> String {
+        String(localized: "Empty the trash to reclaim the space.") + IntentRouter.CleanOutcome.failureNote(failedCount)
+    }
+
+    static func notifyCleaned(bytesMovedToTrash bytes: Int64, failedCount: Int) async {
         guard !TestHost.isActive() else { return }
         guard await ScheduledCleanupNotifier.requestAuthorizationIfNeeded() else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Moved \(formatBytes(bytes)) to Trash")
-        content.body = String(localized: "Empty the trash to reclaim the space.")
+        content.body = cleanedBody(failedCount: failedCount)
         content.sound = .default
         await deliver(content)
     }
