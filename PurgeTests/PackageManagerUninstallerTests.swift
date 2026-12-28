@@ -51,6 +51,83 @@ struct PackageManagerUninstallerTests {
         #expect(outcome == .failed(message))
     }
 
+    /// `bin/brew` loads its settings files after the environment Purge passes,
+    /// so one line there would bring autoremove back. Checked on Homebrew 7.0.22.
+    @Test(arguments: [PackageManager.homebrew, .homebrewCask], ["", "0", "False", "no", "off", "nil"])
+    func nothingRunsWhileHomebrewsSettingsTurnAutoremoveOn(manager: PackageManager, value: String) async throws {
+        let root = fm.temporaryDirectory.appendingPathComponent("PackageManagerUninstallerTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let prefix = root.appendingPathComponent("prefix", isDirectory: true)
+        let home = root.appendingPathComponent("home", isDirectory: true)
+        let installed = prefix.appendingPathComponent("installed", isDirectory: true)
+        try fm.createDirectory(at: installed, withIntermediateDirectories: true)
+        let tool = PackageManagerTool(
+            manager: manager, name: "jq", locations: [installed], context: nil,
+            executable: prefix.appendingPathComponent("bin/brew"), arguments: ["uninstall", "jq"],
+            environment: PackageManagerToolScanner.homebrewEnvironment(prefix: prefix, home: home)
+        )
+        func settings(_ text: String, at file: URL) throws {
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        let ran = Recorder()
+        func uninstall() async -> PackageManagerUninstaller.Outcome {
+            await PackageManagerUninstaller.uninstall(tool) { path, arguments, environment in
+                ran.record(path, arguments, environment)
+                return output(0)
+            }
+        }
+
+        let elsewhere = root.appendingPathComponent("xdg", isDirectory: true)
+        let prefixFile = prefix.appendingPathComponent("etc/homebrew/brew.env")
+        for file in [prefixFile, home.appendingPathComponent(".homebrew/brew.env"), elsewhere.appendingPathComponent("homebrew/brew.env")] {
+            try settings("# mine\nHOMEBREW_NO_ANALYTICS=1\n  HOMEBREW_NO_AUTOREMOVE=\(value)\n", at: file)
+            if file.path.hasPrefix(elsewhere.path) {
+                try settings("HOMEBREW_XDG_CONFIG_HOME=\(elsewhere.path)\n", at: prefixFile)
+            }
+            guard case .failed(let message) = await uninstall() else {
+                Issue.record("ran with \(file.path)")
+                return
+            }
+            #expect(message.contains(file.path))
+            #expect(ran.path == nil)
+            try fm.removeItem(at: file)
+        }
+
+        // With the other folder named, the usual one still counts: Homebrew
+        // goes back to it when a later line empties the name.
+        let usual = home.appendingPathComponent(".homebrew/brew.env")
+        for line in ["HOMEBREW_XDG_CONFIG_HOME=\(elsewhere.path)\nHOMEBREW_XDG_CONFIG_HOME=\n", "HOMEBREW_XDG_CONFIG_HOME=\(elsewhere.path)"] {
+            try settings(line, at: prefixFile)
+            try settings("HOMEBREW_NO_AUTOREMOVE=\(value)\n", at: usual)
+            guard case .failed = await uninstall() else {
+                Issue.record("ran with \(line)")
+                return
+            }
+        }
+        #expect(ran.path == nil)
+
+        // A file that leaves it off, or only mentions it, stops nothing.
+        try fm.removeItem(at: prefixFile)
+        try settings("#HOMEBREW_NO_AUTOREMOVE=0\nHOMEBREW_NO_AUTOREMOVE=1\n", at: usual)
+        #expect(await uninstall() == .stillPresent)
+        #expect(ran.path != nil)
+    }
+
+    @Test
+    func theSystemWideHomebrewSettingsCountToo() throws {
+        let root = fm.temporaryDirectory.appendingPathComponent("PackageManagerUninstallerTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let system = root.appendingPathComponent("brew.env")
+        func found() -> URL? {
+            PackageManagerToolScanner.homebrewFileTurningAutoremoveOn(prefix: root, home: root, systemFile: system)
+        }
+        #expect(found() == nil)
+        try Data("HOMEBREW_NO_AUTOREMOVE=0\n".utf8).write(to: system)
+        #expect(found() == system)
+    }
+
     @Test
     func successWithTheToolStillThereIsNotRemoved() async throws {
         let (tool, folder) = try makeTool()

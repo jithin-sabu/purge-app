@@ -40,6 +40,16 @@ nonisolated enum PackageManagerUninstaller {
         if tool.manager == .pnpm, !PackageManagerToolScanner.pnpmStillOwnsAlone(tool) {
             return .failed(String(localized: "pnpm's global packages changed since the scan, so Purge removed nothing. Scan again."))
         }
+        // With autoremove back on, Homebrew would also remove formulae the
+        // confirm sheet never named, permanently.
+        if tool.manager == .homebrew || tool.manager == .homebrewCask,
+           let file = PackageManagerToolScanner.homebrewFileTurningAutoremoveOn(
+               prefix: executable.deletingLastPathComponent().deletingLastPathComponent(),
+               home: URL(fileURLWithPath: tool.environment["HOME"] ?? NSHomeDirectory(), isDirectory: true)
+           ) {
+            let path = (file.path as NSString).abbreviatingWithTildeInPath
+            return .failed(String(localized: "The Homebrew settings file \(path) lets it remove other formulae too, so Purge didn't run Homebrew. Delete its HOMEBREW_NO_AUTOREMOVE line, then try again."))
+        }
         guard let output = await runner(executable.path, tool.arguments, tool.environment) else {
             return .failed(String(localized: "Purge couldn't start \(tool.manager.displayName)."))
         }
