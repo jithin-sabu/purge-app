@@ -26,7 +26,8 @@ import os
 /// The slug is the project's path with every character but ASCII letters and
 /// digits turned into `-`, so it can't be read back: `a-b` and `a/b` give the
 /// same one. The folder comes from the `cwd` the transcripts record. A project
-/// with a transcript that names no matching folder is not offered.
+/// with a transcript that names no matching folder is not offered, and when they
+/// name several, each has to be gone or unused.
 nonisolated enum ClaudeCodeSessionScanPolicy {
     /// Key in `explanations.json`.
     static let explanationKey = "claude-code-sessions"
@@ -177,37 +178,46 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
     private static let overlapBytes = 16 * 1024
     private static let cwdKey = Array(#""cwd":""#.utf8)
 
-    /// The folder in a transcript whose slug is `slug`, or nil when it names none.
+    /// Hands `visit` each folder in a transcript whose slug is `slug`, once. True
+    /// when the whole file was read and `visit` accepted every one of them.
     ///
     /// A session can start in one folder and go on in another, such as a worktree
     /// it made, and Claude Code then moves its transcript. So the first `cwd` is
-    /// often another project's. The start and the end are read first, which found
-    /// it in 88 of 89 transcripts on one Mac, then the rest.
-    static func folder(inTranscript path: String, slug: String, isCancelled: () -> Bool = { false }) -> String? {
+    /// often another project's, and one session can name two folders that share a
+    /// slug, `a-b` and `a/b`. The whole file is read for that. The start and the
+    /// end come first, which found a folder in 88 of 89 transcripts on one Mac, so
+    /// a project still in use is settled without reading the rest.
+    static func visitFolders(
+        inTranscript path: String, slug: String, isCancelled: () -> Bool = { false }, visit: (String) -> Bool
+    ) -> Bool {
         let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        guard descriptor >= 0 else { return nil }
+        guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
         var info = stat()
-        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return false }
         let size = Int(info.st_size)
-        var rejected = Set<Data>()
+        // The text between the quotes, as written, so the thousands of lines that
+        // repeat one folder are decoded once.
+        var seen = Set<Data>()
+        func read(at offset: Int, count: Int) -> Bool {
+            visitFolders(in: descriptor, at: offset, count: count, slug: slug, seen: &seen, visit: visit)
+        }
 
-        if let found = folder(in: descriptor, at: 0, count: edgeBytes, slug: slug, rejected: &rejected) { return found }
-        guard size > edgeBytes else { return nil }
-        let tail = max(0, size - edgeBytes)
-        if let found = folder(in: descriptor, at: tail, count: edgeBytes, slug: slug, rejected: &rejected) { return found }
+        guard read(at: 0, count: edgeBytes) else { return false }
+        guard size > edgeBytes else { return true }
+        guard read(at: max(0, size - edgeBytes), count: edgeBytes) else { return false }
         var offset = edgeBytes - overlapBytes
         while offset < size {
-            guard !isCancelled() else { return nil }
-            if let found = folder(in: descriptor, at: offset, count: blockBytes, slug: slug, rejected: &rejected) { return found }
+            guard !isCancelled(), read(at: offset, count: blockBytes) else { return false }
             offset += blockBytes - overlapBytes
         }
-        return nil
+        return true
     }
 
-    private static func folder(
-        in descriptor: Int32, at offset: Int, count: Int, slug: String, rejected: inout Set<Data>
-    ) -> String? {
+    /// False when `visit` refused a folder, or the bytes couldn't be read.
+    private static func visitFolders(
+        in descriptor: Int32, at offset: Int, count: Int, slug: String, seen: inout Set<Data>, visit: (String) -> Bool
+    ) -> Bool {
         var buffer = [UInt8](repeating: 0, count: count)
         var filled = 0
         while filled < count {
@@ -215,11 +225,12 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
                 pread(descriptor, $0.baseAddress! + filled, count - filled, off_t(offset + filled))
             }
             if read < 0, errno == EINTR { continue }
-            guard read > 0 else { break }
+            guard read >= 0 else { return false }
+            if read == 0 { break }
             filled += read
         }
-        return buffer.withUnsafeBytes { bytes -> String? in
-            guard let base = bytes.baseAddress else { return nil }
+        return buffer.withUnsafeBytes { bytes -> Bool in
+            guard let base = bytes.baseAddress else { return true }
             var position = 0
             while position < filled,
                   let hit = memmem(base + position, filled - position, cwdKey, cwdKey.count) {
@@ -228,14 +239,15 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
                 while end < filled, bytes[end] != UInt8(ascii: "\"") {
                     end += bytes[end] == UInt8(ascii: "\\") ? 2 : 1
                 }
-                guard end < filled else { return nil }
+                // Cut off by the end of this read. The next one has it whole.
+                guard end < filled else { return true }
                 position = end
                 let raw = Data(bytes[start..<end])
-                guard !rejected.contains(raw) else { continue }
-                if let folder = absoluteFolder(json: raw), self.slug(of: folder) == slug { return folder }
-                rejected.insert(raw)
+                guard seen.insert(raw).inserted, let folder = absoluteFolder(json: raw),
+                      self.slug(of: folder) == slug else { continue }
+                guard visit(folder) else { return false }
             }
-            return nil
+            return true
         }
     }
 
@@ -323,6 +335,8 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
     struct Facts: Equatable, Sendable {
         /// The project's folder, as its transcripts name it.
         let folder: String
+        /// Every folder they name for it: two paths can share a slug.
+        let folders: Set<String>
         let sessionCount: Int
         let lastUsed: Date
         let part: Part
@@ -366,49 +380,69 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         let slug = (project as NSString).lastPathComponent
         var folders: [String: EditorWorkspaceStoragePolicy.Presence] = [:]
         for session in sessions {
-            guard !isCancelled(),
-                  let folder = folder(inTranscript: session.transcript.path, slug: slug, isCancelled: isCancelled) else {
-                return .failure(.notOffered)
+            var namesFolder = false
+            let isSettled = visitFolders(inTranscript: session.transcript.path, slug: slug, isCancelled: isCancelled) { folder in
+                namesFolder = true
+                guard folders[folder] == nil else { return true }
+                let presence = presence(of: folder, access: access, home: homeURL, shares: context.shares)
+                folders[folder] = presence
+                // Stops at the first folder that settles it, before the rest is read.
+                return presence == .gone || (presence == .here && lastUsed < cutoff)
             }
-            guard folders[folder] == nil else { continue }
-            let presence = presence(of: folder, access: access, home: homeURL, shares: context.shares)
-            // Stops at the first folder that settles it, before the rest are read.
-            if presence == .unknown || (presence == .here && lastUsed >= cutoff) { return .failure(.notOffered) }
-            folders[folder] = presence
+            guard isSettled, namesFolder, !isCancelled() else { return .failure(.notOffered) }
         }
 
-        let live = live()
-        guard let running = live.sessions, let directories = live.workingDirectories, let openFiles = live.openFiles else {
-            return .failure(.unavailable)
-        }
-        let ids = Set(sessions.map(\.id))
-        for session in running {
-            if let id = session.id, ids.contains(id) { return .failure(.inUse) }
-            if folders.keys.contains(where: { isSameOrInside(session.folder, $0) }) { return .failure(.inUse) }
-        }
-        if directories.contains(where: { directory in folders.keys.contains { isSameOrInside(directory, $0) } }) {
-            return .failure(.inUse)
-        }
-        let spellings = Set(OpenFileCheck.spellings(of: URL(fileURLWithPath: project, isDirectory: true)))
-        guard OpenFileCheck.holders(in: openFiles, folders: spellings).isEmpty else { return .failure(.inUse) }
+        let read = live()
+        if case .failure(let refusal) = checkNotInUse(
+            project, sessions: sessions, folders: Set(folders.keys), live: read
+        ) { return .failure(refusal) }
 
         for (folder, presence) in folders where presence == .here {
             let root = URL(fileURLWithPath: folder, isDirectory: true)
             // Home, or a folder above it, holds everything else on the Mac, so
-            // Purge can't say it is unused.
+            // Purge can't say it is unused. Nor for a link, whose files the walk
+            // doesn't follow, or for anything the walk couldn't read.
             guard !PathContainment.isSameOrInside(home.lowercased(), folder.lowercased()),
+                  OldToolVersionScanPolicy.isRealFolder(folder),
                   ProjectActivityPolicy.activity(
-                    since: cutoff, projectRoot: root, artifactPaths: [], access: access, home: homeURL
+                    since: cutoff, projectRoot: root, artifactPaths: [], access: access, home: homeURL, needsProof: true
                   ) == .none else { return .failure(.notOffered) }
+            // The processes, by the folder's real path too, and git's locks.
             if ProjectActivityPolicy.isInUse(
-                projectRoot: root, live: .init(workingDirectories: directories), access: access, home: homeURL
+                projectRoot: root, live: .init(workingDirectories: read.workingDirectories ?? []),
+                access: access, home: homeURL, needsProof: true
             ) { return .failure(.inUse) }
         }
 
         let gone = folders.values.allSatisfy { $0 == .gone }
         // One folder unless two share the slug. Then a folder that is here names it.
         let named = folders.filter { gone || $0.value == .here }.keys.sorted().first ?? ""
-        return .success(Facts(folder: named, sessionCount: sessions.count, lastUsed: lastUsed, part: gone ? .folderGone : .unused))
+        return .success(Facts(
+            folder: named, folders: Set(folders.keys), sessionCount: sessions.count, lastUsed: lastUsed,
+            part: gone ? .folderGone : .unused
+        ))
+    }
+
+    /// Fails when something uses the project or its sessions, by lists already read,
+    /// or when one of the lists couldn't be read.
+    private static func checkNotInUse(
+        _ project: String, sessions: [Session], folders: Set<String>, live: Live
+    ) -> Result<Void, Refusal> {
+        guard let running = live.sessions, let directories = live.workingDirectories, let openFiles = live.openFiles else {
+            return .failure(.unavailable)
+        }
+        let ids = Set(sessions.map(\.id))
+        for session in running {
+            if let id = session.id, ids.contains(id) { return .failure(.inUse) }
+            if folders.contains(where: { isSameOrInside(session.folder, $0) }) { return .failure(.inUse) }
+        }
+        if directories.contains(where: { directory in folders.contains { isSameOrInside(directory, $0) } }) {
+            return .failure(.inUse)
+        }
+        let spellings = Set(OpenFileCheck.spellings(of: URL(fileURLWithPath: project, isDirectory: true)))
+        // purgemac.com's safety page quotes this line.
+        guard OpenFileCheck.holders(in: openFiles, folders: spellings).isEmpty else { return .failure(.inUse) }
+        return .success(())
     }
 
     /// Ignores case, like the default APFS volume. On a case-sensitive one this
@@ -603,34 +637,60 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
 
     private static let recentAnswers = OSAllocatedUnfairLock<[String: (at: TimeInterval, refuses: Bool)]>(initialState: [:])
 
+    /// What `FileDeleter` may move, and what `refusalNow` looks at again.
+    struct Cleared: Sendable {
+        let project: String
+        let facts: Facts
+        let sessions: [Session]
+    }
+
     /// What `FileDeleter` may move for `url` now, or why nothing may, as a
     /// localization key for the skipped row. A project gives all its sessions and
     /// one session's path, which a Retry has, gives that session. Every rule is
     /// read again, for the whole project either way.
     static func sessionsToMove(
         _ url: URL, home: String, access: ScanAccess, context: Context = .current
-    ) -> Result<[Session], MoveRefusal> {
+    ) -> Result<Cleared, MoveRefusal> {
         let path = url.standardizedFileURL.path
         let one = session(at: path, home: home)
         let project = one?.project ?? path
         switch judge(project, home: home, access: access, context: context, live: { context.live(home) }) {
-        case .failure(.notOffered): return .failure(MoveRefusal(reasonKey: skippedReasonKey))
-        case .failure(.inUse): return .failure(MoveRefusal(reasonKey: BuildCacheInUseCheck.inUseReasonKey))
-        case .failure(.unavailable): return .failure(MoveRefusal(reasonKey: BuildCacheInUseCheck.unavailableReasonKey))
-        case .success: break
+        case .failure(let refusal): return .failure(MoveRefusal(refusal))
+        case .success(let facts):
+            let found = (sessions(inProject: project) ?? []).filter { one == nil || $0.id == one?.id }
+            guard !found.isEmpty else { return .failure(MoveRefusal(.notOffered)) }
+            return .success(Cleared(project: project, facts: facts, sessions: found))
         }
-        let found = (sessions(inProject: project) ?? []).filter { one == nil || $0.id == one?.id }
-        return found.isEmpty ? .failure(MoveRefusal(reasonKey: skippedReasonKey)) : .success(found)
     }
 
     struct MoveRefusal: Error, Equatable {
         let reasonKey: String
+
+        init(_ refusal: Refusal) {
+            reasonKey = switch refusal {
+            case .notOffered: ClaudeCodeSessionScanPolicy.skippedReasonKey
+            case .inUse: BuildCacheInUseCheck.inUseReasonKey
+            case .unavailable: BuildCacheInUseCheck.unavailableReasonKey
+            }
+        }
     }
 
     static let skippedReasonKey = "This file was skipped for safety"
 
-    /// Asked right before each session moves. A project can hold hundreds, and one
-    /// of them can be resumed while the others go.
+    /// Asked right before each session moves. Sizing and moving the others takes
+    /// time, and Claude Code can start in the project meanwhile. The lists of what
+    /// is running are read again for every session, under 0.2 s each, and a folder
+    /// that was gone must still be. Nil when the project may still go.
+    static func refusalNow(_ cleared: Cleared, home: String, context: Context) -> MoveRefusal? {
+        if cleared.facts.part == .folderGone,
+           !cleared.facts.folders.allSatisfy(EditorWorkspaceStoragePolicy.isConfirmedMissing) { return MoveRefusal(.notOffered) }
+        guard case .failure(let refusal) = checkNotInUse(
+            cleared.project, sessions: cleared.sessions, folders: cleared.facts.folders, live: context.live(home)
+        ) else { return nil }
+        return MoveRefusal(refusal)
+    }
+
+    /// Whether nothing in this one session was written since it rested.
     static func hasRested(_ session: Session, context: Context) -> Bool {
         guard let written = lastWritten(session) else { return false }
         return written < context.now().addingTimeInterval(-restTime)

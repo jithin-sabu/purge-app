@@ -2060,6 +2060,10 @@ struct ShapeLinkTests {
             ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f.jsonl",
             ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f.jsonl", false
         ),
+        (
+            ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f",
+            ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f", false
+        ),
     ]
 
     /// A temporary home, with a `Developer` folder beside it for links to point at.

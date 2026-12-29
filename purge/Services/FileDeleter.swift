@@ -983,13 +983,14 @@ nonisolated final class FileDeleter: Sendable {
         guard isPicked, claudeSessions.isAllowed(url) else {
             return skip(url.path, ClaudeCodeSessionScanPolicy.skippedReasonKey)
         }
-        let sessions: [ClaudeCodeSessionScanPolicy.Session]
+        let cleared: ClaudeCodeSessionScanPolicy.Cleared
         switch ClaudeCodeSessionScanPolicy.sessionsToMove(
             url, home: claudeSessions.home, access: access, context: claudeSessions.context
         ) {
         case .failure(let refusal): return skip(url.path, refusal.reasonKey)
-        case .success(let found): sessions = found
+        case .success(let found): cleared = found
         }
+        let sessions = cleared.sessions
 
         onProgress?(.itemStarted(name: displayName ?? url.lastPathComponent))
         let sizes = Self.contentsEntrySizes(sessions.flatMap(\.items))
@@ -998,7 +999,15 @@ nonisolated final class FileDeleter: Sendable {
         var copies: [TrashedCopy] = []
         var tracedEveryCopy = true
         for session in sessions {
-            // One can be resumed while the others go.
+            // Claude Code can start in the project while the others go, and then
+            // the rest stay, under one row.
+            if let refusal = ClaudeCodeSessionScanPolicy.refusalNow(
+                cleared, home: claudeSessions.home, context: claudeSessions.context
+            ) {
+                skip(url.path, refusal.reasonKey)
+                break
+            }
+            // Asked last, since it covers this session alone.
             guard ClaudeCodeSessionScanPolicy.hasRested(session, context: claudeSessions.context) else {
                 skip(session.transcript.path, BuildCacheInUseCheck.inUseReasonKey)
                 continue

@@ -1860,7 +1860,7 @@
 			<key>one</key>
 			<string>%lld جلسة</string>
 			<key>two</key>
-			<string>%lld جلسة</string>
+			<string>%lld جلستان</string>
 			<key>few</key>
 			<string>%lld جلسات</string>
 			<key>many</key>
@@ -1884,7 +1884,7 @@
 			<key>one</key>
 			<string>%lld مشروع</string>
 			<key>two</key>
-			<string>%lld مشروع</string>
+			<string>%lld مشروعان</string>
 			<key>few</key>
 			<string>%lld مشاريع</string>
 			<key>many</key>

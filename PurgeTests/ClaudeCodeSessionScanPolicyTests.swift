@@ -157,7 +157,12 @@ struct ClaudeCodeSessionScanPolicyTests {
     }
 
     /// A session that moved to a worktree starts with the repository's folder.
-    @Test func theFolderIsFoundWhereverTheTranscriptNamesIt() throws {
+    @Test func everyFolderATranscriptNamesIsFound() throws {
+        /// The folders found, or nil when the file wasn't read to the end.
+        func folders(_ path: String, _ slug: String) -> [String]? {
+            var found: [String] = []
+            return Policy.visitFolders(inTranscript: path, slug: slug, visit: { found.append($0); return true }) ? found : nil
+        }
         let home = try CC.makeHome()
         defer { try? CC.fm.removeItem(at: home) }
         let file = home.appendingPathComponent("t.jsonl")
@@ -171,16 +176,25 @@ struct ClaudeCodeSessionScanPolicyTests {
         }
         for (before, after) in [(0, 0), (2_000, 10), (3_000, 3_000), (5_000, 5_000)] {
             try write(before: before, after: after, "/Users/a/tree")
-            #expect(Policy.folder(inTranscript: file.path, slug: "-Users-a-tree") == "/Users/a/tree", "\(before)")
-            #expect(Policy.folder(inTranscript: file.path, slug: "-Users-a-other") == nil)
+            #expect(folders(file.path, "-Users-a-tree") == ["/Users/a/tree"], "\(before)")
+            #expect(folders(file.path, "-Users-a-other") == [])
         }
         // Escapes are read, and a quoted copy in a message is not a cwd.
         try Data(#"{"text":"{\"cwd\":\"/Users/a/tree\"}"}"#.utf8).write(to: file)
-        #expect(Policy.folder(inTranscript: file.path, slug: "-Users-a-tree") == nil)
+        #expect(folders(file.path, "-Users-a-tree") == [])
         try Data(#"{"cwd":"\/Users\/a\/tr\u00e9"}"#.utf8).write(to: file)
-        #expect(Policy.folder(inTranscript: file.path, slug: "-Users-a-tr-") == "/Users/a/tré")
+        #expect(folders(file.path, "-Users-a-tr-") == ["/Users/a/tré"])
         try Data(#"{"cwd":"/Users/a/../b"}"#.utf8).write(to: file)
-        #expect(Policy.folder(inTranscript: file.path, slug: "-Users-a----b") == nil)
+        #expect(folders(file.path, "-Users-a----b") == [])
+        // Each folder once, the second one far from both ends.
+        var data = Data("{\"cwd\":\"/Users/a/x-y\"}\n{\"cwd\":\"/Users/a/x-y\"}\n".utf8)
+        for _ in 0..<5_000 { data += filler }
+        data += Data("{\"cwd\":\"/Users/a/x/y\"}\n".utf8)
+        for _ in 0..<5_000 { data += filler }
+        try data.write(to: file)
+        #expect(folders(file.path, "-Users-a-x-y") == ["/Users/a/x-y", "/Users/a/x/y"])
+        // A file that can't be read proves nothing.
+        #expect(folders(home.appendingPathComponent("missing").path, "-Users-a-x-y") == nil)
     }
 
     @Test func aTranscriptThatNamesNoMatchingFolderKeepsTheProject() throws {
@@ -206,6 +220,27 @@ struct ClaudeCodeSessionScanPolicyTests {
         #expect(CC.part(store, home) == nil)
     }
 
+    /// The same when one session worked in both. The first is gone and the second,
+    /// named later in the file, was used today or has a program in it.
+    @Test func oneSessionThatNamesTwoFoldersNeedsBoth() throws {
+        let home = try CC.makeHome()
+        defer { try? CC.fm.removeItem(at: home) }
+        let gone = try CC.project("a-b", in: home, here: false)
+        let store = try CC.session(1, of: gone, in: home, days: 200)
+        #expect(CC.part(store, home) == .folderGone)
+        let transcript = store.appendingPathComponent("\(CC.id(1)).jsonl")
+        let here = home.appendingPathComponent("Developer/a/b", isDirectory: true)
+        try Data("{\"cwd\":\"\(gone.path)\"}\n{\"cwd\":\"\(here.path)\"}\n".utf8).write(to: transcript)
+        try CC.age(transcript, days: 200)
+        _ = try CC.project("a/b", in: home, here: true, days: 1)
+        #expect(CC.part(store, home) == nil)
+        _ = try CC.project("a/b", in: home, here: true, days: 300)
+        #expect(CC.part(store, home) == .unused)
+        var live = CC.idle
+        live.workingDirectories = [here.path]
+        #expect(CC.refusal(store, home, CC.context(live)) == .inUse)
+    }
+
     // MARK: When a project is offered
 
     @Test func aGoneProjectIsOfferedOnceItsSessionsHaveRested() throws {
@@ -215,7 +250,7 @@ struct ClaudeCodeSessionScanPolicyTests {
         let store = try CC.session(1, of: folder, in: home, days: 3)
         try CC.session(2, of: folder, in: home, days: 9)
         let facts = try CC.judge(store, home).get()
-        #expect(facts == .init(folder: folder.path, sessionCount: 2, lastUsed: CC.now.addingTimeInterval(-3 * CC.day), part: .folderGone))
+        #expect(facts == .init(folder: folder.path, folders: [folder.path], sessionCount: 2, lastUsed: CC.now.addingTimeInterval(-3 * CC.day), part: .folderGone))
         // One written less than a day ago keeps them all, wherever in it the write was.
         try CC.age(store.appendingPathComponent("\(CC.id(2))/subagents/agent-a.jsonl"), days: 0.5)
         #expect(CC.part(store, home) == nil)
@@ -228,6 +263,49 @@ struct ClaudeCodeSessionScanPolicyTests {
         let folder = try CC.project("app", in: home, here: true, days: projectDays)
         let store = try CC.session(1, of: folder, in: home, days: sessionDays)
         #expect(CC.part(store, home, CC.context(staleDays: staleDays)) == (offered ? .unused : nil))
+    }
+
+    /// A folder Purge can't look in may hold today's work.
+    @Test func aProjectThatCannotBeReadInFullIsNotUnused() throws {
+        let home = try CC.makeHome()
+        defer { try? CC.fm.removeItem(at: home) }
+        let folder = try CC.project("app", in: home, here: true)
+        let store = try CC.session(1, of: folder, in: home, days: 400)
+        let locked = folder.appendingPathComponent("private", isDirectory: true)
+        try CC.fm.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data("new".utf8).write(to: locked.appendingPathComponent("today.txt"))
+        for url in [locked, folder] { try CC.age(url, days: 400) }
+        try CC.fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        #expect(CC.part(store, home) == nil)
+        try CC.fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        try CC.age(locked.appendingPathComponent("today.txt"), days: 400)
+        for url in [locked, folder] { try CC.age(url, days: 400) }
+        #expect(CC.part(store, home) == .unused)
+    }
+
+    /// Outside home too. In a linked worktree a commit can touch nothing but git's
+    /// own files, which sit in the main checkout.
+    @Test func gitCountsForAProjectOutsideHome() throws {
+        let home = try CC.makeHome()
+        let elsewhere = try CC.makeHome()
+        defer { for url in [home, elsewhere] { try? CC.fm.removeItem(at: url) } }
+        let folder = elsewhere.appendingPathComponent("tree", isDirectory: true)
+        let admin = elsewhere.appendingPathComponent("main/.git/worktrees/tree", isDirectory: true)
+        try CC.write("gitdir: \(admin.path)\n", elsewhere, "tree/.git")
+        try CC.write("index", elsewhere, "main/.git/worktrees/tree/index")
+        let index = admin.appendingPathComponent("index")
+        for url in [folder.appendingPathComponent(".git"), folder, index] { try CC.age(url, days: 400) }
+        let store = try CC.session(1, of: folder, in: home, days: 400)
+        #expect(CC.part(store, home) == .unused)
+        try CC.age(index, days: 1)
+        #expect(CC.part(store, home) == nil)
+        try CC.age(index, days: 400)
+        try CC.write("", elsewhere, "main/.git/worktrees/tree/index.lock")
+        #expect(CC.refusal(store, home, CC.context()) == .inUse)
+        // A git folder that can't be found out about is no proof either.
+        try CC.write("not a git file", elsewhere, "tree/.git")
+        for url in [folder.appendingPathComponent(".git"), folder] { try CC.age(url, days: 400) }
+        #expect(CC.part(store, home) == nil)
     }
 
     /// Sessions started in the home folder belong to no project that can go unused.
@@ -358,14 +436,14 @@ struct ClaudeCodeSessionScanPolicyTests {
     @Test func theRowIsCheckFirstWhateverItsEntrySays() throws {
         #expect(try #require(ExplanationDatabase.record(forKey: Policy.explanationKey)).safetyLevel == .medium)
         let path = "/Users/a/.claude/projects/-Users-a-app"
-        Policy.record(.init(folder: "/Users/a/app", sessionCount: 3, lastUsed: CC.now, part: .unused), ofProject: path)
+        Policy.record(.init(folder: "/Users/a/app", folders: ["/Users/a/app"], sessionCount: 3, lastUsed: CC.now, part: .unused), ofProject: path)
         let info = Policy.safetyInfo(forProject: path)
         #expect(info.level == .medium)
         #expect(info.headline == "Claude Code Sessions in app")
         let day = CC.now.formatted(date: .abbreviated, time: .omitted)
         let facts = try #require(Policy.facts(ofProject: path))
         #expect(Policy.detail(of: facts) == "3 sessions, last one \(day)")
-        #expect(Policy.detail(of: .init(folder: "/a", sessionCount: 1, lastUsed: CC.now, part: .unused)) == "1 session, last one \(day)")
+        #expect(Policy.detail(of: .init(folder: "/a", folders: ["/a"], sessionCount: 1, lastUsed: CC.now, part: .unused)) == "1 session, last one \(day)")
     }
 
     @Test func historyNamesTheProject() {
@@ -412,6 +490,10 @@ struct ClaudeCodeSessionMoveTests {
     }
 
     private static func setUp(live: Policy.Live = CC.idle) throws -> Setup {
+        try setUp(context: CC.context(live))
+    }
+
+    private static func setUp(context: Policy.Context) throws -> Setup {
         let home = try CC.makeHome()
         let folder = try CC.project("app", in: home, here: false)
         let store = try CC.session(1, of: folder, in: home, days: 10)
@@ -422,7 +504,7 @@ struct ClaudeCodeSessionMoveTests {
         try CC.fm.createDirectory(at: trashFolder, withIntermediateDirectories: true)
         let trash = FolderTrash(trashFolder)
         let rules = FileDeleter.ClaudeSessionRules(
-            home: home.path, context: CC.context(live),
+            home: home.path, context: context,
             // The text rule `evaluate` asks, for this home.
             isAllowed: { Policy.isWhitelistedPath($0.path, home: home.path) }
         )
@@ -492,6 +574,43 @@ struct ClaudeCodeSessionMoveTests {
         #expect(report.skippedItems.map(\.path) == [second.path])
     }
 
+    /// Reading a transcript changes no date, so only the lists of what is running
+    /// show it. They are read again before each session.
+    @Test(arguments: [0, 1, 2]) func aProjectThatComesIntoUseWhileItsSessionsGoKeepsTheRest(way: Int) async throws {
+        let live = OSAllocatedUnfairLock(initialState: CC.idle)
+        var context = CC.context()
+        context.live = { _ in live.withLock { $0 } }
+        let setup = try Self.setUp(context: context)
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let second = setup.store.appendingPathComponent("\(CC.id(2)).jsonl").path
+        setup.trash.afterEach { moved in
+            guard moved.lastPathComponent == "\(CC.id(1)).jsonl" else { return }
+            live.withLock {
+                switch way {
+                case 0: $0.openFiles = "p9\ncless\nf3\nn\(second)"
+                case 1: $0.sessions = [.init(id: CC.id(2), folder: "/tmp")]
+                default: $0.openFiles = nil
+                }
+            }
+        }
+        let report = try await setup.deleter.deleteItems(at: [setup.store], movesClaudeSessions: true)
+        #expect(setup.trash.names == [CC.id(1), "\(CC.id(1)).jsonl"])
+        #expect(CC.fm.fileExists(atPath: second))
+        #expect(report.skippedItems.map(\.reason) == [way == 2 ? BuildCacheInUseCheck.unavailableReasonKey : BuildCacheInUseCheck.inUseReasonKey])
+    }
+
+    /// A worktree made again under the same name while the others go.
+    @Test func aProjectThatComesBackWhileItsSessionsGoKeepsTheRest() async throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        setup.trash.afterEach { moved in
+            if moved.lastPathComponent == "\(CC.id(1)).jsonl" { _ = try? CC.project("app", in: setup.home, here: true, days: 0) }
+        }
+        let report = try await setup.deleter.deleteItems(at: [setup.store], movesClaudeSessions: true)
+        #expect(setup.trash.names == [CC.id(1), "\(CC.id(1)).jsonl"])
+        #expect(report.skippedItems.map(\.reason) == [Policy.skippedReasonKey])
+    }
+
     /// A session goes whole or keeps its transcript, and its Retry takes both.
     @Test func aFolderThatCannotMoveKeepsItsTranscriptForARetry() async throws {
         let setup = try Self.setUp()
@@ -527,14 +646,18 @@ struct ClaudeCodeSessionMoveTests {
         #expect(setup.trash.names.isEmpty)
     }
 
-    /// The live rules, on a project path of the real home where nothing exists.
-    @Test func theLiveRulesRefuseWhatIsNotThere() async throws {
-        let path = "\(DeletionSafetyPolicy.cachedHomePath)/.claude/projects/-purge-test-no-such-project"
-        let trash = FakeTrash()
-        let report = try await FileDeleter(trash: trash.trash, fullDiskAccessGranted: { false })
-            .deleteItems(at: [URL(fileURLWithPath: path)], movesClaudeSessions: true)
-        #expect(report.skippedItems.count == 1)
-        #expect(trash.trashedPaths.isEmpty)
+    @Test func aProjectThatIsNotThereIsSkipped() async throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let absent = CC.projects(setup.home).appendingPathComponent("-purge-test-no-such-project", isDirectory: true)
+        let report = try await setup.deleter.deleteItems(at: [absent], movesClaudeSessions: true)
+        #expect(report.skippedItems.map(\.reason) == [Policy.skippedReasonKey])
+        #expect(setup.trash.names.isEmpty)
+    }
+
+    /// What the app itself uses. Compared as text, so nothing in the real home is read.
+    @Test func theLiveRulesAreForTheRealHome() {
+        #expect(FileDeleter.ClaudeSessionRules.live.home == DeletionSafetyPolicy.cachedHomePath)
     }
 }
 
