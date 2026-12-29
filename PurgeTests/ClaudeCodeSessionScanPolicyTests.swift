@@ -73,7 +73,7 @@ private enum CC: FakeToolHome {
     static func judge(
         _ store: URL, _ home: URL, _ context: Policy.Context = context(), access: ScanAccess = .full
     ) -> Result<Policy.Facts, Policy.Refusal> {
-        Policy.judge(store.path, home: home.path, access: access, context: context, live: { context.live(home.path) })
+        Policy.judge(store.path, home: home.path, access: access, context: context, live: { context.live(home.path) }).map(\.facts)
     }
 
     static func part(
@@ -250,7 +250,7 @@ struct ClaudeCodeSessionScanPolicyTests {
         let store = try CC.session(1, of: folder, in: home, days: 3)
         try CC.session(2, of: folder, in: home, days: 9)
         let facts = try CC.judge(store, home).get()
-        #expect(facts == .init(folder: folder.path, folders: [folder.path], goneFolders: [folder.path], sessionCount: 2, lastUsed: CC.now.addingTimeInterval(-3 * CC.day), part: .folderGone))
+        #expect(facts == .init(folder: folder.path, sessionCount: 2, lastUsed: CC.now.addingTimeInterval(-3 * CC.day), part: .folderGone))
         // One written less than a day ago keeps them all, wherever in it the write was.
         try CC.age(store.appendingPathComponent("\(CC.id(2))/subagents/agent-a.jsonl"), days: 0.5)
         #expect(CC.part(store, home) == nil)
@@ -420,6 +420,16 @@ struct ClaudeCodeSessionScanPolicyTests {
         #expect(running([10, 11]) == nil)
     }
 
+    /// Opening a pipe would wait for a writer, and the scan with it.
+    @Test(.timeLimit(.minutes(1))) func aPipeAmongTheRunningSessionsIsNotOpened() throws {
+        let home = try CC.makeHome()
+        defer { try? CC.fm.removeItem(at: home) }
+        let folder = home.appendingPathComponent(Policy.runningRelative, isDirectory: true)
+        try CC.fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(mkfifo(folder.appendingPathComponent("10.json").path, 0o600) == 0)
+        #expect(Policy.runningSessions(home: home.path, isRunning: { _ in true }) == nil)
+    }
+
     // MARK: Rows
 
     @Test func theScanGivesEachProjectItsOwnRow() throws {
@@ -449,14 +459,14 @@ struct ClaudeCodeSessionScanPolicyTests {
     @Test func theRowIsCheckFirstWhateverItsEntrySays() throws {
         #expect(try #require(ExplanationDatabase.record(forKey: Policy.explanationKey)).safetyLevel == .medium)
         let path = "/Users/a/.claude/projects/-Users-a-app"
-        Policy.record(.init(folder: "/Users/a/app", folders: ["/Users/a/app"], goneFolders: [], sessionCount: 3, lastUsed: CC.now, part: .unused), ofProject: path)
+        Policy.record(.init(folder: "/Users/a/app", sessionCount: 3, lastUsed: CC.now, part: .unused), ofProject: path)
         let info = Policy.safetyInfo(forProject: path)
         #expect(info.level == .medium)
         #expect(info.headline == "Claude Code Sessions in app")
         let day = CC.now.formatted(date: .abbreviated, time: .omitted)
         let facts = try #require(Policy.facts(ofProject: path))
         #expect(Policy.detail(of: facts) == "3 sessions, last one \(day)")
-        #expect(Policy.detail(of: .init(folder: "/a", folders: ["/a"], goneFolders: [], sessionCount: 1, lastUsed: CC.now, part: .unused)) == "1 session, last one \(day)")
+        #expect(Policy.detail(of: .init(folder: "/a", sessionCount: 1, lastUsed: CC.now, part: .unused)) == "1 session, last one \(day)")
     }
 
     @Test func historyNamesTheProject() {
@@ -479,15 +489,15 @@ struct ClaudeCodeSessionMoveTests {
     private final class FolderTrash: @unchecked Sendable {
         let folder: URL
         private let lock = NSLock()
-        private var refused: String?
+        private var refused: Set<String> = []
         private var onMove: ((URL) -> Void)?
         init(_ folder: URL) { self.folder = folder }
-        func refuse(_ name: String?) { lock.withLock { refused = name } }
+        func refuse(_ names: String...) { lock.withLock { refused = Set(names) } }
         func afterEach(_ action: @escaping (URL) -> Void) { lock.withLock { onMove = action } }
         var trash: FileDeleter.Trasher {
             { [self] url in
                 let (refused, onMove) = lock.withLock { (self.refused, self.onMove) }
-                if url.lastPathComponent == refused { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError) }
+                if refused.contains(url.lastPathComponent) { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError) }
                 try FileManager.default.moveItem(at: url, to: folder.appendingPathComponent(url.lastPathComponent))
                 onMove?(url)
             }
@@ -641,6 +651,38 @@ struct ClaudeCodeSessionMoveTests {
         #expect(report.skippedItems.map(\.reason) == [Policy.skippedReasonKey])
     }
 
+    /// The project itself is judged again before each session, not only what runs.
+    @Test func aProjectWorkedOnWhileItsSessionsGoKeepsTheRest() async throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let folder = try CC.project("old", in: setup.home, here: true, days: 400)
+        let store = try CC.session(1, of: folder, in: setup.home, days: 300)
+        try CC.session(2, of: folder, in: setup.home, days: 300)
+        setup.trash.afterEach { moved in
+            // Saved in place, so only the file's own date moves.
+            if moved.lastPathComponent == "\(CC.id(1)).jsonl" { try? CC.age(folder.appendingPathComponent("main.swift"), days: 0) }
+        }
+        let report = try await setup.deleter.deleteItems(at: [store], movesClaudeSessions: true)
+        #expect(setup.trash.names == [CC.id(1), "\(CC.id(1)).jsonl"])
+        #expect(report.skippedItems.map(\.reason) == [Policy.skippedReasonKey])
+    }
+
+    /// A missing folder proves nothing once the drive or share it may be on is away.
+    @Test func aFolderThatMayNowOnlyBeOutOfReachKeepsTheRest() async throws {
+        let shares = OSAllocatedUnfairLock(initialState: Set<String>())
+        var context = CC.context()
+        context.shares = { shares.withLock { $0 } }
+        let setup = try Self.setUp(context: context)
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let developer = try #require(XcodeBuildFolderScanPolicy.realPath(setup.home.appendingPathComponent("Developer").path))
+        setup.trash.afterEach { moved in
+            if moved.lastPathComponent == "\(CC.id(1)).jsonl" { shares.withLock { $0 = [developer + "/share"] } }
+        }
+        let report = try await setup.deleter.deleteItems(at: [setup.store], movesClaudeSessions: true)
+        #expect(setup.trash.names == [CC.id(1), "\(CC.id(1)).jsonl"])
+        #expect(report.skippedItems.map(\.reason) == [Policy.skippedReasonKey])
+    }
+
     /// A folder that can't be read is not an empty one, or its row would go while
     /// sessions are still in it.
     @Test func whatIsLeftIsNeverGuessed() throws {
@@ -653,6 +695,11 @@ struct ClaudeCodeSessionMoveTests {
         #expect(Policy.remaining(inProject: path) == .sessions(
             sizeBytes: Policy.sizeBytes(ofProject: path), count: 2, lastUsed: CC.now.addingTimeInterval(-10 * CC.day)
         ))
+        // One session's own folder is closed, so its last day isn't known.
+        let own = setup.store.appendingPathComponent(CC.id(1)).path
+        try CC.fm.setAttributes([.posixPermissions: 0], ofItemAtPath: own)
+        #expect(Policy.remaining(inProject: path) == .unreadable)
+        try CC.fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: own)
         // Closed, and then listed but with nothing in it to be looked at.
         for permissions in [0, 0o400] {
             try CC.fm.setAttributes([.posixPermissions: permissions], ofItemAtPath: path)
@@ -667,13 +714,10 @@ struct ClaudeCodeSessionMoveTests {
         #expect(Policy.remaining(inProject: path) == Policy.Remaining.none)
     }
 
-    /// The row stays for the sessions a clean left, with their size and count, and
-    /// goes once a Retry took the last one.
-    @MainActor @Test func aPartlyCleanedProjectKeepsItsRow() async throws {
-        let setup = try Self.setUp()
-        defer { try? CC.fm.removeItem(at: setup.home) }
-        let scans = FakeScans()
-        defer { scans.cleanUp() }
+    /// A store with the project's row, cleaned with whatever the Trash refuses.
+    @MainActor private static func cleaned(
+        _ setup: Setup, _ scans: FakeScans
+    ) async throws -> (store: PurgeStore, session: DeletionSession) {
         scans.hasAccess = true
         let store = scans.makeStore(fileDeleter: setup.deleter)
         let path = setup.store.path
@@ -685,22 +729,73 @@ struct ClaudeCodeSessionMoveTests {
         )
         store.devTools = [row]
         store.setDevToolSelected(id: row.id, isSelected: true)
-        setup.trash.refuse(CC.id(1))
         store.presentSelectedDeletionSheet()
         store.userConfirmedDeletionFromPrimarySheet()
-        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting && store.devTools.first?.sizeBytes != size })
+        #expect(await eventually { store.lastDeletionReport != nil && !store.isDeleting })
+        return (store, try #require(store.manualDeletionSession))
+    }
+
+    /// The row stays for the sessions a clean left, with their size and count, and
+    /// goes once a Retry took the last one.
+    @MainActor @Test func aPartlyCleanedProjectKeepsItsRow() async throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        let path = setup.store.path
+        let size = Policy.sizeBytes(ofProject: path)
+        setup.trash.refuse(CC.id(1))
+        let (store, session) = try await Self.cleaned(setup, scans)
+        #expect(await eventually { store.devTools.first?.sizeBytes != size })
         let left = try #require(store.devTools.first)
-        #expect(left.id == row.id && left.isDetected)
+        #expect(left.isDetected)
         #expect(left.sizeBytes == Policy.sizeBytes(ofProject: path) && left.sizeBytes > 0)
         #expect(Policy.facts(ofProject: path)?.sessionCount == 1)
-        #expect(!store.scanSelection.devToolIDs.contains(row.id))
+        #expect(!store.scanSelection.devToolIDs.contains(left.id))
 
-        setup.trash.refuse(nil)
-        let session = try #require(store.manualDeletionSession)
+        setup.trash.refuse()
         let failure = try #require(session.failedItems.first)
         #expect(await store.retryCleanFailure(failure, session: session) != nil)
         #expect(await eventually { store.devTools.allSatisfy { !$0.isDetected } })
         #expect(try Self.left(setup) == ["\(CC.id(1)).desktop-released.json", "memory"])
+    }
+
+    /// Two Retries read what is left at the same time, and the first one's answer
+    /// comes back last. It is out of date by then.
+    @MainActor @Test func anOlderReadOfWhatIsLeftIsDropped() async throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        try CC.session(3, of: CC.project("app", in: setup.home, here: false), in: setup.home, days: 10)
+        let scans = FakeScans()
+        defer { scans.cleanUp() }
+        setup.trash.refuse(CC.id(1), CC.id(2), CC.id(3))
+        let (store, session) = try await Self.cleaned(setup, scans)
+        #expect(session.failedItems.count == 3)
+
+        let held = OSAllocatedUnfairLock(initialState: (reads: 0, waiting: CheckedContinuation<Void, Never>?.none, answered: 0))
+        store.readRemainingClaudeSessions = { project in
+            let answer = Policy.remaining(inProject: project)
+            let isFirst = held.withLock { $0.reads += 1; return $0.reads == 1 }
+            if isFirst { await withCheckedContinuation { waiting in held.withLock { $0.waiting = waiting } } }
+            held.withLock { $0.answered += 1 }
+            return answer
+        }
+        setup.trash.refuse()
+        let failures = session.failedItems
+        #expect(await store.retryCleanFailure(failures[0], session: session) != nil)
+        #expect(await eventually { held.withLock { $0.waiting != nil } })
+        #expect(await store.retryCleanFailure(failures[1], session: session) != nil)
+        let path = setup.store.path
+        #expect(await eventually { Policy.facts(ofProject: path)?.sessionCount == 1 })
+        let size = store.devTools.first?.sizeBytes
+        #expect(size == Policy.sizeBytes(ofProject: path))
+
+        held.withLock { $0.waiting }?.resume()
+        #expect(await eventually { held.withLock { $0.answered } == 2 })
+        // Time for a wrong answer to land.
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(Policy.facts(ofProject: path)?.sessionCount == 1)
+        #expect(store.devTools.first?.sizeBytes == size)
     }
 
     /// A session goes whole or keeps its transcript, and its Retry takes both.
@@ -714,7 +809,7 @@ struct ClaudeCodeSessionMoveTests {
         #expect(setup.trash.names == [CC.id(2), "\(CC.id(2)).jsonl"])
         #expect(CC.fm.fileExists(atPath: transcript.path))
 
-        setup.trash.refuse(nil)
+        setup.trash.refuse()
         let failed = try #require(report.failedItems.first)
         let outcome = await setup.deleter.retryDeleteItem(
             at: transcript, displayName: nil, expectedSizeBytes: failed.sizeBytes, route: failed.route

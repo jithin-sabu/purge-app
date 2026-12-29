@@ -40,9 +40,7 @@ enum GitRepositoryFinder {
         }
         if isDirectory.boolValue { return repository.appendingPathComponent(".git", isDirectory: true) }
 
-        var info = stat()
-        guard stat(dotGit.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
-              let text = try? String(contentsOf: dotGit, encoding: .utf8) else { return nil }
+        guard let text = RegularFile.contents(atPath: dotGit.path).flatMap({ String(data: $0, encoding: .utf8) }) else { return nil }
         for rawLine in text.split(whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard line.lowercased().hasPrefix("gitdir:") else { continue }

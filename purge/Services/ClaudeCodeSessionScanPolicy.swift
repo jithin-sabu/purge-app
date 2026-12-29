@@ -311,7 +311,7 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         var result: [RunningSession] = []
         for name in names where name.hasSuffix(".json") {
             guard let pid = pid_t(name.dropLast(5)), pid > 0, isRunning(pid) else { continue }
-            guard let data = FileManager.default.contents(atPath: "\(folder)/\(name)") else {
+            guard let data = RegularFile.contents(atPath: "\(folder)/\(name)") else {
                 // The session ended while the list was read.
                 if EditorWorkspaceStoragePolicy.isConfirmedMissing("\(folder)/\(name)") { continue }
                 return nil
@@ -335,11 +335,6 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
     struct Facts: Equatable, Sendable {
         /// The project's folder, as its transcripts name it.
         let folder: String
-        /// Every folder they name for it: two paths can share a slug.
-        let folders: Set<String>
-        /// The ones that were gone. With two folders one can be gone and the other
-        /// unused.
-        let goneFolders: Set<String>
         var sessionCount: Int
         var lastUsed: Date
         let part: Part
@@ -362,11 +357,10 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         context: Context,
         live: () -> Live,
         isCancelled: () -> Bool = { false }
-    ) -> Result<Facts, Refusal> {
+    ) -> Result<(facts: Facts, found: Found), Refusal> {
         guard isProjectPath(project, home: home),
-              !PathContainment.reachesThroughLink(project, home: home),
-              let sessions = sessions(inProject: project), !sessions.isEmpty,
-              !VNProjectScanPolicy.holdsExclusion(project, excluded: context.excludedPaths()) else { return .failure(.notOffered) }
+              mayTouch(project, home: home, context: context),
+              let sessions = sessions(inProject: project), !sessions.isEmpty else { return .failure(.notOffered) }
 
         let now = context.now()
         let rested = now.addingTimeInterval(-restTime)
@@ -395,12 +389,50 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
             guard isSettled, namesFolder, !isCancelled() else { return .failure(.notOffered) }
         }
 
+        let found = Found(sessions: sessions, folders: folders, cutoff: cutoff)
+        if case .failure(let refusal) = check(project, found, home: home, access: access, context: context, live: live) {
+            return .failure(refusal)
+        }
+
+        let gone = folders.values.allSatisfy { $0 == .gone }
+        // One folder unless two share the slug. Then a folder that is here names it.
+        let named = folders.filter { gone || $0.value == .here }.keys.sorted().first ?? ""
+        return .success((Facts(
+            folder: named, sessionCount: sessions.count, lastUsed: lastUsed, part: gone ? .folderGone : .unused
+        ), found))
+    }
+
+    /// What reading the transcripts gave.
+    struct Found: Equatable, Sendable {
+        let sessions: [Session]
+        /// Every folder the transcripts name for the project, since two paths can
+        /// share a slug, and whether each was gone or here.
+        let folders: [String: EditorWorkspaceStoragePolicy.Presence]
+        /// The project must be unused since.
+        let cutoff: Date
+    }
+
+    /// Everything about a project that can change after its transcripts were read:
+    /// where its folders are, what is using it, and whether it was worked on. The
+    /// scan asks this, and so does the clean right before each session moves, so
+    /// the two can't drift apart.
+    private static func check(
+        _ project: String, _ found: Found, home: String, access: ScanAccess, context: Context, live: () -> Live
+    ) -> Result<Void, Refusal> {
+        let homeURL = URL(fileURLWithPath: home, isDirectory: true)
+        guard mayTouch(project, home: home, context: context),
+              // The same as when it was read. A drive that went away since turns
+              // "gone" into "can't tell".
+              found.folders.allSatisfy({
+                  presence(of: $0.key, access: access, home: homeURL, shares: context.shares) == $0.value
+              }) else { return .failure(.notOffered) }
+
         let read = live()
         if case .failure(let refusal) = checkNotInUse(
-            project, sessions: sessions, folders: Set(folders.keys), live: read
+            project, sessions: found.sessions, folders: Set(found.folders.keys), live: read
         ) { return .failure(refusal) }
 
-        for (folder, presence) in folders where presence == .here {
+        for (folder, presence) in found.folders where presence == .here {
             let root = URL(fileURLWithPath: folder, isDirectory: true)
             // Home, or a folder above it, holds everything else on the Mac, so
             // Purge can't say it is unused. Nor for a link, whose files the walk
@@ -408,7 +440,7 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
             guard !PathContainment.isSameOrInside(home.lowercased(), folder.lowercased()),
                   OldToolVersionScanPolicy.isRealFolder(folder),
                   ProjectActivityPolicy.activity(
-                    since: cutoff, projectRoot: root, artifactPaths: [], access: access, home: homeURL, needsProof: true
+                    since: found.cutoff, projectRoot: root, artifactPaths: [], access: access, home: homeURL, needsProof: true
                   ) == .none else { return .failure(.notOffered) }
             // The processes, by the folder's real path too, and git's locks.
             if ProjectActivityPolicy.isInUse(
@@ -416,14 +448,13 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
                 access: access, home: homeURL, needsProof: true
             ) { return .failure(.inUse) }
         }
+        return .success(())
+    }
 
-        let gone = folders.values.allSatisfy { $0 == .gone }
-        // One folder unless two share the slug. Then a folder that is here names it.
-        let named = folders.filter { gone || $0.value == .here }.keys.sorted().first ?? ""
-        return .success(Facts(
-            folder: named, folders: Set(folders.keys), goneFolders: Set(folders.filter { $0.value == .gone }.keys),
-            sessionCount: sessions.count, lastUsed: lastUsed, part: gone ? .folderGone : .unused
-        ))
+    /// Reached through no link, with nothing the user excluded in it.
+    private static func mayTouch(_ project: String, home: String, context: Context) -> Bool {
+        !PathContainment.reachesThroughLink(project, home: home)
+            && !VNProjectScanPolicy.holdsExclusion(project, excluded: context.excludedPaths())
     }
 
     /// Fails when something uses the project or its sessions, by lists already read,
@@ -522,7 +553,7 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         for name in names.filter(isSlug).sorted() {
             guard !isCancelled() else { return [] }
             let project = "\(root)/\(name)"
-            guard case .success(let facts) = judge(
+            guard case .success(let (facts, _)) = judge(
                 project, home: homePath, access: access, context: context, live: live, isCancelled: isCancelled
             ) else { continue }
             record(facts, ofProject: project)
@@ -552,23 +583,34 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         case unreadable
     }
 
-    /// For the project's row. Reads the disk, so never on the main thread.
+    /// For the project's row. Reads the disk, so never on the main thread. The size,
+    /// count and day all come from one look at each session, and one that went in
+    /// the middle of it, with a Retry, counts for none of them.
     static func remaining(inProject project: String) -> Remaining {
-        guard let left = sessions(inProject: project) else {
+        guard let listed = sessions(inProject: project) else {
             return EditorWorkspaceStoragePolicy.isConfirmedMissing(project) ? .none : .unreadable
         }
-        guard left.isEmpty else {
-            return .sessions(
-                sizeBytes: sizeBytes(ofProject: project), count: left.count,
-                lastUsed: left.compactMap(lastWritten).max() ?? .distantPast
-            )
+        let sizes = FileDeleter.contentsEntrySizes(listed.flatMap(\.items))
+        var bytes: Int64 = 0
+        var count = 0
+        var lastUsed = Date.distantPast
+        for session in listed {
+            guard let written = lastWritten(session) else {
+                if EditorWorkspaceStoragePolicy.isConfirmedMissing(session.transcript.path) { continue }
+                return .unreadable
+            }
+            bytes += session.items.reduce(0) { $0 + (sizes[$1] ?? 0) }
+            count += 1
+            lastUsed = max(lastUsed, written)
         }
+        if count > 0 { return .sessions(sizeBytes: bytes, count: count, lastUsed: lastUsed) }
         // A folder can be listed while nothing in it can be looked at.
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: project) else { return .unreadable }
         let isUnclear = names.contains { name in
             guard name.hasSuffix(transcriptSuffix), isSessionID(String(name.dropLast(transcriptSuffix.count))) else { return false }
+            let path = "\(project)/\(name)"
             var info = stat()
-            return lstat("\(project)/\(name)", &info) != 0
+            return lstat(path, &info) != 0 && !EditorWorkspaceStoragePolicy.isConfirmedMissing(path)
         }
         return isUnclear ? .unreadable : .none
     }
@@ -672,8 +714,9 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
     /// What `FileDeleter` may move, and what `refusalNow` looks at again.
     struct Cleared: Sendable {
         let project: String
-        let facts: Facts
+        /// The ones to move. A Retry has one of the project's.
         let sessions: [Session]
+        let found: Found
     }
 
     /// What `FileDeleter` may move for `url` now, or why nothing may, as a
@@ -688,10 +731,10 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         let project = one?.project ?? path
         switch judge(project, home: home, access: access, context: context, live: { context.live(home) }) {
         case .failure(let refusal): return .failure(MoveRefusal(refusal))
-        case .success(let facts):
-            let found = (sessions(inProject: project) ?? []).filter { one == nil || $0.id == one?.id }
-            guard !found.isEmpty else { return .failure(MoveRefusal(.notOffered)) }
-            return .success(Cleared(project: project, facts: facts, sessions: found))
+        case .success(let (_, found)):
+            let picked = found.sessions.filter { one == nil || $0.id == one?.id }
+            guard !picked.isEmpty else { return .failure(MoveRefusal(.notOffered)) }
+            return .success(Cleared(project: project, sessions: picked, found: found))
         }
     }
 
@@ -710,15 +753,12 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
     static let skippedReasonKey = "This file was skipped for safety"
 
     /// Asked right before each session moves. Sizing and moving the others takes
-    /// time, and Claude Code can start in the project meanwhile. The lists of what
-    /// is running are read again for every session, under 0.2 s each, and every
-    /// folder that was gone must still be. Nil when the project may still go.
-    static func refusalNow(_ cleared: Cleared, home: String, context: Context) -> MoveRefusal? {
-        guard cleared.facts.goneFolders.allSatisfy(EditorWorkspaceStoragePolicy.isConfirmedMissing) else {
-            return MoveRefusal(.notOffered)
-        }
-        guard case .failure(let refusal) = checkNotInUse(
-            cleared.project, sessions: cleared.sessions, folders: cleared.facts.folders, live: context.live(home)
+    /// time, and in it Claude Code can start in the project, someone can save a
+    /// file there, or its folder can come back. All of `check` runs again for every
+    /// session. Nil when the project may still go.
+    static func refusalNow(_ cleared: Cleared, home: String, access: ScanAccess, context: Context) -> MoveRefusal? {
+        guard case .failure(let refusal) = check(
+            cleared.project, cleared.found, home: home, access: access, context: context, live: { context.live(home) }
         ) else { return nil }
         return MoveRefusal(refusal)
     }

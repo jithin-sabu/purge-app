@@ -1003,7 +1003,7 @@ nonisolated final class FileDeleter: Sendable {
             // Claude Code can start in the project while the others go, and then
             // the rest stay, under one row.
             if let refusal = ClaudeCodeSessionScanPolicy.refusalNow(
-                cleared, home: claudeSessions.home, context: claudeSessions.context
+                cleared, home: claudeSessions.home, access: access, context: claudeSessions.context
             ) {
                 skip(url.path, refusal.reasonKey)
                 break
