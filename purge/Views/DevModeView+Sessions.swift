@@ -14,7 +14,7 @@ extension DevToolsView {
 
     /// The live rows the filter shows, in the list's order.
     func visibleClaudeSessionTools() -> [DevTool] {
-        sortedStandardToolIndices().map { store.devTools[$0] }.filter(Self.isClaudeSessions)
+        sortedStandardToolIndices().map { store.devTools[$0] }.filter { Self.isClaudeSessions($0) }
     }
 
     /// The last scan's rows the live list doesn't have yet.
