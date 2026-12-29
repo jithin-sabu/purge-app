@@ -461,6 +461,21 @@ nonisolated enum ChatAppScanPolicy {
         return false
     }
 
+    /// The last look before `FileDeleter` moves `url`. Besides `refusesDeletion`, it
+    /// reads the folders above an entry again: a target is listed once and emptied
+    /// entry by entry, so one that became a link meanwhile would move files from
+    /// wherever the link points.
+    static func passesImmediateTrashBoundary(
+        _ url: URL,
+        home: String = DeletionSafetyPolicy.cachedHomePath,
+        runningBundleIDs: Set<String>? = nil
+    ) -> Bool {
+        let path = url.standardizedFileURL.path
+        guard ownership(of: path, home: home) != nil else { return true }
+        return !DeletionSafetyPolicy.shapeLinkRefusesDeletion(standardizedPath: path, home: home)
+            && !refusesDeletion(url, home: home, runningBundleIDs: runningBundleIDs)
+    }
+
     /// Discovers existing, accessible chat app cache and log directories under `home`.
     /// Never follows symlinks and never enters folders owned by a currently running chat app.
     static func discoverTargets(
@@ -474,10 +489,11 @@ nonisolated enum ChatAppScanPolicy {
         var seen: Set<String> = []
 
         func appendIfValid(app: ChatAppKind, url: URL) {
+            // Before `standardizedFileURL`, which can follow a link.
+            guard ProtectedLocations.isReadable(url, access: access) else { return }
             let std = url.standardizedFileURL
             let path = std.path
             guard seen.insert(path).inserted else { return }
-            guard ProtectedLocations.isReadable(std, access: access) else { return }
             guard isRealDirectory(std) else { return }
             guard let row = match(path, home: homePath)?.row else { return }
             guard !PathContainment.reachesThroughLink(path, home: homePath) else { return }

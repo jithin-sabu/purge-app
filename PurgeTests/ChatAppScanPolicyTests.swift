@@ -134,6 +134,7 @@ struct ChatAppScanPolicyTests {
 
     /// One row can hold the folders of several accounts, and the scanner names each
     /// location by the row's key, which means nothing to a user.
+    @MainActor
     @Test("The confirm sheet names a chat folder by its account and place, never by the row's key")
     func confirmSheetLabels() {
         let library = "\(DeletionSafetyPolicy.cachedHomePath)/Library"
@@ -283,8 +284,56 @@ struct ChatAppScanPolicyTests {
         #expect(ChatAppScanPolicy.refusesDeletion(linkDir, home: tempHome.path, runningBundleIDs: [], inspectSubtree: true))
     }
 
-    @Test("Rechecks running app and nested protected content per entry during FileDeleter contents-only cleanup")
-    func fileDeleterRechecksEntriesAndSkipsProtectedSubtrees() throws {
+    /// The folder is listed once, then emptied entry by entry. The chat app opens after
+    /// the first entry moves, so the rest stay, each as a skipped row, and so does the
+    /// folder. The folder and its entries don't exist, and the fake Trash moves nothing.
+    @Test("A clean stops moving entries once the check refuses, and the folder stays")
+    func cleanStopsMidwayWhenTheCheckRefuses() async throws {
+        let library = URL(fileURLWithPath: DeletionSafetyPolicy.cachedHomePath).appendingPathComponent("Library", isDirectory: true)
+        let target = library.appendingPathComponent("Application Support/LarkShell/sdk_storage/purge-test-\(UUID().uuidString)/cache", isDirectory: true)
+        // Entries the general allowlist offers without reading them, so the only thing
+        // that can stop one is the check the loop makes for a chat folder.
+        let entries = (1...3).map { library.appendingPathComponent("Caches/com.purge.test.chat-\($0)-\(UUID().uuidString)") }
+        try #require(DeletionSafetyPolicy.shouldDeleteContentsOnly(target))
+        let trash = FakeTrash()
+        let deleter = FileDeleter(
+            trash: trash.trash,
+            listContents: { _ in entries },
+            immediateMoveCheck: { _ in trash.trashedPaths.isEmpty }
+        )
+
+        let report = try await deleter.deleteItems(at: [target])
+
+        #expect(trash.trashedPaths == [entries[0].standardizedFileURL.path])
+        #expect(report.skippedItems.map(\.path) == entries.dropFirst().map(\.path))
+        #expect(report.deletedItems.map(\.path) == [target.path])
+        #expect(report.failedItems.isEmpty)
+    }
+
+    @Test("Refuses an entry once its folder, or one above it, has become a link", arguments: ["logs", "Slack"])
+    func moveCheckRefusesAnEntryReachedThroughALink(linked: String) throws {
+        let fm = FileManager.default
+        let (base, tempHome) = try makeTempHome()
+        defer { try? fm.removeItem(at: base) }
+
+        let app = tempHome.appendingPathComponent("Library/Application Support/Slack", isDirectory: true)
+        let entry = app.appendingPathComponent("logs/old.log")
+        try fm.createDirectory(at: entry.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("log".utf8).write(to: entry)
+        let check = FileDeleter.defaultImmediateMoveCheck(home: tempHome.path, chatRunningBundleIDs: { [] })
+        #expect(check(entry))
+
+        // The same path now names a file somewhere else.
+        let folder = linked == "Slack" ? app : app.appendingPathComponent("logs", isDirectory: true)
+        let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true)
+        try fm.moveItem(at: folder, to: elsewhere)
+        try fm.createSymbolicLink(at: folder, withDestinationURL: elsewhere)
+        #expect(fm.fileExists(atPath: entry.path))
+        #expect(!check(entry))
+    }
+
+    @Test("The move check follows the running app and refuses nested protected content")
+    func moveCheckFollowsRunningAppAndNestedContent() throws {
         let fm = FileManager.default
         let (base, tempHome) = try makeTempHome()
         defer { try? fm.removeItem(at: base) }
