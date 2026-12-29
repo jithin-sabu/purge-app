@@ -8,8 +8,8 @@ import AppKit
 /// Discord, and Slack).
 ///
 /// Rules enforced here:
-/// - Only regenerable caches and diagnostic logs are matched, all `.safe` except
-///   Telegram Desktop's, which holds chat photos and is `.medium`.
+/// - Only caches and diagnostic logs are matched. A folder that holds pictures from
+///   chats is `.medium`, and the rest are `.safe` (`ChatCacheRow.safetyLevel`).
 ///   Chat media folders, received files, stickers, emojis, `temp` folders, and
 ///   WebView data are excluded.
 /// - Message databases (including `-wal`, `-shm`, and `-journal` sidecars),
@@ -239,6 +239,10 @@ nonisolated enum ChatAppScanPolicy {
         let app: ChatAppKind
         let targetFolder: String
         let isExactTarget: Bool
+
+        var row: ChatCacheRow {
+            ChatCacheRow(app: app, folderName: (targetFolder as NSString).lastPathComponent)
+        }
     }
 
     /// True when `relativePath` contains any forbidden database, sidecar, credential, or login segment.
@@ -334,15 +338,9 @@ nonisolated enum ChatAppScanPolicy {
         match(path, home: home)?.isExactTarget == true
     }
 
-    /// Safety tier for paths allowed by this policy. Telegram Desktop's cache holds
-    /// photos and stickers from chats, so it is Check First, like the media cache of
-    /// the App Store version.
+    /// Safety tier for paths allowed by this policy, from the row their folder is in.
     static func safetyLevel(for path: String, home: String = DeletionSafetyPolicy.cachedHomePath) -> SafetyLevel? {
-        guard let app = match(path, home: home)?.app else { return nil }
-        switch app {
-        case .telegram: return .medium
-        case .wechat, .wecom, .qq, .dingtalk, .feishu, .discord, .slack: return .safe
-        }
+        match(path, home: home)?.row.safetyLevel
     }
 
     /// Owning chat app for paths managed by this policy only.
@@ -459,12 +457,12 @@ nonisolated enum ChatAppScanPolicy {
             guard seen.insert(path).inserted else { return }
             guard ProtectedLocations.isReadable(std, access: access) else { return }
             guard isRealDirectory(std) else { return }
-            guard match(path, home: homePath) != nil else { return }
+            guard let row = match(path, home: homePath)?.row else { return }
             guard !PathContainment.reachesThroughLink(path, home: homePath) else { return }
             targets.append(ChatCacheTarget(
                 app: app,
                 url: std,
-                explanationKey: app.explanationKey
+                row: row
             ))
         }
 

@@ -1284,11 +1284,17 @@
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "VN 中的视频项目，以及 VN 复制到其中的片段，这些可能是你仅有的副本。除非从废纸篓放回，否则 VN 无法再打开它。";
 /* chat-app-cleanup */
 "WeChat Cache" = "微信缓存";
-"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "微信会自动重建的临时缓存与日志。不影响聊天数据库、媒体、表情与内置网页数据。";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "聊天中的预览图和头像。原图或原视频过期后，微信可能无法重新加载预览。";
+"WeChat Logs" = "微信日志";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "微信会自动重建的诊断日志。不影响聊天与登录。";
 "WeCom Cache" = "企业微信缓存";
-"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "企业微信会自动重建的临时缓存与缩略图。不影响聊天数据库、媒体与设置。";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "企业微信会自动重建的临时缓存与日志。不影响聊天数据库、媒体与设置。";
+"WeCom Thumbnails" = "企业微信缩略图";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "聊天中照片和视频的小预览图。原文件过期后，企业微信可能无法重新加载。";
 "QQ Cache" = "QQ 缓存";
-"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ 会自动重建的临时缓存与缩略图。不影响 nt_db 数据库、媒体与表情。";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ 会自动重建的临时缓存与日志。不影响 nt_db 数据库、媒体与表情。";
+"QQ Thumbnails" = "QQ 缩略图";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "聊天中照片和视频的小预览图。原文件过期后，QQ 可能无法重新加载。";
 "DingTalk Cache" = "钉钉缓存";
 "Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "钉钉会自动重建的网页缓存与日志。不影响聊天记录与账号。";
 "Feishu / Lark Cache" = "飞书缓存";

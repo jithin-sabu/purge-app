@@ -379,8 +379,8 @@ nonisolated final class CacheScanner {
         for target in ChatAppScanPolicy.discoverTargets(home: home, access: access) {
             guard let item = cacheItemAtDiscoveredPath(
                 target.url,
-                headline: target.explanationKey,
-                folderName: target.explanationKey,
+                headline: target.row.rawValue,
+                folderName: target.row.rawValue,
                 access: access,
                 collectedPaths: &collectedPaths
             ) else { continue }

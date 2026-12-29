@@ -655,11 +655,17 @@
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Видеопроект VN и скопированные в него клипы, возможно, единственные копии. VN откроет его, только если вернуть его из Корзины.";
 /* chat-app-cleanup */
 "WeChat Cache" = "Кэш WeChat";
-"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "Кэш и логи, которые WeChat создаёт заново. Базы, медиа, стикеры и WebView не трогает.";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "Превью и фото профилей из чатов. Если оригинал устарел, WeChat может не загрузить превью снова.";
+"WeChat Logs" = "Логи WeChat";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "Диагностические логи WeChat. Переписку и входы не трогает.";
 "WeCom Cache" = "Кэш WeCom";
-"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Кэш и миниатюры, которые WeCom создаёт заново. Базы, медиа и настройки не трогает.";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Кэш и логи, которые WeCom создаёт заново. Базы, медиа и настройки не трогает.";
+"WeCom Thumbnails" = "Миниатюры WeCom";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "Небольшие превью фото и видео из чатов. Если оригинал устарел, WeCom может не загрузить их снова.";
 "QQ Cache" = "Кэш QQ";
-"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Кэш и миниатюры, которые QQ создаёт заново. Базы nt_db, медиа и эмодзи не трогает.";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Кэш и логи, которые QQ создаёт заново. Базы nt_db, медиа и эмодзи не трогает.";
+"QQ Thumbnails" = "Миниатюры QQ";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "Небольшие превью фото и видео из чатов. Если оригинал устарел, QQ может не загрузить их снова.";
 "DingTalk Cache" = "Кэш DingTalk";
 "Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "Веб-кэш и логи DingTalk. Переписку и аккаунты не трогает.";
 "Feishu / Lark Cache" = "Кэш Feishu / Lark";

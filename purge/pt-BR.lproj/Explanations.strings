@@ -649,11 +649,17 @@
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Um projeto de vídeo do VN e os clipes copiados para ele, que podem ser suas únicas cópias. O VN só o abre de novo se você o devolver do Lixo.";
 /* chat-app-cleanup */
 "WeChat Cache" = "Cache do WeChat";
-"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "Caches e logs que o WeChat recria. Não toca em bancos de dados, mídia, stickers nem WebView.";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "Prévias e fotos de perfil das suas conversas. O WeChat pode não conseguir recarregar uma prévia se o original expirou.";
+"WeChat Logs" = "Logs do WeChat";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "Logs de diagnóstico que o WeChat recria. Não toca em conversas nem logins.";
 "WeCom Cache" = "Cache do WeCom";
-"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Caches e miniaturas que o WeCom recria. Não toca em bancos de dados, mídia nem ajustes.";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Caches e logs que o WeCom recria. Não toca em bancos de dados, mídia nem ajustes.";
+"WeCom Thumbnails" = "Miniaturas do WeCom";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "Pequenas prévias de fotos e vídeos das suas conversas. O WeCom pode não conseguir recarregá-las se o original expirou.";
 "QQ Cache" = "Cache do QQ";
-"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Caches e miniaturas que o QQ recria. Não toca em nt_db, mídia nem emojis.";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Caches e logs que o QQ recria. Não toca em nt_db, mídia nem emojis.";
+"QQ Thumbnails" = "Miniaturas do QQ";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "Pequenas prévias de fotos e vídeos das suas conversas. O QQ pode não conseguir recarregá-las se o original expirou.";
 "DingTalk Cache" = "Cache do DingTalk";
 "Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "Caches web e logs que o DingTalk recria. Não toca em conversas nem contas.";
 "Feishu / Lark Cache" = "Cache do Feishu / Lark";

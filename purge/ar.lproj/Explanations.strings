@@ -655,11 +655,17 @@
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "مشروع فيديو في VN والمقاطع التي نسخها إليه، وقد تكون نسخك الوحيدة. لن يفتحه VN مجددًا إلا إذا أعدته من سلة المهملات.";
 /* chat-app-cleanup */
 "WeChat Cache" = "ذاكرة WeChat المؤقتة";
-"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "ملفات مؤقتة وسجلات يعيد WeChat إنشاءها. لا يمسّ قواعد البيانات أو الوسائط أو الملصقات أو WebView.";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "معاينات وصور شخصية من محادثاتك. قد لا يستطيع WeChat تحميل المعاينة مجددًا بعد انتهاء صلاحية الأصل.";
+"WeChat Logs" = "سجلات WeChat";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "سجلات تشخيصية يعيد WeChat إنشاءها تلقائيًا. لا يمسّ المحادثات أو تسجيل الدخول.";
 "WeCom Cache" = "ذاكرة WeCom المؤقتة";
-"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "ملفات مؤقتة ومصغرات يعيد WeCom إنشاءها. لا يمسّ قواعد البيانات أو الوسائط أو الإعدادات.";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "ملفات مؤقتة وسجلات يعيد WeCom إنشاءها. لا يمسّ قواعد البيانات أو الوسائط أو الإعدادات.";
+"WeCom Thumbnails" = "مصغرات WeCom";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "معاينات صغيرة للصور والفيديوهات في محادثاتك. قد لا يستطيع WeCom تحميلها مجددًا بعد انتهاء صلاحية الأصل.";
 "QQ Cache" = "ذاكرة QQ المؤقتة";
-"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "ملفات مؤقتة ومصغرات يعيد QQ إنشاءها. لا يمسّ قواعد nt_db أو الوسائط أو الرموز.";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "ملفات مؤقتة وسجلات يعيد QQ إنشاءها. لا يمسّ قواعد nt_db أو الوسائط أو الرموز.";
+"QQ Thumbnails" = "مصغرات QQ";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "معاينات صغيرة للصور والفيديوهات في محادثاتك. قد لا يستطيع QQ تحميلها مجددًا بعد انتهاء صلاحية الأصل.";
 "DingTalk Cache" = "ذاكرة DingTalk المؤقتة";
 "Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "ذاكرة ويب وسجلات يعيد DingTalk إنشاءها. لا يمسّ المحادثات أو الحسابات.";
 "Feishu / Lark Cache" = "ذاكرة Feishu / Lark المؤقتة";
