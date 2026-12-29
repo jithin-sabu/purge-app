@@ -124,7 +124,7 @@
 "Application Support" = "アプリケーションサポート";
 "Application caches are safe to remove" = "アプリケーションキャッシュは安全に削除できます";
 "Approval is still needed in System Settings." = "「システム設定」での承認がまだ必要です。";
-"Apps leave settings and caches in folders macOS keeps locked. Without access, Purge would remove the app and leave all of that behind, so it waits until it can do the whole job." = "アプリの設定やキャッシュは、macOSがロックしているフォルダに残ります。アクセス権がないと、アプリだけを削除してそれらをすべて残すことになるため、Purgeは完全に削除できるようになるまで待ちます。";
+"Apps leave settings and caches in folders macOS keeps locked. Without access, Purge would remove the app and leave all of that behind, so it waits until it can do the whole job." = "アプリの設定やキャッシュは、macOSがロックしているフォルダに残ります。アクセス権がないと、アプリだけを削除してそれらをすべて残すことになるため、Purgeはすべてをまとめて処理できるようになるまで待ちます。";
 "Apps recreate cache files automatically after relaunch." = "キャッシュファイルは、アプリを再起動すると自動的に再作成されます。";
 "Archives" = "アーカイブ";
 "Astro build" = "Astroビルド";
@@ -525,7 +525,7 @@
 "Remove admin-locked apps" = "管理者がロックしたアプリを削除";
 "Website Data" = "Webサイトのデータ";
 "Your account isn't an administrator, so Purge asks for an administrator's name and password each time." = "お使いのアカウントは管理者ではないため、Purgeは毎回、管理者の名前とパスワードを求めます。";
-"Remove from exclusions. %@ is scanned again next time." = "除外から削除します。%@は次回から再びスキャンされます。";
+"Remove from exclusions. %@ is scanned again next time." = "除外の一覧から外します。%@は次回から再びスキャンされます。";
 "Remove in Finder instead" = "代わりにFinderで削除";
 "Remove leftovers from removed apps?" = "削除したアプリの残存ファイルを削除しますか？";
 "Remove the snapshots Time Machine no longer needs" = "Time Machineに不要になったスナップショットを削除します";
@@ -1450,7 +1450,7 @@
 "That folder is reached through an alias or link. Choose the folder it leads to." = "そのフォルダはエイリアスまたはリンクです。リンク先のフォルダを選んでください。";
 "Purge only lists apps on drives attached to this Mac that it can move files on, not network or read-only drives." = "アプリを一覧表示できるのは、このMacに直接接続されていて、ファイルを移動できるドライブだけです。ネットワークドライブや読み出し専用のドライブは対象外です。";
 "Purge already looks in that folder." = "そのフォルダはすでに対象です。";
-"That folder holds one Purge already looks in. Remove that one first." = "そのフォルダには、すでに対象になっているフォルダが含まれています。先にそちらを削除してください。";
+"That folder holds one Purge already looks in. Remove that one first." = "そのフォルダには、すでに対象になっているフォルダが含まれています。先に、すでに対象になっているほうを一覧から外してください。";
 "%@ · On %@" = "%@ · %@上";
 "On %@" = "%@上";
 "Where Purge looks for apps" = "Purgeがアプリを探す場所";
@@ -1461,7 +1461,7 @@
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Put %@ in a folder, then add that folder, or drag it to the Trash yourself." = "Purgeは、「アプリケーション」、接続したドライブ、追加したフォルダにあるアプリを一覧表示します。%@をフォルダに入れてからそのフォルダを追加するか、自分でゴミ箱にドラッグしてください。";
 "That folder holds a copy of a Mac or of a home folder, or is inside one. Choose a folder with apps you use." = "そのフォルダには、Macまたはホームフォルダのコピーが含まれているか、その中にあります。普段使うアプリが入っているフォルダを選んでください。";
 "That folder syncs with iCloud Drive or another service, so moving an app from it to the Trash would remove it from your other devices too." = "そのフォルダはiCloud Driveなどのサービスと同期しているため、アプリをゴミ箱に入れると、ほかのデバイスからも削除されます。";
-"Purge can’t remove that folder" = "そのフォルダは削除できません";
+"Purge can’t remove that folder" = "そのフォルダは一覧から外せません";
 "No app matches “%@”" = "「%@」に一致するアプリはありません";
 "If it’s on a drive or in another folder, add that folder and Purge lists it." = "ドライブや別のフォルダにある場合は、そのフォルダを追加すると一覧に表示されます。";
 "from %lld folders" = "%lld個のフォルダから";
