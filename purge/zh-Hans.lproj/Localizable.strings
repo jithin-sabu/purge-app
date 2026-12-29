@@ -1954,3 +1954,16 @@
 "The disk gave back less than was deleted" = "磁盘释放的空间少于已删除的内容";
 "Time Machine snapshots may hold the rest" = "其余空间可能仍被时间机器快照占用";
 "Show" = "显示";
+
+/* Claude Code sessions (#597) */
+"%lld sessions, last one %@" = "%1$lld 个会话，最近一次 %2$@";
+"%lld projects" = "%lld 个项目";
+"Claude Code Sessions in %@" = "%@ 中的 Claude Code 会话";
+"Past conversations. Nothing rebuilds them" = "过往对话，无法重建";
+"Claude Code sessions" = "Claude Code 会话";
+"Past conversations with Claude Code. Nothing rebuilds them. Each project's memory notes stay." = "与 Claude Code 的过往对话，无法重建。每个项目的记忆笔记都会保留。";
+"Project folder is gone" = "项目文件夹已不存在";
+"Project not used lately" = "项目近期未使用";
+"Select all Claude Code sessions" = "选择所有 Claude Code 会话";
+"Show projects" = "显示项目";
+"Hide projects" = "隐藏项目";

@@ -14,7 +14,9 @@ import Foundation
 ///    last ran, not whether anyone still works on the project.
 ///
 /// When a signal can't be read, the project is judged on the signals that can,
-/// which at worst is how the scan behaved before this existed.
+/// which at worst is how the scan behaved before this existed. Callers that offer
+/// something nothing rebuilds pass `needsProof` (#597): then a signal that can't be
+/// read counts against the project, and git is looked up outside home too.
 nonisolated enum ProjectActivityPolicy {
     struct LiveContext: Sendable {
         /// Working directories of the user's running processes, as the kernel
@@ -41,7 +43,8 @@ nonisolated enum ProjectActivityPolicy {
         projectRoot: URL,
         live: LiveContext,
         access: ScanAccess,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        needsProof: Bool = false
     ) -> Bool {
         // Ignores case, like the default APFS volume: a shell in `~/developer/app`
         // is working in `~/Developer/app` (#175). On a case-sensitive volume this
@@ -53,10 +56,15 @@ nonisolated enum ProjectActivityPolicy {
         }
         if hasProcessInside { return true }
 
-        guard let gitDir = gitDirectory(forProject: projectRoot, access: access, home: home) else {
-            return false
+        switch gitLookup(forProject: projectRoot, access: access, home: home, anywhere: needsProof) {
+        case .none: return false
+        case .unreadable: return needsProof
+        case .found(let gitDir):
+            return gitLockFiles.contains {
+                let lock = gitDir.appendingPathComponent($0)
+                return modificationDate(lock) != nil || (needsProof && !isMissing(lock))
+            }
         }
-        return gitLockFiles.contains { modificationDate(gitDir.appendingPathComponent($0)) != nil }
     }
 
     /// The scan's activity check can be stale by the time an artifact reaches
@@ -82,7 +90,8 @@ nonisolated enum ProjectActivityPolicy {
     }
 
     /// What the activity check found. A walk that stopped at its limit has proved
-    /// nothing either way, so it is neither recent nor unused.
+    /// nothing either way, so it is neither recent nor unused. With `needsProof`
+    /// one that couldn't read everything gives `.tooBigToCheck` as well.
     enum Activity: Equatable {
         case recent
         case none
@@ -129,33 +138,48 @@ nonisolated enum ProjectActivityPolicy {
         artifactPaths: [URL],
         access: ScanAccess,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        entryLimit: Int = walkEntryLimit
+        entryLimit: Int = walkEntryLimit,
+        needsProof: Bool = false
     ) -> Activity {
+        /// Something that is there couldn't be read.
+        var missedSomething = false
         func isRecent(_ url: URL) -> Bool {
-            guard let date = modificationDate(url) else { return false }
+            guard let date = modificationDate(url) else {
+                if !isMissing(url) { missedSomething = true }
+                return false
+            }
             return date > cutoff
         }
+        var nothingRecent: Activity { needsProof && missedSomething ? .tooBigToCheck : .none }
 
         // The artifact folders' own dates are what the scan used before, so the new
         // rule can only hide more than the old one did, never list more.
         if artifactPaths.contains(where: isRecent) { return .recent }
 
-        if let gitDir = gitDirectory(forProject: projectRoot, access: access, home: home),
-           gitActivityFiles.contains(where: { isRecent(gitDir.appendingPathComponent($0)) }) {
-            return .recent
+        switch gitLookup(forProject: projectRoot, access: access, home: home, anywhere: needsProof) {
+        case .none: break
+        case .unreadable: missedSomething = true
+        case .found(let gitDir):
+            if gitActivityFiles.contains(where: { isRecent(gitDir.appendingPathComponent($0)) }) { return .recent }
         }
 
         if isRecent(projectRoot) { return .recent }
         // A project rooted at home would walk Documents, Desktop, and Library.
-        guard projectRoot.path != home.path else { return .none }
+        guard projectRoot.path != home.path else { return nothingRecent }
 
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey, .isSymbolicLinkKey]
         guard let enumerator = FileManager.default.enumerator(
             at: projectRoot,
             includingPropertiesForKeys: keys,
             options: [],
-            errorHandler: { _, _ in true }
-        ) else { return .none }
+            errorHandler: { _, _ in
+                missedSomething = true
+                return true
+            }
+        ) else {
+            missedSomething = true
+            return nothingRecent
+        }
 
         // Compared in resolved form: the enumerator can spell a path differently from
         // the URL the artifact was built from.
@@ -166,8 +190,11 @@ nonisolated enum ProjectActivityPolicy {
             entriesRead += 1
             if entriesRead > entryLimit { return .tooBigToCheck }
 
-            guard let values = try? url.resourceValues(forKeys: Set(keys)),
-                  values.isSymbolicLink != true else { continue }
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else {
+                missedSomething = true
+                continue
+            }
+            guard values.isSymbolicLink != true else { continue }
             if let date = values.contentModificationDate, date > cutoff { return .recent }
 
             guard values.isDirectory == true else { continue }
@@ -175,12 +202,14 @@ nonisolated enum ProjectActivityPolicy {
             if isNeverEdited(folderName: name)
                 || (ProjectArtifactCatalog.artifactFolderNames.contains(name)
                     && (offeredPaths.contains(url.resolvingSymlinksInPath().path)
-                        || isBuildOutput(url, named: name)))
-                || !ProtectedLocations.isReadable(url, access: access, home: home) {
+                        || isBuildOutput(url, named: name))) {
+                enumerator.skipDescendants()
+            } else if !ProtectedLocations.isReadable(url, access: access, home: home) {
+                missedSomething = true
                 enumerator.skipDescendants()
             }
         }
-        return .none
+        return nothingRecent
     }
 
     /// The git dir of the repository holding the project, which may sit above it in
@@ -189,6 +218,24 @@ nonisolated enum ProjectActivityPolicy {
     /// that folder, the folder itself included, so a project on a drive keeps
     /// its in-use and recent-work signals.
     static func gitDirectory(forProject projectRoot: URL, access: ScanAccess, home: URL) -> URL? {
+        guard case .found(let gitDir) = gitLookup(forProject: projectRoot, access: access, home: home, anywhere: false) else {
+            return nil
+        }
+        return gitDir
+    }
+
+    private enum GitLookup {
+        case found(URL)
+        case none
+        /// There is a `.git`, or there may be one, and it can't be read.
+        case unreadable
+    }
+
+    /// `anywhere` also looks above a project outside home that is in no added
+    /// folder, up to the top of the disk.
+    private static func gitLookup(
+        forProject projectRoot: URL, access: ScanAccess, home: URL, anywhere: Bool
+    ) -> GitLookup {
         let homePath = home.path
         let projectPath = projectRoot.standardizedFileURL.path
         let addedRoot = PathContainment.isInside(projectPath, homePath)
@@ -196,6 +243,7 @@ nonisolated enum ProjectActivityPolicy {
             : ScanFolders.snapshotRoot(holding: projectPath)
         func isWithinBoundary(_ path: String) -> Bool {
             if let addedRoot { return PathContainment.isSameOrInside(path, addedRoot) }
+            if anywhere, !PathContainment.isInside(projectPath, homePath) { return path != "/" }
             return PathContainment.isInside(path, homePath)
         }
         var candidate = projectRoot
@@ -205,13 +253,19 @@ nonisolated enum ProjectActivityPolicy {
                 guard ProtectedLocations.isReadable(dotGit, access: access, home: home),
                       let gitDir = GitRepositoryFinder.gitDirectory(forRepository: candidate),
                       ProtectedLocations.isReadable(gitDir, access: access, home: home) else {
-                    return nil
+                    return .unreadable
                 }
-                return gitDir
+                return .found(gitDir)
             }
+            if anywhere, !isMissing(dotGit) { return .unreadable }
             candidate.deleteLastPathComponent()
         }
-        return nil
+        return .none
+    }
+
+    /// The lookup itself says nothing is there, not that it couldn't look.
+    private static func isMissing(_ url: URL) -> Bool {
+        EditorWorkspaceStoragePolicy.isConfirmedMissing(url.path)
     }
 
     /// `lstat` date: a link is not followed, so it never reaches into a protected

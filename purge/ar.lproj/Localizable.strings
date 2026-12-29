@@ -1888,3 +1888,16 @@
 "The disk gave back less than was deleted" = "استعاد القرص مساحة أقل مما حُذف";
 "Time Machine snapshots may hold the rest" = "قد تكون لقطات Time Machine تشغل الباقي";
 "Show" = "إظهار";
+
+/* Claude Code sessions (#597) */
+"%lld sessions, last one %@" = "الجلسات: %1$lld، آخرها %2$@";
+"%lld projects" = "المشاريع: %lld";
+"Claude Code Sessions in %@" = "جلسات Claude Code في %@";
+"Past conversations. Nothing rebuilds them" = "محادثات سابقة لا يمكن إنشاؤها من جديد";
+"Claude Code sessions" = "جلسات Claude Code";
+"Past conversations with Claude Code. Nothing rebuilds them. Each project's memory notes stay." = "محادثات سابقة مع Claude Code لا يمكن إنشاؤها من جديد. تبقى ملاحظات الذاكرة لكل مشروع.";
+"Project folder is gone" = "مجلد المشروع لم يعد موجودًا";
+"Project not used lately" = "مشروع لم يُستخدم مؤخرًا";
+"Select all Claude Code sessions" = "تحديد كل جلسات Claude Code";
+"Show projects" = "إظهار المشاريع";
+"Hide projects" = "إخفاء المشاريع";

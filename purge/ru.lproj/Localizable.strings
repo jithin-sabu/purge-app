@@ -1913,3 +1913,16 @@
 "The disk gave back less than was deleted" = "Освободилось меньше места, чем было удалено";
 "Time Machine snapshots may hold the rest" = "Остальное могут занимать снимки Time Machine";
 "Show" = "Показать";
+
+/* Claude Code sessions (#597) */
+"%lld sessions, last one %@" = "Сеансов: %1$lld, последний %2$@";
+"%lld projects" = "Проектов: %lld";
+"Claude Code Sessions in %@" = "Сеансы Claude Code в %@";
+"Past conversations. Nothing rebuilds them" = "Прошлые беседы. Их нельзя создать заново";
+"Claude Code sessions" = "Сеансы Claude Code";
+"Past conversations with Claude Code. Nothing rebuilds them. Each project's memory notes stay." = "Прошлые беседы с Claude Code. Их нельзя создать заново. Заметки памяти каждого проекта остаются.";
+"Project folder is gone" = "Папки проекта больше нет";
+"Project not used lately" = "Проект давно не использовался";
+"Select all Claude Code sessions" = "Выбрать все сеансы Claude Code";
+"Show projects" = "Показать проекты";
+"Hide projects" = "Скрыть проекты";

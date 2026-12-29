@@ -42,7 +42,7 @@ extension DevToolsView {
         .animation(expandCollapseAnimation, value: expandedProjectRoots)
     }
 
-    /// The tool rows, build folders, finished worktrees and the held Cowork disk,
+    /// The tool rows, build folders, finished worktrees, Claude Code sessions and the held Cowork disk,
     /// in one sorted run.
     private var standardListRows: some View {
         ForEach(mergedStandardRowEntries()) { entry in
@@ -164,6 +164,27 @@ extension DevToolsView {
             case .savedFinishedWorktrees:
                 lastScanFinishedWorktreeCard
                     .id(DeveloperListRowID.finishedWorktrees)
+                    .listRowInsets(ScanListRowInsets.standard)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .transition(rowInsertionTransition)
+            case .claudeSessions:
+                // Drawn like the build folders card (#597).
+                let tools = visibleClaudeSessionTools()
+                let rows = claudeSessionListRows(tools: tools)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    let slice = XcodeBuildFolderCardSlice.at(index, of: rows.count)
+                    claudeSessionListRowView(row, tools: tools)
+                        .modifier(XcodeBuildFolderCardChrome(slice: slice))
+                        .id(row.isHeader ? AnyHashable(DeveloperListRowID.claudeSessions) : AnyHashable(row.id))
+                        .listRowInsets(XcodeBuildFolderCardSlice.listInsets)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .transition(row.isHeader || row.isFooter ? rowInsertionTransition : .identity)
+                }
+            case .savedClaudeSessions:
+                lastScanClaudeSessionCard
+                    .id(DeveloperListRowID.claudeSessions)
                     .listRowInsets(ScanListRowInsets.standard)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)

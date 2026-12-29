@@ -983,3 +983,7 @@
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discord'un yeniden oluşturduğu günlükler. Oturum ve ses ayarlarına dokunmaz.";
 "Slack Logs" = "Slack Günlükleri";
 "Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Slack'in yeniden oluşturduğu günlükler. Çalışma alanı oturumlarına dokunmaz.";
+
+/* claude-code-sessions */
+"Claude Code Sessions" = "Claude Code Oturumları";
+"Past Claude Code conversations for one project. Nothing rebuilds them, and Claude can't resume one unless you put it back. The project's memory notes stay." = "Bir projedeki geçmiş Claude Code konuşmaları. Yeniden oluşturulamaz; geri koymadıkça Claude onları sürdüremez. Projenin bellek notları kalır.";

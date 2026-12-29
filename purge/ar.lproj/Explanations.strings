@@ -670,3 +670,7 @@
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "سجلات تشخيصية يعيد Discord إنشاءها تلقائيًا. لا يمسّ الدخول أو إعدادات الصوت.";
 "Slack Logs" = "سجلات Slack";
 "Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "سجلات تشخيصية يعيد Slack إنشاءها تلقائيًا. لا يمسّ تسجيل دخول مساحات العمل.";
+
+/* claude-code-sessions */
+"Claude Code Sessions" = "جلسات Claude Code";
+"Past Claude Code conversations for one project. Nothing rebuilds them, and Claude can't resume one unless you put it back. The project's memory notes stay." = "محادثات سابقة مع Claude Code في مشروع واحد. لا يمكن إنشاؤها من جديد، ولن يستأنفها Claude إلا إذا أعدتها. تبقى ملاحظات ذاكرة المشروع.";

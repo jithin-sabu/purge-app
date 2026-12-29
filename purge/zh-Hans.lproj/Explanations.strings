@@ -1299,3 +1299,7 @@
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discord 会自动重建的诊断日志。不影响登录与语音设置。";
 "Slack Logs" = "Slack 日志";
 "Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Slack 会自动重建的诊断日志。不影响工作区登录。";
+
+/* claude-code-sessions */
+"Claude Code Sessions" = "Claude Code 会话";
+"Past Claude Code conversations for one project. Nothing rebuilds them, and Claude can't resume one unless you put it back. The project's memory notes stay." = "一个项目中与 Claude Code 的过往对话。它们无法重建，除非放回原处，否则 Claude 无法继续这些对话。项目的记忆笔记会保留。";
