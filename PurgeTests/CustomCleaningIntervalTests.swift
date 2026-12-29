@@ -44,6 +44,21 @@ struct CustomCleaningIntervalTests {
         #expect(String(format: text("Every %lld months"), 2) == "每 2 个月")
     }
 
+    /// The test host runs in English, so this reads the ja table directly.
+    @Test("Japanese interval phrases put the number first")
+    func japaneseIntervalPhrase() throws {
+        let path = try #require(Bundle.main.path(forResource: "ja", ofType: "lproj"))
+        let ja = try #require(Bundle(path: path))
+        func text(_ key: String) -> String { ja.localizedString(forKey: key, value: nil, table: nil) }
+
+        #expect(text("Every day") == "毎日")
+        #expect(text("Every week") == "毎週")
+        #expect(text("Every month") == "毎月")
+        #expect(String(format: text("Every %lld days"), 2) == "2日ごと")
+        #expect(String(format: text("Every %lld weeks"), 2) == "2週間ごと")
+        #expect(String(format: text("Every %lld months"), 2) == "2か月ごと")
+    }
+
     /// The test host runs in English, so this reads the ru table directly. The
     /// first Russian build put the number in front of "дни" and showed
     /// "Каждые 2 дни". Russian changes both words with the number.

@@ -149,7 +149,7 @@ Sonuç `OK` ile bitiyorsa dosya, yayımlanan dosyanın birebir aynısıdır.
 
 - **Menü çubuğu**: ne kadar yer açabileceğinizi gösteren ve güvenli bir temizlik çalıştıran isteğe bağlı bir simge.
 - **Kestirmeler ve Spotlight**: Gereksizleri Tara, Güvenli Gereksizleri Temizle ve Bir Uygulamayı Kaldır.
-- **Diller**: İngilizce, Basitleştirilmiş Çince, Rusça, Türkçe, Arapça ve Brezilya Portekizcesi. Purge sistem dilinizi izler.
+- **Diller**: İngilizce, Basitleştirilmiş Çince, Rusça, Türkçe, Arapça, Brezilya Portekizcesi ve Japonca. Purge sistem dilinizi izler.
 
 Her özellik ve ayar [Purge in detail](docs/features.md) sayfasında (İngilizce) anlatılır.
 

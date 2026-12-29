@@ -1,0 +1,22 @@
+/* Siri and Spotlight phrases for the App Shortcuts in PurgeAppShortcuts.swift. */
+"Scan for junk with ${applicationName}" = "${applicationName}で不要ファイルをスキャン";
+"Find junk with ${applicationName}" = "${applicationName}で不要ファイルを探す";
+"Free up space with ${applicationName}" = "${applicationName}で空き容量を増やす";
+"Clean up my Mac with ${applicationName}" = "${applicationName}でMacを掃除";
+"How much can ${applicationName} free" = "${applicationName}でどれくらい空けられる";
+"How much space can ${applicationName} free up" = "${applicationName}でどれくらい容量を空けられる";
+"Check my storage with ${applicationName}" = "${applicationName}でストレージを確認";
+"Scan my Mac with ${applicationName}" = "${applicationName}でMacをスキャン";
+"${applicationName} scan" = "${applicationName}でスキャン";
+"Clean junk with ${applicationName}" = "${applicationName}で不要ファイルをクリーンアップ";
+"Clean safe junk with ${applicationName}" = "${applicationName}で安全な不要ファイルをクリーンアップ";
+"Clear junk with ${applicationName}" = "${applicationName}で不要ファイルを消去";
+"Clear caches with ${applicationName}" = "${applicationName}でキャッシュを消去";
+"Delete junk with ${applicationName}" = "${applicationName}で不要ファイルを削除";
+"${applicationName} clean" = "${applicationName}でクリーンアップ";
+"Uninstall ${app} with ${applicationName}" = "${applicationName}で${app}をアンインストール";
+"Remove ${app} with ${applicationName}" = "${applicationName}で${app}を取り除く";
+"Uninstall an app with ${applicationName}" = "${applicationName}でアプリをアンインストール";
+"Remove an app with ${applicationName}" = "${applicationName}でアプリを取り除く";
+"Delete an app with ${applicationName}" = "${applicationName}でアプリを削除";
+"Get rid of an app with ${applicationName}" = "${applicationName}で不要なアプリを取り除く";

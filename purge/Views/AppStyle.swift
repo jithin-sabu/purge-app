@@ -732,7 +732,7 @@ extension AppStyle {
         }
 
         /// A number in Geist Pixel. Where the pixel face cannot set the
-        /// language (Chinese, Russian, Arabic), numbers are SF Rounded as they
+        /// language (Chinese, Japanese, Russian, Arabic), numbers are SF Rounded as they
         /// are everywhere else in Purge, not the interface font.
         static func pixelFigure(_ size: CGFloat, tracking: CGFloat = -0.03) -> TextStyle {
             AppFonts.usesPixel(for: Bundle.main.preferredLocalizations.first)
@@ -862,12 +862,12 @@ enum AppFonts {
     }
 
     /// Whether Geist Pixel can set a recap line in `localization`. It has only
-    /// Latin letters, Turkish ones included. Russian, Arabic and Chinese take
-    /// the interface's own font, so a headline is not half pixels and half
+    /// Latin letters, Turkish ones included. Russian, Arabic, Chinese and
+    /// Japanese take the interface's own font, so a headline is not half pixels and half
     /// something else.
     static func usesPixel(for localization: String?) -> Bool {
         guard let localization else { return true }
-        return !["ar", "ru", "zh"].contains { localization.hasPrefix($0) }
+        return !["ar", "ja", "ru", "zh"].contains { localization.hasPrefix($0) }
     }
 
     static func pixel(size: CGFloat, localization: String?) -> Font {

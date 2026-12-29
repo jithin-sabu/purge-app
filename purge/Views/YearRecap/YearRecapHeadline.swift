@@ -27,16 +27,29 @@ nonisolated enum YearRecapLineBreaker {
         marked.components(separatedBy: "**").enumerated().compactMap { index, part in
             guard !part.isEmpty else { return nil }
             let isPunchline = index % 2 == 1
-            guard isPunchline else { return Piece(text: part, isPunchline: false) }
+            guard isPunchline else { return Piece(text: joiningSmallKana(in: part), isPunchline: false) }
             var joined = part
                 .replacingOccurrences(of: " ", with: "\u{00A0}")
                 .replacingOccurrences(of: "-", with: "-\u{2060}")
-            // Chinese breaks between any two characters, so a word joiner
-            // goes between each pair to keep the punchline in one piece.
-            if joined.unicodeScalars.contains(where: \.properties.isIdeographic) {
+            // Chinese and Japanese break between any two characters, so a word
+            // joiner goes between each pair to keep the punchline in one piece.
+            if joined.unicodeScalars.contains(where: isWrittenWithoutSpaces) {
                 joined = joined.map(String.init).joined(separator: "\u{2060}")
             }
             return Piece(text: joined, isPunchline: true)
+        }
+    }
+
+    /// The kana no Japanese line starts with: the small ones, which change the
+    /// sound of the one before, and the mark that lengthens it.
+    private static let kanaThatNeverStartALine = Set("ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶー")
+
+    /// `text` with a word joiner before each of those kana. CoreText would
+    /// break before them, and set "キャッシュ" as "キ" and "ャッシュ".
+    private static func joiningSmallKana(in text: String) -> String {
+        text.reduce(into: "") { joined, character in
+            if !joined.isEmpty, kanaThatNeverStartALine.contains(character) { joined += "\u{2060}" }
+            joined.append(character)
         }
     }
 
@@ -62,19 +75,25 @@ nonisolated enum YearRecapLineBreaker {
         )
     }
 
+    /// A Chinese character or Japanese kana. Unicode does not count kana as
+    /// ideographs, so they are named by their two blocks.
+    private static func isWrittenWithoutSpaces(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.isIdeographic || (0x3040...0x30FF).contains(scalar.value)
+    }
+
     /// A letter of a script that writes words with spaces between them. Chinese
-    /// has none, and a line may end between any two of its characters.
+    /// and Japanese have none, and a line may end between any two characters.
     private static func isLetter(_ unit: UInt16) -> Bool {
         guard let scalar = Unicode.Scalar(unit) else { return false }
-        return scalar.properties.isAlphabetic && !scalar.properties.isIdeographic
+        return scalar.properties.isAlphabetic && !isWrittenWithoutSpaces(scalar)
     }
 
     /// Whether some word is wider than the column, so that it could only be
     /// set by cutting it in two. The punchline counts as one word.
     static func hasWordTooWide(_ pieces: [Piece], font: NSFont, tracking: CGFloat, width: CGFloat) -> Bool {
         pieces.map(\.text).joined().split(separator: " ").contains { word in
-            // Chinese outside the punchline may break anywhere.
-            guard !word.unicodeScalars.contains(where: \.properties.isIdeographic) || word.contains("\u{2060}")
+            // Chinese and Japanese outside the punchline may break anywhere.
+            guard !word.unicodeScalars.contains(where: isWrittenWithoutSpaces) || word.contains("\u{2060}")
             else { return false }
             let set = NSAttributedString(string: String(word), attributes: [.font: font, .kern: tracking])
             return set.size().width > width

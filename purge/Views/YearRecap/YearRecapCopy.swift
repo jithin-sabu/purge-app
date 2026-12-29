@@ -132,9 +132,14 @@ enum YearRecapCopy {
     private static func dayHeadline(_ day: YearRecap.BusiestDay, calendar: Calendar, locale: Locale) -> String {
         let weekday = weekdayName(day.weekday, calendar: calendar, locale: locale)
         // "9 AM" stays on one line: a time cut after its number reads wrong.
-        let time = hourText(day.hour, calendar: calendar, locale: locale)
+        var time = hourText(day.hour, calendar: calendar, locale: locale)
             .replacingOccurrences(of: " ", with: "\u{00A0}")
             .replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
+        // Chinese and Japanese write it with no space, as "午後7時", so a word
+        // joiner between its characters does the same there.
+        if time.unicodeScalars.contains(where: \.properties.isIdeographic) {
+            time = time.map(String.init).joined(separator: "\u{2060}")
+        }
         let isWeekend = day.weekday == 1 || day.weekday == 7
         switch day.hour {
         case 5..<9:

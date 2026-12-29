@@ -149,7 +149,7 @@ Um resultado que termina em `OK` significa que o arquivo é exatamente o que foi
 
 - **Barra de menus**: um ícone opcional que mostra quanto espaço você pode liberar e faz uma limpeza segura.
 - **Atalhos e Spotlight**: Procurar Tralha, Limpar Tralha Segura e Desinstalar um App.
-- **Idiomas**: inglês, chinês simplificado, russo, turco, árabe e português do Brasil. O Purge segue o idioma do seu sistema.
+- **Idiomas**: inglês, chinês simplificado, russo, turco, árabe, português do Brasil e japonês. O Purge segue o idioma do seu sistema.
 
 Cada recurso e ajuste está descrito em [Purge em detalhes](docs/features.md) (em inglês).
 
