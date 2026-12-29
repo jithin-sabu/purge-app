@@ -38,7 +38,7 @@ nonisolated enum ChatCacheRow: String, CaseIterable, Hashable, Sendable {
     case wecomThumbnails = "wecom-thumbnails"
     case qqCache = "qq-cache"
     case qqThumbnails = "qq-thumbnails"
-    case dingtalkCache = "dingtalk-cache"
+    case dingtalkLogs = "dingtalk-cache"
     case feishuCache = "feishu-cache"
     case telegramCache = "telegram-cache"
     case discordLogs = "discord-cache"
@@ -51,7 +51,7 @@ nonisolated enum ChatCacheRow: String, CaseIterable, Hashable, Sendable {
         case .wechat: self = name == "log" ? .wechatLogs : .wechatCache
         case .wecom: self = name == "thumb" ? .wecomThumbnails : .wecomCache
         case .qq: self = name == "thumb" ? .qqThumbnails : .qqCache
-        case .dingtalk: self = .dingtalkCache
+        case .dingtalk: self = .dingtalkLogs
         case .feishu: self = .feishuCache
         case .telegram: self = .telegramCache
         case .discord: self = .discordLogs
@@ -66,7 +66,7 @@ nonisolated enum ChatCacheRow: String, CaseIterable, Hashable, Sendable {
     var safetyLevel: SafetyLevel {
         switch self {
         case .wechatCache, .wecomThumbnails, .qqThumbnails, .telegramCache: return .medium
-        case .wechatLogs, .wecomCache, .qqCache, .dingtalkCache, .feishuCache, .discordLogs, .slackLogs: return .safe
+        case .wechatLogs, .wecomCache, .qqCache, .dingtalkLogs, .feishuCache, .discordLogs, .slackLogs: return .safe
         }
     }
 }

@@ -3886,9 +3886,9 @@
   },
   {
     "key": "dingtalk-cache",
-    "display_name": "DingTalk Cache",
+    "display_name": "DingTalk Logs",
     "tag": "safe",
-    "explanation": "Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched.",
+    "explanation": "Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched.",
     "bundle_ids": [],
     "aliases": [
       "dingtalk-cache"
@@ -3899,7 +3899,7 @@
     "key": "feishu-cache",
     "display_name": "Feishu / Lark Cache",
     "tag": "safe",
-    "explanation": "Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched.",
+    "explanation": "SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched.",
     "bundle_ids": [],
     "aliases": [
       "feishu-cache"

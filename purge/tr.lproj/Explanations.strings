@@ -979,10 +979,10 @@
 "Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ'nun yeniden oluşturduğu önbellek ve günlükler. nt_db, medya ve emojilere dokunmaz.";
 "QQ Thumbnails" = "QQ Küçük Resimleri";
 "Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "Sohbetlerinizdeki fotoğraf ve videoların küçük önizlemeleri. Özgün dosyanın süresi dolduysa QQ yeniden yükleyemeyebilir.";
-"DingTalk Cache" = "DingTalk Önbelleği";
-"Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "DingTalk'un yeniden oluşturduğu web önbelleği ve günlükler. Sohbet ve hesaplara dokunmaz.";
+"DingTalk Logs" = "DingTalk Günlükleri";
+"Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched." = "DingTalk'un yeniden oluşturduğu günlükler. Sohbet ve oturumlara dokunmaz.";
 "Feishu / Lark Cache" = "Feishu / Lark Önbelleği";
-"Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Feishu/Lark'ın yeniden oluşturduğu web, SDK ve günlükler. Belge ve oturumlara dokunmaz.";
+"SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Feishu/Lark'ın yeniden oluşturduğu SDK önbelleği ve günlükler. Belge ve oturumlara dokunmaz.";
 "Telegram Desktop Cache" = "Telegram Desktop Önbelleği";
 "Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "Sohbetlerinizdeki fotoğraf ve çıkartmalar ile çökme kayıtları. Telegram Desktop medyayı görüntülediğinizde yeniden indirir.";
 "Discord Logs" = "Discord Günlükleri";

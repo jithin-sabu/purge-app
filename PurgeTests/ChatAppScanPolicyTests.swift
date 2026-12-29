@@ -27,8 +27,7 @@ struct ChatAppScanPolicyTests {
             ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache", .qq, .qqCache),
             ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Thumb", .qq, .qqThumbnails),
             ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq_global/Logs", .qq, .qqCache),
-            ("Library/Application Support/DingTalkMac/Logs", .dingtalk, .dingtalkCache),
-            ("Library/Application Support/DingTalkMac/web_cache", .dingtalk, .dingtalkCache),
+            ("Library/Application Support/DingTalkMac/Logs", .dingtalk, .dingtalkLogs),
             ("Library/Application Support/LarkShell/logs", .feishu, .feishuCache),
             ("Library/Application Support/LarkShell/sdk_storage/uid1/cache", .feishu, .feishuCache),
             ("Library/Application Support/Feishu/sdk_storage/uid1/log", .feishu, .feishuCache),
@@ -86,6 +85,10 @@ struct ChatAppScanPolicyTests {
             "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq_global/nt_temp",
             "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/Temp",
             "Library/Application Support/DingTalkMac/temp",
+            // A browser data folder: it can hold logins, and another pass lists its caches
+            "Library/Application Support/DingTalkMac/web_cache",
+            "Library/Application Support/LarkShell/web_cache",
+            "Library/Application Support/Feishu/web_cache",
             // Folders other passes already read
             "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches",
             "Library/Containers/com.tencent.WeWorkMac/Data/Library/Caches",
@@ -129,11 +132,35 @@ struct ChatAppScanPolicyTests {
         #expect(checkFirst == [.wechatCache, .wecomThumbnails, .qqThumbnails, .telegramCache])
     }
 
+    /// One row can hold the folders of several accounts, and the scanner names each
+    /// location by the row's key, which means nothing to a user.
+    @Test("The confirm sheet names a chat folder by its account and place, never by the row's key")
+    func confirmSheetLabels() {
+        let library = "\(DeletionSafetyPolicy.cachedHomePath)/Library"
+        let cases: [(relative: String, row: ChatCacheRow, label: String)] = [
+            ("Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_1/cache", .wechatCache, "wxid_1/cache"),
+            ("Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_2/cache", .wechatCache, "wxid_2/cache"),
+            ("Containers/com.tencent.qq/Data/Library/Application Support/QQ/10001/nt_qq/nt_data/Thumb", .qqThumbnails, "10001/nt_qq/nt_data/Thumb"),
+            ("Application Support/Telegram Desktop/tdata/user_data/cache", .telegramCache, "user_data/cache"),
+            ("Application Support/Slack/logs", .slackLogs, "logs")
+        ]
+        for entry in cases {
+            let location = CacheLocation(
+                path: URL(fileURLWithPath: "\(library)/\(entry.relative)"),
+                sizeBytes: 1, lastModified: .distantPast, folderName: entry.row.rawValue
+            )
+            #expect(PurgeStore.DeletionCandidate.cacheLocationLabel(location) == entry.label)
+        }
+    }
+
     /// A name `match` turns down must still be refused by the check itself. It once
     /// answered "not mine", which left the entry to whatever broader rule covered
     /// the folder, and skipped the running app check too.
     @Test("Refuses a protected entry directly inside a target, whether or not the app runs",
-          arguments: ["state.db", "state.db-wal", "Cookies", "Local Storage", "login"])
+          arguments: [
+              "state.db", "state.db-wal", "Cookies", "Cookies-journal", "Local Storage", "login", "Login Data",
+              "Login Data-journal", "Web Data", "History", "Preferences", "Local State", "WebStorage", "temp", "RWTemp"
+          ])
     func refusesProtectedEntryInsideTarget(name: String) throws {
         let fm = FileManager.default
         let (base, tempHome) = try makeTempHome()
@@ -142,18 +169,22 @@ struct ChatAppScanPolicyTests {
         for relative in [
             "Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/Caches",
             "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache",
-            "Library/Application Support/DingTalkMac/web_cache"
+            "Library/Application Support/DingTalkMac/Logs"
         ] {
             let target = tempHome.appendingPathComponent(relative, isDirectory: true)
             try fm.createDirectory(at: target, withIntermediateDirectories: true)
             let entry = target.appendingPathComponent(name)
             let ordinary = target.appendingPathComponent("f_0001")
+            let folder = target.appendingPathComponent("folder", isDirectory: true)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: folder.appendingPathComponent(name))
             try Data("x".utf8).write(to: entry)
             try Data("x".utf8).write(to: ordinary)
 
             let check = FileDeleter.defaultImmediateMoveCheck(home: tempHome.path, chatRunningBundleIDs: { [] })
             #expect(!check(entry), "\(relative)/\(name)")
             #expect(check(ordinary), "\(relative)")
+            #expect(!check(folder), "\(relative)/folder/\(name)")
             for running in [Set<String>(), ["com.tencent.qq", "com.tencent.xinwechat", "com.alibaba.dingtalkmac"]] {
                 for inspectSubtree in [true, false] {
                     #expect(ChatAppScanPolicy.refusesDeletion(

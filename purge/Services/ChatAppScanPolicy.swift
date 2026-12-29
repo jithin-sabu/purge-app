@@ -42,22 +42,36 @@ nonisolated enum ChatAppScanPolicy {
         "all_users",
         "all users",
         "wmpf",
-        "web storage"
+        "web storage",
+        // Folders for files the user may have opened and edited.
+        "temp",
+        "tmp",
+        "nt_temp",
+        "rwtemp",
+        "inputtemp",
+        // What Chromium keeps beside its caches. These have no file extension.
+        "extension cookies",
+        "history",
+        "local state",
+        "login data",
+        "login data for account",
+        "network persistent state",
+        "preferences",
+        "secure preferences",
+        "trust tokens",
+        "web data",
+        "webstorage"
     ]
 
+    /// SQLite's `-wal`, `-shm` and `-journal` files are refused beside any name,
+    /// since `Cookies-journal` belongs to a database with no extension.
     private static let forbiddenFileSuffixes: [String] = [
         ".db",
-        ".db-wal",
-        ".db-shm",
-        ".db-journal",
         ".sqlite",
-        ".sqlite-wal",
-        ".sqlite-shm",
-        ".sqlite-journal",
         ".sqlite3",
-        ".sqlite3-wal",
-        ".sqlite3-shm",
-        ".sqlite3-journal"
+        "-wal",
+        "-shm",
+        "-journal"
     ]
 
     private struct FixedRootSpec {
@@ -74,7 +88,9 @@ nonisolated enum ChatAppScanPolicy {
     /// folders in them, so a rule here would count the same bytes twice. Never a
     /// `temp` folder either. Nobody has checked
     /// what these apps keep there, and it may hold a document opened from a chat
-    /// and then edited (#604).
+    /// and then edited (#604). Never `web_cache`: it can be a whole Chromium data
+    /// folder, with logins in it, and the Application Support pass already lists
+    /// the caches inside one.
     private static let fixedRootSpecs: [FixedRootSpec] = [
         // WeChat shared group cache
         FixedRootSpec(
@@ -87,26 +103,26 @@ nonisolated enum ChatAppScanPolicy {
             app: .dingtalk,
             rootRelative: "Library/Application Support/DingTalkMac",
             needsFullDiskAccess: false,
-            leaves: ["Logs", "web_cache"]
+            leaves: ["Logs"]
         ),
-        // Feishu / Lark non-SDK logs and web cache
+        // Feishu / Lark non-SDK logs
         FixedRootSpec(
             app: .feishu,
             rootRelative: "Library/Application Support/LarkShell",
             needsFullDiskAccess: false,
-            leaves: ["logs", "web_cache"]
+            leaves: ["logs"]
         ),
         FixedRootSpec(
             app: .feishu,
             rootRelative: "Library/Application Support/Feishu",
             needsFullDiskAccess: false,
-            leaves: ["logs", "web_cache"]
+            leaves: ["logs"]
         ),
         FixedRootSpec(
             app: .feishu,
             rootRelative: "Library/Containers/com.electron.lark/Data/Library/Application Support/LarkShell",
             needsFullDiskAccess: true,
-            leaves: ["logs", "web_cache"]
+            leaves: ["logs"]
         ),
         // Telegram Desktop (non-MAS) — never touches tdata/key_datas or native Telegram
         FixedRootSpec(
@@ -238,6 +254,10 @@ nonisolated enum ChatAppScanPolicy {
     struct Match: Equatable, Sendable {
         let app: ChatAppKind
         let targetFolder: String
+        /// The target folder from its account down, such as `wxid_1/cache`, or its
+        /// own name where the app has no account folders. The confirm sheets show
+        /// it, so two accounts in one row can be told apart.
+        let label: String
         let isExactTarget: Bool
 
         var row: ChatCacheRow {
@@ -288,6 +308,7 @@ nonisolated enum ChatAppScanPolicy {
                     return Match(
                         app: spec.app,
                         targetFolder: targetFolder,
+                        label: leaf,
                         isExactTarget: rest == leaf
                     )
                 }
@@ -315,6 +336,7 @@ nonisolated enum ChatAppScanPolicy {
                     return Match(
                         app: spec.app,
                         targetFolder: targetFolder,
+                        label: "\(varPath)/\(leaf)",
                         isExactTarget: tail == leaf
                     )
                 }

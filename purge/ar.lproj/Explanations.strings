@@ -666,10 +666,10 @@
 "Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "ملفات مؤقتة وسجلات يعيد QQ إنشاءها. لا يمسّ قواعد nt_db أو الوسائط أو الرموز.";
 "QQ Thumbnails" = "مصغرات QQ";
 "Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "معاينات صغيرة للصور والفيديوهات في محادثاتك. قد لا يستطيع QQ تحميلها مجددًا بعد انتهاء صلاحية الأصل.";
-"DingTalk Cache" = "ذاكرة DingTalk المؤقتة";
-"Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "ذاكرة ويب وسجلات يعيد DingTalk إنشاءها. لا يمسّ المحادثات أو الحسابات.";
+"DingTalk Logs" = "سجلات DingTalk";
+"Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched." = "سجلات تشخيصية يعيد DingTalk إنشاءها تلقائيًا. لا يمسّ المحادثات أو تسجيل الدخول.";
 "Feishu / Lark Cache" = "ذاكرة Feishu / Lark المؤقتة";
-"Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "ذاكرة ويب وSDK وسجلات يعيد Feishu/Lark إنشاءها. لا يمسّ المستندات أو تسجيل الدخول.";
+"SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "ذاكرة SDK وسجلات يعيد Feishu/Lark إنشاءها. لا يمسّ المستندات أو تسجيل الدخول.";
 "Telegram Desktop Cache" = "ذاكرة Telegram Desktop المؤقتة";
 "Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "صور وملصقات من محادثاتك وسجلات أعطال. يعيد Telegram Desktop تنزيل الوسائط عند عرضها.";
 "Discord Logs" = "سجلات Discord";
