@@ -25,7 +25,8 @@ enum GitRepositoryFinder {
 
     /// Where `git` reads this repository's metadata. Usually `<repo>/.git`, but in a
     /// linked worktree `.git` is a file naming a git dir inside the main checkout,
-    /// which can be anywhere on disk. Nil when `.git` is a file with no `gitdir:` line.
+    /// which can be anywhere on disk. Nil when `.git` is a file with no `gitdir:` line,
+    /// or no file at all: opening a pipe would wait for a writer (#597).
     ///
     /// The `gitdir:` path comes back as written, joined to the repository when it
     /// is relative, with `..` left in. `standardizedFileURL` would stat it, and
@@ -39,7 +40,9 @@ enum GitRepositoryFinder {
         }
         if isDirectory.boolValue { return repository.appendingPathComponent(".git", isDirectory: true) }
 
-        guard let text = try? String(contentsOf: dotGit, encoding: .utf8) else { return nil }
+        var info = stat()
+        guard stat(dotGit.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              let text = try? String(contentsOf: dotGit, encoding: .utf8) else { return nil }
         for rawLine in text.split(whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard line.lowercased().hasPrefix("gitdir:") else { continue }

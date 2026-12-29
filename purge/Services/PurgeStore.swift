@@ -2868,10 +2868,67 @@ final class PurgeStore: ObservableObject {
     /// Updates in-memory scan results so removed folders disappear without requiring a full rescan
     /// (e.g. after **Done** on the summary sheet, which no longer triggers `scanAll()`).
     private func reflectDeletionReportInScanState(_ report: DeletionReport) {
-        let deletedPaths = Set(report.deletedItems.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
+        let partlyMoved = partlyMovedClaudeProjects(in: report)
+        let deletedItems = report.deletedItems.filter {
+            !partlyMoved.contains(URL(fileURLWithPath: $0.path).standardizedFileURL.path)
+        }
+        refreshClaudeSessionRows(ofProjects: partlyMoved)
+        let deletedPaths = Set(deletedItems.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
         guard !deletedPaths.isEmpty else { return }
         removeScanRows { deletedPaths.contains($0.standardizedFileURL.path) }
-        forgetInLastScanFile(paths: deletedPaths.union(report.deletedItems.map(\.path)))
+        forgetInLastScanFile(paths: deletedPaths.union(deletedItems.map(\.path)))
+    }
+
+    /// The Claude Code projects a clean took only some sessions of (#597). One
+    /// deleted item stands for all the sessions that moved, under the project's
+    /// path, and a session that stayed is a failed or skipped item beside it. A
+    /// Retry moves one session, so what else is left has to be read.
+    private func partlyMovedClaudeProjects(in report: DeletionReport) -> Set<String> {
+        let home = fileDeleter.claudeSessions.home
+        func project(of path: String) -> (path: String, isSession: Bool)? {
+            let path = URL(fileURLWithPath: path).standardizedFileURL.path
+            if let session = ClaudeCodeSessionScanPolicy.session(at: path, home: home) { return (session.project, true) }
+            return ClaudeCodeSessionScanPolicy.isProjectPath(path, home: home) ? (path, false) : nil
+        }
+        let kept = Set((report.failedItems.map(\.path) + report.skippedItems.map(\.path)).compactMap { project(of: $0)?.path })
+        return Set(report.deletedItems.compactMap { project(of: $0.path) }.filter { $0.isSession || kept.contains($0.path) }.map(\.path))
+    }
+
+    /// Gives each project's row the size, count and day of the sessions that are
+    /// left, read off the main thread. The row goes when none is. A row that stays
+    /// may be in use now, and the next clean checks that again.
+    private func refreshClaudeSessionRows(ofProjects projects: Set<String>) {
+        guard !projects.isEmpty else { return }
+        Task {
+            let left = await Task.detached(priority: .userInitiated) {
+                Dictionary(uniqueKeysWithValues: projects.map { ($0, ClaudeCodeSessionScanPolicy.remaining(inProject: $0)) })
+            }.value
+            let emptied = projects.filter { left[$0] ?? nil == nil }
+            if !emptied.isEmpty {
+                removeScanRows { emptied.contains($0.standardizedFileURL.path) }
+                forgetInLastScanFile(paths: emptied)
+            }
+            devTools = devTools.map { tool in
+                guard let project = tool.standardizedPaths.first, let now = left[project] ?? nil else { return tool }
+                if var facts = ClaudeCodeSessionScanPolicy.facts(ofProject: project) {
+                    facts.sessionCount = now.sessionCount
+                    facts.lastUsed = now.lastUsed
+                    ClaudeCodeSessionScanPolicy.record(facts, ofProject: project)
+                }
+                return DevTool(
+                    definitionKey: tool.definitionKey,
+                    toolName: tool.toolName,
+                    paths: tool.paths,
+                    sizeBytes: now.sizeBytes,
+                    pathSizeBytesByPath: [project: now.sizeBytes],
+                    lastModified: now.lastUsed,
+                    isSelected: false,
+                    isDetected: true,
+                    safetyInfo: tool.safetyInfo,
+                    reinstallSafety: tool.reinstallSafety
+                )
+            }
+        }
     }
 
     /// Full Disk Access was turned off with a full scan's rows still up. Those rows

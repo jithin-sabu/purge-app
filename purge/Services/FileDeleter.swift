@@ -271,7 +271,8 @@ nonisolated final class FileDeleter: Sendable {
 
     /// The rules a project's Claude Code sessions move by (#597). Tests hand in
     /// ones that read a throwaway home, since the live ones know only the real one.
-    private let claudeSessions: ClaudeSessionRules
+    /// The store reads the home, to know which of its rows are such projects.
+    let claudeSessions: ClaudeSessionRules
 
     struct ClaudeSessionRules: Sendable {
         var home: String

@@ -337,8 +337,11 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         let folder: String
         /// Every folder they name for it: two paths can share a slug.
         let folders: Set<String>
-        let sessionCount: Int
-        let lastUsed: Date
+        /// The ones that were gone. With two folders one can be gone and the other
+        /// unused.
+        let goneFolders: Set<String>
+        var sessionCount: Int
+        var lastUsed: Date
         let part: Part
     }
 
@@ -418,8 +421,8 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         // One folder unless two share the slug. Then a folder that is here names it.
         let named = folders.filter { gone || $0.value == .here }.keys.sorted().first ?? ""
         return .success(Facts(
-            folder: named, folders: Set(folders.keys), sessionCount: sessions.count, lastUsed: lastUsed,
-            part: gone ? .folderGone : .unused
+            folder: named, folders: Set(folders.keys), goneFolders: Set(folders.filter { $0.value == .gone }.keys),
+            sessionCount: sessions.count, lastUsed: lastUsed, part: gone ? .folderGone : .unused
         ))
     }
 
@@ -539,6 +542,13 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
     /// The bytes a clean of this project moves: its sessions and nothing else.
     static func sizeBytes(ofProject project: String) -> Int64 {
         FileDeleter.contentsEntrySizes((sessions(inProject: project) ?? []).flatMap(\.items)).values.reduce(0, +)
+    }
+
+    /// What a clean that didn't take every session left, for the project's row.
+    /// Nil when no session is left. Reads the disk, so never on the main thread.
+    static func remaining(inProject project: String) -> (sizeBytes: Int64, sessionCount: Int, lastUsed: Date)? {
+        guard let left = sessions(inProject: project), !left.isEmpty else { return nil }
+        return (sizeBytes(ofProject: project), left.count, left.compactMap(lastWritten).max() ?? .distantPast)
     }
 
     static func projectPath(inLabel label: String) -> String? {
@@ -679,11 +689,12 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
 
     /// Asked right before each session moves. Sizing and moving the others takes
     /// time, and Claude Code can start in the project meanwhile. The lists of what
-    /// is running are read again for every session, under 0.2 s each, and a folder
-    /// that was gone must still be. Nil when the project may still go.
+    /// is running are read again for every session, under 0.2 s each, and every
+    /// folder that was gone must still be. Nil when the project may still go.
     static func refusalNow(_ cleared: Cleared, home: String, context: Context) -> MoveRefusal? {
-        if cleared.facts.part == .folderGone,
-           !cleared.facts.folders.allSatisfy(EditorWorkspaceStoragePolicy.isConfirmedMissing) { return MoveRefusal(.notOffered) }
+        guard cleared.facts.goneFolders.allSatisfy(EditorWorkspaceStoragePolicy.isConfirmedMissing) else {
+            return MoveRefusal(.notOffered)
+        }
         guard case .failure(let refusal) = checkNotInUse(
             cleared.project, sessions: cleared.sessions, folders: cleared.facts.folders, live: context.live(home)
         ) else { return nil }
