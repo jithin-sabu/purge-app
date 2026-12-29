@@ -108,6 +108,7 @@ shasum -a 256 -c Purgev*.dmg.sha256
 - 你已不再开发的项目中的构建文件夹：`node_modules`、Python 虚拟环境、Rust 的 `target`、Flutter 构建输出、`Pods` 等，按项目分组。项目要闲置多久才显示由你决定，从 1 个月到 2 年不等。闲置时间从项目中任意位置的最后一次改动算起，包括 git 活动。如果项目中正运行着终端或开发服务器，它就不会显示。仍在开发的项目只显示大于 100 MB 的构建文件夹，如 Rust 的 `target`、`.turbo` 和 `.next`，并标为“先检查”。
 - 用 `CARGO_TARGET_DIR`、`CARGO_BUILD_TARGET_DIR`（在 `CARGO_TARGET_DIR` 未设置时读取）或 `build.target-dir` 设置的、Cargo 在各个 Rust 项目之间共享的构建文件夹。它标为“先检查”，因为用到它的每个项目都要从头重新构建。Purge 从自身的环境变量、launchd 和 Cargo 自己位于 `$CARGO_HOME`（默认是 `~/.cargo`）的配置文件读取这个设置，不读取 shell 配置文件，也不读取项目里的 `.cargo/config.toml`。这两个变量须是绝对路径：相对路径（如 `../cargo-target`）不会显示条目。
 - AI 编程工具留下、所属仓库已不再列出的 git worktree。
+- Claude Code 会话：项目文件夹已不存在，或超过“项目闲置多久后视为过期”所设时间未使用的项目的过往对话。每个项目单独一行，标为“先检查”。只有会话会移到废纸篓，项目的记忆笔记会保留。
 
 <p align="center">
   <img src="Assets/readme/dev-tools.png" width="600" alt="开发工具列出的缓存，带有“可安全清理”和“先检查”标签" />
