@@ -583,27 +583,57 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         case unreadable
     }
 
-    /// For the project's row. Reads the disk, so never on the main thread. The size,
-    /// count and day all come from one look at each session, and one that went in
-    /// the middle of it, with a Retry, counts for none of them.
-    static func remaining(inProject project: String) -> Remaining {
+    /// For the project's row. Reads the disk, so never on the main thread.
+    ///
+    /// Size, count and day have to be of the same sessions, and a Retry can take
+    /// one while they are read. Two sessions can also share a file, whose bytes
+    /// go to the first, so leaving out the size of one that went isn't enough.
+    /// The sessions are looked at before and after they are measured, and the
+    /// answer counts only when both looks agree. After a few tries that didn't,
+    /// the row keeps what it had. `measure` is for tests.
+    static func remaining(
+        inProject project: String,
+        measure: ([URL], inout Set<URL>) -> [URL: Int64] = { FileDeleter.contentsEntrySizes($0, unreadable: &$1) }
+    ) -> Remaining {
+        for _ in 0..<3 {
+            let look = look(atProject: project)
+            guard case .sessions(let sessions) = look else { return look == .none ? .none : .unreadable }
+            var unreadable = Set<URL>()
+            let sizes = measure(sessions.flatMap(\.session.items), &unreadable)
+            guard unreadable.isEmpty, self.look(atProject: project) == look else { continue }
+            return .sessions(
+                sizeBytes: sizes.values.reduce(0, +), count: sessions.count, lastUsed: sessions.map(\.written).max() ?? .distantPast
+            )
+        }
+        return .unreadable
+    }
+
+    private struct DatedSession: Equatable {
+        let session: Session
+        let written: Date
+    }
+
+    private enum Look: Equatable {
+        /// At least one.
+        case sessions([DatedSession])
+        case none
+        case unreadable
+    }
+
+    /// The sessions in a project now, each with the day it was last written.
+    private static func look(atProject project: String) -> Look {
         guard let listed = sessions(inProject: project) else {
             return EditorWorkspaceStoragePolicy.isConfirmedMissing(project) ? .none : .unreadable
         }
-        let sizes = FileDeleter.contentsEntrySizes(listed.flatMap(\.items))
-        var bytes: Int64 = 0
-        var count = 0
-        var lastUsed = Date.distantPast
+        var dated: [DatedSession] = []
         for session in listed {
-            guard let written = lastWritten(session) else {
-                if EditorWorkspaceStoragePolicy.isConfirmedMissing(session.transcript.path) { continue }
+            if let written = lastWritten(session) {
+                dated.append(DatedSession(session: session, written: written))
+            } else if !EditorWorkspaceStoragePolicy.isConfirmedMissing(session.transcript.path) {
                 return .unreadable
             }
-            bytes += session.items.reduce(0) { $0 + (sizes[$1] ?? 0) }
-            count += 1
-            lastUsed = max(lastUsed, written)
         }
-        if count > 0 { return .sessions(sizeBytes: bytes, count: count, lastUsed: lastUsed) }
+        if !dated.isEmpty { return .sessions(dated) }
         // A folder can be listed while nothing in it can be looked at.
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: project) else { return .unreadable }
         let isUnclear = names.contains { name in

@@ -714,6 +714,55 @@ struct ClaudeCodeSessionMoveTests {
         #expect(Policy.remaining(inProject: path) == Policy.Remaining.none)
     }
 
+    /// Two sessions share a file, whose bytes go to the first one. When a Retry takes
+    /// that one while they are measured, the other has to be measured again.
+    @Test func aSessionThatGoesWhileTheyAreMeasuredCountsForNothing() throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let path = setup.store.path
+        func own(_ number: Int) -> URL { setup.store.appendingPathComponent(CC.id(number), isDirectory: true) }
+        let shared = own(1).appendingPathComponent("output.txt")
+        try Data(count: 300_000).write(to: shared)
+        try CC.fm.linkItem(at: shared, to: own(2).appendingPathComponent("output.txt"))
+        for url in [shared, own(1), own(2)] { try CC.age(url, days: 10) }
+
+        var tries = 0
+        let left = Policy.remaining(inProject: path) { items, unreadable in
+            let sizes = FileDeleter.contentsEntrySizes(items, unreadable: &unreadable)
+            tries += 1
+            if tries == 1 {
+                for item in [own(1), setup.store.appendingPathComponent("\(CC.id(1)).jsonl")] { try? CC.fm.removeItem(at: item) }
+            }
+            return sizes
+        }
+        #expect(tries == 2)
+        let size = Policy.sizeBytes(ofProject: path)
+        #expect(size > 300_000)
+        #expect(left == .sessions(sizeBytes: size, count: 1, lastUsed: CC.now.addingTimeInterval(-10 * CC.day)))
+    }
+
+    /// A folder closed only while it was measured has a size of 0, which is not one.
+    @Test func aSessionThatCannotBeMeasuredLeavesTheRowAlone() throws {
+        let setup = try Self.setUp()
+        defer { try? CC.fm.removeItem(at: setup.home) }
+        let own = setup.store.appendingPathComponent(CC.id(1)).path
+        var closes = 3
+        func left() -> Policy.Remaining {
+            Policy.remaining(inProject: setup.store.path) { items, unreadable in
+                if closes > 0 { try? CC.fm.setAttributes([.posixPermissions: 0], ofItemAtPath: own) }
+                defer { try? CC.fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: own) }
+                closes -= 1
+                return FileDeleter.contentsEntrySizes(items, unreadable: &unreadable)
+            }
+        }
+        #expect(left() == .unreadable)
+        // Closed for the first try only.
+        closes = 1
+        #expect(left() == .sessions(
+            sizeBytes: Policy.sizeBytes(ofProject: setup.store.path), count: 2, lastUsed: CC.now.addingTimeInterval(-10 * CC.day)
+        ))
+    }
+
     /// A store with the project's row, cleaned with whatever the Trash refuses.
     @MainActor private static func cleaned(
         _ setup: Setup, _ scans: FakeScans

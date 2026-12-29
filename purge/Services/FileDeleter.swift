@@ -1579,6 +1579,13 @@ nonisolated final class FileDeleter: Sendable {
     /// reason a folder counts its 512-byte blocks as they are, not rounded up to
     /// a kilobyte as a row is.
     static func contentsEntrySizes(_ entries: [URL]) -> [URL: Int64] {
+        var unreadable = Set<URL>()
+        return contentsEntrySizes(entries, unreadable: &unreadable)
+    }
+
+    /// The same, and puts each entry that couldn't be measured in `unreadable`. Its
+    /// size is 0 as well, which alone doesn't tell it from an empty one.
+    static func contentsEntrySizes(_ entries: [URL], unreadable: inout Set<URL>) -> [URL: Int64] {
         let keys = Set(contentsEntryKeys)
         let values = entries.map { try? $0.resourceValues(forKeys: keys) }
         let isFolder = values.map { $0?.isDirectory == true && $0?.isSymbolicLink != true }
@@ -1593,6 +1600,7 @@ nonisolated final class FileDeleter: Sendable {
             if isFolder[index] {
                 // nil for a folder that could not be read.
                 guard let folder = walked.next() ?? nil else {
+                    unreadable.insert(entry)
                     sizes[entry] = 0
                     continue
                 }
@@ -1602,6 +1610,7 @@ nonisolated final class FileDeleter: Sendable {
                 }
                 sizes[entry] = blocks * 512
             } else {
+                if values[index] == nil { unreadable.insert(entry) }
                 let allocated = Int64(values[index]?.totalFileAllocatedSize ?? 0)
                 guard allocated != 0, isFirstName(of: entry, counted: &counted) else {
                     sizes[entry] = 0
