@@ -124,6 +124,11 @@ struct DeletionConfirmSheet: View {
         VNProjectScanPolicy.isProjectPath(item.path.standardizedFileURL.path, home: DeletionSafetyPolicy.cachedHomePath)
     }
 
+    /// A project's Claude Code sessions, which nothing rebuilds (#597).
+    static func isClaudeSessions(_ item: PurgeStore.DeletionCandidate) -> Bool {
+        ClaudeCodeSessionScanPolicy.isProjectPath(item.path.standardizedFileURL.path, home: DeletionSafetyPolicy.cachedHomePath)
+    }
+
     /// A git worktree (#483, #530), whose git entry goes to the Trash with it
     /// while its branch stays.
     static func isFinishedWorktree(_ item: PurgeStore.DeletionCandidate) -> Bool {
@@ -515,6 +520,7 @@ struct DeletionConfirmSheet: View {
         var notes: [String] = []
         if isFinishedWorktree(item) { notes.append(finishedWorktreeRowNote) }
         if isVNProject(item) { notes.append(String(localized: "The clips in it may be your only copies")) }
+        if isClaudeSessions(item) { notes.append(String(localized: "Past conversations. Nothing rebuilds them")) }
         if item.needsUncommittedGitFriction { notes.append(String(localized: "Changes not committed to git")) }
         if item.needsReinstallFriction { notes.append(String(localized: "No lockfile")) }
         return notes
@@ -524,10 +530,11 @@ struct DeletionConfirmSheet: View {
     /// permanently (#508), and not when a pick has changes not committed to git
     /// or no lockfile: those took a second click in an alert before, so they
     /// keep a deliberate click on the button (#508 review). A VN project is the
-    /// user's own work, and Select All ticks it too, so it gets one as well (#591).
+    /// user's own work, and Select All ticks it too, so it gets one as well (#591),
+    /// and so do past Claude Code sessions (#597).
     static func returnConfirms(permanent: [PurgeStore.DeletionCandidate], trash: [PurgeStore.DeletionCandidate]) -> Bool {
         permanent.isEmpty && !trash.contains {
-            $0.needsUncommittedGitFriction || $0.needsReinstallFriction || isVNProject($0)
+            $0.needsUncommittedGitFriction || $0.needsReinstallFriction || isVNProject($0) || isClaudeSessions($0)
         }
     }
 

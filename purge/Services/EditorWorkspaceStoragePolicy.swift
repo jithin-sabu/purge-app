@@ -57,6 +57,27 @@ nonisolated enum EditorWorkspaceStoragePolicy {
         shares: () -> Set<String> = AppFolders.nonLocalMountPaths
     ) -> Bool {
         guard let project = projectURL(forEntry: entry, fileManager: fileManager) else { return false }
+        return presence(of: project, access: access, home: home, fileManager: fileManager, shares: shares) == .gone
+    }
+
+    /// Whether a project folder is still on this Mac. `ClaudeCodeSessionScanPolicy`
+    /// asks it too (#597).
+    enum Presence: Equatable {
+        case here
+        /// Proven: the lookup says so, and no drive, share or cloud folder that
+        /// is away could hold it.
+        case gone
+        /// Purge can't tell, or may not look.
+        case unknown
+    }
+
+    static func presence(
+        of project: URL,
+        access: ScanAccess,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        fileManager: FileManager = .default,
+        shares: () -> Set<String> = AppFolders.nonLocalMountPaths
+    ) -> Presence {
         let projectPath = project.path
         if access == .limited {
             // Looking at a removable or network volume can ask for permission to
@@ -65,19 +86,22 @@ nonisolated enum EditorWorkspaceStoragePolicy {
             // followed. A share can also be mounted in home.
             guard ProtectedLocations.readablePath(
                 of: project, home: home, fileManager: fileManager, alsoStoppingAt: otherVolumes + shares()
-            ).path != nil else { return false }
+            ).path != nil else { return .unknown }
         }
         if projectPath.hasPrefix("/Volumes/") {
             let parts = projectPath.split(separator: "/")
-            guard parts.count >= 2 else { return false }
+            guard parts.count >= 2 else { return .unknown }
             let volume = "/Volumes/\(parts[1])"
-            guard fileManager.fileExists(atPath: volume) else { return false }
+            guard fileManager.fileExists(atPath: volume) else { return .unknown }
         }
         // Checked before the lookup below, which is the access that prompts.
         guard ProtectedLocations.isReadable(project, access: access, home: home, fileManager: fileManager) else {
-            return false
+            return .unknown
         }
+        var info = stat()
+        if lstat(projectPath, &info) == 0 { return .here }
         return isConfirmedMissing(projectPath) && !mayBeOnAnAbsentDrive(projectPath, home: home.path, shares: shares)
+            ? .gone : .unknown
     }
 
     /// True only when the lookup itself says the path does not exist. `fileExists`

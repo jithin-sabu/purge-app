@@ -653,3 +653,7 @@
 /* vn-project */
 "VN Project" = "Проект VN";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Видеопроект VN и скопированные в него клипы, возможно, единственные копии. VN откроет его, только если вернуть его из Корзины.";
+
+/* claude-code-sessions */
+"Claude Code Sessions" = "Сеансы Claude Code";
+"Past Claude Code conversations for one project. Nothing rebuilds them, and Claude can't resume one unless you put it back. The project's memory notes stay." = "Прошлые беседы с Claude Code по проекту. Заново их не создать, а продолжить можно, только вернув на место. Заметки памяти остаются.";

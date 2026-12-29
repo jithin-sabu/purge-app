@@ -1194,6 +1194,8 @@ final class PurgeStore: ObservableObject {
             && tool.safetyInfo.level == .safe
             && tool.reinstallSafety != .missingLockfile
             && tool.standardizedPaths.allSatisfy { devToolRepoStatusByPath[$0] == .clean }
+            // Past conversations are never either, whatever their level says (#597).
+            && ClaudeCodeSessionScanPolicy.projectPath(inLabel: tool.toolName) == nil
     }
 
     private func countsAsSafeCleanup(_ artifact: ProjectCacheArtifact) -> Bool {
@@ -2025,6 +2027,7 @@ final class PurgeStore: ObservableObject {
                 simulatorRuntimeIDsByPath: simulatorRuntimeIDsByPath,
                 xcodeComponentsByPath: xcodeComponentsByPath,
                 vnProjectsByPath: vnProjectsByPath,
+                movesClaudeSessions: trigger == .manual,
                 inUseCheck: checksInUse ? confirmedCleanInUseCheck : nil,
                 onProgress: onProgress
             )
@@ -2865,10 +2868,84 @@ final class PurgeStore: ObservableObject {
     /// Updates in-memory scan results so removed folders disappear without requiring a full rescan
     /// (e.g. after **Done** on the summary sheet, which no longer triggers `scanAll()`).
     private func reflectDeletionReportInScanState(_ report: DeletionReport) {
-        let deletedPaths = Set(report.deletedItems.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
+        let partlyMoved = partlyMovedClaudeProjects(in: report)
+        let deletedItems = report.deletedItems.filter {
+            !partlyMoved.contains(URL(fileURLWithPath: $0.path).standardizedFileURL.path)
+        }
+        refreshClaudeSessionRows(ofProjects: partlyMoved)
+        let deletedPaths = Set(deletedItems.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
         guard !deletedPaths.isEmpty else { return }
         removeScanRows { deletedPaths.contains($0.standardizedFileURL.path) }
-        forgetInLastScanFile(paths: deletedPaths.union(report.deletedItems.map(\.path)))
+        forgetInLastScanFile(paths: deletedPaths.union(deletedItems.map(\.path)))
+    }
+
+    /// The Claude Code projects a clean took only some sessions of (#597). One
+    /// deleted item stands for all the sessions that moved, under the project's
+    /// path, and a session that stayed is a failed or skipped item beside it. A
+    /// Retry moves one session, so what else is left has to be read.
+    private func partlyMovedClaudeProjects(in report: DeletionReport) -> Set<String> {
+        let home = fileDeleter.claudeSessions.home
+        func project(of path: String) -> (path: String, isSession: Bool)? {
+            let path = URL(fileURLWithPath: path).standardizedFileURL.path
+            if let session = ClaudeCodeSessionScanPolicy.session(at: path, home: home) { return (session.project, true) }
+            return ClaudeCodeSessionScanPolicy.isProjectPath(path, home: home) ? (path, false) : nil
+        }
+        let kept = Set((report.failedItems.map(\.path) + report.skippedItems.map(\.path)).compactMap { project(of: $0)?.path })
+        return Set(report.deletedItems.compactMap { project(of: $0.path) }.filter { $0.isSession || kept.contains($0.path) }.map(\.path))
+    }
+
+    private var claudeSessionRefreshCount = 0
+    private var newestClaudeSessionRefresh: [String: Int] = [:]
+    /// Reads what a clean left in a project, off the main thread. Tests hand in
+    /// one they can hold.
+    var readRemainingClaudeSessions: @Sendable (String) async -> ClaudeCodeSessionScanPolicy.Remaining = { project in
+        await Task.detached(priority: .userInitiated) { ClaudeCodeSessionScanPolicy.remaining(inProject: project) }.value
+    }
+
+    /// Gives each project's row the size, count and day of the sessions that are
+    /// left, read off the main thread. The row goes when none is, and stays as it
+    /// is when that can't be read. A row that stays may be in use now, and the next
+    /// clean checks that again.
+    private func refreshClaudeSessionRows(ofProjects projects: Set<String>) {
+        guard !projects.isEmpty else { return }
+        // Retry all starts a refresh for each session, and an older one can come
+        // back last. Only the newest one for a project counts.
+        claudeSessionRefreshCount += 1
+        let refresh = claudeSessionRefreshCount
+        for project in projects { newestClaudeSessionRefresh[project] = refresh }
+        let read = readRemainingClaudeSessions
+        Task {
+            var left: [String: ClaudeCodeSessionScanPolicy.Remaining] = [:]
+            for project in projects { left[project] = await read(project) }
+            left = left.filter { newestClaudeSessionRefresh[$0.key] == refresh }
+            for project in left.keys { newestClaudeSessionRefresh[project] = nil }
+            let emptied = Set(left.filter { $0.value == ClaudeCodeSessionScanPolicy.Remaining.none }.keys)
+            if !emptied.isEmpty {
+                removeScanRows { emptied.contains($0.standardizedFileURL.path) }
+                forgetInLastScanFile(paths: emptied)
+            }
+            devTools = devTools.map { tool in
+                guard let project = tool.standardizedPaths.first,
+                      case .sessions(let sizeBytes, let count, let lastUsed)? = left[project] else { return tool }
+                if var facts = ClaudeCodeSessionScanPolicy.facts(ofProject: project) {
+                    facts.sessionCount = count
+                    facts.lastUsed = lastUsed
+                    ClaudeCodeSessionScanPolicy.record(facts, ofProject: project)
+                }
+                return DevTool(
+                    definitionKey: tool.definitionKey,
+                    toolName: tool.toolName,
+                    paths: tool.paths,
+                    sizeBytes: sizeBytes,
+                    pathSizeBytesByPath: [project: sizeBytes],
+                    lastModified: lastUsed,
+                    isSelected: false,
+                    isDetected: true,
+                    safetyInfo: tool.safetyInfo,
+                    reinstallSafety: tool.reinstallSafety
+                )
+            }
+        }
     }
 
     /// Full Disk Access was turned off with a full scan's rows still up. Those rows
@@ -7612,7 +7689,9 @@ final class PurgeStore: ObservableObject {
             sizeBytes: pathBytes,
             safetyInfo: tool.safetyInfo,
             reinstallCommand: tool.safetyInfo.reinstallCommand,
-            subtitle: OldToolVersionScanPolicy.deletionSubtitle(for: path) ?? path.lastPathComponent,
+            subtitle: OldToolVersionScanPolicy.deletionSubtitle(for: path)
+                ?? ClaudeCodeSessionScanPolicy.facts(ofProject: key).map(ClaudeCodeSessionScanPolicy.detail)
+                ?? path.lastPathComponent,
             reinstallSafety: tool.reinstallSafety,
             gitStatus: devToolRepoStatusByPath[key] ?? .unknown
         )
@@ -7879,8 +7958,10 @@ final class PurgeStore: ObservableObject {
     /// Subtracts every path backing a dev tool row and drops it. Only removes paths the
     /// allowlist already approved.
     func excludeFromScans(_ tool: DevTool) {
+        // A Claude Code project's label is a path, so Settings lists its title (#597).
+        let isClaudeSessions = ClaudeCodeSessionScanPolicy.projectPath(inLabel: tool.toolName) != nil
         for url in tool.paths {
-            writeExclusion(path: url, displayName: tool.toolName)
+            writeExclusion(path: url, displayName: isClaudeSessions ? tool.safetyInfo.headline : tool.toolName)
         }
         refreshExcludedPaths()
 

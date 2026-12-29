@@ -3817,5 +3817,14 @@
       "VN Project"
     ],
     "kind": "media"
+  },
+  {
+    "key": "claude-code-sessions",
+    "display_name": "Claude Code Sessions",
+    "tag": "medium",
+    "explanation": "Past Claude Code conversations for one project. Nothing rebuilds them, and Claude can't resume one unless you put it back. The project's memory notes stay.",
+    "bundle_ids": [],
+    "aliases": [],
+    "kind": "ai"
   }
 ]

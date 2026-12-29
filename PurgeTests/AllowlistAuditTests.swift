@@ -2055,6 +2055,15 @@ struct ShapeLinkTests {
         ("Library/Unity/Asset Store-5.x/Publisher/Pack.unitypackage", "Library/Unity/Asset Store-5.x", false),
         ("Library/Unity/Asset Store", "Library/Unity/Asset Store", false),
         ("\(VNProjectScanPolicy.draftsRelative)/10", "\(VNProjectScanPolicy.draftsRelative)/10", false),
+        (".claude/projects/-Users-a-app", ".claude/projects/-Users-a-app", false),
+        (
+            ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f.jsonl",
+            ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f.jsonl", false
+        ),
+        (
+            ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f",
+            ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f", false
+        ),
     ]
 
     /// A temporary home, with a `Developer` folder beside it for links to point at.
@@ -2103,6 +2112,7 @@ struct ShapeLinkTests {
             || DeletionSafetyPolicy.isWhitelistedOldCLIVersionPath(path, home: home)
             || DeletionSafetyPolicy.gradleLeftover(at: path, home: home) != nil
             || VNProjectScanPolicy.isProjectPath(path, home: home)
+            || ClaudeCodeSessionScanPolicy.isWhitelistedPath(path, home: home)
     }
 
     /// The guard finds each rule's rows by their text, and names the folder

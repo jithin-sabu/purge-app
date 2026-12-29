@@ -1146,7 +1146,11 @@ nonisolated final class DevScanner {
             isCancelled: isCancelled
         )
         let (tools, jobs) = devTools(
-            from: XcodeBuildFolderScanPolicy.rows(for: worktrees.otherBuildFolders) + worktrees.worktrees,
+            from: XcodeBuildFolderScanPolicy.rows(for: worktrees.otherBuildFolders)
+                + worktrees.worktrees
+                // Here and not with the global rows: this reads transcripts and
+                // `lsof`, and those rows don't wait for it (#597).
+                + ClaudeCodeSessionScanPolicy.definitions(home: home, access: access, isCancelled: isCancelled),
             home: home,
             access: access
         )
@@ -1187,6 +1191,8 @@ nonisolated final class DevScanner {
                     XcodeBuildFolderScanPolicy.safetyInfo(forFolder: $0, home: home, access: access)
                 } ?? FinishedWorktreeScanPolicy.worktreePath(inLabel: label).map {
                     FinishedWorktreeScanPolicy.safetyInfo(forWorktree: $0)
+                } ?? ClaudeCodeSessionScanPolicy.projectPath(inLabel: label).map {
+                    ClaudeCodeSessionScanPolicy.safetyInfo(forProject: $0)
                 } ?? safetyInfo(
                     forToolLabel: label,
                     primaryPath: existing.first
@@ -1315,11 +1321,24 @@ nonisolated final class DevScanner {
     ) async {
         guard !jobs.isEmpty else { return }
 
-        let allPaths = jobs.flatMap(\.paths)
+        // A project's Claude Code sessions are sized without the `memory` folder
+        // beside them, which never moves (#597).
+        let allPaths = jobs.filter { ClaudeCodeSessionScanPolicy.projectPath(inLabel: $0.toolLabel) == nil }.flatMap(\.paths)
         let sizesByPath = FolderSizing.directorySizes(at: allPaths, split: .spread)
 
         for job in jobs {
             if Task.isCancelled { return }
+
+            if let project = ClaudeCodeSessionScanPolicy.projectPath(inLabel: job.toolLabel) {
+                let bytes = ClaudeCodeSessionScanPolicy.sizeBytes(ofProject: project)
+                continuation.yield(.devToolSizeResolved(
+                    id: job.toolID,
+                    pathSizeBytesByPath: [project: bytes],
+                    sizeBytes: bytes,
+                    lastModified: ClaudeCodeSessionScanPolicy.facts(ofProject: project)?.lastUsed ?? .distantPast
+                ))
+                continue
+            }
 
             var pathSizes: [String: Int64] = [:]
             var modified = Date.distantPast

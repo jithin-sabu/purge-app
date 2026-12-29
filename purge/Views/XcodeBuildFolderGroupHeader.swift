@@ -186,6 +186,8 @@ struct XcodeBuildFolderGroupHeader: View {
     var customSummary: String?
     var selectAllLabel: String?
     var isSelectionDisabled = false
+    var showHint = Text("Show folders")
+    var hideHint = Text("Hide folders")
 
     private var title: String { customTitle ?? String(localized: "Xcode build folders") }
 
@@ -235,7 +237,7 @@ struct XcodeBuildFolderGroupHeader: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: title + ". " + summary))
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(isExpanded ? Text("Hide folders") : Text("Show folders"))
+            .accessibilityHint(isExpanded ? hideHint : showHint)
             .accessibilityAction { onToggleExpanded() }
 
             VStack(alignment: .trailing, spacing: AppStyle.Spacing.xxSmall) {
@@ -262,10 +264,11 @@ struct XcodeBuildFolderGroupHeader: View {
 
 /// One part of the card: the folders built from a folder that is gone, often
 /// a deleted checkout of a project still here, or the ones whose source
-/// folder is still here. Its checkbox ticks that part alone.
+/// folder is still here. Its checkbox ticks that part alone. The Claude Code
+/// sessions card draws its parts with it too (#597).
 struct XcodeBuildFolderPartHeader: View {
-    let part: XcodeBuildFolderGroup.Part
-    let folderCount: Int
+    let title: String
+    let count: String
     let bytes: Int64
     let isExpanded: Bool
     let showsElbow: Bool
@@ -273,15 +276,8 @@ struct XcodeBuildFolderPartHeader: View {
     let selectionState: SelectAllTriState
     let onToggleSelection: () -> Void
     let onToggleExpanded: () -> Void
-
-    private var title: String {
-        switch part {
-        case .projectGone: String(localized: "Built from a folder that's gone")
-        case .projectHere: String(localized: "Built from a folder still here")
-        }
-    }
-
-    private var count: String { String(localized: "\(folderCount) folders") }
+    var showHint = Text("Show folders")
+    var hideHint = Text("Hide folders")
 
     var body: some View {
         HStack(spacing: 0) {
@@ -307,7 +303,7 @@ struct XcodeBuildFolderPartHeader: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: title + ". " + count))
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint(isExpanded ? Text("Hide folders") : Text("Show folders"))
+                .accessibilityHint(isExpanded ? hideHint : showHint)
                 .accessibilityAction { onToggleExpanded() }
 
                 Text(formatBytes(bytes))
@@ -330,22 +326,15 @@ struct XcodeBuildFolderPartHeader: View {
 /// One folder in an open part, on one line: checkbox, the folder's name, the
 /// project it was built from and when, and its size. The card's badge and the
 /// part's title already say Check First and whether the project is gone, so
-/// the row doesn't repeat them. A tap anywhere ticks it, as on every scan row.
+/// the row doesn't repeat them. A project's Claude Code sessions are drawn with it
+/// too, with their count and last day (#597). A tap anywhere ticks it, as on every scan row.
 struct XcodeBuildFolderRow: View {
-    let facts: XcodeBuildFolderScanPolicy.FolderFacts?
-    let fallbackName: String
+    let name: String
+    let detail: String?
     let formattedSize: String
     let isSelected: Bool
     let showsElbow: Bool
     let onToggle: () -> Void
-
-    private var name: String { facts?.name ?? fallbackName }
-
-    private var detail: String? {
-        guard let facts, let project = facts.project else { return nil }
-        guard let lastBuilt = facts.lastBuilt else { return project }
-        return project + " · " + lastBuilt.formatted(date: .abbreviated, time: .omitted)
-    }
 
     var body: some View {
         HStack(spacing: 0) {

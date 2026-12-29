@@ -29,6 +29,17 @@ extension DevToolsView {
                 // Build folder lines have no checkbox, so the keys skip them.
                 // In the card's order: grouped by pull request state (#530).
                 keys += Self.groupedByState(visibleFinishedWorktreeTools()).flatMap(\.tools).map { .tool($0.id) }
+            case .savedClaudeSessions:
+                keys.append(.claudeSessions)
+            case .claudeSessions:
+                keys.append(.claudeSessions)
+                guard claudeSessionsExpanded, let group = claudeSessionGroup() else { continue }
+                for part in group.parts {
+                    keys.append(.claudeSessionPart(part))
+                    if expandedClaudeSessionParts.contains(part) {
+                        keys += group.members(in: part).map { .tool($0.id) }
+                    }
+                }
             case .heldCoworkDisk:
                 keys.append(.heldCoworkDisk)
             }
@@ -112,6 +123,10 @@ extension DevToolsView {
             case .finishedWorktrees:
                 let live = visibleFinishedWorktreeTools()
                 return (live.isEmpty ? visibleSavedFinishedWorktreeTools() : live).flatMap(\.paths)
+            case .claudeSessions:
+                let live = visibleClaudeSessionTools()
+                return (live.isEmpty ? visibleSavedClaudeSessionTools() : live).flatMap(\.paths)
+            case .claudeSessionPart(let part): return claudeSessionTools(in: part).flatMap(\.paths)
             case .heldCoworkDisk: return store.coworkVMImageHold.map { [$0.image] } ?? []
             }
         }
@@ -147,6 +162,12 @@ extension DevToolsView {
                 case .finishedWorktrees:
                     guard let group = finishedWorktreeGroup() else { return false }
                     apply(group.toggled())
+                case .claudeSessions:
+                    guard let group = claudeSessionGroup() else { return false }
+                    apply(group.toggled())
+                case .claudeSessionPart(let part):
+                    guard let group = claudeSessionGroup(), !group.members(in: part).isEmpty else { return false }
+                    apply(group.toggled(part: part))
                 case .heldCoworkDisk:
                     // Never selected: it can't be removed until Claude is quit (#545).
                     return false
@@ -166,7 +187,7 @@ extension DevToolsView {
                 // Never offered while it is held (#545).
                 case .heldCoworkDisk: return false
                 // Several folders at once go through Clean Selected and its sheet.
-                case .buildFolders, .buildFolderPart, .finishedWorktrees: return false
+                case .buildFolders, .buildFolderPart, .finishedWorktrees, .claudeSessions, .claudeSessionPart: return false
                 }
             },
             previewURL: { locations($0).first },
@@ -185,6 +206,8 @@ extension DevToolsView {
                 case .buildFolderPart(let part): return !buildFolderTools(in: part).isEmpty
                 case .finishedWorktrees:
                     return !visibleFinishedWorktreeTools().isEmpty || !visibleSavedFinishedWorktreeTools().isEmpty
+                case .claudeSessions: return !visibleClaudeSessionTools().isEmpty || !visibleSavedClaudeSessionTools().isEmpty
+                case .claudeSessionPart(let part): return !claudeSessionTools(in: part).isEmpty
                 // In the results whatever the filter, so hiding it clears the
                 // highlight instead of handing it to another row.
                 case .heldCoworkDisk: return store.coworkVMImageHold != nil
@@ -194,14 +217,18 @@ extension DevToolsView {
                 switch key {
                 case .artifact(let groupID, _): return .project(groupID)
                 case .buildFolderPart: return .buildFolders
+                case .claudeSessionPart: return .claudeSessions
                 case .tool(let id):
-                    // A build folder's row sits in its part of the card, and a
-                    // finished worktree's in its card.
+                    // A build folder's row sits in its part of the card, a
+                    // project's sessions in theirs, and a finished worktree's
+                    // in its card.
                     guard let tool = store.devTools.first(where: { $0.id == id }) else { return nil }
                     if Self.isFinishedWorktree(tool) { return .finishedWorktrees }
+                    if Self.isClaudeSessions(tool) { return .claudeSessionPart(claudeSessionPart(of: tool)) }
                     guard Self.isBuildFolder(tool) else { return nil }
                     return .buildFolderPart(buildFolderPart(of: tool))
-                case .simulator, .runtime, .component, .project, .buildFolders, .finishedWorktrees, .heldCoworkDisk:
+                case .simulator, .runtime, .component, .project, .buildFolders, .finishedWorktrees, .claudeSessions,
+                     .heldCoworkDisk:
                     return nil
                 }
             },
@@ -221,6 +248,12 @@ extension DevToolsView {
                 case .finishedWorktrees:
                     guard !finishedWorktreesExpanded, !visibleFinishedWorktreeTools().isEmpty else { return false }
                     toggleFinishedWorktreesExpanded()
+                case .claudeSessions:
+                    guard !claudeSessionsExpanded, !visibleClaudeSessionTools().isEmpty else { return false }
+                    toggleClaudeSessionsExpanded()
+                case .claudeSessionPart(let part):
+                    guard !expandedClaudeSessionParts.contains(part) else { return false }
+                    toggleClaudeSessionPartExpanded(part)
                 case .tool(let id):
                     guard !expandedFinishedWorktrees.contains(id), finishedWorktreeHasBuildFolders(id) else { return false }
                     toggleFinishedWorktreeExpanded(id)
@@ -242,6 +275,12 @@ extension DevToolsView {
                 case .finishedWorktrees:
                     guard finishedWorktreesExpanded else { return false }
                     toggleFinishedWorktreesExpanded()
+                case .claudeSessions:
+                    guard claudeSessionsExpanded else { return false }
+                    toggleClaudeSessionsExpanded()
+                case .claudeSessionPart(let part):
+                    guard expandedClaudeSessionParts.contains(part) else { return false }
+                    toggleClaudeSessionPartExpanded(part)
                 case .tool(let id):
                     guard expandedFinishedWorktrees.contains(id) else { return false }
                     toggleFinishedWorktreeExpanded(id)

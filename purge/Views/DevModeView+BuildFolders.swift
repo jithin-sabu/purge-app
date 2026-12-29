@@ -11,7 +11,7 @@ extension DevToolsView {
 
     /// A row drawn inside one of the cards instead of on its own.
     static func isInCard(_ tool: DevTool) -> Bool {
-        isBuildFolder(tool) || isFinishedWorktree(tool)
+        isBuildFolder(tool) || isFinishedWorktree(tool) || isClaudeSessions(tool)
     }
 
     /// The live build folder rows the filter shows, in the list's order.
@@ -44,7 +44,7 @@ extension DevToolsView {
         visibleBuildFolderTools().filter { buildFolderPart(of: $0) == part }
     }
 
-    func apply(_ change: XcodeBuildFolderGroup.Change) {
+    func apply<Part>(_ change: PartedRowGroup<Part>.Change) {
         for id in change.select { store.setDevToolSelected(id: id, isSelected: true) }
         for id in change.deselect { store.setDevToolSelected(id: id, isSelected: false) }
     }
@@ -57,6 +57,13 @@ extension DevToolsView {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction, change)
+    }
+
+    private static func title(of part: XcodeBuildFolderPart) -> String {
+        switch part {
+        case .projectGone: String(localized: "Built from a folder that's gone")
+        case .projectHere: String(localized: "Built from a folder still here")
+        }
     }
 
     func toggleBuildFoldersExpanded() {
@@ -73,61 +80,13 @@ extension DevToolsView {
         }
     }
 
-    /// One row of the Xcode build folders card (#480).
-    struct BuildFolderListRow: Identifiable {
-        enum Kind {
-            case header
-            case part(XcodeBuildFolderGroup.Part, count: Int, bytes: Int64)
-            case folder(DevTool)
-            /// The space under the header while the card is closed.
-            case footer
-        }
+    typealias BuildFolderListRow = PartedCardRow<XcodeBuildFolderPart>
 
-        let kind: Kind
-        let id: String
-        /// The first child of its parent, which gets the elbow.
-        var isFirstChild = false
-        /// Has its first child right below, so the elbow starts in this row.
-        var showsStub = false
-
-        var isHeader: Bool {
-            if case .header = kind { return true }
-            return false
-        }
-
-        var isFooter: Bool {
-            if case .footer = kind { return true }
-            return false
-        }
-    }
-
-    /// The card's rows in order: the header and, closed, the footer; open,
-    /// each part and the folders of each open part.
+    /// The Xcode build folders card's rows (#480).
     func buildFolderListRows(tools: [DevTool]) -> [BuildFolderListRow] {
-        let parts = XcodeBuildFolderGroup.Part.allCases.compactMap { part -> (XcodeBuildFolderGroup.Part, [DevTool])? in
-            let members = tools.filter { buildFolderPart(of: $0) == part }
-            return members.isEmpty ? nil : (part, members)
-        }
-        var rows = [BuildFolderListRow(kind: .header, id: "bf-header", showsStub: buildFoldersExpanded && !parts.isEmpty)]
-        // Closed, the footer holds the space under the header. Open, the last
-        // row's own space already matches the gap above the header, and it
-        // takes the card's bottom corners.
-        let footer = BuildFolderListRow(kind: .footer, id: "bf-footer")
-        guard buildFoldersExpanded, !parts.isEmpty else { return rows + [footer] }
-        for (partIndex, (part, members)) in parts.enumerated() {
-            let isOpen = expandedBuildFolderParts.contains(part)
-            rows.append(BuildFolderListRow(
-                kind: .part(part, count: members.count, bytes: members.reduce(0) { $0 + $1.sizeBytes }),
-                id: "bf-part-\(part)",
-                isFirstChild: partIndex == 0,
-                showsStub: isOpen
-            ))
-            guard isOpen else { continue }
-            for (folderIndex, tool) in members.enumerated() {
-                rows.append(BuildFolderListRow(kind: .folder(tool), id: "bf-folder-\(tool.id)", isFirstChild: folderIndex == 0))
-            }
-        }
-        return rows
+        BuildFolderListRow.rows(
+            prefix: "bf", tools: tools, isExpanded: buildFoldersExpanded, openParts: expandedBuildFolderParts, part: buildFolderPart
+        )
     }
 
     @ViewBuilder
@@ -159,8 +118,8 @@ extension DevToolsView {
         case .part(let part, let count, let bytes):
             ScanSelectionScope(selection: store.scanSelection, isSelected: { _ in false }) { _ in
                 XcodeBuildFolderPartHeader(
-                    part: part,
-                    folderCount: count,
+                    title: Self.title(of: part),
+                    count: String(localized: "\(count) folders"),
                     bytes: bytes,
                     isExpanded: expandedBuildFolderParts.contains(part),
                     showsElbow: row.isFirstChild,
@@ -177,7 +136,7 @@ extension DevToolsView {
                 )
             }
             .scanListRow(DevRowKey.buildFolderPart(part), in: keyboard, cornerRadius: AppStyle.Radius.md, ring: .inside)
-        case .folder(let tool):
+        case .tool(let tool):
             buildFolderRow(tool, isFirst: row.isFirstChild)
         case .footer:
             Color.clear
@@ -186,18 +145,26 @@ extension DevToolsView {
         }
     }
 
+    /// The project a folder was built from, and when.
+    private static func detail(of facts: XcodeBuildFolderScanPolicy.FolderFacts) -> String? {
+        guard let project = facts.project else { return nil }
+        guard let lastBuilt = facts.lastBuilt else { return project }
+        return project + " · " + lastBuilt.formatted(date: .abbreviated, time: .omitted)
+    }
+
     /// One folder inside an open part, as a compact row of the tree.
     private func buildFolderRow(_ tool: DevTool, isFirst: Bool) -> some View {
         let toolID = tool.id
         let path = XcodeBuildFolderScanPolicy.folderPath(inLabel: tool.toolName) ?? ""
+        let facts = XcodeBuildFolderScanPolicy.facts(ofFolder: path)
         let locations = { tool.paths.map { ScanRowLocation(url: $0, sizeBytes: tool.sizeBytes) } }
         return ScanSelectionScope(
             selection: store.scanSelection,
             isSelected: { $0.devToolIDs.contains(toolID) }
         ) { selected in
             XcodeBuildFolderRow(
-                facts: XcodeBuildFolderScanPolicy.facts(ofFolder: path),
-                fallbackName: URL(fileURLWithPath: path).lastPathComponent,
+                name: facts?.name ?? URL(fileURLWithPath: path).lastPathComponent,
+                detail: facts.flatMap(Self.detail),
                 formattedSize: tool.formattedSize,
                 isSelected: selected,
                 showsElbow: isFirst,
@@ -227,6 +194,18 @@ extension DevToolsView {
     @ViewBuilder
     var lastScanBuildFolderCard: some View {
         let tools = visibleSavedBuildFolderTools()
+        lastScanCard(
+            tools: tools,
+            title: String(localized: "Xcode build folders"),
+            summary: XcodeBuildFolderGroupHeader.summary(folderCount: tools.count),
+            key: .buildFolders
+        )
+    }
+
+    /// A closed card in parts from the last scan. The Claude Code sessions card
+    /// is drawn with it too (#597).
+    @ViewBuilder
+    func lastScanCard(tools: [DevTool], title: String, summary: String, key: DevRowKey) -> some View {
         if let iconTool = tools.first {
             HStack(alignment: .center, spacing: AppStyle.Spacing.small) {
                 LastScanRowMarker()
@@ -234,9 +213,9 @@ extension DevToolsView {
                 AdaptiveBrandIconImage(source: .devTool(iconTool), squareSize: AppStyle.Row.listIconFrameSize)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: AppStyle.Spacing.xxxSmall) {
-                    Text("Xcode build folders")
+                    Text(title)
                         .font(AppStyle.Typography.rowTitle)
-                    Text(XcodeBuildFolderGroupHeader.summary(folderCount: tools.count))
+                    Text(summary)
                         .font(AppStyle.Typography.metadata)
                         .foregroundStyle(AppColors.textSecondary)
                         .lineLimit(2)
@@ -256,10 +235,10 @@ extension DevToolsView {
             .padding(.horizontal, AppStyle.Spacing.xSmall)
             .frame(minHeight: AppStyle.Row.parentHeight)
             .contentShape(Rectangle())
-            .onTapGesture(perform: highlightAction(.buildFolders))
+            .onTapGesture(perform: highlightAction(key))
             .help(LastScanRowMarker.help)
             .devToolsGroupCardChrome()
-            .scanListRow(DevRowKey.buildFolders, in: keyboard)
+            .scanListRow(key, in: keyboard)
             .opacity(0.55)
             .accessibilityElement(children: .combine)
             .accessibilityHint(LastScanRowMarker.help)

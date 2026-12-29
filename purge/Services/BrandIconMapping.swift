@@ -132,6 +132,7 @@ enum BrandIconMapping {
         "vite-plus-node-install-leftovers": "vite",
         "claude-code-downloads": "anthropic",
         "claude-cowork-vm-image": "anthropic",
+        "claude-code-sessions": "anthropic",
         "android-system-images": "androidstudio",
         "old-figma-profiles": "figma",
         "orphaned-git-worktree": "git",
@@ -353,6 +354,10 @@ enum BrandIconMapping {
         // The same for each finished worktree's row (#483).
         if FinishedWorktreeScanPolicy.worktreePath(inLabel: key) != nil {
             return "git"
+        }
+        // And for each project's Claude Code sessions (#597).
+        if ClaudeCodeSessionScanPolicy.projectPath(inLabel: key) != nil {
+            return "anthropic"
         }
         // Each NDK row's key is its label, `Android NDK <version>` (#324).
         if OldToolVersionScanPolicy.ndkVersion(inLabel: key) != nil {
