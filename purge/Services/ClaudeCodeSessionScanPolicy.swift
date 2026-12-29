@@ -544,11 +544,33 @@ nonisolated enum ClaudeCodeSessionScanPolicy {
         FileDeleter.contentsEntrySizes((sessions(inProject: project) ?? []).flatMap(\.items)).values.reduce(0, +)
     }
 
-    /// What a clean that didn't take every session left, for the project's row.
-    /// Nil when no session is left. Reads the disk, so never on the main thread.
-    static func remaining(inProject project: String) -> (sizeBytes: Int64, sessionCount: Int, lastUsed: Date)? {
-        guard let left = sessions(inProject: project), !left.isEmpty else { return nil }
-        return (sizeBytes(ofProject: project), left.count, left.compactMap(lastWritten).max() ?? .distantPast)
+    /// What a clean that didn't take every session left.
+    enum Remaining: Equatable, Sendable {
+        case sessions(sizeBytes: Int64, count: Int, lastUsed: Date)
+        case none
+        /// Sessions may be left. The folder, or a transcript in it, can't be read.
+        case unreadable
+    }
+
+    /// For the project's row. Reads the disk, so never on the main thread.
+    static func remaining(inProject project: String) -> Remaining {
+        guard let left = sessions(inProject: project) else {
+            return EditorWorkspaceStoragePolicy.isConfirmedMissing(project) ? .none : .unreadable
+        }
+        guard left.isEmpty else {
+            return .sessions(
+                sizeBytes: sizeBytes(ofProject: project), count: left.count,
+                lastUsed: left.compactMap(lastWritten).max() ?? .distantPast
+            )
+        }
+        // A folder can be listed while nothing in it can be looked at.
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: project) else { return .unreadable }
+        let isUnclear = names.contains { name in
+            guard name.hasSuffix(transcriptSuffix), isSessionID(String(name.dropLast(transcriptSuffix.count))) else { return false }
+            var info = stat()
+            return lstat("\(project)/\(name)", &info) != 0
+        }
+        return isUnclear ? .unreadable : .none
     }
 
     static func projectPath(inLabel label: String) -> String? {

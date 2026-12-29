@@ -2895,33 +2895,35 @@ final class PurgeStore: ObservableObject {
     }
 
     /// Gives each project's row the size, count and day of the sessions that are
-    /// left, read off the main thread. The row goes when none is. A row that stays
-    /// may be in use now, and the next clean checks that again.
+    /// left, read off the main thread. The row goes when none is, and stays as it
+    /// is when that can't be read. A row that stays may be in use now, and the next
+    /// clean checks that again.
     private func refreshClaudeSessionRows(ofProjects projects: Set<String>) {
         guard !projects.isEmpty else { return }
         Task {
             let left = await Task.detached(priority: .userInitiated) {
                 Dictionary(uniqueKeysWithValues: projects.map { ($0, ClaudeCodeSessionScanPolicy.remaining(inProject: $0)) })
             }.value
-            let emptied = projects.filter { left[$0] ?? nil == nil }
+            let emptied = projects.filter { left[$0] == ClaudeCodeSessionScanPolicy.Remaining.none }
             if !emptied.isEmpty {
                 removeScanRows { emptied.contains($0.standardizedFileURL.path) }
                 forgetInLastScanFile(paths: emptied)
             }
             devTools = devTools.map { tool in
-                guard let project = tool.standardizedPaths.first, let now = left[project] ?? nil else { return tool }
+                guard let project = tool.standardizedPaths.first,
+                      case .sessions(let sizeBytes, let count, let lastUsed)? = left[project] else { return tool }
                 if var facts = ClaudeCodeSessionScanPolicy.facts(ofProject: project) {
-                    facts.sessionCount = now.sessionCount
-                    facts.lastUsed = now.lastUsed
+                    facts.sessionCount = count
+                    facts.lastUsed = lastUsed
                     ClaudeCodeSessionScanPolicy.record(facts, ofProject: project)
                 }
                 return DevTool(
                     definitionKey: tool.definitionKey,
                     toolName: tool.toolName,
                     paths: tool.paths,
-                    sizeBytes: now.sizeBytes,
-                    pathSizeBytesByPath: [project: now.sizeBytes],
-                    lastModified: now.lastUsed,
+                    sizeBytes: sizeBytes,
+                    pathSizeBytesByPath: [project: sizeBytes],
+                    lastModified: lastUsed,
                     isSelected: false,
                     isDetected: true,
                     safetyInfo: tool.safetyInfo,

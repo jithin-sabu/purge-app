@@ -641,6 +641,32 @@ struct ClaudeCodeSessionMoveTests {
         #expect(report.skippedItems.map(\.reason) == [Policy.skippedReasonKey])
     }
 
+    /// A folder that can't be read is not an empty one, or its row would go while
+    /// sessions are still in it.
+    @Test func whatIsLeftIsNeverGuessed() throws {
+        let setup = try Self.setUp()
+        let path = setup.store.path
+        defer {
+            try? CC.fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+            try? CC.fm.removeItem(at: setup.home)
+        }
+        #expect(Policy.remaining(inProject: path) == .sessions(
+            sizeBytes: Policy.sizeBytes(ofProject: path), count: 2, lastUsed: CC.now.addingTimeInterval(-10 * CC.day)
+        ))
+        // Closed, and then listed but with nothing in it to be looked at.
+        for permissions in [0, 0o400] {
+            try CC.fm.setAttributes([.posixPermissions: permissions], ofItemAtPath: path)
+            #expect(Policy.remaining(inProject: path) == .unreadable, "\(permissions)")
+        }
+        try CC.fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+        for number in [1, 2] {
+            try CC.fm.removeItem(at: setup.store.appendingPathComponent("\(CC.id(number)).jsonl"))
+        }
+        #expect(Policy.remaining(inProject: path) == Policy.Remaining.none)
+        try CC.fm.removeItem(at: setup.store)
+        #expect(Policy.remaining(inProject: path) == Policy.Remaining.none)
+    }
+
     /// The row stays for the sessions a clean left, with their size and count, and
     /// goes once a Retry took the last one.
     @MainActor @Test func aPartlyCleanedProjectKeepsItsRow() async throws {
