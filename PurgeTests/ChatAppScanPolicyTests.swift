@@ -14,16 +14,14 @@ struct ChatAppScanPolicyTests {
         return (base, home)
     }
 
-    @Test("Allows regenerable cache and log paths for all 8 verified chat apps as Safe")
-    func allowsChatAppTargetsAsSafe() {
+    @Test("Allows cache and log paths for all 8 chat apps, Safe except Telegram Desktop")
+    func allowsChatAppTargets() {
         let cases: [(relative: String, app: ChatAppKind)] = [
             ("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/cache", .wechat),
-            ("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/temp", .wechat),
             ("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/log", .wechat),
             ("Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Avatar", .wechat),
             ("Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Cache", .wechat),
             ("Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/Caches", .wechat),
-            ("Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Temp", .wecom),
             ("Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Thumb", .wecom),
             ("Library/Containers/com.tencent.MacWXWork/Data/Library/Application Support/WXWork/Data/corp1/Log", .wecom),
             ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache", .qq),
@@ -31,7 +29,6 @@ struct ChatAppScanPolicyTests {
             ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq_global/Logs", .qq),
             ("Library/Application Support/DingTalkMac/Logs", .dingtalk),
             ("Library/Application Support/DingTalkMac/web_cache", .dingtalk),
-            ("Library/Caches/DingTalk/GPUCache", .dingtalk),
             ("Library/Application Support/LarkShell/logs", .feishu),
             ("Library/Application Support/LarkShell/sdk_storage/uid1/cache", .feishu),
             ("Library/Application Support/Feishu/sdk_storage/uid1/log", .feishu),
@@ -47,7 +44,10 @@ struct ChatAppScanPolicyTests {
             let matched = ChatAppScanPolicy.match(full, home: home)
             #expect(matched != nil, "Expected allow for \(entry.relative)")
             #expect(matched?.app == entry.app, "Wrong app for \(entry.relative)")
-            #expect(ChatAppScanPolicy.safetyLevel(for: full, home: home) == .safe, "Expected .safe for \(entry.relative)")
+            // Telegram Desktop's cache holds photos and stickers from chats.
+            let level: SafetyLevel = entry.app == .telegram ? .medium : .safe
+            #expect(ChatAppScanPolicy.safetyLevel(for: full, home: home) == level, "Wrong level for \(entry.relative)")
+            #expect(ExplanationDatabase.record(forKey: entry.app.explanationKey)?.safetyLevel == level, "Wrong text level for \(entry.app)")
             #expect(ChatAppScanPolicy.isChatAppTargetDirectory(full, home: home), "Expected exact target for \(entry.relative)")
             #expect(DeletionSafetyPolicy.shapeMatchedFolder(containing: full, home: home) == full, "Missing shape guard for \(entry.relative)")
         }
@@ -80,6 +80,20 @@ struct ChatAppScanPolicyTests {
             "Library/Application Support/Telegram Desktop/tdata/user_data/media_cache",
             "Library/Application Support/iMe Desktop/tdata/user_data/cache",
             "Library/Application Support/iMe Desktop/tdata/dumps",
+            // Temp folders: nobody has checked what they hold, and it may be an edited document
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/temp",
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Temp",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Temp",
+            "Library/Containers/com.tencent.MacWXWork/Data/Library/Application Support/WXWork/Data/corp1/Temp",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq_global/nt_temp",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/Temp",
+            "Library/Application Support/DingTalkMac/temp",
+            // Folders other passes already read
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Library/Caches",
+            "Library/Containers/com.tencent.qq/Data/Library/Caches",
+            "Library/Containers/com.dingtalk.mac/Data/Library/Caches/Cache",
+            "Library/Caches/DingTalk/Cache",
             // Databases, sidecars, cookies, credentials, skipped account folders
             "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/db_storage/message.db",
             "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/cache/msg_0.db",
@@ -102,6 +116,74 @@ struct ChatAppScanPolicyTests {
         for relative in forbidden {
             let full = "\(home)/\(relative)"
             #expect(ChatAppScanPolicy.match(full, home: home) == nil, "Must refuse \(relative)")
+        }
+    }
+
+    /// A name `match` turns down must still be refused by the check itself. It once
+    /// answered "not mine", which left the entry to whatever broader rule covered
+    /// the folder, and skipped the running app check too.
+    @Test("Refuses a protected entry directly inside a target, whether or not the app runs",
+          arguments: ["state.db", "state.db-wal", "Cookies", "Local Storage", "login"])
+    func refusesProtectedEntryInsideTarget(name: String) throws {
+        let fm = FileManager.default
+        let (base, tempHome) = try makeTempHome()
+        defer { try? fm.removeItem(at: base) }
+
+        for relative in [
+            "Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/Caches",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache",
+            "Library/Application Support/DingTalkMac/web_cache"
+        ] {
+            let target = tempHome.appendingPathComponent(relative, isDirectory: true)
+            try fm.createDirectory(at: target, withIntermediateDirectories: true)
+            let entry = target.appendingPathComponent(name)
+            let ordinary = target.appendingPathComponent("f_0001")
+            try Data("x".utf8).write(to: entry)
+            try Data("x".utf8).write(to: ordinary)
+
+            let check = FileDeleter.defaultImmediateMoveCheck(home: tempHome.path, chatRunningBundleIDs: { [] })
+            #expect(!check(entry), "\(relative)/\(name)")
+            #expect(check(ordinary), "\(relative)")
+            for running in [Set<String>(), ["com.tencent.qq", "com.tencent.xinwechat", "com.alibaba.dingtalkmac"]] {
+                for inspectSubtree in [true, false] {
+                    #expect(ChatAppScanPolicy.refusesDeletion(
+                        entry, home: tempHome.path, runningBundleIDs: running, inspectSubtree: inspectSubtree
+                    ), "\(relative)/\(name)")
+                }
+            }
+        }
+    }
+
+    /// Rows are merged by exact path, so a chat row above or below another pass's
+    /// row would count the same bytes twice.
+    @Test("No chat row contains, or sits in, a folder the cache passes already read")
+    func chatRowsNeverOverlapOtherRows() throws {
+        let fm = FileManager.default
+        let (base, tempHome) = try makeTempHome()
+        defer { try? fm.removeItem(at: base) }
+
+        for relative in [
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches/GPUCache",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_1/cache",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Library/Caches/GPUCache",
+            "Library/Containers/com.tencent.qq/Data/Library/Caches/GPUCache",
+            "Library/Containers/com.dingtalk.mac/Data/Library/Caches/Cache",
+            "Library/Caches/DingTalk/Cache",
+            "Library/Caches/DingTalk/Logs"
+        ] {
+            try fm.createDirectory(at: tempHome.appendingPathComponent(relative), withIntermediateDirectories: true)
+        }
+
+        let chat = ChatAppScanPolicy.discoverTargets(home: tempHome, access: .full, runningBundleIDs: [])
+            .map { $0.url.standardizedFileURL.path }
+        #expect(chat.count == 1)
+        let others = CacheDiscoveryPaths.containerCacheURLs(home: tempHome).map(\.standardizedFileURL.path)
+            + [tempHome.appendingPathComponent("Library/Caches/DingTalk").standardizedFileURL.path]
+        #expect(others.count == 5)
+        for row in chat {
+            for other in others {
+                #expect(!PathContainment.isSameOrInside(row, other) && !PathContainment.isSameOrInside(other, row), "\(row) and \(other)")
+            }
         }
     }
 
@@ -227,18 +309,19 @@ struct ChatAppScanPolicyTests {
         ))
     }
 
-    @Test("SafetyTierList classifies discovered chat cache folders as Safe")
-    func chatCachesAreSafe() {
-        let cachePaths = [
+    @Test("SafetyTierList rates chat cache folders Safe, and Telegram Desktop's Check First")
+    func chatCacheTiers() {
+        let safePaths = [
             "\(DeletionSafetyPolicy.cachedHomePath)/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/acc1/cache",
             "\(DeletionSafetyPolicy.cachedHomePath)/Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/123/nt_qq/nt_data/Cache",
-            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/LarkShell/sdk_storage/u1/log",
-            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/Telegram Desktop/tdata/user_data/cache"
+            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/LarkShell/sdk_storage/u1/log"
         ]
-        for path in cachePaths {
+        for path in safePaths {
             let level = SafetyTierList.evaluate(folderName: "Cache", path: URL(fileURLWithPath: path))
             #expect(level == .safe, "Expected .safe for \(path), got \(String(describing: level))")
         }
+        let telegram = "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/Telegram Desktop/tdata/user_data/cache"
+        #expect(SafetyTierList.evaluate(folderName: "Cache", path: URL(fileURLWithPath: telegram)) == .medium)
     }
 }
 

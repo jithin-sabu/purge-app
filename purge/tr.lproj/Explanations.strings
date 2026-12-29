@@ -974,11 +974,11 @@
 "QQ Cache" = "QQ Önbelleği";
 "Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ'nun yeniden oluşturduğu önbellek ve küçük resimler. nt_db, medya ve emojilere dokunmaz.";
 "DingTalk Cache" = "DingTalk Önbelleği";
-"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "DingTalk'un yeniden oluşturduğu web önbelleği ve günlükler. Sohbet ve hesaplara dokunmaz.";
+"Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "DingTalk'un yeniden oluşturduğu web önbelleği ve günlükler. Sohbet ve hesaplara dokunmaz.";
 "Feishu / Lark Cache" = "Feishu / Lark Önbelleği";
 "Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Feishu/Lark'ın yeniden oluşturduğu web, SDK ve günlükler. Belge ve oturumlara dokunmaz.";
 "Telegram Desktop Cache" = "Telegram Desktop Önbelleği";
-"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "Telegram Desktop'ın önbellek ve çökme kayıtları. Giriş anahtarı ve medyaya dokunmaz.";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "Sohbetlerinizdeki fotoğraf ve çıkartmalar ile çökme kayıtları. Telegram Desktop medyayı görüntülediğinizde yeniden indirir.";
 "Discord Logs" = "Discord Günlükleri";
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discord'un yeniden oluşturduğu günlükler. Oturum ve ses ayarlarına dokunmaz.";
 "Slack Logs" = "Slack Günlükleri";

@@ -661,11 +661,11 @@
 "QQ Cache" = "Кэш QQ";
 "Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Кэш и миниатюры, которые QQ создаёт заново. Базы nt_db, медиа и эмодзи не трогает.";
 "DingTalk Cache" = "Кэш DingTalk";
-"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "Веб-кэш, временные файлы и логи DingTalk. Переписку и аккаунты не трогает.";
+"Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "Веб-кэш и логи DingTalk. Переписку и аккаунты не трогает.";
 "Feishu / Lark Cache" = "Кэш Feishu / Lark";
 "Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Веб-кэш, SDK-кэш и логи Feishu/Lark. Документы и входы не трогает.";
 "Telegram Desktop Cache" = "Кэш Telegram Desktop";
-"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "Кэш и дампы сбоев Telegram Desktop. Ключи входа и медиа не трогает.";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "Фото и стикеры из чатов, а также дампы сбоев. Telegram Desktop загрузит медиа снова при просмотре.";
 "Discord Logs" = "Логи Discord";
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Диагностические логи Discord. Входы и настройки голоса не трогает.";
 "Slack Logs" = "Логи Slack";

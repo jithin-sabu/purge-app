@@ -1290,11 +1290,11 @@
 "QQ Cache" = "QQ 缓存";
 "Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ 会自动重建的临时缓存与缩略图。不影响 nt_db 数据库、媒体与表情。";
 "DingTalk Cache" = "钉钉缓存";
-"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "钉钉会自动重建的网页缓存、临时文件与日志。不影响聊天记录与账号。";
+"Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "钉钉会自动重建的网页缓存与日志。不影响聊天记录与账号。";
 "Feishu / Lark Cache" = "飞书缓存";
 "Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "飞书会自动重建的网页缓存、SDK 缓存与日志。不影响云文档与登录。";
 "Telegram Desktop Cache" = "Telegram Desktop 缓存";
-"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "Telegram Desktop 会自动重建的缓存与崩溃转储。不影响登录密钥与媒体。";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "聊天中的照片和贴纸，以及崩溃转储。查看时，Telegram Desktop 会重新下载这些媒体。";
 "Discord Logs" = "Discord 日志";
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discord 会自动重建的诊断日志。不影响登录与语音设置。";
 "Slack Logs" = "Slack 日志";

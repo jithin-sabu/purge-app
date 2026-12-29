@@ -661,11 +661,11 @@
 "QQ Cache" = "ذاكرة QQ المؤقتة";
 "Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "ملفات مؤقتة ومصغرات يعيد QQ إنشاءها. لا يمسّ قواعد nt_db أو الوسائط أو الرموز.";
 "DingTalk Cache" = "ذاكرة DingTalk المؤقتة";
-"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "ذاكرة ويب وملفات مؤقتة وسجلات يعيد DingTalk إنشاءها. لا يمسّ المحادثات أو الحسابات.";
+"Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "ذاكرة ويب وسجلات يعيد DingTalk إنشاءها. لا يمسّ المحادثات أو الحسابات.";
 "Feishu / Lark Cache" = "ذاكرة Feishu / Lark المؤقتة";
 "Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "ذاكرة ويب وSDK وسجلات يعيد Feishu/Lark إنشاءها. لا يمسّ المستندات أو تسجيل الدخول.";
 "Telegram Desktop Cache" = "ذاكرة Telegram Desktop المؤقتة";
-"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "ملفات مؤقتة وسجلات أعطال يعيد Telegram Desktop إنشاءها. لا يمسّ المفاتيح أو الوسائط.";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "صور وملصقات من محادثاتك وسجلات أعطال. يعيد Telegram Desktop تنزيل الوسائط عند عرضها.";
 "Discord Logs" = "سجلات Discord";
 "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "سجلات تشخيصية يعيد Discord إنشاءها تلقائيًا. لا يمسّ الدخول أو إعدادات الصوت.";
 "Slack Logs" = "سجلات Slack";

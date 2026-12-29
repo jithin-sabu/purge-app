@@ -8,8 +8,10 @@ import AppKit
 /// Discord, and Slack).
 ///
 /// Rules enforced here:
-/// - Only regenerable caches and diagnostic logs are matched (all `.safe`).
-///   Chat media, received files, stickers, emojis, and WebView data are excluded.
+/// - Only regenerable caches and diagnostic logs are matched, all `.safe` except
+///   Telegram Desktop's, which holds chat photos and is `.medium`.
+///   Chat media folders, received files, stickers, emojis, `temp` folders, and
+///   WebView data are excluded.
 /// - Message databases (including `-wal`, `-shm`, and `-journal` sidecars),
 ///   credentials, cookies, and login state are NEVER matched and explicitly
 ///   rejected even if nested inside a cache folder.
@@ -22,8 +24,7 @@ nonisolated enum ChatAppScanPolicy {
     /// Additional roots outside `Library/Application Support/` and `Library/Containers/`
     /// that `DeletionSafetyPolicy.shapeRuleRoots` needs for symlink checking.
     static let extraShapeRuleRoots: [String] = [
-        "Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/",
-        "Library/Caches/DingTalk/"
+        "Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/"
     ]
 
     /// Path segments or suffixes that always indicate message databases, auth state,
@@ -67,6 +68,13 @@ nonisolated enum ChatAppScanPolicy {
     }
 
     /// Fixed-depth target specs relative to `home`.
+    ///
+    /// Never a sandboxed app's `Data/Library/Caches` or a folder in
+    /// `~/Library/Caches`: other passes already read those and list some of the
+    /// folders in them, so a rule here would count the same bytes twice. Never a
+    /// `temp` folder either. Nobody has checked
+    /// what these apps keep there, and it may hold a document opened from a chat
+    /// and then edited (#604).
     private static let fixedRootSpecs: [FixedRootSpec] = [
         // WeChat shared group cache
         FixedRootSpec(
@@ -75,57 +83,11 @@ nonisolated enum ChatAppScanPolicy {
             needsFullDiskAccess: true,
             leaves: ["Caches"]
         ),
-        // WeChat sandbox container cache (covered by container rule too, included for app ownership)
-        FixedRootSpec(
-            app: .wechat,
-            rootRelative: "Library/Containers/com.tencent.xinWeChat/Data/Library",
-            needsFullDiskAccess: true,
-            leaves: ["Caches"]
-        ),
-        // WeCom sandbox container caches
-        FixedRootSpec(
-            app: .wecom,
-            rootRelative: "Library/Containers/com.tencent.WeWorkMac/Data/Library",
-            needsFullDiskAccess: true,
-            leaves: ["Caches"]
-        ),
-        FixedRootSpec(
-            app: .wecom,
-            rootRelative: "Library/Containers/com.tencent.MacWXWork/Data/Library",
-            needsFullDiskAccess: true,
-            leaves: ["Caches"]
-        ),
-        // QQ container cache
-        FixedRootSpec(
-            app: .qq,
-            rootRelative: "Library/Containers/com.tencent.qq/Data/Library",
-            needsFullDiskAccess: true,
-            leaves: ["Caches"]
-        ),
-        // DingTalk (Application Support, Caches, and sandbox containers)
         FixedRootSpec(
             app: .dingtalk,
             rootRelative: "Library/Application Support/DingTalkMac",
             needsFullDiskAccess: false,
-            leaves: ["Logs", "temp", "web_cache"]
-        ),
-        FixedRootSpec(
-            app: .dingtalk,
-            rootRelative: "Library/Caches/DingTalk",
-            needsFullDiskAccess: false,
-            leaves: ["Cache", "GPUCache", "Code Cache", "Logs", "temp", "web_cache"]
-        ),
-        FixedRootSpec(
-            app: .dingtalk,
-            rootRelative: "Library/Containers/com.dingtalk.mac/Data/Library/Caches",
-            needsFullDiskAccess: true,
-            leaves: ["Cache", "GPUCache", "Code Cache", "Logs", "temp", "web_cache"]
-        ),
-        FixedRootSpec(
-            app: .dingtalk,
-            rootRelative: "Library/Containers/com.alibaba.DingTalkMac/Data/Library/Caches",
-            needsFullDiskAccess: true,
-            leaves: ["Cache", "GPUCache", "Code Cache", "Logs", "temp", "web_cache"]
+            leaves: ["Logs", "web_cache"]
         ),
         // Feishu / Lark non-SDK logs and web cache
         FixedRootSpec(
@@ -177,18 +139,16 @@ nonisolated enum ChatAppScanPolicy {
         let leaves: [String]
     }
 
-    private static let wechat4Leaves: [String] = ["cache", "temp", "log"]
-    private static let wechat3Leaves: [String] = ["Avatar", "Cache", "Temp", "Log"]
-    private static let wecomProfileLeaves: [String] = ["Caches/Temp", "Caches/Thumb", "Caches/Avator"]
-    private static let wecomCorpLeaves: [String] = ["Cache", "Temp", "Log"]
+    private static let wechat4Leaves: [String] = ["cache", "log"]
+    private static let wechat3Leaves: [String] = ["Avatar", "Cache", "Log"]
+    private static let wecomProfileLeaves: [String] = ["Caches/Thumb", "Caches/Avator"]
+    private static let wecomCorpLeaves: [String] = ["Cache", "Log"]
     private static let qqAccountLeaves: [String] = [
         "nt_qq/nt_data/Cache",
         "nt_qq/nt_data/Thumb",
-        "nt_qq_global/nt_temp",
         "nt_qq_global/Cache",
         "nt_qq_global/Logs",
-        "Cache",
-        "Temp"
+        "Cache"
     ]
     private static let feishuSDKLeaves: [String] = ["cache", "log"]
 
@@ -297,10 +257,23 @@ nonisolated enum ChatAppScanPolicy {
     /// Pure text match of `path` against all chat app cache/log rules.
     /// Returns `nil` when `path` is outside every rule or contains a forbidden segment.
     static func match(_ path: String, home: String = DeletionSafetyPolicy.cachedHomePath) -> Match? {
+        guard let owner = ownership(of: path, home: home), !owner.isForbidden else { return nil }
+        return owner.match
+    }
+
+    /// The target `path` is in, and whether its name is one that must stay. A
+    /// forbidden entry still belongs to its target, so `refusesDeletion` can
+    /// refuse it outright instead of leaving it to a broader rule.
+    private static func ownership(of path: String, home: String) -> (match: Match, isForbidden: Bool)? {
         guard let separator = PathContainment.separatorIndex(after: home, in: path) else { return nil }
         let relative = String(path[path.utf8.index(after: separator)...])
-        guard !relative.isEmpty, !containsForbiddenSegment(relative) else { return nil }
+        guard let match = target(containing: relative, home: home) else { return nil }
+        return (match, containsForbiddenSegment(relative))
+    }
 
+    /// The target folder `relative`, a path below home, is or sits in. By place
+    /// alone, whatever the entry is called.
+    private static func target(containing relative: String, home: String) -> Match? {
         for spec in fixedRootSpecs {
             let prefix = spec.rootRelative + "/"
             guard relative.hasPrefix(prefix) else { continue }
@@ -361,9 +334,15 @@ nonisolated enum ChatAppScanPolicy {
         match(path, home: home)?.isExactTarget == true
     }
 
-    /// Safety tier for paths allowed by this policy: always `.safe` (caches and logs only).
+    /// Safety tier for paths allowed by this policy. Telegram Desktop's cache holds
+    /// photos and stickers from chats, so it is Check First, like the media cache of
+    /// the App Store version.
     static func safetyLevel(for path: String, home: String = DeletionSafetyPolicy.cachedHomePath) -> SafetyLevel? {
-        match(path, home: home) != nil ? .safe : nil
+        guard let app = match(path, home: home)?.app else { return nil }
+        switch app {
+        case .telegram: return .medium
+        case .wechat, .wecom, .qq, .dingtalk, .feishu, .discord, .slack: return .safe
+        }
     }
 
     /// Owning chat app for paths managed by this policy only.
@@ -437,7 +416,8 @@ nonisolated enum ChatAppScanPolicy {
         return false
     }
 
-    /// Refuses scanning or deleting a chat app target while its owning app is running.
+    /// Refuses a database, cookie or login entry in a chat app target, and the
+    /// whole target while its owning app is running.
     /// When `inspectSubtree` is true and `url` is an entry inside a target directory,
     /// also inspects its contents so protected files, cookies, or database sidecars
     /// nested inside a subdirectory can never be moved whole.
@@ -448,7 +428,9 @@ nonisolated enum ChatAppScanPolicy {
         inspectSubtree: Bool = !Thread.isMainThread
     ) -> Bool {
         let path = url.standardizedFileURL.path
-        guard let matched = match(path, home: home) else { return false }
+        guard let owner = ownership(of: path, home: home) else { return false }
+        if owner.isForbidden { return true }
+        let matched = owner.match
         let running = runningBundleIDs ?? liveRunningBundleIDs()
         if !matched.app.bundleIDs.isDisjoint(with: running) {
             return true

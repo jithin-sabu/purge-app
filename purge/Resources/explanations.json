@@ -3855,7 +3855,7 @@
     "key": "dingtalk-cache",
     "display_name": "DingTalk Cache",
     "tag": "safe",
-    "explanation": "Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched.",
+    "explanation": "Web caches and logs DingTalk rebuilds. Leaves chat data and accounts untouched.",
     "bundle_ids": [],
     "aliases": [
       "dingtalk-cache"
@@ -3876,8 +3876,8 @@
   {
     "key": "telegram-cache",
     "display_name": "Telegram Desktop Cache",
-    "tag": "safe",
-    "explanation": "Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched.",
+    "tag": "medium",
+    "explanation": "Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it.",
     "bundle_ids": [],
     "aliases": [
       "telegram-cache"

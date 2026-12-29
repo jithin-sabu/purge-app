@@ -871,6 +871,7 @@ enum DeletionSafetyPolicy {
     /// | `gradleLeftover` | the folder |
     /// | `VNProjectScanPolicy.isProjectPath` | the project folder |
     /// | `ClaudeCodeSessionScanPolicy.isWhitelistedPath` | the project's session folder, or the session |
+    /// | `ChatAppScanPolicy.isWhitelistedPath` | the chat app's cache or log folder |
     ///
     /// The first two rules read the disk, so they are matched here by their
     /// names. The rest are text and are asked themselves.
