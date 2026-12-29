@@ -653,3 +653,20 @@
 /* vn-project */
 "VN Project" = "Проект VN";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Видеопроект VN и скопированные в него клипы, возможно, единственные копии. VN откроет его, только если вернуть его из Корзины.";
+/* chat-app-cleanup */
+"WeChat Cache" = "Кэш WeChat";
+"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "Кэш и логи, которые WeChat создаёт заново. Базы, медиа, стикеры и WebView не трогает.";
+"WeCom Cache" = "Кэш WeCom";
+"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Кэш и миниатюры, которые WeCom создаёт заново. Базы, медиа и настройки не трогает.";
+"QQ Cache" = "Кэш QQ";
+"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Кэш и миниатюры, которые QQ создаёт заново. Базы nt_db, медиа и эмодзи не трогает.";
+"DingTalk Cache" = "Кэш DingTalk";
+"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "Веб-кэш, временные файлы и логи DingTalk. Переписку и аккаунты не трогает.";
+"Feishu / Lark Cache" = "Кэш Feishu / Lark";
+"Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Веб-кэш, SDK-кэш и логи Feishu/Lark. Документы и входы не трогает.";
+"Telegram Desktop Cache" = "Кэш Telegram Desktop";
+"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "Кэш и дампы сбоев Telegram Desktop. Ключи входа и медиа не трогает.";
+"Discord Logs" = "Логи Discord";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Диагностические логи Discord. Входы и настройки голоса не трогает.";
+"Slack Logs" = "Логи Slack";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Диагностические логи Slack. Входы в рабочие пространства не трогает.";

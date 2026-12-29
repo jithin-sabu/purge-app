@@ -1,0 +1,264 @@
+import Foundation
+import Testing
+@testable import Purge
+
+@Suite("ChatAppScanPolicy")
+struct ChatAppScanPolicyTests {
+    private let home = "/Users/tester"
+
+    private func makeTempHome() throws -> (base: URL, home: URL) {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("chat-policy-\(UUID().uuidString)", isDirectory: true)
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        return (base, home)
+    }
+
+    @Test("Allows regenerable cache and log paths for all 8 verified chat apps as Safe")
+    func allowsChatAppTargetsAsSafe() {
+        let cases: [(relative: String, app: ChatAppKind)] = [
+            ("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/cache", .wechat),
+            ("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/temp", .wechat),
+            ("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/log", .wechat),
+            ("Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Avatar", .wechat),
+            ("Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Cache", .wechat),
+            ("Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/Caches", .wechat),
+            ("Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Temp", .wecom),
+            ("Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Thumb", .wecom),
+            ("Library/Containers/com.tencent.MacWXWork/Data/Library/Application Support/WXWork/Data/corp1/Log", .wecom),
+            ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache", .qq),
+            ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Thumb", .qq),
+            ("Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq_global/Logs", .qq),
+            ("Library/Application Support/DingTalkMac/Logs", .dingtalk),
+            ("Library/Application Support/DingTalkMac/web_cache", .dingtalk),
+            ("Library/Caches/DingTalk/GPUCache", .dingtalk),
+            ("Library/Application Support/LarkShell/logs", .feishu),
+            ("Library/Application Support/LarkShell/sdk_storage/uid1/cache", .feishu),
+            ("Library/Application Support/Feishu/sdk_storage/uid1/log", .feishu),
+            ("Library/Containers/com.electron.lark/Data/Library/Application Support/LarkShell/sdk_storage/uid1/cache", .feishu),
+            ("Library/Application Support/Telegram Desktop/tdata/user_data/cache", .telegram),
+            ("Library/Application Support/Telegram Desktop/tdata/dumps", .telegram),
+            ("Library/Application Support/discord/logs", .discord),
+            ("Library/Application Support/Slack/logs", .slack)
+        ]
+
+        for entry in cases {
+            let full = "\(home)/\(entry.relative)"
+            let matched = ChatAppScanPolicy.match(full, home: home)
+            #expect(matched != nil, "Expected allow for \(entry.relative)")
+            #expect(matched?.app == entry.app, "Wrong app for \(entry.relative)")
+            #expect(ChatAppScanPolicy.safetyLevel(for: full, home: home) == .safe, "Expected .safe for \(entry.relative)")
+            #expect(ChatAppScanPolicy.isChatAppTargetDirectory(full, home: home), "Expected exact target for \(entry.relative)")
+            #expect(DeletionSafetyPolicy.shapeMatchedFolder(containing: full, home: home) == full, "Missing shape guard for \(entry.relative)")
+        }
+    }
+
+    @Test("Excludes media, files, stickers, WebView, iMe, databases, sidecars, and credentials")
+    func refusesExcludedAndSensitivePaths() {
+        let forbidden: [String] = [
+            // Excluded media / received files / user-saved stickers / WebView / unverified iMe
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/msg/image",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/msg/video",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/msg/file",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/msg/attach",
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Stickers",
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/WebView",
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/WebView/Default",
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/WebView/Default/Cookies",
+            "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/2.0b4/acc1/Message/MessageTemp",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Emotion",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Image",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/Video",
+            "Library/Containers/com.tencent.WeWorkMac/Data/Documents/Profiles/p1/Caches/File",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Emoji",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Pic",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/File",
+            "Library/Application Support/DingTalkMac/ImageCache",
+            "Library/Caches/DingTalk/FileCache",
+            "Library/Application Support/LarkShell/sdk_storage/uid1/video",
+            "Library/Application Support/LarkShell/sdk_storage/uid1/file",
+            "Library/Application Support/Telegram Desktop/tdata/user_data/media_cache",
+            "Library/Application Support/iMe Desktop/tdata/user_data/cache",
+            "Library/Application Support/iMe Desktop/tdata/dumps",
+            // Databases, sidecars, cookies, credentials, skipped account folders
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/db_storage/message.db",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/cache/msg_0.db",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_abc/cache/msg_0.db-journal",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/backup/cache",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/all_users/cache",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/login/cache",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_db",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache/chat.sqlite",
+            "Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/12345/nt_qq/nt_data/Cache/chat.sqlite-journal",
+            "Library/Application Support/LarkShell/sdk_storage/uid1/cache/local.db-wal",
+            "Library/Application Support/LarkShell/sdk_storage/uid1/cache/local.sqlite3-wal",
+            "Library/Application Support/LarkShell/sdk_storage/uid1/cache/local.sqlite3-shm",
+            "Library/Application Support/LarkShell/sdk_storage/uid1/cache/local.sqlite3-journal",
+            "Library/Application Support/Telegram Desktop/tdata/key_datas",
+            "Library/Application Support/discord/Local Storage",
+            "Library/Application Support/Slack/Cookies"
+        ]
+
+        for relative in forbidden {
+            let full = "\(home)/\(relative)"
+            #expect(ChatAppScanPolicy.match(full, home: home) == nil, "Must refuse \(relative)")
+        }
+    }
+
+    @Test("Uses verified bundle IDs for Telegram Desktop and Lark, including case-insensitive matching")
+    func usesVerifiedBundleIDsForRunningChecks() {
+        let telegramDesktop = URL(fileURLWithPath: "\(home)/Library/Application Support/Telegram Desktop/tdata/user_data/cache")
+        let larkLogs = URL(fileURLWithPath: "\(home)/Library/Application Support/LarkShell/logs")
+        let wechatCache = URL(fileURLWithPath: "\(home)/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_1/cache")
+
+        // Review #1: Telegram Desktop uses com.tdesktop.Telegram; Lark uses com.larksuite.larkApp
+        #expect(ChatAppScanPolicy.refusesDeletion(telegramDesktop, home: home, runningBundleIDs: ["com.tdesktop.telegram"], inspectSubtree: false))
+        #expect(!ChatAppScanPolicy.refusesDeletion(telegramDesktop, home: home, runningBundleIDs: ["ru.keepcoder.telegram"], inspectSubtree: false))
+        #expect(ChatAppScanPolicy.refusesDeletion(larkLogs, home: home, runningBundleIDs: ["com.larksuite.larkapp"], inspectSubtree: false))
+        #expect(ChatAppScanPolicy.refusesDeletion(larkLogs, home: home, runningBundleIDs: ["com.bytedance.feishu"], inspectSubtree: false))
+        #expect(!ChatAppScanPolicy.refusesDeletion(larkLogs, home: home, runningBundleIDs: [], inspectSubtree: false))
+        #expect(ChatAppScanPolicy.refusesDeletion(wechatCache, home: home, runningBundleIDs: ["com.tencent.xinwechat"], inspectSubtree: false))
+        #expect(!ChatAppScanPolicy.refusesDeletion(wechatCache, home: home, runningBundleIDs: ["com.tencent.qq"], inspectSubtree: false))
+    }
+
+    @Test("Leaves Purge's existing native Telegram media cache row untouched when Telegram is open")
+    func leavesNativeTelegramMediaRowUntouched() {
+        let nativeMedia = URL(fileURLWithPath: "\(home)/\(CacheDiscoveryPaths.telegramGroupContainerRelative)/account-1/postbox/media")
+
+        #expect(ChatAppScanPolicy.owningChatApp(for: nativeMedia.path, home: home) == nil)
+        #expect(!ChatAppScanPolicy.refusesDeletion(nativeMedia, home: home, runningBundleIDs: ["ru.keepcoder.telegram"], inspectSubtree: false))
+        #expect(!ChatAppScanPolicy.refusesDeletion(nativeMedia, home: home, runningBundleIDs: ["com.tdesktop.telegram"], inspectSubtree: false))
+    }
+
+    @Test("Inspects subdirectories before moving and refuses nested cookies, DB sidecars, or symlinks")
+    func inspectsSubtreeForProtectedEntries() throws {
+        let fm = FileManager.default
+        let (base, tempHome) = try makeTempHome()
+        defer { try? fm.removeItem(at: base) }
+
+        let target = tempHome.appendingPathComponent("Library/Application Support/LarkShell/logs", isDirectory: true)
+        let cleanDir = target.appendingPathComponent("clean", isDirectory: true)
+        let cookieDir = target.appendingPathComponent("nested-cookies", isDirectory: true)
+        let walDir = target.appendingPathComponent("nested-wal", isDirectory: true)
+        let linkDir = target.appendingPathComponent("nested-link", isDirectory: true)
+        let external = base.appendingPathComponent("outside", isDirectory: true)
+
+        try fm.createDirectory(at: cleanDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: cookieDir.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: walDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: linkDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: external, withIntermediateDirectories: true)
+
+        try Data("ok".utf8).write(to: cleanDir.appendingPathComponent("app.log"))
+        try Data("secret".utf8).write(to: cookieDir.appendingPathComponent("sub/Cookies"))
+        try Data("wal".utf8).write(to: walDir.appendingPathComponent("local.sqlite3-wal"))
+        try fm.createSymbolicLink(at: linkDir.appendingPathComponent("escape"), withDestinationURL: external)
+
+        #expect(!ChatAppScanPolicy.refusesDeletion(cleanDir, home: tempHome.path, runningBundleIDs: [], inspectSubtree: true))
+        #expect(ChatAppScanPolicy.refusesDeletion(cookieDir, home: tempHome.path, runningBundleIDs: [], inspectSubtree: true))
+        #expect(ChatAppScanPolicy.refusesDeletion(walDir, home: tempHome.path, runningBundleIDs: [], inspectSubtree: true))
+        #expect(ChatAppScanPolicy.refusesDeletion(linkDir, home: tempHome.path, runningBundleIDs: [], inspectSubtree: true))
+    }
+
+    @Test("Rechecks running app and nested protected content per entry during FileDeleter contents-only cleanup")
+    func fileDeleterRechecksEntriesAndSkipsProtectedSubtrees() throws {
+        let fm = FileManager.default
+        let (base, tempHome) = try makeTempHome()
+        defer { try? fm.removeItem(at: base) }
+
+        let target = tempHome.appendingPathComponent("Library/Application Support/Slack/logs", isDirectory: true)
+        let cleanFile = target.appendingPathComponent("old.log")
+        let dirtyDir = target.appendingPathComponent("profile-dir", isDirectory: true)
+        try fm.createDirectory(at: dirtyDir, withIntermediateDirectories: true)
+        try Data("log".utf8).write(to: cleanFile)
+        try Data("db".utf8).write(to: dirtyDir.appendingPathComponent("state.db-journal"))
+
+        let running = LockedBox(Set<String>())
+        let check = FileDeleter.defaultImmediateMoveCheck(
+            home: tempHome.path,
+            chatRunningBundleIDs: { running.get() }
+        )
+
+        #expect(check(cleanFile))
+        #expect(!check(dirtyDir))
+
+        // Simulate owning app launching mid-batch
+        running.set(["com.tinyspeck.slackmacgap"])
+        #expect(!check(cleanFile))
+    }
+
+    @Test("Discovery skips symlinks and running apps and separates limited vs full access")
+    func discoveryRespectsSymlinksAccessAndRunningState() throws {
+        let fm = FileManager.default
+        let (base, tempHome) = try makeTempHome()
+        defer { try? fm.removeItem(at: base) }
+
+        let dingLogs = tempHome.appendingPathComponent("Library/Application Support/DingTalkMac/Logs", isDirectory: true)
+        let wechatCache = tempHome.appendingPathComponent("Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/acc1/cache", isDirectory: true)
+        let telegramCache = tempHome.appendingPathComponent("Library/Application Support/Telegram Desktop/tdata/user_data/cache", isDirectory: true)
+        let external = base.appendingPathComponent("external", isDirectory: true)
+        let discordRoot = tempHome.appendingPathComponent("Library/Application Support/discord", isDirectory: true)
+        try fm.createDirectory(at: dingLogs, withIntermediateDirectories: true)
+        try fm.createDirectory(at: wechatCache, withIntermediateDirectories: true)
+        try fm.createDirectory(at: telegramCache, withIntermediateDirectories: true)
+        try fm.createDirectory(at: external, withIntermediateDirectories: true)
+        try fm.createDirectory(at: discordRoot, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: discordRoot.appendingPathComponent("logs"), withDestinationURL: external)
+
+        let limited = ChatAppScanPolicy.discoverTargets(home: tempHome, access: .limited, runningBundleIDs: [])
+        #expect(limited.contains { $0.url.standardizedFileURL.path == dingLogs.standardizedFileURL.path })
+        #expect(limited.contains { $0.url.standardizedFileURL.path == telegramCache.standardizedFileURL.path })
+        #expect(!limited.contains { $0.app == .wechat })
+        #expect(!limited.contains { $0.app == .discord })
+
+        let full = ChatAppScanPolicy.discoverTargets(home: tempHome, access: .full, runningBundleIDs: [])
+        #expect(full.contains { $0.url.standardizedFileURL.path == wechatCache.standardizedFileURL.path })
+        #expect(!full.contains { $0.app == .discord })
+
+        let desktopRunning = ChatAppScanPolicy.discoverTargets(home: tempHome, access: .full, runningBundleIDs: ["com.tdesktop.telegram"])
+        #expect(!desktopRunning.contains { $0.app == .telegram })
+
+        let wechatRunning = ChatAppScanPolicy.discoverTargets(home: tempHome, access: .full, runningBundleIDs: ["com.tencent.xinwechat"])
+        #expect(!wechatRunning.contains { $0.app == .wechat })
+
+        #expect(DeletionSafetyPolicy.shapeLinkRefusesDeletion(
+            standardizedPath: discordRoot.appendingPathComponent("logs").standardizedFileURL.path,
+            home: tempHome.path
+        ))
+    }
+
+    @Test("SafetyTierList classifies discovered chat cache folders as Safe")
+    func chatCachesAreSafe() {
+        let cachePaths = [
+            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/acc1/cache",
+            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/123/nt_qq/nt_data/Cache",
+            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/LarkShell/sdk_storage/u1/log",
+            "\(DeletionSafetyPolicy.cachedHomePath)/Library/Application Support/Telegram Desktop/tdata/user_data/cache"
+        ]
+        for path in cachePaths {
+            let level = SafetyTierList.evaluate(folderName: "Cache", path: URL(fileURLWithPath: path))
+            #expect(level == .safe, "Expected .safe for \(path), got \(String(describing: level))")
+        }
+    }
+}
+
+private final class LockedBox<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+
+    init(_ value: Value) {
+        self.value = value
+    }
+
+    func get() -> Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func set(_ newValue: Value) {
+        lock.lock()
+        defer { lock.unlock() }
+        value = newValue
+    }
+}

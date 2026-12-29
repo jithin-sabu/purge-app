@@ -3817,5 +3817,93 @@
       "VN Project"
     ],
     "kind": "media"
+  },
+  {
+    "key": "wechat-cache",
+    "display_name": "WeChat Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "wechat-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wecom-cache",
+    "display_name": "WeCom Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "wecom-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "qq-cache",
+    "display_name": "QQ Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "qq-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "dingtalk-cache",
+    "display_name": "DingTalk Cache",
+    "tag": "safe",
+    "explanation": "Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "dingtalk-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "feishu-cache",
+    "display_name": "Feishu / Lark Cache",
+    "tag": "safe",
+    "explanation": "Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "feishu-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "telegram-cache",
+    "display_name": "Telegram Desktop Cache",
+    "tag": "safe",
+    "explanation": "Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "telegram-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "discord-cache",
+    "display_name": "Discord Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "discord-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "slack-cache",
+    "display_name": "Slack Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "slack-cache"
+    ],
+    "kind": "messaging"
   }
 ]

@@ -1282,3 +1282,20 @@
 /* vn-project */
 "VN Project" = "VN 项目";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "VN 中的视频项目，以及 VN 复制到其中的片段，这些可能是你仅有的副本。除非从废纸篓放回，否则 VN 无法再打开它。";
+/* chat-app-cleanup */
+"WeChat Cache" = "微信缓存";
+"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "微信会自动重建的临时缓存与日志。不影响聊天数据库、媒体、表情与内置网页数据。";
+"WeCom Cache" = "企业微信缓存";
+"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "企业微信会自动重建的临时缓存与缩略图。不影响聊天数据库、媒体与设置。";
+"QQ Cache" = "QQ 缓存";
+"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ 会自动重建的临时缓存与缩略图。不影响 nt_db 数据库、媒体与表情。";
+"DingTalk Cache" = "钉钉缓存";
+"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "钉钉会自动重建的网页缓存、临时文件与日志。不影响聊天记录与账号。";
+"Feishu / Lark Cache" = "飞书缓存";
+"Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "飞书会自动重建的网页缓存、SDK 缓存与日志。不影响云文档与登录。";
+"Telegram Desktop Cache" = "Telegram Desktop 缓存";
+"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "Telegram Desktop 会自动重建的缓存与崩溃转储。不影响登录密钥与媒体。";
+"Discord Logs" = "Discord 日志";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discord 会自动重建的诊断日志。不影响登录与语音设置。";
+"Slack Logs" = "Slack 日志";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Slack 会自动重建的诊断日志。不影响工作区登录。";

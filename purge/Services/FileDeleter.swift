@@ -285,6 +285,7 @@ nonisolated final class FileDeleter: Sendable {
         openFiles: @escaping OpenFileCheck.Lister = OpenFileCheck.liveListing,
         agentWorktreeLive: AgentWorktreeScanPolicy.LiveContext? = nil,
         coworkVMImage: CoworkVMImageScanPolicy.Context? = nil,
+        chatRunningBundleIDs: (@Sendable () -> Set<String>)? = nil,
         access: @escaping @Sendable () -> ScanAccess = { PermissionChecker().hasFullDiskAccess() ? .full : .limited }
     ) -> @Sendable (URL) -> Bool {
         { url in
@@ -298,6 +299,7 @@ nonisolated final class FileDeleter: Sendable {
                 && FinishedWorktreeScanPolicy.passesImmediateTrashBoundary(url, home: home, lister: openFiles)
                 && AgentWorktreeScanPolicy.passesMoveCheck(url, home: home, live: agentWorktreeLive)
                 && CoworkVMImageScanPolicy.passesImmediateTrashBoundary(url, home: home, context: coworkVMImage)
+                && !ChatAppScanPolicy.refusesDeletion(url, home: home, runningBundleIDs: chatRunningBundleIDs?())
                 && SafetyTierList.passesChromiumShapeBoundary(url, home: home)
                 && EditorWorkspaceStoragePolicy.passesImmediateTrashBoundary(url, home: home, access: access)
         }
@@ -673,6 +675,10 @@ nonisolated final class FileDeleter: Sendable {
                     var entryCopies: [TrashedCopy] = []
                     var tracedEveryEntry = true
                     var movedBytes: Int64 = 0
+                    let isChatTarget = ChatAppScanPolicy.isChatAppTargetDirectory(
+                        standardizedPath,
+                        home: allowlistHome.standardizedFileURL.path
+                    )
 
                     do {
                         let contents = try listContents(url)
@@ -684,9 +690,31 @@ nonisolated final class FileDeleter: Sendable {
                         // (#59). Measuring here also stops Crash Reports being counted
                         // twice when it is emptied before Application Logs. A file
                         // with several names among the entries counts once (#581).
-                        let offered = contents.filter { DeletionSafetyPolicy.isOfferedForCleanup($0) }
+                        var offered: [URL] = []
+                        offered.reserveCapacity(contents.count)
+                        for entry in contents {
+                            if DeletionSafetyPolicy.isOfferedForCleanup(entry) {
+                                offered.append(entry)
+                            } else if isChatTarget {
+                                skippedItems.append(SkippedDeletionItem(
+                                    path: entry.path,
+                                    displayName: entry.lastPathComponent,
+                                    reason: "This file was skipped for safety",
+                                    isUserVisible: true
+                                ))
+                            }
+                        }
                         let entrySizes = Self.contentsEntrySizes(offered)
                         for contentURL in offered {
+                            if isChatTarget, !immediateMoveCheck(contentURL) {
+                                skippedItems.append(SkippedDeletionItem(
+                                    path: contentURL.path,
+                                    displayName: contentURL.lastPathComponent,
+                                    reason: "This file was skipped for safety",
+                                    isUserVisible: true
+                                ))
+                                continue
+                            }
                             let entryBytes = entrySizes[contentURL] ?? 0
                             do {
                                 if let copy = try moveToTrash(contentURL, itemPath: url.path, sizeBytes: entryBytes) {

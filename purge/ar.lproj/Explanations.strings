@@ -653,3 +653,20 @@
 /* vn-project */
 "VN Project" = "مشروع VN";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "مشروع فيديو في VN والمقاطع التي نسخها إليه، وقد تكون نسخك الوحيدة. لن يفتحه VN مجددًا إلا إذا أعدته من سلة المهملات.";
+/* chat-app-cleanup */
+"WeChat Cache" = "ذاكرة WeChat المؤقتة";
+"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "ملفات مؤقتة وسجلات يعيد WeChat إنشاءها. لا يمسّ قواعد البيانات أو الوسائط أو الملصقات أو WebView.";
+"WeCom Cache" = "ذاكرة WeCom المؤقتة";
+"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "ملفات مؤقتة ومصغرات يعيد WeCom إنشاءها. لا يمسّ قواعد البيانات أو الوسائط أو الإعدادات.";
+"QQ Cache" = "ذاكرة QQ المؤقتة";
+"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "ملفات مؤقتة ومصغرات يعيد QQ إنشاءها. لا يمسّ قواعد nt_db أو الوسائط أو الرموز.";
+"DingTalk Cache" = "ذاكرة DingTalk المؤقتة";
+"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "ذاكرة ويب وملفات مؤقتة وسجلات يعيد DingTalk إنشاءها. لا يمسّ المحادثات أو الحسابات.";
+"Feishu / Lark Cache" = "ذاكرة Feishu / Lark المؤقتة";
+"Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "ذاكرة ويب وSDK وسجلات يعيد Feishu/Lark إنشاءها. لا يمسّ المستندات أو تسجيل الدخول.";
+"Telegram Desktop Cache" = "ذاكرة Telegram Desktop المؤقتة";
+"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "ملفات مؤقتة وسجلات أعطال يعيد Telegram Desktop إنشاءها. لا يمسّ المفاتيح أو الوسائط.";
+"Discord Logs" = "سجلات Discord";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "سجلات تشخيصية يعيد Discord إنشاءها تلقائيًا. لا يمسّ الدخول أو إعدادات الصوت.";
+"Slack Logs" = "سجلات Slack";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "سجلات تشخيصية يعيد Slack إنشاءها تلقائيًا. لا يمسّ تسجيل دخول مساحات العمل.";

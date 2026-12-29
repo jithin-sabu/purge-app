@@ -647,3 +647,20 @@
 /* vn-project */
 "VN Project" = "Projeto do VN";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Um projeto de vídeo do VN e os clipes copiados para ele, que podem ser suas únicas cópias. O VN só o abre de novo se você o devolver do Lixo.";
+/* chat-app-cleanup */
+"WeChat Cache" = "Cache do WeChat";
+"Temporary caches and logs WeChat rebuilds. Leaves chat databases, media, stickers and WebView untouched." = "Caches e logs que o WeChat recria. Não toca em bancos de dados, mídia, stickers nem WebView.";
+"WeCom Cache" = "Cache do WeCom";
+"Temporary caches and thumbnails WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Caches e miniaturas que o WeCom recria. Não toca em bancos de dados, mídia nem ajustes.";
+"QQ Cache" = "Cache do QQ";
+"Temporary caches and thumbnails QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Caches e miniaturas que o QQ recria. Não toca em nt_db, mídia nem emojis.";
+"DingTalk Cache" = "Cache do DingTalk";
+"Web caches, temp files and logs DingTalk rebuilds. Leaves chat data and accounts untouched." = "Caches web, temporários e logs que o DingTalk recria. Não toca em conversas nem contas.";
+"Feishu / Lark Cache" = "Cache do Feishu / Lark";
+"Web caches, SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Caches web, SDK e logs que o Feishu/Lark recria. Não toca em docs nem logins.";
+"Telegram Desktop Cache" = "Cache do Telegram Desktop";
+"Caches and crash dumps Telegram Desktop rebuilds. Leaves login keys and media untouched." = "Caches e dumps que o Telegram Desktop recria. Não toca em chaves de login nem mídia.";
+"Discord Logs" = "Logs do Discord";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Logs de diagnóstico que o Discord recria. Não toca em logins nem ajustes de voz.";
+"Slack Logs" = "Logs do Slack";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Logs de diagnóstico que o Slack recria. Não toca nos logins dos workspaces.";
