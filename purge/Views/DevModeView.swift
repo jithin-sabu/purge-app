@@ -25,6 +25,9 @@ struct DevToolsView: View {
     /// Whether the Xcode build folders card is open, and which of its parts (#480).
     @State var buildFoldersExpanded = false
     @State var expandedBuildFolderParts = Set<XcodeBuildFolderGroup.Part>()
+    /// The same for the Claude Code sessions card (#597).
+    @State var claudeSessionsExpanded = false
+    @State var expandedClaudeSessionParts = Set<ClaudeCodeSessionScanPolicy.Part>()
     /// Whether the finished worktrees card is open (#483).
     @State var finishedWorktreesExpanded = false
     /// The worktrees in it whose build folders are showing, by tool ID.
@@ -47,6 +50,9 @@ struct DevToolsView: View {
         /// The folders themselves are `.tool` rows.
         case buildFolders
         case buildFolderPart(XcodeBuildFolderGroup.Part)
+        /// The Claude Code sessions card, the same way (#597).
+        case claudeSessions
+        case claudeSessionPart(ClaudeCodeSessionScanPolicy.Part)
         /// The finished worktrees card's header (#483). The worktrees are `.tool` rows.
         case finishedWorktrees
         /// Claude's Cowork VM disk while it can't be removed (#545).
@@ -101,6 +107,10 @@ struct DevToolsView: View {
         /// last scan's until the scan lands one.
         case finishedWorktrees
         case savedFinishedWorktrees
+        /// The Claude Code sessions card (#597), and the last scan's until the scan
+        /// lands one.
+        case claudeSessions
+        case savedClaudeSessions
         /// Claude's Cowork VM disk while it can't be removed, with its checkbox off (#545).
         case heldCoworkDisk
 
@@ -109,6 +119,7 @@ struct DevToolsView: View {
             case .tool(let id, _), .savedTool(let id, _): return "merged-tool-\(id)"
             case .buildFolders, .savedBuildFolders: return "merged-build-folders"
             case .finishedWorktrees, .savedFinishedWorktrees: return "merged-finished-worktrees"
+            case .claudeSessions, .savedClaudeSessions: return "merged-claude-sessions"
             case .heldCoworkDisk: return "merged-held-cowork-disk"
             }
         }
@@ -393,6 +404,14 @@ struct DevToolsView: View {
         } else if !savedWorktrees.isEmpty {
             rows.append(.savedFinishedWorktrees)
         }
+        // And for the Claude Code sessions (#597).
+        let liveSessions = visibleClaudeSessionTools()
+        let savedSessions = liveSessions.isEmpty ? visibleSavedClaudeSessionTools() : []
+        if !liveSessions.isEmpty {
+            rows.append(.claudeSessions)
+        } else if !savedSessions.isEmpty {
+            rows.append(.savedClaudeSessions)
+        }
         let hold = visibleCoworkHold
         if hold != nil {
             rows.append(.heldCoworkDisk)
@@ -406,6 +425,8 @@ struct DevToolsView: View {
             case .savedBuildFolders: return savedBuildFolders
             case .finishedWorktrees: return liveWorktrees
             case .savedFinishedWorktrees: return savedWorktrees
+            case .claudeSessions: return liveSessions
+            case .savedClaudeSessions: return savedSessions
             case .heldCoworkDisk: return []
             }
         }
@@ -413,7 +434,8 @@ struct DevToolsView: View {
         func entrySize(_ e: MergedDevStandardRow) -> Int64 {
             switch e {
             case .heldCoworkDisk: return hold?.sizeBytes ?? 0
-            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees:
+            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees,
+                 .claudeSessions, .savedClaudeSessions:
                 return members(e).reduce(0) { $0 + $1.sizeBytes }
             }
         }
@@ -421,7 +443,8 @@ struct DevToolsView: View {
         func entryDate(_ e: MergedDevStandardRow) -> Date {
             switch e {
             case .heldCoworkDisk: return hold?.lastModified ?? .distantPast
-            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees:
+            case .tool, .savedTool, .buildFolders, .savedBuildFolders, .finishedWorktrees, .savedFinishedWorktrees,
+                 .claudeSessions, .savedClaudeSessions:
                 return members(e).map(devToolModified).max() ?? .distantPast
             }
         }
@@ -430,6 +453,7 @@ struct DevToolsView: View {
             switch e {
             case .buildFolders, .savedBuildFolders: return String(localized: "Xcode build folders")
             case .finishedWorktrees, .savedFinishedWorktrees: return String(localized: "Git worktrees")
+            case .claudeSessions, .savedClaudeSessions: return Self.claudeSessionsTitle
             case .tool, .savedTool: return members(e).first?.safetyInfo.headline ?? ""
             case .heldCoworkDisk: return hold?.safetyInfo.headline ?? ""
             }
@@ -757,6 +781,7 @@ struct DevToolsView: View {
         case tool(String)
         case buildFolders
         case finishedWorktrees
+        case claudeSessions
         case heldCoworkDisk
         case simulators
         case runtimes
@@ -770,6 +795,7 @@ struct DevToolsView: View {
         case .tool(let id, _): return .tool(id)
         case .buildFolders, .savedBuildFolders: return .buildFolders
         case .finishedWorktrees, .savedFinishedWorktrees: return .finishedWorktrees
+        case .claudeSessions, .savedClaudeSessions: return .claudeSessions
         // The held Cowork disk often sorts first (10 GB), so it has an id of its
         // own: skipping it would scroll every standard row out of view (#545).
         case .heldCoworkDisk: return .heldCoworkDisk

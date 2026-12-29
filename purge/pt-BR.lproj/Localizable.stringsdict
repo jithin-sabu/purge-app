@@ -1396,5 +1396,41 @@
 			<string>%lld clipes</string>
 		</dict>
 	</dict>
+	<key>%lld sessions, last one %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@, a última em %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld sessões</string>
+			<key>one</key>
+			<string>%lld sessão</string>
+			<key>other</key>
+			<string>%lld sessões</string>
+		</dict>
+	</dict>
+	<key>%lld projects</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld projetos</string>
+			<key>one</key>
+			<string>%lld projeto</string>
+			<key>other</key>
+			<string>%lld projetos</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

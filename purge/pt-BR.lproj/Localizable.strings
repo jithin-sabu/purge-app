@@ -1880,3 +1880,16 @@
 "The disk gave back less than was deleted" = "O disco recuperou menos espaço do que foi apagado";
 "Time Machine snapshots may hold the rest" = "Os snapshots do Time Machine podem estar ocupando o restante";
 "Show" = "Mostrar";
+
+/* Claude Code sessions (#597) */
+"%lld sessions, last one %@" = "%1$lld sessões, a última em %2$@";
+"%lld projects" = "%lld projetos";
+"Claude Code Sessions in %@" = "Sessões do Claude Code em %@";
+"Past conversations. Nothing rebuilds them" = "Conversas passadas. Nada as recria";
+"Claude Code sessions" = "Sessões do Claude Code";
+"Past conversations with Claude Code. Nothing rebuilds them. Each project's memory notes stay." = "Conversas passadas com o Claude Code. Nada as recria. As notas de memória de cada projeto ficam.";
+"Project folder is gone" = "A pasta do projeto não existe mais";
+"Project not used lately" = "Projeto sem uso recente";
+"Select all Claude Code sessions" = "Selecionar todas as sessões do Claude Code";
+"Show projects" = "Mostrar projetos";
+"Hide projects" = "Ocultar projetos";

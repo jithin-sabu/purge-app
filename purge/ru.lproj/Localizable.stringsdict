@@ -1537,5 +1537,45 @@
 			<string>%lld клипа</string>
 		</dict>
 	</dict>
+	<key>%lld sessions, last one %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@, последний %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld сеанс</string>
+			<key>few</key>
+			<string>%lld сеанса</string>
+			<key>many</key>
+			<string>%lld сеансов</string>
+			<key>other</key>
+			<string>%lld сеанса</string>
+		</dict>
+	</dict>
+	<key>%lld projects</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld проект</string>
+			<key>few</key>
+			<string>%lld проекта</string>
+			<key>many</key>
+			<string>%lld проектов</string>
+			<key>other</key>
+			<string>%lld проекта</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

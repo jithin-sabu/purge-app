@@ -1954,3 +1954,16 @@
 "The disk gave back less than was deleted" = "Diskte silinenden daha az alan açıldı";
 "Time Machine snapshots may hold the rest" = "Kalanını Time Machine anlık görüntüleri tutuyor olabilir";
 "Show" = "Göster";
+
+/* Claude Code sessions (#597) */
+"%lld sessions, last one %@" = "%1$lld oturum, sonuncusu %2$@";
+"%lld projects" = "%lld proje";
+"Claude Code Sessions in %@" = "%@ içindeki Claude Code oturumları";
+"Past conversations. Nothing rebuilds them" = "Geçmiş konuşmalar. Yeniden oluşturulamaz";
+"Claude Code sessions" = "Claude Code oturumları";
+"Past conversations with Claude Code. Nothing rebuilds them. Each project's memory notes stay." = "Claude Code ile geçmiş konuşmalar. Yeniden oluşturulamaz. Her projenin bellek notları kalır.";
+"Project folder is gone" = "Proje klasörü artık yok";
+"Project not used lately" = "Proje bir süredir kullanılmadı";
+"Select all Claude Code sessions" = "Tüm Claude Code oturumlarını seç";
+"Show projects" = "Projeleri göster";
+"Hide projects" = "Projeleri gizle";

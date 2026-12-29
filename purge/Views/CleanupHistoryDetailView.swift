@@ -294,6 +294,7 @@ struct CleanupHistoryDetailView: View {
     private func itemName(_ fileURL: URL) -> String {
         XcodeComponent.Kind(assetFolder: fileURL)?.displayName
             ?? VNProjectScanPolicy.historyTitle(path: fileURL.path)
+            ?? ClaudeCodeSessionScanPolicy.historyTitle(path: fileURL.path)
             ?? fileURL.lastPathComponent
     }
 

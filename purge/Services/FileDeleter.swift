@@ -269,6 +269,24 @@ nonisolated final class FileDeleter: Sendable {
     /// shows its reason, which one answer has to give. Tests hand in a fake.
     private let vnProjectRefusal: @Sendable (URL, TrashedCopy.Identity?) -> String?
 
+    /// The rules a project's Claude Code sessions move by (#597). Tests hand in
+    /// ones that read a throwaway home, since the live ones know only the real one.
+    private let claudeSessions: ClaudeSessionRules
+
+    struct ClaudeSessionRules: Sendable {
+        var home: String
+        var context: ClaudeCodeSessionScanPolicy.Context
+        /// The safety policy's answer, asked for the row and for each file and
+        /// folder of a session right before it moves.
+        var isAllowed: @Sendable (URL) -> Bool
+
+        static let live = ClaudeSessionRules(
+            home: FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
+            context: .current,
+            isAllowed: { DeletionSafetyPolicy.isOfferedForCleanup($0) && DeletionSafetyPolicy.evaluate($0) == .allow }
+        )
+    }
+
     /// The move check every real clean uses: nvm's rules, then Vite+'s, then
     /// rustup's, then uv's, then pyenv's, then an Android build-tools or platform version's (#467),
     /// then an Xcode build folder's (#480), then a finished worktree's (#483), then an orphaned agent
@@ -391,8 +409,10 @@ nonisolated final class FileDeleter: Sendable {
         listContents: @escaping ContentsLister = { try FileDeleter.visibleContents(of: $0) },
         fullDiskAccessGranted: @escaping @Sendable () -> Bool = { PermissionChecker().hasFullDiskAccess() },
         immediateMoveCheck: @escaping @Sendable (URL) -> Bool = FileDeleter.defaultImmediateMoveCheck(),
-        vnProjectRefusal: @escaping @Sendable (URL, TrashedCopy.Identity?) -> String? = { VNProjectScanPolicy.moveRefusal($0, reviewed: $1) }
+        vnProjectRefusal: @escaping @Sendable (URL, TrashedCopy.Identity?) -> String? = { VNProjectScanPolicy.moveRefusal($0, reviewed: $1) },
+        claudeSessions: ClaudeSessionRules = .live
     ) {
+        self.claudeSessions = claudeSessions
         self.immediateMoveCheck = immediateMoveCheck
         self.vnProjectRefusal = vnProjectRefusal
         self.simulatorRuntimeRemover = simulatorRuntimeRemover
@@ -425,6 +445,8 @@ nonisolated final class FileDeleter: Sendable {
     ///   store, which only `xcodebuild` may change (#132).
     /// - Parameter vnProjectsByPath: The folder each picked VN project's row stands for,
     ///   keyed by standardized path (#591). A project that comes without one stays.
+    /// - Parameter movesClaudeSessions: Set only for rows the user picked and confirmed,
+    ///   and for their Retry (#597). Without it a project's Claude Code sessions stay.
     /// - Parameter requireOnDisk: On retry, drop files that have already disappeared.
     /// - Parameter inUseCheck: Asked about each item right before it moves. Anything but
     ///   `.free` leaves the item where it is and says why. Only a scheduled clean passes one:
@@ -438,6 +460,7 @@ nonisolated final class FileDeleter: Sendable {
         simulatorRuntimeIDsByPath: [String: String] = [:],
         xcodeComponentsByPath: [String: XcodeComponent.Kind] = [:],
         vnProjectsByPath: [String: TrashedCopy.Identity] = [:],
+        movesClaudeSessions: Bool = false,
         requireOnDisk: Bool = false,
         inUseCheck: InUseCheck? = nil,
         onProgress: (@Sendable (DeletionProgressEvent) -> Void)? = nil
@@ -584,6 +607,25 @@ nonisolated final class FileDeleter: Sendable {
                         sizeBytes: size
                     ))
                 }
+                continue
+            }
+
+            // A project's Claude Code sessions have a route of their own: they go
+            // one by one, and `memory` beside them stays (#597).
+            if ClaudeCodeSessionScanPolicy.isWhitelistedPath(standardizedPath, home: claudeSessions.home) {
+                moveClaudeSessions(
+                    of: url,
+                    displayName: friendlyTitle,
+                    isPicked: movesClaudeSessions,
+                    access: scanAccess,
+                    bytesMovedToTrash: &bytesMovedToTrash,
+                    deletedItems: &deletedItems,
+                    failedItems: &failedItems,
+                    skippedItems: &skippedItems,
+                    trashedCopies: &trashedCopies,
+                    fullDiskAccess: &fullDiskAccess,
+                    onProgress: onProgress
+                )
                 continue
             }
 
@@ -913,6 +955,90 @@ nonisolated final class FileDeleter: Sendable {
             trashedCopies: trashedCopies
         )
         return report
+    }
+
+    /// Moves a project's Claude Code sessions to the Trash, or one session when
+    /// `url` is a session's path, which a Retry has (#597). The project's folder
+    /// is never moved, so whatever is not a session stays in it.
+    ///
+    /// A session goes whole: its own folder first, then its transcript. When the
+    /// folder can't move the transcript stays with it, and the session is one
+    /// failed row under the transcript's path, so a Retry takes both.
+    private func moveClaudeSessions(
+        of url: URL,
+        displayName: String?,
+        isPicked: Bool,
+        access: ScanAccess,
+        bytesMovedToTrash: inout Int64,
+        deletedItems: inout [DeletedItem],
+        failedItems: inout [FailedDeletionItem],
+        skippedItems: inout [SkippedDeletionItem],
+        trashedCopies: inout [TrashedCopy],
+        fullDiskAccess: inout Bool?,
+        onProgress: (@Sendable (DeletionProgressEvent) -> Void)?
+    ) {
+        func skip(_ path: String, _ reason: String) {
+            skippedItems.append(SkippedDeletionItem(path: path, displayName: displayName, reason: reason, isUserVisible: true))
+        }
+        guard isPicked, claudeSessions.isAllowed(url) else {
+            return skip(url.path, ClaudeCodeSessionScanPolicy.skippedReasonKey)
+        }
+        let sessions: [ClaudeCodeSessionScanPolicy.Session]
+        switch ClaudeCodeSessionScanPolicy.sessionsToMove(
+            url, home: claudeSessions.home, access: access, context: claudeSessions.context
+        ) {
+        case .failure(let refusal): return skip(url.path, refusal.reasonKey)
+        case .success(let found): sessions = found
+        }
+
+        onProgress?(.itemStarted(name: displayName ?? url.lastPathComponent))
+        let sizes = Self.contentsEntrySizes(sessions.flatMap(\.items))
+        var movedBytes: Int64 = 0
+        var movedAny = false
+        var copies: [TrashedCopy] = []
+        var tracedEveryCopy = true
+        for session in sessions {
+            // One can be resumed while the others go.
+            guard ClaudeCodeSessionScanPolicy.hasRested(session, context: claudeSessions.context) else {
+                skip(session.transcript.path, BuildCacheInUseCheck.inUseReasonKey)
+                continue
+            }
+            var waitingBytes = session.items.reduce(Int64(0)) { $0 + (sizes[$1] ?? 0) }
+            for item in session.items {
+                guard claudeSessions.isAllowed(item) else {
+                    skip(session.transcript.path, ClaudeCodeSessionScanPolicy.skippedReasonKey)
+                    break
+                }
+                do {
+                    let bytes = sizes[item] ?? 0
+                    if let copy = try moveToTrash(item, itemPath: url.path, sizeBytes: bytes) {
+                        copies.append(copy)
+                    } else {
+                        tracedEveryCopy = false
+                    }
+                    movedAny = true
+                    movedBytes += bytes
+                    waitingBytes -= bytes
+                    onProgress?(.itemPartlyDeleted(sizeBytes: bytes))
+                } catch {
+                    recordDeletionFailure(
+                        path: session.transcript.path,
+                        error: error,
+                        displayName: displayName,
+                        sizeBytes: waitingBytes,
+                        route: .cache,
+                        failedItems: &failedItems,
+                        fullDiskAccess: &fullDiskAccess
+                    )
+                    break
+                }
+            }
+        }
+        guard movedAny else { return }
+        if tracedEveryCopy { trashedCopies += copies }
+        bytesMovedToTrash += movedBytes
+        deletedItems.append(DeletedItem(path: url.path, sizeBytes: movedBytes, displayName: displayName))
+        onProgress?(.itemDeleted(sizeBytes: 0))
     }
 
     /// Hands the selected `macOS Install Data` entries to the helper in one request.
@@ -1713,6 +1839,8 @@ nonisolated final class FileDeleter: Sendable {
                     simulatorRuntimeIDsByPath: simulatorRuntimeID.map { [key: $0] } ?? [:],
                     xcodeComponentsByPath: xcodeComponent.map { [key: $0] } ?? [:],
                     vnProjectsByPath: vnProject.map { [key: $0] } ?? [:],
+                    // Only a row the user confirmed can have failed.
+                    movesClaudeSessions: true,
                     requireOnDisk: !isToolHandle
                 )
             case .userSelected(let isAIModel, let privilegedEligible):

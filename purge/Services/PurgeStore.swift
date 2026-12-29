@@ -1194,6 +1194,8 @@ final class PurgeStore: ObservableObject {
             && tool.safetyInfo.level == .safe
             && tool.reinstallSafety != .missingLockfile
             && tool.standardizedPaths.allSatisfy { devToolRepoStatusByPath[$0] == .clean }
+            // Past conversations are never either, whatever their level says (#597).
+            && ClaudeCodeSessionScanPolicy.projectPath(inLabel: tool.toolName) == nil
     }
 
     private func countsAsSafeCleanup(_ artifact: ProjectCacheArtifact) -> Bool {
@@ -2025,6 +2027,7 @@ final class PurgeStore: ObservableObject {
                 simulatorRuntimeIDsByPath: simulatorRuntimeIDsByPath,
                 xcodeComponentsByPath: xcodeComponentsByPath,
                 vnProjectsByPath: vnProjectsByPath,
+                movesClaudeSessions: trigger == .manual,
                 inUseCheck: checksInUse ? confirmedCleanInUseCheck : nil,
                 onProgress: onProgress
             )
@@ -7612,7 +7615,9 @@ final class PurgeStore: ObservableObject {
             sizeBytes: pathBytes,
             safetyInfo: tool.safetyInfo,
             reinstallCommand: tool.safetyInfo.reinstallCommand,
-            subtitle: OldToolVersionScanPolicy.deletionSubtitle(for: path) ?? path.lastPathComponent,
+            subtitle: OldToolVersionScanPolicy.deletionSubtitle(for: path)
+                ?? ClaudeCodeSessionScanPolicy.facts(ofProject: key).map(ClaudeCodeSessionScanPolicy.detail)
+                ?? path.lastPathComponent,
             reinstallSafety: tool.reinstallSafety,
             gitStatus: devToolRepoStatusByPath[key] ?? .unknown
         )
@@ -7879,8 +7884,10 @@ final class PurgeStore: ObservableObject {
     /// Subtracts every path backing a dev tool row and drops it. Only removes paths the
     /// allowlist already approved.
     func excludeFromScans(_ tool: DevTool) {
+        // A Claude Code project's label is a path, so Settings lists its title (#597).
+        let isClaudeSessions = ClaudeCodeSessionScanPolicy.projectPath(inLabel: tool.toolName) != nil
         for url in tool.paths {
-            writeExclusion(path: url, displayName: tool.toolName)
+            writeExclusion(path: url, displayName: isClaudeSessions ? tool.safetyInfo.headline : tool.toolName)
         }
         refreshExcludedPaths()
 

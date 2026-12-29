@@ -1845,5 +1845,53 @@
 			<string>%lld مقطع</string>
 		</dict>
 	</dict>
+	<key>%lld sessions, last one %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@، آخرها %@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld جلسة</string>
+			<key>one</key>
+			<string>%lld جلسة</string>
+			<key>two</key>
+			<string>%lld جلسة</string>
+			<key>few</key>
+			<string>%lld جلسات</string>
+			<key>many</key>
+			<string>%lld جلسة</string>
+			<key>other</key>
+			<string>%lld جلسة</string>
+		</dict>
+	</dict>
+	<key>%lld projects</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key>
+			<string>%lld مشروع</string>
+			<key>one</key>
+			<string>%lld مشروع</string>
+			<key>two</key>
+			<string>%lld مشروع</string>
+			<key>few</key>
+			<string>%lld مشاريع</string>
+			<key>many</key>
+			<string>%lld مشروعًا</string>
+			<key>other</key>
+			<string>%lld مشروع</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
