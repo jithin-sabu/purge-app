@@ -153,6 +153,9 @@ enum SafetyTierList {
             if pathLower.contains("/service worker/") {
                 return .decided(nil)
             }
+            if let chatLevel = ChatAppScanPolicy.safetyLevel(for: path.standardizedFileURL.path, home: DeletionSafetyPolicy.cachedHomePath) {
+                return .decided(chatLevel)
+            }
             // Crash reports an app has not sent yet are Check First (#367), even in
             // a folder the Application Support shape below would call Safe.
             if pathLower.hasSuffix("/crashpad/pending") || pathLower.contains("/crashpad/pending/") {

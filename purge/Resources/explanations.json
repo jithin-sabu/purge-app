@@ -3819,6 +3819,127 @@
     "kind": "media"
   },
   {
+    "key": "wechat-cache",
+    "display_name": "WeChat Cache",
+    "tag": "medium",
+    "explanation": "Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired.",
+    "bundle_ids": [],
+    "aliases": [
+      "wechat-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wechat-logs",
+    "display_name": "WeChat Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "wechat-logs"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wecom-cache",
+    "display_name": "WeCom Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "wecom-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "wecom-thumbnails",
+    "display_name": "WeCom Thumbnails",
+    "tag": "medium",
+    "explanation": "Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired.",
+    "bundle_ids": [],
+    "aliases": [
+      "wecom-thumbnails"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "qq-cache",
+    "display_name": "QQ Cache",
+    "tag": "safe",
+    "explanation": "Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "qq-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "qq-thumbnails",
+    "display_name": "QQ Thumbnails",
+    "tag": "medium",
+    "explanation": "Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired.",
+    "bundle_ids": [],
+    "aliases": [
+      "qq-thumbnails"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "dingtalk-cache",
+    "display_name": "DingTalk Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "dingtalk-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "feishu-cache",
+    "display_name": "Feishu / Lark Cache",
+    "tag": "safe",
+    "explanation": "SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "feishu-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "telegram-cache",
+    "display_name": "Telegram Desktop Cache",
+    "tag": "medium",
+    "explanation": "Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it.",
+    "bundle_ids": [],
+    "aliases": [
+      "telegram-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "discord-cache",
+    "display_name": "Discord Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "discord-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
+    "key": "slack-cache",
+    "display_name": "Slack Logs",
+    "tag": "safe",
+    "explanation": "Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched.",
+    "bundle_ids": [],
+    "aliases": [
+      "slack-cache"
+    ],
+    "kind": "messaging"
+  },
+  {
     "key": "claude-code-sessions",
     "display_name": "Claude Code Sessions",
     "tag": "medium",

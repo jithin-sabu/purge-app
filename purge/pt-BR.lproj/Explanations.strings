@@ -647,6 +647,29 @@
 /* vn-project */
 "VN Project" = "Projeto do VN";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "Um projeto de vídeo do VN e os clipes copiados para ele, que podem ser suas únicas cópias. O VN só o abre de novo se você o devolver do Lixo.";
+/* chat-app-cleanup */
+"WeChat Cache" = "Cache do WeChat";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "Prévias e fotos de perfil das suas conversas. O WeChat pode não conseguir recarregar uma prévia se o original expirou.";
+"WeChat Logs" = "Logs do WeChat";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "Logs de diagnóstico que o WeChat recria. Não toca em conversas nem logins.";
+"WeCom Cache" = "Cache do WeCom";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "Caches e logs que o WeCom recria. Não toca em bancos de dados, mídia nem ajustes.";
+"WeCom Thumbnails" = "Miniaturas do WeCom";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "Pequenas prévias de fotos e vídeos das suas conversas. O WeCom pode não conseguir recarregá-las se o original expirou.";
+"QQ Cache" = "Cache do QQ";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "Caches e logs que o QQ recria. Não toca em nt_db, mídia nem emojis.";
+"QQ Thumbnails" = "Miniaturas do QQ";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "Pequenas prévias de fotos e vídeos das suas conversas. O QQ pode não conseguir recarregá-las se o original expirou.";
+"DingTalk Logs" = "Logs do DingTalk";
+"Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched." = "Logs de diagnóstico que o DingTalk recria. Não toca em conversas nem logins.";
+"Feishu / Lark Cache" = "Cache do Feishu / Lark";
+"SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Caches de SDK e logs que o Feishu/Lark recria. Não toca em docs nem logins.";
+"Telegram Desktop Cache" = "Cache do Telegram Desktop";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "Fotos e figurinhas das suas conversas e dumps de falhas. O Telegram Desktop baixa a mídia de novo quando você a vê.";
+"Discord Logs" = "Logs do Discord";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Logs de diagnóstico que o Discord recria. Não toca em logins nem ajustes de voz.";
+"Slack Logs" = "Logs do Slack";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Logs de diagnóstico que o Slack recria. Não toca nos logins dos workspaces.";
 
 /* claude-code-sessions */
 "Claude Code Sessions" = "Sessões do Claude Code";
