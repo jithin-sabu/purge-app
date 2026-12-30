@@ -994,7 +994,7 @@ struct SettingsView: View {
                             isAvailable: entry.isAvailable,
                             statusHelp: entry.refusal.map { ScanFolderAdding.message(for: $0) },
                             remove: (
-                                label: String(localized: "Remove \(entry.name)"),
+                                label: String(localized: "Remove \(entry.name) from the list"),
                                 help: String(localized: "Stop looking in \(entry.name)."),
                                 action: { removeScanFolder(entry) }
                             )
@@ -1264,7 +1264,7 @@ struct SettingsView: View {
             Button {
                 removeExclusion(entry: entry)
             } label: {
-                Label("Remove \(entry.displayName)", systemImage: "xmark")
+                Label("Remove \(entry.displayName) from exclusions", systemImage: "xmark")
                     .labelStyle(.iconOnly)
                     .imageScale(.small)
             }
@@ -1285,7 +1285,7 @@ struct SettingsView: View {
             isAvailable: row.isAvailable,
             remove: row.kind == .added
                 ? (
-                    label: String(localized: "Remove \(row.name)"),
+                    label: String(localized: "Remove \(row.name) from the list"),
                     help: String(localized: "Stop listing apps from \(row.name)."),
                     action: { removeAppFolder(row) }
                 )
@@ -1443,7 +1443,7 @@ struct SettingsView: View {
             Button {
                 store.removeSimulatorRuntimeExclusion(imageID: runtime.imageID)
             } label: {
-                Label("Remove \(runtime.displayName)", systemImage: "xmark")
+                Label("Remove \(runtime.displayName) from exclusions", systemImage: "xmark")
                     .labelStyle(.iconOnly)
                     .imageScale(.small)
             }

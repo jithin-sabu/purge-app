@@ -405,6 +405,25 @@ struct YearRecapTests {
         }
     }
 
+    /// One joined phrase once made the whole sentence count as a single word, so
+    /// every Japanese or Chinese headline of two lines was set at the small size.
+    @Test
+    func aJoinedPhraseDoesNotShrinkTheWholeHeadline() {
+        let font = NSFont.systemFont(ofSize: 54, weight: .semibold)
+        let small = NSFont.systemFont(ofSize: 40, weight: .semibold)
+        func usesSmallSize(_ marked: String, maxLines: Int = 3) -> Bool {
+            YearRecapLineBreaker.lines(
+                marked, font: font, tracking: 0, smallFont: small, smallTracking: 0, width: 520, maxLines: maxLines
+            ).usesSmallSize
+        }
+        #expect(!usesSmallSize("ひとつの大きなファイルを**一度に一掃。**"))
+        #expect(!usesSmallSize("キャッシュはいつでも戻ってきます。"))
+        #expect(!usesSmallSize("一个很大的文件夹被**一次清空。**"))
+        // Still small when the punchline itself, or a Latin word, is too wide.
+        #expect(usesSmallSize("ファイルを**ひとつの大きなファイルを一度に一掃。**"))
+        #expect(usesSmallSize("これはProcrastinatinglyLongWordです。"))
+    }
+
     /// "午後7時" has no space to hold it together, so it could break after the 7.
     @Test
     func aJapaneseTimeStaysOnOneLine() throws {

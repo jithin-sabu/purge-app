@@ -952,6 +952,8 @@
 "Released" = "Освобождено";
 "Remove" = "Удалить";
 "Remove %@" = "Удалить %@";
+"Remove %@ from the list" = "Удалить %@ из списка";
+"Remove %@ from exclusions" = "Удалить %@ из исключений";
 "Remove %@?" = "Удалить %@?";
 "Remove %lld" = "Удалить %lld";
 "Remove %lld Time Machine snapshots?" = "Удалить снимки Time Machine (%lld)?";

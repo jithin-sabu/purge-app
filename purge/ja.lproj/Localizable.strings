@@ -24,7 +24,7 @@
 "%@ left files behind" = "%@のファイルが残っています";
 "%@ moved to trash, not yet reclaimed" = "%@をゴミ箱に入れました（空き容量はまだ増えていません）";
 "%@ of %@" = "%@ / %@";
-"%@ of the used space is already in the Trash, including iCloud Drive. Emptying it in Finder frees it." = "使用領域のうち%@はすでにゴミ箱内にあります（iCloud Driveを含む）。Finderでゴミ箱を空にすると解放されます。";
+"%@ of the used space is already in the Trash, including iCloud Drive. Emptying it in Finder frees it." = "使用済み容量のうち%@は、すでにゴミ箱に入っています（iCloud Driveを含む）。Finderでゴミ箱を空にすると、その分の容量が解放されます。";
 "%@ ready to clean" = "%@をクリーンアップできます";
 "%@ ready to clean." = "%@をクリーンアップできます。";
 "%@ recreates what it needs the next time it runs." = "%@は、必要なファイルを次回の起動時に再作成します。";
@@ -49,8 +49,8 @@
 "%lld" = "%lld";
 "%lld %@" = "%lld %@";
 "%lld bytes" = "%lldバイト";
-"%lld files in this scan have identical contents, including this one." = "このスキャンでは、このファイルを含む%lld個のファイルの内容が同一です。";
-"%lld found, still looking…" = "%lld個見つかりました。引き続き検索中…";
+"%lld files in this scan have identical contents, including this one." = "今回のスキャンでは、このファイルを含め、内容がすべて同一のファイルが%lld個見つかりました。";
+"%lld found, still looking…" = "%lld個見つかりました。引き続き検索中です…";
 "%lld identical copies" = "同一のコピー%lld個";
 "%lld items couldn't be cleaned" = "%lld項目をクリーンアップできませんでした";
 "%lld not opened in 90 days" = "90日間開いていないアプリ%lld個";
@@ -79,8 +79,8 @@
 "3 months" = "3か月";
 "6 months" = "6か月";
 "A %@ file that belongs to %@, matched by its identifier. Safe to remove with the app." = "%2$@の%1$@ファイルです。識別子で一致しました。アプリと一緒に削除しても安全です。";
-"A hidden folder in your home folder that %@ is known to keep. It holds settings, extensions and history rather than a cache, so check it before removing." = "ホームフォルダ内の不可視フォルダで、%@が使うことがわかっています。キャッシュではなく設定、機能拡張、履歴が入っているため、削除する前に確認してください。";
-"A hidden folder this app is known to keep" = "このアプリが使うことがわかっている不可視フォルダ";
+"A hidden folder in your home folder that %@ is known to keep. It holds settings, extensions and history rather than a cache, so check it before removing." = "ホームフォルダ内にある隠しフォルダで、%@が使うことがわかっています。キャッシュではなく設定、機能拡張、履歴が入っているため、削除する前に確認してください。";
+"A hidden folder this app is known to keep" = "このアプリが使うことがわかっている隠しフォルダ";
 "An unused leftover Chromium framework in %@. Relaunch the browser to clean versions still loaded; relaunching also removes old ones." = "%@に残っている未使用のChromiumフレームワークです。読み込まれたままのバージョンをクリーンアップするには、ブラウザを再起動してください。再起動すると古いバージョンも削除されます。";
 "AI Models" = "AIモデル";
 "About" = "情報";
@@ -106,14 +106,14 @@
 "An administrator installed them, so macOS needs your permission before they can move to the Trash." = "管理者がインストールしたため、ゴミ箱に入れるにはmacOSの許可が必要です。";
 "An app is still using this. Quit it and clean again." = "アプリがまだ使用中です。終了してから、もう一度クリーンアップしてください。";
 "Angular cache" = "Angularキャッシュ";
-"Another app you still have installed uses this too, so Purge kept it." = "インストール済みの別のアプリも使っているため、Purgeは残しました。";
+"Another app you still have installed uses this too, so Purge kept it." = "インストール済みの別のアプリも使用しているため、Purgeはこれを残しました。";
 "Any size" = "すべてのサイズ";
 "Any time" = "すべての期間";
 "App" = "アプリ";
 "App Caches" = "キャッシュ";
 "App Caches and Dev Tools" = "キャッシュと開発ツール";
 "App Store app caches" = "App Storeアプリのキャッシュ";
-"App Uninstaller" = "アプリの削除";
+"App Uninstaller" = "アンインストール";
 "App caches" = "キャッシュ";
 "App view" = "アプリ表示";
 "Appearance" = "外観";
@@ -124,7 +124,7 @@
 "Application Support" = "アプリケーションサポート";
 "Application caches are safe to remove" = "アプリケーションキャッシュは安全に削除できます";
 "Approval is still needed in System Settings." = "「システム設定」での承認がまだ必要です。";
-"Apps leave settings and caches in folders macOS keeps locked. Without access, Purge would remove the app and leave all of that behind, so it waits until it can do the whole job." = "アプリの設定やキャッシュは、macOSがロックしているフォルダに残ります。アクセス権がないと、アプリだけを削除してそれらをすべて残すことになるため、Purgeはすべてをまとめて処理できるようになるまで待ちます。";
+"Apps leave settings and caches in folders macOS keeps locked. Without access, Purge would remove the app and leave all of that behind, so it waits until it can do the whole job." = "アプリは、設定やキャッシュをmacOSがロックしているフォルダに残します。アクセス権がない場合、Purgeはアプリ本体だけをゴミ箱に入れてそれらをすべて残すことになるため、すべてをまとめて処理できるようになるまで待ちます。";
 "Apps recreate cache files automatically after relaunch." = "キャッシュファイルは、アプリを再起動すると自動的に再作成されます。";
 "Archives" = "アーカイブ";
 "Astro build" = "Astroビルド";
@@ -146,7 +146,7 @@
 "macOS frees this by itself when it needs room" = "空き容量が必要になると、macOSが自動的に解放します";
 "What is purgeable space?" = "パージ可能な領域とは？";
 "About purgeable space" = "パージ可能な領域について";
-"Space macOS can take back by itself when something needs room: local Time Machine snapshots, iCloud files kept on this Mac, and caches macOS manages. System Settings counts it as used. Removing old Time Machine snapshots below frees part of it now." = "空き容量が必要になったときに、macOSが自動的に回収できる領域です。ローカルのTime Machineスナップショット、このMacに保存されているiCloudのファイル、macOSが管理するキャッシュが含まれます。「システム設定」では使用中として数えられます。下で古いTime Machineスナップショットを削除すると、その一部をすぐに解放できます。";
+"Space macOS can take back by itself when something needs room: local Time Machine snapshots, iCloud files kept on this Mac, and caches macOS manages. System Settings counts it as used. Removing old Time Machine snapshots below frees part of it now." = "空き容量が必要になったときに、macOSが自動的に回収できる領域です。ローカルのTime Machineスナップショット、このMacに保存されているiCloudのファイル、macOSが管理するキャッシュが含まれます。「システム設定」では使用中として数えられます。下のセクションで古いTime Machineスナップショットを削除すると、その一部の容量をすぐに解放できます。";
 "Big files tend to live in Downloads, Documents and Desktop, and macOS keeps those locked until you say Purge can look. Purge only ever shows them to you. It never cleans them on its own." = "大きなファイルは「ダウンロード」「書類」「デスクトップ」にたまりがちですが、許可するまでmacOSがこれらのフォルダをロックしています。Purgeは見つけたファイルを表示するだけで、勝手にクリーンアップすることはありません。";
 "Big forgotten files" = "忘れられた大きなファイル";
 "Browser caches" = "ブラウザのキャッシュ";
@@ -183,7 +183,7 @@
 "Cleaning History" = "クリーンアップ履歴";
 "Cleaning Schedule" = "クリーンアップのスケジュール";
 "Cleaning never touches %@." = "%@には決して触れません。";
-"Cleaning, %@ of %@" = "クリーンアップ中、%@ / %@";
+"Cleaning, %@ of %@" = "クリーンアップ中、%2$@のうち%1$@が完了しています";
 "Cleaning..." = "クリーンアップ中…";
 "Cleaning…" = "クリーンアップ中…";
 "Clear Search" = "検索を消去";
@@ -225,8 +225,8 @@
 "What you pick yourself can include your own files and apps that need an admin password." = "自分で選ぶ項目には、自分のファイルや、管理者パスワードが必要なアプリも含められます。";
 "Large files, apps, and command-line tools. Package manager removals are permanent" = "大きなファイル、アプリ、コマンドラインツール。パッケージマネージャによる削除は元に戻せません";
 "Files and apps you pick" = "自分で選ぶファイルとアプリ";
-"Last scan found %lld files, %@, %@" = "前回のスキャンで%lld個のファイルが見つかりました、%@、%@";
-"Last scan found 1 file, %@, %@" = "前回のスキャンで1個のファイルが見つかりました、%@、%@";
+"Last scan found %lld files, %@, %@" = "前回のスキャン：ファイル%lld個、%@、%@";
+"Last scan found 1 file, %@, %@" = "前回のスキャン：ファイル1個、%@、%@";
 "Last scan: %lld files, %@, %@" = "前回のスキャン：ファイル%lld個、%@、%@";
 "Last scan: 1 file, %@, %@" = "前回のスキャン：ファイル1個、%@、%@";
 "Looking for large files again" = "大きなファイルを再検索中";
@@ -281,7 +281,7 @@
 "Finish setting up Purge first." = "先にPurgeの設定を完了してください。";
 "Flutter build" = "Flutterビルド";
 "Found %@ of junk that's safe to clean." = "安全に削除できる不要ファイルが%@見つかりました。";
-"Free" = "空き";
+"Free" = "空き容量";
 "Freeing %@" = "%@を解放します";
 "Full Disk Access" = "フルディスクアクセス";
 "Get started" = "はじめる";
@@ -291,7 +291,7 @@
 "Grid" = "グリッド";
 "Group Containers" = "グループコンテナ";
 "Grouped dev tool cleanup targets" = "開発ツールのクリーンアップ対象（グループ別）";
-"Hide Dock icon" = "Dockアイコンを隠す";
+"Hide Dock icon" = "Dockのアイコンを隠す";
 "Home Folder Data" = "ホームフォルダのデータ";
 "How often" = "頻度";
 "Images" = "画像";
@@ -312,10 +312,10 @@
 "Purge can't read %@. An app there may use these leftovers, so they stay." = "Purgeは%@を読み込めません。そこにあるアプリがこれらの残存ファイルを使っている可能性があるため、残します。";
 "Purge couldn't read %@. An app there may use the leftovers, so Purge kept them." = "Purgeは%@を読み込めませんでした。そこにあるアプリが残存ファイルを使っている可能性があるため、残しました。";
 "Large Files" = "大きなファイル";
-"Large Files and the uninstaller are open now too." = "「大きなファイル」と「アプリの削除」も使えるようになりました。";
-"Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "「大きなファイル」と「アプリの削除」の準備ができました。クリーンアップできるものも少し追加で見つかりました。";
-"Large Files and the uninstaller are ready. Nothing big was hiding in the locked folders." = "「大きなファイル」と「アプリの削除」の準備ができました。ロックされたフォルダに大きなものはありませんでした。";
-"Large Files and the uninstaller are ready. Purge is still checking your projects, so more may turn up." = "「大きなファイル」と「アプリの削除」の準備ができました。プロジェクトはまだ確認中のため、さらに見つかる場合があります。";
+"Large Files and the uninstaller are open now too." = "「大きなファイル」と「アンインストール」も使えるようになりました。";
+"Large Files and the uninstaller are ready, and Purge found a little more to clean too." = "「大きなファイル」と「アンインストール」の準備ができました。クリーンアップできるものも少し追加で見つかりました。";
+"Large Files and the uninstaller are ready. Nothing big was hiding in the locked folders." = "「大きなファイル」と「アンインストール」の準備ができました。ロックされたフォルダに大きなものはありませんでした。";
+"Large Files and the uninstaller are ready. Purge is still checking your projects, so more may turn up." = "「大きなファイル」と「アンインストール」の準備ができました。プロジェクトはまだ確認中のため、さらに見つかる場合があります。";
 "Large Files needs a look inside your folders" = "「大きなファイル」を使うには、フォルダの中を確認する必要があります";
 "Larger than %@" = "%@より大きい";
 "Largest" = "大きい順";
@@ -349,10 +349,10 @@
 "Logs and update leftovers" = "ログとアップデートの残存ファイル";
 "Look deeper" = "さらに詳しく調べる";
 "Looking deeper" = "さらに詳しく調査中";
-"Named like this app's Preferences or Caches identifier" = "このアプリの「環境設定」や「キャッシュ」の識別子と同じ名前";
-"Seen in use by this app while it was installed" = "インストール中にこのアプリが使っているのを確認済み";
+"Named like this app's Preferences or Caches identifier" = "このアプリの「環境設定」や「キャッシュ」の識別子に似た名前";
+"Seen in use by this app while it was installed" = "インストールされていた間に、このアプリが使っていたのを確認済み";
 "These apps are open or back on this Mac, so their files were kept: %@." = "これらのアプリは開いているか、このMacに戻っているため、ファイルを残しました：%@。";
-"This hidden folder in your home folder was written by %@, which is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app." = "ホームフォルダ内のこの不可視フォルダは、すでにアンインストールされた%@が書き込んだものです。再作成できるキャッシュではなくアプリのデータなので、自動的には元に戻りません。このアプリを再インストールしないと確信できる場合だけ削除してください。";
+"This hidden folder in your home folder was written by %@, which is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app." = "ホームフォルダ内のこの隠しフォルダは、すでにアンインストールされた%@が書き込んだものです。再作成できるキャッシュではなくアプリのデータなので、自動的には元に戻りません。このアプリを再インストールしないと確信できる場合だけ削除してください。";
 "Up next, after %@" = "次は%@の後";
 "Use Scan to look again" = "「スキャン」でもう一度調べます";
 "macOS restore image. Only needed to set up a Mac, device or virtual machine. Safe to remove once setup is done." = "macOSの復元イメージです。Mac、デバイス、仮想マシンの設定にだけ必要です。設定が終われば安全に削除できます。";
@@ -369,11 +369,11 @@
 "Move %@ to Trash" = "%@をゴミ箱に入れる";
 "Move %@ to the Trash?" = "%@をゴミ箱に入れますか？";
 "Move %lld to Trash" = "%lld項目をゴミ箱に入れる";
-"Move every Safe item in App Caches and Dev Tools to the Trash" = "「キャッシュ」と「開発ツール」の「安全」項目をすべてゴミ箱に入れます";
+"Move every Safe item in App Caches and Dev Tools to the Trash" = "「キャッシュ」と「開発ツール」の安全に削除可能な項目をすべてゴミ箱に入れます";
 "Move selected files to Trash?" = "選択したファイルをゴミ箱に入れますか？";
 "Move selected items to Trash?" = "選択した項目をゴミ箱に入れますか？";
 "Move to Trash" = "ゴミ箱に入れる";
-"Moved %@ of %@ to trash" = "%2$@中%1$@をゴミ箱に入れました";
+"Moved %@ of %@ to trash" = "%2$@のうち%1$@をゴミ箱に入れました";
 "Moved %@ of junk to the Trash." = "不要ファイル%@をゴミ箱に入れました。";
 "Moved %@ to Trash" = "%@をゴミ箱に入れました";
 "Moved %@ to trash" = "%@をゴミ箱に入れました";
@@ -385,7 +385,7 @@
 "Name" = "名前";
 "Name (A to Z)" = "名前（A〜Z）";
 "Needs Full Disk Access" = "フルディスクアクセスが必要です";
-"Needs secure removal" = "保護されたアプリの削除が必要です";
+"Needs secure removal" = "管理者権限での移動が必要です";
 "Never" = "しない";
 "Newest" = "新しい順";
 "Next clean" = "次回のクリーンアップ";
@@ -393,7 +393,7 @@
 "Next.js build" = "Next.jsビルド";
 "No Caches Found" = "キャッシュは見つかりませんでした";
 "No Large Files Found" = "大きなファイルは見つかりませんでした";
-"No ads, no subscription. " = "広告もサブスクリプションもありません。";
+"No ads, no subscription. " = "広告なし。サブスクリプションなし。";
 "No apps found" = "アプリが見つかりません";
 "No command-line tools found" = "コマンドラインツールが見つかりません";
 "No cleans recorded yet. Automatic and manual cleans will show up here." = "クリーンアップの記録はまだありません。自動と手動のクリーンアップがここに表示されます。";
@@ -415,8 +415,8 @@
 "Nothing here." = "ここには何もありません。";
 "Nothing leaves your Mac" = "データがMacの外に出ることはありません";
 "Nothing left behind" = "残存ファイルはありません";
-"Nothing matched your safe settings right now — the schedule is working, there just wasn't anything safe to clean yet." = "今は「安全」の条件に合うものがありませんでした。スケジュールは正常に動作しています。安全に削除できるものがまだなかっただけです。";
-"Nothing matched your safe settings yet. We’ll try again later." = "「安全」の条件に合うものはまだありませんでした。後でもう一度試します。";
+"Nothing matched your safe settings right now — the schedule is working, there just wasn't anything safe to clean yet." = "今は、安全に削除可能な項目がありませんでした。スケジュールは正常に動作しています。安全に削除できるものがまだなかっただけです。";
+"Nothing matched your safe settings yet. We’ll try again later." = "安全に削除可能な項目はまだありませんでした。後でもう一度試します。";
 "Nothing matches" = "一致するものはありません";
 "Nothing safe to clean" = "安全に削除できるものはありません";
 "Nuxt build" = "Nuxtビルド";
@@ -424,13 +424,13 @@
 "OK" = "OK";
 "Off" = "オフ";
 "Off. Apps deleted outside Purge are not noticed." = "オフです。Purge以外で削除されたアプリは検知されません。";
-"Off. Purge will ask for approval the first time an app needs it." = "オフです。アプリの削除に必要になったときに、Purgeが承認を求めます。";
+"Off. Purge will ask for approval the first time an app needs it." = "オフです。管理者がインストールしたアプリを初めてゴミ箱に入れるときに、Purgeが承認を求めます。";
 "Oldest" = "古い順";
 "On" = "オン";
-"On. Admin-locked apps can be moved to the Trash without a password." = "オンです。管理者がロックしたアプリも、パスワードなしでゴミ箱に入れられます。";
+"On. Admin-locked apps can be moved to the Trash without a password." = "オンです。管理者がインストールしたアプリも、パスワードなしでゴミ箱に入れられます。";
 "On. Purge is watching for deleted apps." = "オンです。Purgeは削除されたアプリを監視しています。";
 "Only cleans when you say" = "指示したときだけクリーンアップ";
-"Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash." = "「安全」と表示された項目だけが対象です。必要になれば再作成され、ゴミ箱からいつでも元に戻せます。";
+"Only items marked Safe. They rebuild when needed, and you can put anything back from the Trash." = "「安全に削除可能」と表示された項目だけが対象です。必要になれば再作成され、ゴミ箱からいつでも元に戻せます。";
 "Open Disk Utility" = "ディスクユーティリティを開く";
 "Open Purge" = "Purgeを開く";
 "Open Purge when you’re ready — safe items clear automatically soon after launch." = "準備ができたらPurgeを開いてください。起動後まもなく、安全な項目が自動的にクリーンアップされます。";
@@ -438,8 +438,8 @@
 "Open System Settings" = "システム設定を開く";
 "Open at login" = "ログイン時に開く";
 "Opened %@" = "最後に開いた日：%@";
-"Opens Purge on the Overview, scans for junk, and says how much is safe to clean in App Caches and Dev Tools. Nothing is cleaned until you confirm in Purge." = "Purgeの「概要」を開いて不要ファイルをスキャンし、「キャッシュ」と「開発ツール」で安全に削除できる量を知らせます。Purgeで確認するまで、何もクリーンアップされません。";
-"Opens Purge's uninstall review for this app, listing the app and everything it leaves behind. Nothing is removed until you confirm in Purge." = "このアプリのアンインストール確認画面をPurgeで開き、アプリと残されるすべてのファイルを一覧表示します。Purgeで確認するまで、何も削除されません。";
+"Opens Purge on the Overview, scans for junk, and says how much is safe to clean in App Caches and Dev Tools. Nothing is cleaned until you confirm in Purge." = "Purgeの「概要」を開いて不要ファイルをスキャンし、「キャッシュ」と「開発ツール」にある、安全に削除可能な不要ファイルの量を知らせます。Purgeで確認するまで、何もクリーンアップされません。";
+"Opens Purge's uninstall review for this app, listing the app and everything it leaves behind. Nothing is removed until you confirm in Purge." = "このアプリのアンインストール確認画面をPurgeで開き、アプリとその残存ファイルを一覧表示します。Purgeで確認するまで、何も削除されません。";
 "Other" = "その他";
 "Over %@ cleaned up with Purge" = "Purgeで%@以上をクリーンアップしました";
 "Over 1 month ago" = "1か月以上前";
@@ -467,7 +467,7 @@
 "Project, %@" = "プロジェクト、%@";
 "Projects you have not worked on within this period appear in Developer Projects for cleanup. Editing any file or using git in a project counts as working on it, and a project in use right now never appears. A project you worked on within this period shows only its build folders over 100 MB, such as Rust's target, .turbo and .next, as Check First. Choose Show all to see every detected project regardless of age." = "この期間に作業していないプロジェクトが、クリーンアップの対象として「開発プロジェクト」に表示されます。プロジェクト内のファイルの編集やgitの使用は、作業したとみなします。使用中のプロジェクトは表示されません。この期間に作業したプロジェクトは、100 MBを超えるビルドフォルダ（Rustのtarget、.turbo、.nextなど）だけが「要確認」として表示されます。「すべて表示」を選ぶと、時期に関係なく検出したすべてのプロジェクトを表示します。";
 "Worked on recently, so only its large build folders are listed, and Purge won't clean them without asking." = "最近作業したため、大きなビルドフォルダだけを表示しています。Purgeが確認なしにクリーンアップすることはありません。";
-"Protected App Removal" = "保護されたアプリの削除";
+"Protected App Removal" = "管理者権限での移動";
 "Protected location — not eligible for deletion." = "保護された場所のため、削除できません。";
 "Purge" = "Purge";
 "Purge can see everything now" = "Purgeがすべてを確認できるようになりました";
@@ -515,26 +515,28 @@
 "Regenerated the next time you build the project in Unreal." = "次にUnrealでプロジェクトをビルドしたときに再作成されます。";
 "Reinstall %@ from its original source if you need it again." = "%@がまた必要になったら、元の提供元から再インストールしてください。";
 "Remove" = "削除";
-"Remove %@" = "%@を削除";
+"Remove %@" = "%@をゴミ箱に入れる";
+"Remove %@ from the list" = "%@を一覧から外す";
+"Remove %@ from exclusions" = "%@を除外の一覧から外す";
 "Remove %lld Time Machine snapshots?" = "%lld個のTime Machineスナップショットを削除しますか？";
-"Remove %lld apps" = "%lld個のアプリを削除";
-"Remove %lld items" = "%lld項目を削除";
+"Remove %lld apps" = "%lld個のアプリをゴミ箱に入れる";
+"Remove %lld items" = "%lld項目をゴミ箱に入れる";
 "Remove 1 Time Machine snapshot?" = "1個のTime Machineスナップショットを削除しますか？";
 "Remove Snapshots" = "スナップショットを削除";
-"Remove admin-locked apps without a password" = "管理者がロックしたアプリをパスワードなしで削除";
-"Remove admin-locked apps" = "管理者がロックしたアプリを削除";
+"Remove admin-locked apps without a password" = "管理者がインストールしたアプリをパスワードなしでゴミ箱に入れる";
+"Remove admin-locked apps" = "管理者がインストールしたアプリをゴミ箱に入れる";
 "Website Data" = "Webサイトのデータ";
 "Your account isn't an administrator, so Purge asks for an administrator's name and password each time." = "お使いのアカウントは管理者ではないため、Purgeは毎回、管理者の名前とパスワードを求めます。";
 "Remove from exclusions. %@ is scanned again next time." = "除外の一覧から外します。%@は次回から再びスキャンされます。";
-"Remove in Finder instead" = "代わりにFinderで削除";
-"Remove leftovers from removed apps?" = "削除したアプリの残存ファイルを削除しますか？";
+"Remove in Finder instead" = "Finderでゴミ箱に入れる";
+"Remove leftovers from removed apps?" = "削除したアプリの残存ファイルをゴミ箱に入れますか？";
 "Remove the snapshots Time Machine no longer needs" = "Time Machineに不要になったスナップショットを削除します";
 "Removed %lld" = "%lld件を削除";
 "Removed %lld, but %lld couldn't be removed" = "%lld件を削除しましたが、%lld件は削除できませんでした";
 "Removed 1" = "1件を削除";
 "Removed items go to the Trash, so you can put them back until you empty it." = "削除した項目はゴミ箱に入ります。ゴミ箱を空にするまでは元に戻せます。";
 "Removed items go to the Trash, so you can put them back until you empty it. If you reinstall the app, let it recreate its data." = "削除した項目はゴミ箱に入ります。ゴミ箱を空にするまでは元に戻せます。アプリを再インストールした場合は、アプリがデータを再作成します。";
-"Removing this app needs administrator rights. macOS will ask for your password when it moves the app to the Trash." = "このアプリの削除には管理者権限が必要です。アプリをゴミ箱に入れるときに、macOSがパスワードを求めます。";
+"Removing this app needs administrator rights. macOS will ask for your password when it moves the app to the Trash." = "このアプリをゴミ箱に入れるには管理者権限が必要です。移動するときに、macOSがパスワードを求めます。";
 "Removing..." = "削除中…";
 "Reopen the app and continue using it." = "アプリを開き直して、そのまま使い続けてください。";
 "Replay onboarding" = "はじめのガイドをもう一度見る";
@@ -585,7 +587,7 @@
 "Scanning app caches" = "キャッシュをスキャン中";
 "Scanning..." = "スキャン中…";
 "Scanning…" = "スキャン中…";
-"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "Purgeのメニューバーの「クリーンアップ」と同じように、不要ファイルをスキャンし、「キャッシュ」と「開発ツール」の「安全」項目をゴミ箱に入れます。「要確認」の項目と使用中のビルドキャッシュには触れません。";
+"Scans for junk and moves the Safe items in App Caches and Dev Tools to the Trash, like Clean in Purge's menu bar. Check First items and build caches in use are left alone." = "Purgeのメニューバーの「クリーンアップ」と同じように、不要ファイルをスキャンし、「キャッシュ」と「開発ツール」の安全に削除可能な項目をゴミ箱に入れます。「要確認」の項目と使用中のビルドキャッシュには触れません。";
 "Scans skip these files and folders and everything inside them. Add a folder here, or right-click any scan result and choose Exclude from scans." = "これらのファイルとフォルダ、およびその中身はすべてスキャンの対象外です。ここでフォルダを追加するか、スキャン結果を右クリックして「スキャンから除外」を選びます。";
 "Scheduled clean" = "定期クリーンアップ";
 "Scheduled clean finished" = "定期クリーンアップが完了しました";
@@ -596,14 +598,14 @@
 "Search apps by name" = "アプリを名前で検索";
 "Search large files by name" = "大きなファイルを名前で検索";
 "Searching…" = "検索中…";
-"Secure removal is on" = "保護されたアプリの削除はオンです";
+"Secure removal is on" = "管理者権限での移動はオンです";
 "Select" = "選択";
 "Select All" = "すべてを選択";
 "Select All Safe" = "安全な項目をすべて選択";
 "Select all %@ items" = "%@の項目をすべて選択";
 "Selected" = "選択中";
-"Set Up Secure Removal" = "保護されたアプリの削除を設定";
-"Set up secure removal" = "保護されたアプリの削除を設定";
+"Set Up Secure Removal" = "管理者権限での移動を設定";
+"Set up secure removal" = "管理者権限での移動を設定";
 "Settings" = "設定";
 "Settings…" = "設定…";
 "Setup didn't complete. Turn it on again to retry." = "設定が完了しませんでした。もう一度オンにしてお試しください。";
@@ -614,7 +616,7 @@
 "Show in Finder" = "Finderに表示";
 "Show in Finder\n%@" = "Finderに表示\n%@";
 "Show less" = "表示を減らす";
-"Show safe items (⌥⌘2)" = "「安全」の項目を表示（⌥⌘2）";
+"Show safe items (⌥⌘2)" = "「安全に削除可能」の項目を表示（⌥⌘2）";
 "Sifting…" = "ふるいにかけています…";
 "Size (largest first)" = "サイズ（大きい順）";
 "Size (smallest first)" = "サイズ（小さい順）";
@@ -627,7 +629,7 @@
 "Smallest" = "小さい順";
 "Snapshots to remove" = "削除するスナップショット";
 "Snooping around…" = "かぎ回っています…";
-"Some apps are installed under an administrator and can't be moved to the Trash on their own, and neither can the files a finished macOS update leaves behind. Purge asks you to enable its secure removal helper only when something needs it. Items still go to the Trash, and you can turn it off here at any time." = "一部のアプリは管理者がインストールしているため、そのままではゴミ箱に入れられません。完了したmacOSアップデートが残したファイルも同様です。Purgeは、必要になったときだけ、保護されたアプリを削除するヘルパーを有効にするよう求めます。その場合も項目はゴミ箱に入ります。ここでいつでもオフにできます。";
+"Some apps are installed under an administrator and can't be moved to the Trash on their own, and neither can the files a finished macOS update leaves behind. Purge asks you to enable its secure removal helper only when something needs it. Items still go to the Trash, and you can turn it off here at any time." = "一部のアプリは管理者がインストールしているため、そのままではゴミ箱に入れられません。完了したmacOSアップデートが残したファイルも同様です。Purgeは、必要になったときだけ、管理者権限でゴミ箱に入れるヘルパーを有効にするよう求めます。その場合も項目はゴミ箱に入ります。ここでいつでもオフにできます。";
 "Some clutter hides in folders macOS keeps locked." = "macOSがロックしているフォルダにも、不要なファイルが隠れています。";
 "Some of these aren't identified" = "特定できない項目が含まれています";
 "Some places are still locked. Let Purge look deeper." = "まだロックされている場所があります。Purgeにさらに詳しく調べさせましょう。";
@@ -656,15 +658,15 @@
 "The application itself" = "アプリケーション本体";
 "The scan stopped before it finished, so nothing was cleaned." = "スキャンが完了前に停止したため、何もクリーンアップしませんでした。";
 "The scan stopped before it finished." = "スキャンが完了前に停止しました。";
-"The uninstaller needs full access" = "「アプリの削除」にはフルアクセスが必要です";
+"The uninstaller needs full access" = "アンインストール機能にはフルアクセスが必要です";
 "Theme" = "テーマ";
 "These apps are still open, so they were left installed: %@. Quit them and try again." = "これらのアプリはまだ開いているため、アンインストールしませんでした：%@。終了してからもう一度お試しください。";
 "These couldn't be removed. Try again, or use Disk Utility." = "削除できませんでした。もう一度試すか、「ディスクユーティリティ」を使ってください。";
-"These files belong to macOS, so moving them to the Trash needs secure removal." = "これらのファイルはmacOSのものなので、ゴミ箱に入れるには保護されたアプリの削除が必要です。";
+"These files belong to macOS, so moving them to the Trash needs secure removal." = "これらのファイルはmacOSのものなので、ゴミ箱に入れるには管理者権限での移動が必要です。";
 "This %@ folder belongs to an app that is no longer installed. It is app data, not a rebuildable cache, so it will not come back on its own. Remove it only if you are sure you will not reinstall this app." = "この%@フォルダは、すでにアンインストールされたアプリのものです。再作成できるキャッシュではなくアプリのデータなので、自動的には元に戻りません。このアプリを再インストールしないと確信できる場合だけ削除してください。";
 "This %@ folder is named after %@, but was matched by name rather than identifier. Check it belongs to this app before removing." = "この%@フォルダの名前は%@と同じですが、識別子ではなく名前で一致したものです。削除する前に、このアプリのものか確認してください。";
-"This app was installed by an administrator, so macOS won't let it be moved on its own. Set up secure removal once and Purge can finish it." = "このアプリは管理者がインストールしたため、macOSの制限により、そのままでは移動できません。保護されたアプリの削除を一度設定すると、Purgeで完了できます。";
-"An administrator installed this, so removing it takes an administrator's name and password." = "管理者がインストールしたため、削除するには管理者の名前とパスワードが必要です。";
+"This app was installed by an administrator, so macOS won't let it be moved on its own. Set up secure removal once and Purge can finish it." = "このアプリは管理者がインストールしたため、macOSの制限により、そのままでは移動できません。管理者権限での移動を一度設定すると、Purgeで完了できます。";
+"An administrator installed this, so removing it takes an administrator's name and password." = "管理者がインストールしたため、ゴミ箱に入れるには管理者の名前とパスワードが必要です。";
 "Enter Password" = "パスワードを入力";
 "This file was skipped for safety" = "安全のため、このファイルはスキップしました";
 "This folder may involve synced or user-facing app data. Deleting it can be safe, but it may cause inconvenience." = "このフォルダには、同期中のデータやユーザが直接使うアプリのデータが含まれている可能性があります。削除しても安全な場合がありますが、不便が生じることがあります。";
@@ -698,7 +700,7 @@
 "Uninstall %@?" = "%@をアンインストールしますか？";
 "Uninstall %lld apps?" = "%lld個のアプリをアンインストールしますか？";
 "Uninstall an App" = "アプリをアンインストール";
-"Uninstaller" = "アプリの削除";
+"Uninstaller" = "アンインストール";
 "Unit" = "単位";
 "Unity Library" = "UnityのLibrary";
 "Unity reimports the project the next time you open it. On a large project this can take a long time." = "次にプロジェクトを開いたときに、Unityが再インポートします。大きなプロジェクトでは長い時間がかかることがあります。";
@@ -839,11 +841,11 @@
 "yesterday" = "昨日";
 "·" = "·";
 "…and %lld more sets where every copy is selected." = "…ほか%lldセットで、すべてのコピーが選択されています。";
-"%@ Cache" = "%@キャッシュ";
-"%@ Code Cache" = "%@コードキャッシュ";
-"%@ Service Worker Cache" = "%@サービスワーカーキャッシュ";
-"%@ Service Worker Script Cache" = "%@サービスワーカースクリプトキャッシュ";
-"%@ Old Version %@" = "%@旧バージョン%@";
+"%@ Cache" = "%@のキャッシュ";
+"%@ Code Cache" = "%@のコードキャッシュ";
+"%@ Service Worker Cache" = "%@のサービスワーカーキャッシュ";
+"%@ Service Worker Script Cache" = "%@のサービスワーカースクリプトキャッシュ";
+"%@ Old Version %@" = "%1$@の旧バージョン（%2$@）";
 ", " = "、";
 "Show me" = "表示";
 "these files" = "これらのファイル";
@@ -890,11 +892,11 @@
 "Purge checks once a day. When automatic installs are off, a new version opens the update window. Every download is signature-checked." = "Purgeは1日に1回確認します。自動インストールがオフのときは、新しいバージョンがあるとアップデートウインドウが開きます。ダウンロードのたびに署名を検証します。";
 "Purge never removes Apple's built-in apps." = "PurgeがAppleの標準アプリを削除することはありません。";
 "Purge uninstalls apps. Select an app in Finder and try again." = "Purgeはアプリをアンインストールします。Finderでアプリを選択して、もう一度お試しください。";
-"Purge uninstalls one app at a time from Finder. To remove several at once, tick them in Purge's App Uninstaller." = "Finderからは、一度に1つのアプリをアンインストールできます。複数のアプリをまとめて削除するには、Purgeの「アプリの削除」でチェックを付けてください。";
-"Purge's secure removal helper isn't responding. Move the app to the Trash in Finder instead." = "保護されたアプリを削除するヘルパーが応答しません。代わりに、Finderでアプリをゴミ箱に入れてください。";
-"Purge's secure removal helper isn't responding. Try again later." = "保護されたアプリを削除するヘルパーが応答しません。後でもう一度お試しください。";
+"Purge uninstalls one app at a time from Finder. To remove several at once, tick them in Purge's App Uninstaller." = "Finderからは、一度に1つのアプリをアンインストールできます。複数のアプリをまとめてアンインストールするには、Purgeの「アンインストール」でチェックを付けてください。";
+"Purge's secure removal helper isn't responding. Move the app to the Trash in Finder instead." = "管理者権限でゴミ箱に入れるヘルパーが応答しません。代わりに、Finderでアプリをゴミ箱に入れてください。";
+"Purge's secure removal helper isn't responding. Try again later." = "管理者権限でゴミ箱に入れるヘルパーが応答しません。後でもう一度お試しください。";
 "Restart to Update to Purge %@" = "再起動してPurge %@にアップデート";
-"Right-click an app in Finder and choose Uninstall with Purge. Purge opens with that app and everything it left behind, ready to review. macOS keeps this off until you turn it on here, or under System Settings > Keyboard > Keyboard Shortcuts > Services. Dropping an app on Purge's Dock icon does the same and needs no setup." = "Finderでアプリを右クリックして「Purgeでアンインストール」を選びます。そのアプリと残されるすべてのファイルを確認できる状態でPurgeが開きます。この機能は、ここか「システム設定」＞「キーボード」＞「キーボードショートカット」＞「サービス」でオンにするまでオフです。アプリをPurgeのDockアイコンにドロップしても同じことができ、設定は不要です。";
+"Right-click an app in Finder and choose Uninstall with Purge. Purge opens with that app and everything it left behind, ready to review. macOS keeps this off until you turn it on here, or under System Settings > Keyboard > Keyboard Shortcuts > Services. Dropping an app on Purge's Dock icon does the same and needs no setup." = "Finderでアプリを右クリックして「Purgeでアンインストール」を選択してください。選択したアプリとその残存ファイルを確認できる状態でPurgeが開きます。この機能は、ここか「システム設定」＞「キーボード」＞「キーボードショートカット」＞「サービス」でオンにするまでオフのままです。アプリをPurgeのDockアイコンにドラッグ＆ドロップしても同じことができ、こちらは設定なしで使えます。";
 "Saved, but Finder may keep showing the old state until you log out and back in." = "保存しましたが、ログアウトして再度ログインするまで、Finderに以前の状態が表示されることがあります。";
 "Simulator Runtimes" = "シミュレータランタイム";
 "Syncs with iCloud" = "iCloudと同期";
@@ -1025,7 +1027,7 @@
 "Caches Purge won't clean" = "Purgeがクリーンアップしないキャッシュ";
 "App data" = "アプリのデータ";
 "Your files" = "自分のファイル";
-"Hidden tool folders" = "不可視のツールフォルダ";
+"Hidden tool folders" = "ツールの隠しフォルダ";
 "Other users and Shared" = "ほかのユーザと「共有」";
 "macOS" = "macOS";
 "Steam, JetBrains Toolbox, Epic and itch installs" = "Steam、JetBrains Toolbox、Epic、itchでインストールしたもの";
@@ -1095,7 +1097,7 @@
 "Open Logic Pro" = "Logic Proを開く";
 "Logic Pro's instruments and samples. To remove the packs you don't use, choose Logic Pro > Sound Library > Open Sound Library Manager. Deleting them in Finder would leave Logic's list of installed sounds wrong." = "Logic Proの音源とサンプルです。使わないパックを削除するには、「Logic Pro」＞「サウンドライブラリ」＞「サウンドライブラリマネージャを開く」を選んでください。Finderで削除すると、Logicのインストール済みサウンドの一覧が実際と合わなくなります。";
 "Loops that Logic Pro and GarageBand share. Logic Pro removes the packs you don't use under Sound Library > Open Sound Library Manager. GarageBand has no option to remove them." = "Logic ProとGarageBandが共有するループです。使わないパックは、Logic Proの「サウンドライブラリ」＞「サウンドライブラリマネージャを開く」で削除できます。GarageBandには削除する機能がありません。";
-"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "GarageBandの音源とレッスンです。GarageBandには削除する機能がなく、プロジェクトに必要なものは再ダウンロードされます。これらのサウンドはLogic Proも使います。";
+"GarageBand's instruments and lessons. GarageBand has no option to remove them, and it downloads again whatever a project needs. Logic Pro uses these sounds too." = "GarageBandの音源とレッスンです。GarageBandにこれらを削除する機能はありませんが、プロジェクトに必要なものは再ダウンロードされます。これらのサウンドはLogic Proも使います。";
 "itch installs games here. Uninstall one from its page in the itch app." = "itchはここにゲームをインストールします。アンインストールは、itchアプリの各ゲームのページから行ってください。";
 "Open itch" = "itchを開く";
 "Mail keeps a copy of every message and attachment here. Mail > Settings > Accounts lets you download only recent attachments, and Mailbox > Erase Junk Mail and Erase Deleted Items free space." = "「メール」は、すべてのメッセージと添付ファイルのコピーをここに保存します。「メール」＞「設定」＞「アカウント」で、最近の添付ファイルだけをダウンロードするように設定できます。「メールボックス」の「迷惑メールを消去」と「削除済み項目を消去」でも容量を空けられます。";
@@ -1147,7 +1149,7 @@
 "Apps and games that Steam, Epic, itch or JetBrains Toolbox installed." = "Steam、Epic、itch、JetBrains Toolboxでインストールしたアプリとゲームです。";
 "The libraries Photos, Music, TV, iMovie and GarageBand keep, and the sounds Logic Pro and GarageBand download." = "「写真」「ミュージック」「TV」「iMovie」「GarageBand」のライブラリと、Logic ProとGarageBandがダウンロードしたサウンドです。";
 "Mail's messages and attachments, and the photos and videos people send you in Messages." = "「メール」のメッセージと添付ファイル、「メッセージ」で受け取った写真とビデオです。";
-"Code projects, Xcode's other data, and the toolchains, packages and AI agent data that developer tools keep in hidden folders in your home folder." = "コードのプロジェクト、Xcodeのその他のデータ、開発ツールがホームフォルダ内の不可視フォルダに保存しているツールチェーン、パッケージ、AIエージェントのデータです。";
+"Code projects, Xcode's other data, and the toolchains, packages and AI agent data that developer tools keep in hidden folders in your home folder." = "コードのプロジェクト、Xcodeのその他のデータ、開発ツールがホームフォルダ内の隠しフォルダに保存しているツールチェーン、パッケージ、AIエージェントのデータです。";
 "Application Support, Containers and the rest of your Library that no installed app claims." = "Application Support、Containersなど、「ライブラリ」内でインストール済みのアプリに属さないものです。";
 "Your files in Documents, Desktop, Downloads, Movies, Music, Pictures and your other home folders, apart from what Large Files lists." = "「書類」「デスクトップ」「ダウンロード」「ムービー」「ミュージック」「ピクチャ」などホームフォルダ内のファイルです（「大きなファイル」に表示されるものを除く）。";
 "Other accounts on this Mac, and the Shared folder." = "このMacのほかのアカウントと、「共有」フォルダです。";
@@ -1250,8 +1252,8 @@
 "%@ finished, but %@ is still there." = "%@は完了しましたが、%@がまだ残っています。";
 "%@ stopped with an error." = "%@がエラーで停止しました。";
 "launchctl stopped with an error." = "launchctlがエラーで停止しました。";
-"%@ is a command-line tool. The uninstaller lists it under Command-Line Tools with its commands, and can move them all to the Trash." = "%@はコマンドラインツールです。「アプリの削除」の「コマンドラインツール」にコマンドと一緒に表示され、すべてをまとめてゴミ箱に入れられます。";
-"Show in Uninstaller" = "「アプリの削除」に表示";
+"%@ is a command-line tool. The uninstaller lists it under Command-Line Tools with its commands, and can move them all to the Trash." = "%@はコマンドラインツールです。「アンインストール」の「コマンドラインツール」にコマンドと一緒に表示され、すべてをまとめてゴミ箱に入れられます。";
+"Show in Uninstaller" = "「アンインストール」に表示";
 "1 command" = "1個のコマンド";
 "%lld commands" = "%lld個のコマンド";
 "No commands" = "コマンドなし";
@@ -1290,9 +1292,9 @@
 "Home folder" = "ホームフォルダ";
 "Library" = "ライブラリ";
 "Applications" = "アプリケーション";
-"Seen in use while the app was installed" = "インストール中にアプリが使っているのを確認済み";
-"Hidden folders the app is known to keep" = "アプリが使うことがわかっている不可視フォルダ";
-"Named like a Preferences or Caches identifier" = "「環境設定」や「キャッシュ」の識別子と同じ名前";
+"Seen in use while the app was installed" = "アプリがインストールされていた間に使われていたのを確認済み";
+"Hidden folders the app is known to keep" = "アプリが使うことがわかっている隠しフォルダ";
+"Named like a Preferences or Caches identifier" = "「環境設定」や「キャッシュ」の識別子に似た名前";
 "Matched by name, check each one belongs to the app" = "名前で一致。それぞれこのアプリのものか確認してください";
 "General" = "一般";
 "Cleaning" = "クリーンアップ";
@@ -1303,8 +1305,8 @@
 "Starts quietly in the menu bar." = "メニューバーで静かに起動します。";
 "Quit from the menu bar, since ⌘Q won't work." = "⌘Qは使えないため、メニューバーから終了してください。";
 "Clean automatically" = "自動的にクリーンアップ";
-"Moves Safe items to the Trash on a schedule." = "「安全」項目をスケジュールに沿ってゴミ箱に入れます。";
-"Moves Safe items to the Trash. Next: %@." = "「安全」項目をゴミ箱に入れます。次回：%@。";
+"Moves Safe items to the Trash on a schedule." = "安全に削除可能な項目をスケジュールに沿ってゴミ箱に入れます。";
+"Moves Safe items to the Trash. Next: %@." = "安全に削除可能な項目をゴミ箱に入れます。次回：%@。";
 "Runs a scheduled clean now. It counts as this period's clean." = "定期クリーンアップを今すぐ実行します。今回の期間のクリーンアップとして数えられます。";
 "Projects count as stale after" = "プロジェクトを古いとみなすまでの期間";
 "Excluded folders" = "除外したフォルダ";
@@ -1337,7 +1339,7 @@
 "Couldn't remove %@" = "%@を削除できませんでした";
 "Nothing was cleaned" = "何もクリーンアップしませんでした";
 "%lld items couldn't be removed" = "%lld項目を削除できませんでした";
-"%lld of %lld items cleaned" = "%2$lld項目中%1$lld項目をクリーンアップしました";
+"%lld of %lld items cleaned" = "%2$lld項目のうち%1$lld項目をクリーンアップしました";
 "deleted permanently" = "完全に削除済み";
 "%lld moved to trash, %lld deleted permanently" = "%lld件をゴミ箱に入れ、%lld件を完全に削除しました";
 "Purge kept %lld items to stay on the safe side." = "安全のため、%lld項目を残しました。";
@@ -1396,7 +1398,7 @@
 
 /* Overview Large Files row (#279) */
 "Change filter" = "フィルタを変更";
-"No files over %@ not used in %@" = "%2$@使っていない、%1$@を超えるファイルはありません";
+"No files over %@ not used in %@" = "%2$@間使っていない、%1$@を超えるファイルはありません";
 "No files over %@" = "%@を超えるファイルはありません";
 "a month" = "1か月";
 "a year" = "1年";
@@ -1424,7 +1426,7 @@
 "%lld items · %@ recoverable" = "%lld項目 · %@を解放可能";
 "%lld files · %@ to review" = "%lld個のファイル · 確認対象%@";
 "%lld files over %@" = "%2$@を超えるファイル%1$lld個";
-"%lld files over %@ not used in %@" = "%3$@使っていない、%2$@を超えるファイル%1$lld個";
+"%lld files over %@ not used in %@" = "%3$@間使っていない、%2$@を超えるファイル%1$lld個";
 "%@ %lld Check First items (%@)" = "「要確認」の%2$lld項目（%3$@）を%1$@";
 "Moved %lld items to Trash, about %@. Empty the trash to reclaim the space." = "%lld項目（約%@）をゴミ箱に入れました。ゴミ箱を空にすると、領域が解放されます。";
 "%lld other identical copies found" = "同一のコピーがほかに%lld個見つかりました";
@@ -1441,12 +1443,12 @@
 "Not connected" = "未接続";
 "Stop listing apps from %@." = "%@のアプリを一覧に表示しないようにします。";
 "Add" = "追加";
-"Choose a folder that holds apps. Purge lists every app inside it in the App Uninstaller." = "アプリが入っているフォルダを選んでください。中のすべてのアプリが、「アプリの削除」に表示されます。";
+"Choose a folder that holds apps. Purge lists every app inside it in the App Uninstaller." = "アプリが入っているフォルダを選んでください。中のすべてのアプリが、「アンインストール」に表示されます。";
 "Purge couldn’t save the folder list. Try again." = "フォルダのリストを保存できませんでした。もう一度お試しください。";
 "That folder can't be found." = "そのフォルダが見つかりません。";
 "Choose a folder in your home folder or on a drive." = "ホームフォルダ内またはドライブ上のフォルダを選んでください。";
 "Choose the folder that holds your apps, not your home folder or a whole drive." = "ホームフォルダやドライブ全体ではなく、アプリが入っているフォルダを選んでください。";
-"Purge doesn't look for apps in Library, in hidden folders, or inside other apps." = "「ライブラリ」、不可視フォルダ、ほかのアプリの中では、アプリを探しません。";
+"Purge doesn't look for apps in Library, in hidden folders, or inside other apps." = "「ライブラリ」、隠しフォルダ、ほかのアプリの中では、アプリを探しません。";
 "That folder is reached through an alias or link. Choose the folder it leads to." = "そのフォルダはエイリアスまたはリンクです。リンク先のフォルダを選んでください。";
 "Purge only lists apps on drives attached to this Mac that it can move files on, not network or read-only drives." = "アプリを一覧表示できるのは、このMacに直接接続されていて、ファイルを移動できるドライブだけです。ネットワークドライブや読み出し専用のドライブは対象外です。";
 "Purge already looks in that folder." = "そのフォルダはすでに対象です。";
@@ -1457,7 +1459,7 @@
 "Applications, drives you plug in, and folders you add." = "「アプリケーション」、接続したドライブ、追加したフォルダ。";
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Add “%@” to uninstall %@ here, or drag it to the Trash yourself." = "Purgeは、「アプリケーション」、接続したドライブ、追加したフォルダにあるアプリを一覧表示します。ここで%2$@をアンインストールするには「%1$@」を追加するか、自分でゴミ箱にドラッグしてください。";
 "Add Folder" = "フォルダを追加";
-"Purge's App Uninstaller lists apps in Applications, on drives you plug in, and in folders you add in Settings, and never Apple's built-in apps. Check where %@ is installed and try again." = "「アプリの削除」は、「アプリケーション」、接続したドライブ、「設定」で追加したフォルダにあるアプリを一覧表示します。Appleの標準アプリは表示しません。%@のインストール場所を確認して、もう一度お試しください。";
+"Purge's App Uninstaller lists apps in Applications, on drives you plug in, and in folders you add in Settings, and never Apple's built-in apps. Check where %@ is installed and try again." = "Purgeの「アンインストール」には、「アプリケーション」、接続したドライブ、「設定」で追加したフォルダにあるアプリが表示されます。Appleの標準アプリは表示されません。%@のインストール場所を確認して、もう一度お試しください。";
 "Purge lists apps in Applications, on drives you plug in, and in folders you add. Put %@ in a folder, then add that folder, or drag it to the Trash yourself." = "Purgeは、「アプリケーション」、接続したドライブ、追加したフォルダにあるアプリを一覧表示します。%@をフォルダに入れてからそのフォルダを追加するか、自分でゴミ箱にドラッグしてください。";
 "That folder holds a copy of a Mac or of a home folder, or is inside one. Choose a folder with apps you use." = "そのフォルダには、Macまたはホームフォルダのコピーが含まれているか、その中にあります。普段使うアプリが入っているフォルダを選んでください。";
 "That folder syncs with iCloud Drive or another service, so moving an app from it to the Trash would remove it from your other devices too." = "そのフォルダはiCloud Driveなどのサービスと同期しているため、アプリをゴミ箱に入れると、ほかのデバイスからも削除されます。";
@@ -1534,7 +1536,7 @@
 "Another copy of Purge is on this Mac, so they stay." = "このMacに別のPurgeがあるため、残ります。";
 "Xcode Components" = "Xcodeコンポーネント";
 "Metal Toolchain" = "Metal Toolchain";
-"Xcode's shader compiler for every account on this Mac. Xcode downloads it again (%@) if needed, or run %@." = "このMacの全アカウントが使うXcodeのシェーダコンパイラです。必要時にXcodeが再取得します（%@）。%@でも入手可能です。";
+"Xcode's shader compiler for every account on this Mac. Xcode downloads it again (%@) if needed, or run %@." = "全アカウント共用のXcodeのシェーダコンパイラです。必要時にXcodeが再取得します（%1$@）。%2$@を実行しても入手できます。";
 
 /* Units of the storage figures, used by ByteFormatter. */
 "KB" = "KB";
@@ -1546,7 +1548,7 @@
 "In a folder you added, so Purge won't clean it without asking." = "追加したフォルダにあるため、Purgeが確認なしにクリーンアップすることはありません。";
 "That folder can’t be found. If it’s on a drive, connect the drive." = "そのフォルダが見つかりません。ドライブ上にある場合は、ドライブを接続してください。";
 "Choose a folder or a drive, not your home folder." = "ホームフォルダ以外の、フォルダまたはドライブを選んでください。";
-"Purge doesn’t scan Library, hidden folders, or the inside of apps and packages." = "Purgeは、「ライブラリ」、不可視フォルダ、アプリやパッケージの中はスキャンしません。";
+"Purge doesn’t scan Library, hidden folders, or the inside of apps and packages." = "Purgeは、「ライブラリ」、隠しフォルダ、アプリやパッケージの中はスキャンしません。";
 "Purge only scans drives attached to this Mac that it can move files on, not network, cloud or read-only drives." = "スキャンできるのは、このMacに直接接続されていて、ファイルを移動できるドライブだけです。ネットワーク、クラウド、読み出し専用のドライブは対象外です。";
 "That folder holds a copy of a Mac, a home folder or a Time Machine backup, or is inside one." = "そのフォルダには、Mac、ホームフォルダ、またはTime Machineバックアップのコピーが含まれているか、その中にあります。";
 "That folder syncs with iCloud Drive or another service, so moving a file from it to the Trash would remove it from your other devices too." = "そのフォルダはiCloud Driveなどのサービスと同期しているため、ファイルをゴミ箱に入れると、ほかのデバイスからも削除されます。";
@@ -1602,10 +1604,10 @@
 
 /* First scheduled clean preview (#331) */
 "Open Purge to see what your first scheduled clean would move to the Trash. Nothing moves until you approve it." = "最初の定期クリーンアップでゴミ箱に入るものを、Purgeを開いて確認してください。承認するまで何も移動しません。";
-"Moves Safe items to the Trash on a schedule. The first time, Purge lists them and waits for you." = "「安全」項目をスケジュールに沿ってゴミ箱に入れます。初回は一覧を表示して、承認を待ちます。";
-"Moves Safe items to the Trash. Next: %@. The first time, Purge lists them and waits for you." = "「安全」項目をゴミ箱に入れます。次回：%@。初回は一覧を表示して、承認を待ちます。";
+"Moves Safe items to the Trash on a schedule. The first time, Purge lists them and waits for you." = "安全に削除可能な項目をスケジュールに沿ってゴミ箱に入れます。初回は一覧を表示して、承認を待ちます。";
+"Moves Safe items to the Trash. Next: %@. The first time, Purge lists them and waits for you." = "安全に削除可能な項目をゴミ箱に入れます。次回：%@。初回は一覧を表示して、承認を待ちます。";
 "Your first scheduled clean" = "最初の定期クリーンアップ";
-"After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings." = "次回からは、「安全」項目が自動的にゴミ箱に入ります。「設定」でオフにできます。";
+"After this, scheduled cleans move Safe items to the Trash on their own. You can turn them off in Settings." = "次回からは、安全に削除可能な項目が自動的にゴミ箱に入ります。「設定」でオフにできます。";
 "Automatic cleaning was turned off, so nothing moved." = "自動クリーンアップがオフになったため、何も移動しませんでした。";
 
 // Settings guide (#450)
@@ -1697,7 +1699,7 @@
 "The manager runs its own uninstall, with its own checks. Nothing goes to the Trash." = "パッケージマネージャが独自の確認を行い、自身の方法でアンインストールします。ゴミ箱には何も入りません。";
 "Their package managers delete %@ permanently" = "%@は、それぞれのパッケージマネージャによって完全に削除されます";
 "These are your own files. You can put them back if you change your mind." = "これらは自分のファイルです。気が変わったら元に戻せます。";
-"These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "これらの「安全」項目がゴミ箱に入ります。ゴミ箱からは元に戻せます。「ゴミ箱に入れる」を選ぶまで何も移動しません。";
+"These Safe items would move to the Trash, where you can put them back. Nothing moves until you choose Move to Trash." = "これらの安全に削除可能な項目がゴミ箱に入ります。ゴミ箱からは元に戻せます。「ゴミ箱に入れる」を選ぶまで何も移動しません。";
 "They may hold the only copy of files you changed or deleted since your last backup." = "前回のバックアップ以降に変更または削除したファイルの、唯一のコピーが含まれている可能性があります。";
 "This is app data, not a cache, so it won't come back on its own. You can put it back from the Trash until you empty it." = "キャッシュではなくアプリのデータなので、自動的には元に戻りません。ゴミ箱を空にするまでは、ゴミ箱から戻せます。";
 "Ticked leftovers that are still there afterwards go to the Trash either way." = "チェックを付けた残存ファイルがその後も残っている場合は、どちらを選んでもゴミ箱に入ります。";
@@ -1721,7 +1723,7 @@
 
 /* Year recap (2026.zip) */
 "Computed on your Mac. Nothing uploaded." = "このMac上で計算しました。アップロードは一切ありません。";
-"A year of junk, compressed" = "1年分の不要ファイルを圧縮";
+"A year of junk, compressed" = "1年分のお掃除をギュッと振り返る";
 "Apps" = "アプリ";
 "Large files" = "大きなファイル";
 "Other caches" = "その他のキャッシュ";
@@ -1740,7 +1742,7 @@
 "Purge was not a finished product when it came out this year. You used it anyway with all the rough edges." = "今年公開したとき、Purgeはまだ完成した製品ではありませんでした。粗削りなところがあっても、使ってくださいました。";
 "Thank you for trusting it with your Mac, and for staying. There will only ever be one first year!" = "大切なMacを任せてくださり、使い続けてくださって、ありがとうございます。最初の1年は、一度きりです！";
 "This Mac only holds %@. You threw out the whole disk, and then some. It grows back." = "このMacの容量は%@しかありません。ディスクまるごと1台分以上を捨てたことになります。また増えます。";
-"That is %@ of this Mac's %@ disk. It grows back." = "このMacの%2$@のディスクの%1$@に当たります。また増えます。";
+"That is %@ of this Mac's %@ disk. It grows back." = "このMacのディスク容量%2$@の%1$@に当たります。また増えます。";
 "%lld cleans, start to finish. It grows back." = "クリーンアップは全部で%lld回。また増えます。";
 "%@, %@. Before **coffee?**" = "%@の%@。**コーヒーより先に？**";
 "%@, %@. Other people have **brunch.**" = "%@の%@。世間は**朝食の頃。**";
@@ -1749,14 +1751,14 @@
 "%@, %@. Other people have **plans.**" = "%@の%@。世間は**予定がある頃。**";
 "%@, %@. Other people are **asleep.**" = "%@の%@。世間は**寝ている頃。**";
 "%lld of your cleans happened on a %@." = "クリーンアップのうち%lld回は%@でした。";
-"Your record is %lld cleans in one day, on %@. We are not asking." = "1日の最多記録は%2$@の%1$lld回。理由は聞きません。";
-"of junk, cleared with Purge in %@." = "%@年、Purgeで削除した不要ファイル。";
+"Your record is %lld cleans in one day, on %@. We are not asking." = "1日の最多は、%2$@に記録した%1$lld回。理由は聞きません。";
+"of junk, cleared with Purge in %@." = "%@年にPurgeでクリーンアップ。";
 "Cleared %@ of junk off my Mac in %@ with Purge." = "%2$@年、Purgeを使ってMacから%1$@の不要ファイルをクリーンアップしました。";
 "Share your year." = "1年を共有しよう。";
-"The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "この模様は、あなたの1年から描かれたオリジナルです。帯の1本1本がクリーンアップしたもので、幅が広いほど量が多かったことを表します。このMac上で作成され、何もアップロードされません。";
+"The pattern is yours, drawn from your year. Each band is something you cleared, and the wider the band, the more it was. Made on this Mac. Nothing is uploaded." = "この模様は、あなたの1年から描かれたオリジナルです。帯の1本1本がクリーンアップしたもので、幅が広いほど量が多かったことを表します。画像はこのMac上で作成され、自動でアップロードされません。";
 "Copy image" = "画像をコピー";
 "Share on X" = "Xで共有";
-"of junk, cleared with Purge in %@. The biggest:" = "%@年にPurgeで削除。大きい順：";
+"of junk, cleared with Purge in %@. The biggest:" = "%@年にPurgeでクリーンアップ。大きかったもの：";
 "Top %lld" = "トップ%lld";
 "Watch again" = "もう一度見る";
 "Pause" = "一時停止";
@@ -1818,7 +1820,7 @@
 "A startup item that runs part of %@ in the background. It stops working once the app is gone." = "%@の一部をバックグラウンドで実行する起動項目です。アプリを削除すると動作しなくなります。";
 "A startup item that macOS lists under %@ in Login Items & Extensions. The program it runs is outside the app, so another app from the same developer may use it too. Check before removing." = "macOSが「ログイン項目と機能拡張」で%@の下に表示する起動項目です。実行するプログラムはアプリの外にあるため、同じデベロッパの別のアプリも使っている可能性があります。削除する前に確認してください。";
 "A helper tool that runs as root for a startup item of %@. Another app from the same developer may use it too. Check before removing." = "%@の起動項目のためにrootとして動作するヘルパーツールです。同じデベロッパの別のアプリも使っている可能性があります。削除する前に確認してください。";
-"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "削除した項目はゴミ箱に入ります。ゴミ箱を空にするまでは元に戻せます。%@を再インストールしても元に戻ります。";
+"Removed items go to the Trash, so you can put them back until you empty it. Reinstalling %@ also puts it back." = "ゴミ箱に入れた項目は、ゴミ箱を空にするまで元に戻せます。%@を再インストールすると、その項目は再作成されます。";
 "Restart your Mac to start paused startup items again." = "一時停止した起動項目を再び開始するには、Macを再起動してください。";
 "Empty your Trash, then restart your Mac to finish." = "完了するには、ゴミ箱を空にしてからMacを再起動してください。";
 "Startup items whose program is gone" = "プログラムがなくなった起動項目";
@@ -1855,7 +1857,7 @@
 "Stop keeps every original that isn't copied and checked yet." = "中止しても、コピーと検証が終わっていない元のファイルはすべて残ります。";
 "Moved 1 file" = "1個のファイルを移動しました";
 "Moved %lld files" = "%lld個のファイルを移動しました";
-"Moved %lld of %lld files" = "%2$lld個中%1$lld個のファイルを移動しました";
+"Moved %lld of %lld files" = "%2$lld個のうち%1$lld個のファイルを移動しました";
 "The files are still on this Mac." = "ファイルはまだこのMacにあります。";
 "It's in “%@” on the drive. The original is in the Trash." = "ファイルはドライブの「%@」にあります。元のファイルはゴミ箱にあります。";
 "They're in “%@” on the drive. The originals are in the Trash." = "ファイルはドライブの「%@」にあります。元のファイルはゴミ箱にあります。";

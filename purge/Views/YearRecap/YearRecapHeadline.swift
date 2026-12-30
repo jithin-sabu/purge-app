@@ -91,12 +91,24 @@ nonisolated enum YearRecapLineBreaker {
     /// Whether some word is wider than the column, so that it could only be
     /// set by cutting it in two. The punchline counts as one word.
     static func hasWordTooWide(_ pieces: [Piece], font: NSFont, tracking: CGFloat, width: CGFloat) -> Bool {
-        pieces.map(\.text).joined().split(separator: " ").contains { word in
-            // Chinese and Japanese outside the punchline may break anywhere.
-            guard !word.unicodeScalars.contains(where: isWrittenWithoutSpaces) || word.contains("\u{2060}")
-            else { return false }
-            let set = NSAttributedString(string: String(word), attributes: [.font: font, .kern: tracking])
-            return set.size().width > width
+        pieces.map(\.text).joined().split(separator: " ").flatMap(unbreakableRuns(in:)).contains { run in
+            NSAttributedString(string: run, attributes: [.font: font, .kern: tracking]).size().width > width
+        }
+    }
+
+    /// The parts of `word` that no line may end inside. A line may end before
+    /// or after any Chinese or Japanese character unless a word joiner is there,
+    /// so a sentence with one joined phrase isn't measured as a single word.
+    private static func unbreakableRuns(in word: Substring) -> [String] {
+        word.reduce(into: [String]()) { runs, character in
+            guard let last = runs.last?.last else { return runs.append(String(character)) }
+            let isJoined = last == "\u{2060}" || character == "\u{2060}"
+            let mayBreak = (String([last, character])).unicodeScalars.contains(where: isWrittenWithoutSpaces)
+            if mayBreak, !isJoined {
+                runs.append(String(character))
+            } else {
+                runs[runs.count - 1].append(character)
+            }
         }
     }
 

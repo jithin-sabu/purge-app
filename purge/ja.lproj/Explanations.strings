@@ -26,7 +26,7 @@
 
 /* checkpoint-nodejs */
 "Node.js Dev Tool" = "Node.js開発ツール";
-"This is a temporary storage folder used by a developer tool that runs on your Mac. It is safe to delete and will be recreated automatically." = "このMacで動作する開発ツールの一時保存フォルダです。安全に削除でき、自動的に再作成されます。";
+"This is a temporary storage folder used by a developer tool that runs on your Mac. It is safe to delete and will be recreated automatically." = "このMacで動作する開発ツールの一時保存フォルダです。安全に削除できます。自動的に再作成されます。";
 
 /* cloudkit */
 "iCloud Data Sync" = "iCloudデータの同期";
@@ -54,11 +54,11 @@
 
 /* amsengagementd */
 "App Store Notifications" = "App Storeの通知";
-"This folder stores temporary data related to App Store recommendations and notifications. It is completely safe to delete and will be rebuilt automatically." = "App Storeのおすすめと通知に関する一時データのフォルダです。安全に削除でき、自動的に再作成されます。";
+"This folder stores temporary data related to App Store recommendations and notifications. It is completely safe to delete and will be rebuilt automatically." = "App Storeのおすすめと通知に関する一時データのフォルダです。安全に削除できます。自動的に再作成されます。";
 
 /* adprivacyd */
 "Apple Ad Privacy" = "Apple広告のプライバシー";
-"This is temporary data used by Apple's privacy-focused advertising system. Deleting it is safe and has no effect on your apps or personal data." = "プライバシーに配慮したAppleの広告システムが使う一時データです。安全に削除でき、アプリや個人データには影響しません。";
+"This is temporary data used by Apple's privacy-focused advertising system. Deleting it is safe and has no effect on your apps or personal data." = "プライバシーに配慮したAppleの広告システムが使う一時データです。安全に削除できます。アプリや個人データには影響しません。";
 
 /* appleaccountd */
 "Apple ID Service" = "Apple IDサービス";
@@ -66,15 +66,15 @@
 
 /* apple-media-services */
 "Apple Media Services" = "Appleメディアサービス";
-"Temporary data for the App Store, Apple TV and Apple Music. Safe to delete; these services rebuild it as needed." = "App Store、Apple TV、Apple Musicの一時データです。安全に削除でき、必要に応じて再作成されます。";
+"Temporary data for the App Store, Apple TV and Apple Music. Safe to delete; these services rebuild it as needed." = "App Store、Apple TV、Apple Musicの一時データです。安全に削除できます。必要に応じて再作成されます。";
 
 /* appstoreagent */
 "App Store Agent" = "App Storeエージェント";
-"This contains temporary files used by the App Store to manage downloads and updates in the background. It is safe to delete and will be recreated automatically." = "App Storeがバックグラウンドでダウンロードとアップデートを管理するための一時ファイルです。安全に削除でき、自動的に再作成されます。";
+"This contains temporary files used by the App Store to manage downloads and updates in the background. It is safe to delete and will be recreated automatically." = "App Storeがバックグラウンドでダウンロードとアップデートを管理するための一時ファイルです。安全に削除できます。自動的に再作成されます。";
 
 /* assistantd */
 "Siri Assistant" = "Siriアシスタント";
-"This folder holds temporary data for Siri on your Mac. Deleting it is completely safe and Siri will rebuild it automatically." = "MacのSiriが使う一時データのフォルダです。安全に削除でき、Siriが自動的に再作成します。";
+"This folder holds temporary data for Siri on your Mac. Deleting it is completely safe and Siri will rebuild it automatically." = "MacのSiriが使う一時データのフォルダです。安全に削除できます。Siriが自動的に再作成します。";
 
 /* authentication-services */
 "Sign In with Apple" = "Appleでサインイン";
@@ -90,7 +90,7 @@
 
 /* businessservicesd */
 "Apple Business Services" = "Appleビジネスサービス";
-"This holds temporary data for Apple's business and organisation account features. It is safe to delete and will be regenerated automatically." = "Appleのビジネスおよび組織向けアカウント機能の一時データです。安全に削除でき、自動的に再作成されます。";
+"This holds temporary data for Apple's business and organisation account features. It is safe to delete and will be regenerated automatically." = "Appleのビジネスおよび組織向けアカウント機能の一時データです。安全に削除できます。自動的に再作成されます。";
 
 /* cache-delete */
 "System Cache Manager" = "システムキャッシュ管理";
@@ -114,7 +114,7 @@
 
 /* donotdisturbd */
 "Focus Mode Service" = "集中モードサービス";
-"This is temporary data for your Mac's Focus and Do Not Disturb settings. It is safe to delete and will be recreated automatically." = "Macの集中モードと「おやすみモード」の設定の一時データです。安全に削除でき、自動的に再作成されます。";
+"This is temporary data for your Mac's Focus and Do Not Disturb settings. It is safe to delete and will be recreated automatically." = "Macの集中モードと「おやすみモード」の設定の一時データです。安全に削除できます。自動的に再作成されます。";
 
 /* duetexpertd */
 "Siri Intelligence Engine" = "Siriインテリジェンスエンジン";
@@ -126,7 +126,7 @@
 
 /* feature-access-agent */
 "Feature Permissions" = "機能の使用許可";
-"This temporary folder helps macOS manage which features and capabilities apps are allowed to use. It is safe to delete and will be rebuilt automatically." = "アプリが使用できる機能をmacOSが管理するための一時フォルダです。安全に削除でき、自動的に再作成されます。";
+"This temporary folder helps macOS manage which features and capabilities apps are allowed to use. It is safe to delete and will be rebuilt automatically." = "アプリが使用できる機能をmacOSが管理するための一時フォルダです。安全に削除できます。自動的に再作成されます。";
 
 /* feedbacklogger */
 "Apple Feedback Logger" = "Appleフィードバックログ";
@@ -142,7 +142,7 @@
 
 /* geoanalyticsd */
 "Location Analytics" = "位置情報の解析";
-"This is temporary data used by Apple's location analytics system. Deleting it is completely safe and has no effect on Maps or other apps." = "Appleの位置情報解析システムの一時データです。安全に削除でき、「マップ」やほかのアプリには影響しません。";
+"This is temporary data used by Apple's location analytics system. Deleting it is completely safe and has no effect on Maps or other apps." = "Appleの位置情報解析システムの一時データです。安全に削除できます。「マップ」やほかのアプリには影響しません。";
 
 /* maps-tile-cache */
 "Apple Maps Tile Cache" = "Appleマップのタイルキャッシュ";
@@ -150,7 +150,7 @@
 
 /* helpd */
 "macOS Help System" = "macOSヘルプシステム";
-"This stores temporary data for the built-in macOS Help viewer. It is safe to delete and the Help system will rebuild it when next opened." = "macOS標準のヘルプビューアの一時データです。安全に削除でき、次にヘルプを開いたときに再作成されます。";
+"This stores temporary data for the built-in macOS Help viewer. It is safe to delete and the Help system will rebuild it when next opened." = "macOS標準のヘルプビューアの一時データです。安全に削除できます。次にヘルプを開いたときに再作成されます。";
 
 /* homed */
 "Apple Home & HomeKit" = "AppleホームとHomeKit";
@@ -174,7 +174,7 @@
 
 /* parsecd */
 "Siri Knowledge Engine" = "Siri知識エンジン";
-"Used by a background Apple service that helps Siri and Spotlight understand natural language. Safe to delete; it is rebuilt automatically." = "SiriとSpotlightが自然言語を理解するためのAppleのバックグラウンドサービスのデータです。安全に削除でき、自動的に再作成されます。";
+"Used by a background Apple service that helps Siri and Spotlight understand natural language. Safe to delete; it is rebuilt automatically." = "SiriとSpotlightが自然言語を理解するためのAppleのバックグラウンドサービスのデータです。安全に削除できます。自動的に再作成されます。";
 
 /* passd */
 "Apple Wallet Passes" = "Appleウォレットのパス";
@@ -194,11 +194,11 @@
 
 /* shazam */
 "Shazam Music ID" = "Shazamミュージック認識";
-"This stores temporary data downloaded by Shazam to help identify music. It is completely safe to delete and Shazam will re-download what it needs." = "Shazamが曲の認識のためにダウンロードした一時データです。安全に削除でき、必要なものは再ダウンロードされます。";
+"This stores temporary data downloaded by Shazam to help identify music. It is completely safe to delete and Shazam will re-download what it needs." = "Shazamが曲の認識のためにダウンロードした一時データです。安全に削除できます。必要なものは再ダウンロードされます。";
 
 /* siri-tts */
 "Siri Voice Data" = "Siriの音声データ";
-"This stores temporary voice and speech data used by Siri to speak responses. It is safe to delete and Siri will rebuild it automatically." = "Siriが応答を読み上げるための一時的な音声データです。安全に削除でき、Siriが自動的に再作成します。";
+"This stores temporary voice and speech data used by Siri to speak responses. It is safe to delete and Siri will rebuild it automatically." = "Siriが応答を読み上げるための一時的な音声データです。安全に削除できます。Siriが自動的に再作成します。";
 
 /* spotlight */
 "Spotlight Search" = "Spotlight検索";
@@ -210,7 +210,7 @@
 
 /* videoconference */
 "FaceTime & Video Calls" = "FaceTimeとビデオ通話";
-"This is temporary data used by FaceTime and other Apple video calling features. It is safe to delete and will be recreated as needed." = "FaceTimeなど、Appleのビデオ通話機能が使う一時データです。安全に削除でき、必要に応じて再作成されます。";
+"This is temporary data used by FaceTime and other Apple video calling features. It is safe to delete and will be recreated as needed." = "FaceTimeなど、Appleのビデオ通話機能が使う一時データです。安全に削除できます。必要に応じて再作成されます。";
 
 /* datadog */
 "Datadog Monitoring" = "Datadogモニタリング";
@@ -222,11 +222,11 @@
 
 /* microsoft-autoupdate */
 "Microsoft Auto-Updater" = "Microsoft自動アップデート";
-"This holds temporary files used by Microsoft AutoUpdate to keep apps like Word and Excel up to date. It is safe to delete and will be recreated automatically." = "WordやExcelなどを最新に保つMicrosoft AutoUpdateの一時ファイルです。安全に削除でき、自動的に再作成されます。";
+"This holds temporary files used by Microsoft AutoUpdate to keep apps like Word and Excel up to date. It is safe to delete and will be recreated automatically." = "WordやExcelなどを最新に保つMicrosoft AutoUpdateの一時ファイルです。安全に削除できます。自動的に再作成されます。";
 
 /* microsoft-edge-updater */
 "Edge Browser Updater" = "Edgeアップデータ";
-"These are temporary files used to update the Microsoft Edge browser. They are safe to delete and will be recreated when Edge next checks for updates." = "Microsoft Edgeのアップデートに使う一時ファイルです。安全に削除でき、Edgeが次にアップデートを確認したときに再作成されます。";
+"These are temporary files used to update the Microsoft Edge browser. They are safe to delete and will be recreated when Edge next checks for updates." = "Microsoft Edgeのアップデートに使う一時ファイルです。安全に削除できます。Edgeが次にアップデートを確認したときに再作成されます。";
 
 /* nt-ware-smartclient */
 "NT-ware Print Client" = "NT-ware印刷クライアント";
@@ -266,11 +266,11 @@
 
 /* node-modules */
 "Node.js Packages" = "Node.jsパッケージ";
-"Code libraries installed for developer projects. Safe to remove for stale projects — run npm install to restore them anytime." = "開発プロジェクト用にインストールされたコードライブラリです。使っていないプロジェクトなら安全に削除でき、npm installでいつでも元に戻せます。";
+"Code libraries installed for developer projects. Safe to remove for stale projects — run npm install to restore them anytime." = "開発プロジェクト用にインストールされたコードライブラリです。使っていないプロジェクトなら安全に削除できます。npm installでいつでも元に戻せます。";
 
 /* prisma-nodejs */
 "Prisma Database Tool" = "Prismaデータベースツール";
-"This stores temporary files used by Prisma, a developer database tool. It is safe to delete and will be regenerated when Prisma is next used." = "開発者向けデータベースツールPrismaの一時ファイルです。安全に削除でき、次にPrismaを使うと再作成されます。";
+"This stores temporary files used by Prisma, a developer database tool. It is safe to delete and will be regenerated when Prisma is next used." = "開発者向けデータベースツールPrismaの一時ファイルです。安全に削除できます。次にPrismaを使うと再作成されます。";
 
 /* segment */
 "Segment Analytics" = "Segment解析";
@@ -278,7 +278,7 @@
 
 /* ssu */
 "Apple Software Update" = "Appleソフトウェアアップデート";
-"This is temporary data used by Apple's software update system. It is safe to delete and will be recreated when your Mac next checks for updates." = "Appleのソフトウェアアップデートの一時データです。安全に削除でき、Macが次にアップデートを確認したときに再作成されます。";
+"This is temporary data used by Apple's software update system. It is safe to delete and will be recreated when your Mac next checks for updates." = "Appleのソフトウェアアップデートの一時データです。安全に削除できます。Macが次にアップデートを確認したときに再作成されます。";
 
 /* macos-installer */
 "macOS Installer" = "macOSインストーラ";
@@ -290,7 +290,7 @@
 
 /* dart-tool */
 "Flutter Dev Tool" = "Flutter開発ツール";
-"A temporary folder used by the Dart and Flutter development tools. Safe to delete and will be recreated automatically the next time you run a Flutter project." = "DartとFlutterの開発ツールが使う一時フォルダです。安全に削除でき、次にFlutterプロジェクトを実行すると自動的に再作成されます。";
+"A temporary folder used by the Dart and Flutter development tools. Safe to delete and will be recreated automatically the next time you run a Flutter project." = "DartとFlutterの開発ツールが使う一時フォルダです。安全に削除できます。次にFlutterプロジェクトを実行すると自動的に再作成されます。";
 
 /* ams-migrator */
 "App Store Migration Tool" = "App Store移行ツール";
@@ -298,7 +298,7 @@
 
 /* spokenly */
 "Spokenly App" = "Spokenlyアプリ";
-"This stores temporary data for the Spokenly app. It is safe to delete and will be recreated when the app is next used." = "Spokenlyアプリの一時データです。安全に削除でき、次にアプリを使うと再作成されます。";
+"This stores temporary data for the Spokenly app. It is safe to delete and will be recreated when the app is next used." = "Spokenlyアプリの一時データです。安全に削除できます。次にアプリを使うと再作成されます。";
 
 /* archives */
 "App Archives" = "アプリのアーカイブ";
@@ -318,7 +318,7 @@
 
 /* raycast */
 "Raycast Launcher" = "Raycastランチャー";
-"This stores temporary data for Raycast, a productivity launcher app. It is safe to delete and Raycast will rebuild it automatically." = "ランチャーアプリRaycastの一時データです。安全に削除でき、Raycastが自動的に再作成します。";
+"This stores temporary data for Raycast, a productivity launcher app. It is safe to delete and Raycast will rebuild it automatically." = "ランチャーアプリRaycastの一時データです。安全に削除できます。Raycastが自動的に再作成します。";
 
 /* DerivedData */
 "Xcode Build Files" = "Xcodeビルドファイル";
@@ -342,7 +342,7 @@
 
 /* gamed */
 "Game Center Service" = "Game Centerサービス";
-"This stores temporary data for Apple's Game Center, which manages game scores and achievements. It is safe to delete and will be rebuilt automatically." = "ゲームのスコアや達成項目を管理するGame Centerの一時データです。安全に削除でき、自動的に再作成されます。";
+"This stores temporary data for Apple's Game Center, which manages game scores and achievements. It is safe to delete and will be rebuilt automatically." = "ゲームのスコアや達成項目を管理するGame Centerの一時データです。安全に削除できます。自動的に再作成されます。";
 
 /* chrono */
 "Widgets Cache" = "ウィジェットキャッシュ";
@@ -350,7 +350,7 @@
 
 /* translation */
 "Translation Service" = "翻訳サービス";
-"This stores temporary data used by macOS's built-in translation feature. It is safe to delete and the translation service will rebuild it as needed." = "macOS標準の翻訳機能が使う一時データです。安全に削除でき、必要に応じて再作成されます。";
+"This stores temporary data used by macOS's built-in translation feature. It is safe to delete and the translation service will rebuild it as needed." = "macOS標準の翻訳機能が使う一時データです。安全に削除できます。必要に応じて再作成されます。";
 
 /* figma-agent */
 "Figma Desktop Agent" = "Figmaデスクトップエージェント";
@@ -358,7 +358,7 @@
 
 /* gamekit */
 "GameKit Framework" = "GameKitフレームワーク";
-"This stores temporary data for Apple's gaming framework used by game apps. It is safe to delete and will be rebuilt when a game app is next opened." = "ゲームアプリが使うAppleのゲーム用フレームワークの一時データです。安全に削除でき、次にゲームを開くと再作成されます。";
+"This stores temporary data for Apple's gaming framework used by game apps. It is safe to delete and will be rebuilt when a game app is next opened." = "ゲームアプリが使うAppleのゲーム用フレームワークの一時データです。安全に削除できます。次にゲームを開くと再作成されます。";
 
 /* image-cache */
 "Image Thumbnail Cache" = "画像サムネールキャッシュ";
@@ -374,11 +374,11 @@
 
 /* vscode */
 "VS Code Cache" = "VS Codeキャッシュ";
-"Temporary files stored by Visual Studio Code. Safe to delete and will be recreated when you open VS Code again." = "Visual Studio Codeの一時ファイルです。安全に削除でき、次にVS Codeを開くと再作成されます。";
+"Temporary files stored by Visual Studio Code. Safe to delete and will be recreated when you open VS Code again." = "Visual Studio Codeの一時ファイルです。安全に削除できます。次にVS Codeを開くと再作成されます。";
 
 /* cursor */
 "Cursor Cache" = "Cursorキャッシュ";
-"Temporary files stored by the Cursor code editor. Safe to delete and will be recreated when you open Cursor again." = "コードエディタCursorの一時ファイルです。安全に削除でき、次にCursorを開くと再作成されます。";
+"Temporary files stored by the Cursor code editor. Safe to delete and will be recreated when you open Cursor again." = "コードエディタCursorの一時ファイルです。安全に削除できます。次にCursorを開くと再作成されます。";
 
 /* jetbrains */
 "JetBrains IDE Cache" = "JetBrains IDEキャッシュ";
@@ -386,13 +386,13 @@
 
 /* zed */
 "Zed Editor Cache" = "Zedエディタキャッシュ";
-"Temporary files stored by the Zed code editor. Safe to delete and will be recreated when you open Zed again." = "コードエディタZedの一時ファイルです。安全に削除でき、次にZedを開くと再作成されます。";
+"Temporary files stored by the Zed code editor. Safe to delete and will be recreated when you open Zed again." = "コードエディタZedの一時ファイルです。安全に削除できます。次にZedを開くと再作成されます。";
 
 /* go */
 "Go Module Cache" = "Goモジュールキャッシュ";
 "Go Build Cache" = "Goビルドキャッシュ";
 "Go modules your projects downloaded. The next build downloads them again and needs a connection. Edits made inside the cache are lost." = "プロジェクトがダウンロードしたGoモジュールです。次のビルドで再ダウンロードされ、ネット接続が必要です。キャッシュ内で行った編集は失われます。";
-"Compiled outputs Go keeps to speed up builds. Safe to delete; Go rebuilds them on your next build." = "Goがビルドを速くするために保存するコンパイル済みの出力です。安全に削除でき、次のビルドで再作成されます。";
+"Compiled outputs Go keeps to speed up builds. Safe to delete; Go rebuilds them on your next build." = "Goがビルドを速くするために保存するコンパイル済みの出力です。安全に削除できます。次のビルドで再作成されます。";
 
 /* maven */
 "Maven Package Cache" = "Mavenパッケージキャッシュ";
@@ -408,23 +408,23 @@
 
 /* bundler */
 "Bundler Cache" = "Bundlerキャッシュ";
-"Cached Ruby gems downloaded by Bundler. Safe to delete and will be re-downloaded when you run bundle install." = "BundlerがダウンロードしたRuby gemのキャッシュです。安全に削除でき、bundle installを実行すると再ダウンロードされます。";
+"Cached Ruby gems downloaded by Bundler. Safe to delete and will be re-downloaded when you run bundle install." = "BundlerがダウンロードしたRuby gemのキャッシュです。安全に削除できます。bundle installを実行すると再ダウンロードされます。";
 
 /* composer */
 "Composer Cache" = "Composerキャッシュ";
-"Cached PHP packages downloaded by Composer. Safe to delete and will be re-downloaded when you run composer install." = "ComposerがダウンロードしたPHPパッケージのキャッシュです。安全に削除でき、composer installを実行すると再ダウンロードされます。";
+"Cached PHP packages downloaded by Composer. Safe to delete and will be re-downloaded when you run composer install." = "ComposerがダウンロードしたPHPパッケージのキャッシュです。安全に削除できます。composer installを実行すると再ダウンロードされます。";
 
 /* cargo */
 "Rust Package Cache" = "Rustパッケージキャッシュ";
-"Cached Rust packages and compiled dependencies. Safe to delete and will be re-downloaded when you build your Rust projects." = "Rustのパッケージとコンパイル済みの依存関係のキャッシュです。安全に削除でき、Rustプロジェクトをビルドすると再ダウンロードされます。";
+"Cached Rust packages and compiled dependencies. Safe to delete and will be re-downloaded when you build your Rust projects." = "Rustのパッケージとコンパイル済みの依存関係のキャッシュです。安全に削除できます。Rustプロジェクトをビルドすると再ダウンロードされます。";
 
 /* terraform */
 "Terraform Plugin Cache" = "Terraformプラグインキャッシュ";
-"Cached Terraform provider plugins. Safe to delete and will be re-downloaded when you run terraform init." = "Terraformプロバイダプラグインのキャッシュです。安全に削除でき、terraform initを実行すると再ダウンロードされます。";
+"Cached Terraform provider plugins. Safe to delete and will be re-downloaded when you run terraform init." = "Terraformプロバイダプラグインのキャッシュです。安全に削除できます。terraform initを実行すると再ダウンロードされます。";
 
 /* githubactions */
 "GitHub Actions Cache" = "GitHub Actionsキャッシュ";
-"Cached files used when running GitHub Actions locally. Safe to delete and will be recreated automatically." = "GitHub Actionsをローカルで実行するときに使うキャッシュです。安全に削除でき、自動的に再作成されます。";
+"Cached files used when running GitHub Actions locally. Safe to delete and will be recreated automatically." = "GitHub Actionsをローカルで実行するときに使うキャッシュです。安全に削除できます。自動的に再作成されます。";
 
 /* vagrant */
 "Vagrant Box Cache" = "Vagrant Boxキャッシュ";
@@ -432,11 +432,11 @@
 
 /* zsh */
 "Zsh Session Cache" = "Zshセッションキャッシュ";
-"Temporary files created by your terminal shell. Safe to delete and will be recreated automatically when you open a new terminal window." = "ターミナルのシェルが作成した一時ファイルです。安全に削除でき、新しいターミナルウインドウを開くと自動的に再作成されます。";
+"Temporary files created by your terminal shell. Safe to delete and will be recreated automatically when you open a new terminal window." = "ターミナルのシェルが作成した一時ファイルです。安全に削除できます。新しいターミナルウインドウを開くと自動的に再作成されます。";
 
 /* electron */
 "Electron App Cache" = "Electronアプリキャッシュ";
-"Temporary files stored by apps built with Electron like Slack, Discord, and Notion. Safe to delete and will be recreated automatically." = "Slack、Discord、NotionなどElectronで作られたアプリの一時ファイルです。安全に削除でき、自動的に再作成されます。";
+"Temporary files stored by apps built with Electron like Slack, Discord, and Notion. Safe to delete and will be recreated automatically." = "Slack、Discord、NotionなどElectronで作られたアプリの一時ファイルです。安全に削除できます。自動的に再作成されます。";
 
 /* applogs */
 "Application Logs" = "アプリケーションログ";
@@ -456,11 +456,11 @@
 
 /* bun-cache */
 "Bun Package Cache" = "Bunパッケージキャッシュ";
-"Packages downloaded by Bun, a JavaScript runtime and package manager. Safe to delete; they download again the next time you run bun install." = "JavaScriptランタイム兼パッケージマネージャBunがダウンロードしたパッケージです。安全に削除でき、次にbun installを実行すると再ダウンロードされます。";
+"Packages downloaded by Bun, a JavaScript runtime and package manager. Safe to delete; they download again the next time you run bun install." = "JavaScriptランタイム兼パッケージマネージャBunがダウンロードしたパッケージです。安全に削除できます。次にbun installを実行すると再ダウンロードされます。";
 
 /* deno-cache */
 "Deno Module Cache" = "Denoモジュールキャッシュ";
-"Cached modules downloaded by Deno, a JavaScript and TypeScript runtime. Safe to delete and will be re-downloaded when you next run a Deno project." = "JavaScript/TypeScriptランタイムDenoがダウンロードしたモジュールです。安全に削除でき、次にDenoプロジェクトを実行すると再ダウンロードされます。";
+"Cached modules downloaded by Deno, a JavaScript and TypeScript runtime. Safe to delete and will be re-downloaded when you next run a Deno project." = "JavaScript/TypeScriptランタイムDenoがダウンロードしたモジュールです。安全に削除できます。次にDenoプロジェクトを実行すると再ダウンロードされます。";
 
 /* turbo-cache */
 "Turborepo Build Cache" = "Turborepoビルドキャッシュ";
@@ -472,15 +472,15 @@
 
 /* nextjs-cache */
 "Next.js Build Cache" = "Next.jsビルドキャッシュ";
-"Temporary build files created by Next.js. Safe to delete and will be recreated the next time you build or run your Next.js project." = "Next.jsが作成した一時的なビルドファイルです。安全に削除でき、次にプロジェクトをビルドまたは実行すると再作成されます。";
+"Temporary build files created by Next.js. Safe to delete and will be recreated the next time you build or run your Next.js project." = "Next.jsが作成した一時的なビルドファイルです。安全に削除できます。次にプロジェクトをビルドまたは実行すると再作成されます。";
 
 /* vite-cache */
 "Vite Build Cache" = "Viteビルドキャッシュ";
-"Temporary files created by Vite, a fast frontend build tool. Safe to delete and will be regenerated when you next start your project." = "高速なフロントエンドビルドツールViteの一時ファイルです。安全に削除でき、次にプロジェクトを開始すると再作成されます。";
+"Temporary files created by Vite, a fast frontend build tool. Safe to delete and will be regenerated when you next start your project." = "高速なフロントエンドビルドツールViteの一時ファイルです。安全に削除できます。次にプロジェクトを開始すると再作成されます。";
 
 /* parcel-cache */
 "Parcel Build Cache" = "Parcelビルドキャッシュ";
-"Saved build outputs from the Parcel bundler. Safe to delete and will be rebuilt next time you run a Parcel build." = "Parcelバンドラが保存したビルド出力です。安全に削除でき、次にParcelでビルドすると再作成されます。";
+"Saved build outputs from the Parcel bundler. Safe to delete and will be rebuilt next time you run a Parcel build." = "Parcelバンドラが保存したビルド出力です。安全に削除できます。次にParcelでビルドすると再作成されます。";
 
 /* eslint-cache */
 "ESLint Cache" = "ESLintキャッシュ";
@@ -488,11 +488,11 @@
 
 /* jest-cache */
 "Jest Test Cache" = "Jestテストキャッシュ";
-"Temporary files saved by Jest, a JavaScript testing tool, to make tests run faster. Safe to delete and will be recreated on the next test run." = "JavaScriptのテストツールJestが、テストを速くするために保存した一時ファイルです。安全に削除でき、次のテスト実行時に再作成されます。";
+"Temporary files saved by Jest, a JavaScript testing tool, to make tests run faster. Safe to delete and will be recreated on the next test run." = "JavaScriptのテストツールJestが、テストを速くするために保存した一時ファイルです。安全に削除できます。次のテスト実行時に再作成されます。";
 
 /* vitest-cache */
 "Vitest Test Cache" = "Vitestテストキャッシュ";
-"Temporary files saved by Vitest to speed up test runs. Safe to delete and will be recreated automatically." = "Vitestがテストを速くするために保存した一時ファイルです。安全に削除でき、自動的に再作成されます。";
+"Temporary files saved by Vitest to speed up test runs. Safe to delete and will be recreated automatically." = "Vitestがテストを速くするために保存した一時ファイルです。安全に削除できます。自動的に再作成されます。";
 
 /* cypress-cache */
 "Cypress Test Binaries" = "Cypressテスト用バイナリ";
@@ -500,7 +500,7 @@
 
 /* python-cache */
 "Python Bytecode Cache" = "Pythonバイトコードキャッシュ";
-"Compiled Python files that make your code run faster. Safe to delete and Python will recreate them automatically when your code runs again." = "コードの実行を速くするコンパイル済みのPythonファイルです。安全に削除でき、次にコードを実行するとPythonが自動的に再作成します。";
+"Compiled Python files that make your code run faster. Safe to delete and Python will recreate them automatically when your code runs again." = "コードの実行を速くするコンパイル済みのPythonファイルです。安全に削除できます。次にコードを実行するとPythonが自動的に再作成します。";
 
 /* uv-cache */
 "uv Package Cache" = "uvパッケージキャッシュ";
@@ -508,19 +508,19 @@
 
 /* ruff-cache */
 "Ruff Linter Cache" = "Ruffリンタキャッシュ";
-"Saved results from Ruff, a fast Python code checker. Safe to delete and will be recreated on the next run." = "高速なPythonコードチェッカーRuffが保存した結果です。安全に削除でき、次の実行時に再作成されます。";
+"Saved results from Ruff, a fast Python code checker. Safe to delete and will be recreated on the next run." = "高速なPythonコードチェッカーRuffが保存した結果です。安全に削除できます。次の実行時に再作成されます。";
 
 /* mypy-cache */
 "Mypy Type Check Cache" = "Mypy型チェックキャッシュ";
-"Saved results from Mypy, a Python type checker. Safe to delete and will be rebuilt next time Mypy runs." = "Pythonの型チェッカーMypyが保存した結果です。安全に削除でき、次にMypyを実行すると再作成されます。";
+"Saved results from Mypy, a Python type checker. Safe to delete and will be rebuilt next time Mypy runs." = "Pythonの型チェッカーMypyが保存した結果です。安全に削除できます。次にMypyを実行すると再作成されます。";
 
 /* kotlin-build */
 "Kotlin Build Cache" = "Kotlinビルドキャッシュ";
-"Compiled Kotlin build files. Safe to delete and will be rebuilt the next time you build your Kotlin project." = "コンパイル済みのKotlinビルドファイルです。安全に削除でき、次にKotlinプロジェクトをビルドすると再作成されます。";
+"Compiled Kotlin build files. Safe to delete and will be rebuilt the next time you build your Kotlin project." = "コンパイル済みのKotlinビルドファイルです。安全に削除できます。次にKotlinプロジェクトをビルドすると再作成されます。";
 
 /* android-build */
 "Android Build Output" = "Androidビルド出力";
-"Compiled Android app files. Safe to delete — your project will rebuild automatically next time." = "コンパイル済みのAndroidアプリのファイルです。安全に削除でき、次回プロジェクトが自動的に再ビルドされます。";
+"Compiled Android app files. Safe to delete — your project will rebuild automatically next time." = "コンパイル済みのAndroidアプリのファイルです。安全に削除できます。次回プロジェクトが自動的に再ビルドされます。";
 
 /* gradle-cache */
 "Gradle Build Cache" = "Gradleビルドキャッシュ";
@@ -532,7 +532,7 @@
 
 /* cocoapods-cache */
 "CocoaPods Cache" = "CocoaPodsキャッシュ";
-"Cached iOS and macOS library files downloaded by CocoaPods. Safe to delete and will be re-downloaded when you run pod install." = "CocoaPodsがダウンロードしたiOSとmacOSのライブラリのキャッシュです。安全に削除でき、pod installを実行すると再ダウンロードされます。";
+"Cached iOS and macOS library files downloaded by CocoaPods. Safe to delete and will be re-downloaded when you run pod install." = "CocoaPodsがダウンロードしたiOSとmacOSのライブラリのキャッシュです。安全に削除できます。pod installを実行すると再ダウンロードされます。";
 
 /* cocoapods-spec-repos */
 "CocoaPods Spec Repos" = "CocoaPods Specリポジトリ";
@@ -540,15 +540,15 @@
 
 /* swift-build */
 "Swift Build Artifacts" = "Swiftビルド生成物";
-"Compiled Swift build files. Safe to delete and will be rebuilt the next time you build your Swift project." = "コンパイル済みのSwiftビルドファイルです。安全に削除でき、次にSwiftプロジェクトをビルドすると再作成されます。";
+"Compiled Swift build files. Safe to delete and will be rebuilt the next time you build your Swift project." = "コンパイル済みのSwiftビルドファイルです。安全に削除できます。次にSwiftプロジェクトをビルドすると再作成されます。";
 
 /* rust-target */
 "Rust Build Output" = "Rustビルド出力";
-"Compiled Rust project files. Safe to delete — your project will recompile automatically on the next build." = "コンパイル済みのRustプロジェクトのファイルです。安全に削除でき、次のビルドで自動的に再コンパイルされます。";
+"Compiled Rust project files. Safe to delete — your project will recompile automatically on the next build." = "コンパイル済みのRustプロジェクトのファイルです。安全に削除できます。次のビルドで自動的に再コンパイルされます。";
 
 /* flutter-cache */
 "Flutter Build Cache" = "Flutterビルドキャッシュ";
-"Temporary build files created by Flutter. Safe to delete and will be recreated the next time you build your Flutter app." = "Flutterが作成した一時的なビルドファイルです。安全に削除でき、次にFlutterアプリをビルドすると再作成されます。";
+"Temporary build files created by Flutter. Safe to delete and will be recreated the next time you build your Flutter app." = "Flutterが作成した一時的なビルドファイルです。安全に削除できます。次にFlutterアプリをビルドすると再作成されます。";
 
 /* pub-cache */
 "Dart Pub Cache" = "Dart Pubキャッシュ";
@@ -568,7 +568,7 @@
 
 /* homebrew-cache */
 "Homebrew Package Cache" = "Homebrewパッケージキャッシュ";
-"Downloaded installation files for Homebrew packages. Safe to delete and Homebrew will simply re-download them if you reinstall any packages." = "ダウンロード済みのHomebrewパッケージのインストールファイルです。安全に削除でき、パッケージを再インストールすると再ダウンロードされます。";
+"Downloaded installation files for Homebrew packages. Safe to delete and Homebrew will simply re-download them if you reinstall any packages." = "ダウンロード済みのHomebrewパッケージのインストールファイルです。安全に削除できます。パッケージを再インストールすると再ダウンロードされます。";
 
 /* nvm-cache */
 "nvm Node.js Versions" = "nvm Node.jsバージョン";
@@ -576,27 +576,27 @@
 
 /* volta-cache */
 "Volta Tool Cache" = "Voltaツールキャッシュ";
-"Cached Node.js and package manager versions managed by Volta. Safe to delete and Volta will re-download versions as needed." = "Voltaが管理するNode.jsとパッケージマネージャのキャッシュです。安全に削除でき、必要に応じて再ダウンロードされます。";
+"Cached Node.js and package manager versions managed by Volta. Safe to delete and Volta will re-download versions as needed." = "Voltaが管理するNode.jsとパッケージマネージャのキャッシュです。安全に削除できます。必要に応じて再ダウンロードされます。";
 
 /* pnpm-store */
 "pnpm Package Store" = "pnpmパッケージストア";
-"The central package store used by pnpm to save disk space across projects. Safe to delete and packages will be re-downloaded when you run pnpm install." = "pnpmがプロジェクト間でディスク容量を節約するための共有パッケージストアです。安全に削除でき、pnpm installを実行すると再ダウンロードされます。";
+"The central package store used by pnpm to save disk space across projects. Safe to delete and packages will be re-downloaded when you run pnpm install." = "pnpmがプロジェクト間でディスク容量を節約するための共有パッケージストアです。安全に削除できます。pnpm installを実行すると再ダウンロードされます。";
 
 /* yarn-cache */
 "Yarn Package Cache" = "Yarnパッケージキャッシュ";
-"Cached packages downloaded by Yarn. Safe to delete and will be re-downloaded when you run yarn install." = "Yarnがダウンロードしたパッケージのキャッシュです。安全に削除でき、yarn installを実行すると再ダウンロードされます。";
+"Cached packages downloaded by Yarn. Safe to delete and will be re-downloaded when you run yarn install." = "Yarnがダウンロードしたパッケージのキャッシュです。安全に削除できます。yarn installを実行すると再ダウンロードされます。";
 
 /* npm-cache */
 "npm Package Cache" = "npmパッケージキャッシュ";
-"Cached packages downloaded by npm. Safe to delete and will be re-downloaded when you run npm install." = "npmがダウンロードしたパッケージのキャッシュです。安全に削除でき、npm installを実行すると再ダウンロードされます。";
+"Cached packages downloaded by npm. Safe to delete and will be re-downloaded when you run npm install." = "npmがダウンロードしたパッケージのキャッシュです。安全に削除できます。npm installを実行すると再ダウンロードされます。";
 
 /* husky-cache */
 "Husky Git Hooks" = "Husky Gitフック";
-"Temporary files used by Husky to manage Git hooks in your projects. Safe to delete and will be regenerated automatically." = "HuskyがプロジェクトのGitフックの管理に使う一時ファイルです。安全に削除でき、自動的に再作成されます。";
+"Temporary files used by Husky to manage Git hooks in your projects. Safe to delete and will be regenerated automatically." = "HuskyがプロジェクトのGitフックの管理に使う一時ファイルです。安全に削除できます。自動的に再作成されます。";
 
 /* storybook-cache */
 "Storybook Cache" = "Storybookキャッシュ";
-"Temporary build files created by Storybook, a UI component development tool. Safe to delete and will be rebuilt the next time you start Storybook." = "UIコンポーネント開発ツールStorybookの一時的なビルドファイルです。安全に削除でき、次にStorybookを開始すると再作成されます。";
+"Temporary build files created by Storybook, a UI component development tool. Safe to delete and will be rebuilt the next time you start Storybook." = "UIコンポーネント開発ツールStorybookの一時的なビルドファイルです。安全に削除できます。次にStorybookを開始すると再作成されます。";
 
 /* nx-cache */
 "Nx Monorepo Cache" = "Nxモノレポキャッシュ";
@@ -604,19 +604,19 @@
 
 /* moon-cache */
 "Moon Build Cache" = "Moonビルドキャッシュ";
-"Saved build outputs from Moon, a build and task runner for monorepos. Safe to delete and will be regenerated on the next run." = "モノレポ用のビルド、タスク実行ツールMoonのビルド出力です。安全に削除でき、次の実行時に再作成されます。";
+"Saved build outputs from Moon, a build and task runner for monorepos. Safe to delete and will be regenerated on the next run." = "モノレポ用のビルド、タスク実行ツールMoonのビルド出力です。安全に削除できます。次の実行時に再作成されます。";
 
 /* warp-terminal */
 "Warp Terminal" = "Warpターミナル";
-"Temporary files stored by the Warp terminal app. Safe to delete and Warp will recreate them automatically." = "Warpターミナルアプリの一時ファイルです。安全に削除でき、Warpが自動的に再作成します。";
+"Temporary files stored by the Warp terminal app. Safe to delete and Warp will recreate them automatically." = "Warpターミナルアプリの一時ファイルです。安全に削除できます。Warpが自動的に再作成します。";
 
 /* iterm2 */
 "iTerm2 Terminal" = "iTerm2ターミナル";
-"Temporary files stored by the iTerm2 terminal app. Safe to delete and iTerm2 will recreate them automatically." = "iTerm2ターミナルアプリの一時ファイルです。安全に削除でき、iTerm2が自動的に再作成します。";
+"Temporary files stored by the iTerm2 terminal app. Safe to delete and iTerm2 will recreate them automatically." = "iTerm2ターミナルアプリの一時ファイルです。安全に削除できます。iTerm2が自動的に再作成します。";
 
 /* ghostty */
 "Ghostty Terminal" = "Ghosttyターミナル";
-"Temporary files stored by the Ghostty terminal app. Safe to delete and will be recreated when you next open Ghostty." = "Ghosttyターミナルアプリの一時ファイルです。安全に削除でき、次にGhosttyを開くと再作成されます。";
+"Temporary files stored by the Ghostty terminal app. Safe to delete and will be recreated when you next open Ghostty." = "Ghosttyターミナルアプリの一時ファイルです。安全に削除できます。次にGhosttyを開くと再作成されます。";
 
 /* chrome */
 "Google Chrome" = "Google Chrome";
@@ -636,19 +636,19 @@
 
 /* slack */
 "Slack" = "Slack";
-"Temporary files stored by Slack including message thumbnails and previews. Safe to delete and Slack will rebuild them automatically." = "メッセージのサムネールやプレビューなど、Slackの一時ファイルです。安全に削除でき、Slackが自動的に再作成します。";
+"Temporary files stored by Slack including message thumbnails and previews. Safe to delete and Slack will rebuild them automatically." = "メッセージのサムネールやプレビューなど、Slackの一時ファイルです。安全に削除できます。Slackが自動的に再作成します。";
 
 /* discord */
 "Discord" = "Discord";
-"Temporary files stored by Discord. Safe to delete and Discord will rebuild them automatically when you next open it." = "Discordの一時ファイルです。安全に削除でき、次に開くとDiscordが自動的に再作成します。";
+"Temporary files stored by Discord. Safe to delete and Discord will rebuild them automatically when you next open it." = "Discordの一時ファイルです。安全に削除できます。次に開くとDiscordが自動的に再作成します。";
 
 /* zoom */
 "Zoom" = "Zoom";
-"Temporary files stored by Zoom. Safe to delete and Zoom will recreate them automatically." = "Zoomの一時ファイルです。安全に削除でき、Zoomが自動的に再作成します。";
+"Temporary files stored by Zoom. Safe to delete and Zoom will recreate them automatically." = "Zoomの一時ファイルです。安全に削除できます。Zoomが自動的に再作成します。";
 
 /* notion */
 "Notion" = "Notion";
-"Temporary files stored by the Notion app. Safe to delete and Notion will rebuild them when you next open it." = "Notionアプリの一時ファイルです。安全に削除でき、次に開くとNotionが再作成します。";
+"Temporary files stored by the Notion app. Safe to delete and Notion will rebuild them when you next open it." = "Notionアプリの一時ファイルです。安全に削除できます。次に開くとNotionが再作成します。";
 
 /* spotify */
 "Spotify" = "Spotify";
@@ -656,11 +656,11 @@
 
 /* whatsapp */
 "WhatsApp" = "WhatsApp";
-"Temporary files stored by WhatsApp on your Mac. Safe to delete and WhatsApp will rebuild them automatically." = "Mac上のWhatsAppの一時ファイルです。安全に削除でき、WhatsAppが自動的に再作成します。";
+"Temporary files stored by WhatsApp on your Mac. Safe to delete and WhatsApp will rebuild them automatically." = "Mac上のWhatsAppの一時ファイルです。安全に削除できます。WhatsAppが自動的に再作成します。";
 
 /* telegram */
 "Telegram" = "Telegram";
-"Temporary files stored by Telegram including media previews. Safe to delete and Telegram will reload them as needed." = "メディアのプレビューなど、Telegramの一時ファイルです。安全に削除でき、必要に応じて再び読み込まれます。";
+"Temporary files stored by Telegram including media previews. Safe to delete and Telegram will reload them as needed." = "メディアのプレビューなど、Telegramの一時ファイルです。安全に削除できます。必要に応じて再び読み込まれます。";
 
 /* telegram-media-cache */
 "Telegram Media Cache" = "Telegramメディアキャッシュ";
@@ -668,23 +668,23 @@
 
 /* linear */
 "Linear" = "Linear";
-"Temporary files stored by the Linear project management app. Safe to delete and Linear will rebuild them when you next open it." = "プロジェクト管理アプリLinearの一時ファイルです。安全に削除でき、次に開くとLinearが再作成します。";
+"Temporary files stored by the Linear project management app. Safe to delete and Linear will rebuild them when you next open it." = "プロジェクト管理アプリLinearの一時ファイルです。安全に削除できます。次に開くとLinearが再作成します。";
 
 /* figma */
 "Figma" = "Figma";
-"Temporary files stored by the Figma design app. Safe to delete and Figma will rebuild them when you next open it." = "デザインアプリFigmaの一時ファイルです。安全に削除でき、次に開くとFigmaが再作成します。";
+"Temporary files stored by the Figma design app. Safe to delete and Figma will rebuild them when you next open it." = "デザインアプリFigmaの一時ファイルです。安全に削除できます。次に開くとFigmaが再作成します。";
 
 /* loom */
 "Loom Screen Recorder" = "Loom画面収録";
-"Temporary files stored by Loom. Safe to delete and Loom will recreate them automatically." = "Loomの一時ファイルです。安全に削除でき、Loomが自動的に再作成します。";
+"Temporary files stored by Loom. Safe to delete and Loom will recreate them automatically." = "Loomの一時ファイルです。安全に削除できます。Loomが自動的に再作成します。";
 
 /* grammarly */
 "Grammarly" = "Grammarly";
-"Temporary files stored by the Grammarly writing assistant. Safe to delete and Grammarly will rebuild them automatically." = "文章作成支援ツールGrammarlyの一時ファイルです。安全に削除でき、Grammarlyが自動的に再作成します。";
+"Temporary files stored by the Grammarly writing assistant. Safe to delete and Grammarly will rebuild them automatically." = "文章作成支援ツールGrammarlyの一時ファイルです。安全に削除できます。Grammarlyが自動的に再作成します。";
 
 /* alfred */
 "Alfred Launcher" = "Alfredランチャー";
-"Temporary files stored by the Alfred productivity launcher. Safe to delete and Alfred will rebuild them automatically." = "ランチャーアプリAlfredの一時ファイルです。安全に削除でき、Alfredが自動的に再作成します。";
+"Temporary files stored by the Alfred productivity launcher. Safe to delete and Alfred will rebuild them automatically." = "ランチャーアプリAlfredの一時ファイルです。安全に削除できます。Alfredが自動的に再作成します。";
 
 /* 1password */
 "1Password" = "1Password";
@@ -704,27 +704,27 @@
 
 /* microsoft-teams */
 "Microsoft Teams" = "Microsoft Teams";
-"Temporary files stored by Microsoft Teams. Safe to delete and Teams will rebuild them when you next open it." = "Microsoft Teamsの一時ファイルです。安全に削除でき、次に開くとTeamsが再作成します。";
+"Temporary files stored by Microsoft Teams. Safe to delete and Teams will rebuild them when you next open it." = "Microsoft Teamsの一時ファイルです。安全に削除できます。次に開くとTeamsが再作成します。";
 
 /* microsoft-word */
 "Microsoft Word" = "Microsoft Word";
-"Temporary files stored by Microsoft Word. Safe to delete and Word will recreate them automatically." = "Microsoft Wordの一時ファイルです。安全に削除でき、Wordが自動的に再作成します。";
+"Temporary files stored by Microsoft Word. Safe to delete and Word will recreate them automatically." = "Microsoft Wordの一時ファイルです。安全に削除できます。Wordが自動的に再作成します。";
 
 /* microsoft-excel */
 "Microsoft Excel" = "Microsoft Excel";
-"Temporary files stored by Microsoft Excel. Safe to delete and Excel will recreate them automatically." = "Microsoft Excelの一時ファイルです。安全に削除でき、Excelが自動的に再作成します。";
+"Temporary files stored by Microsoft Excel. Safe to delete and Excel will recreate them automatically." = "Microsoft Excelの一時ファイルです。安全に削除できます。Excelが自動的に再作成します。";
 
 /* granola */
 "Granola AI Notes" = "Granola AIノート";
-"Temporary files stored by the Granola AI meeting notes app. Safe to delete and Granola will rebuild them when you next open it." = "AI議事録アプリGranolaの一時ファイルです。安全に削除でき、次に開くとGranolaが再作成します。";
+"Temporary files stored by the Granola AI meeting notes app. Safe to delete and Granola will rebuild them when you next open it." = "AI議事録アプリGranolaの一時ファイルです。安全に削除できます。次に開くとGranolaが再作成します。";
 
 /* claude-app */
 "Claude AI App" = "Claude AIアプリ";
-"Temporary files stored by the Claude AI desktop app. Safe to delete and Claude will rebuild them automatically." = "Claude AIデスクトップアプリの一時ファイルです。安全に削除でき、Claudeが自動的に再作成します。";
+"Temporary files stored by the Claude AI desktop app. Safe to delete and Claude will rebuild them automatically." = "Claude AIデスクトップアプリの一時ファイルです。安全に削除できます。Claudeが自動的に再作成します。";
 
 /* chatgpt-app */
 "ChatGPT App" = "ChatGPTアプリ";
-"Temporary files stored by the ChatGPT desktop app. Safe to delete and the app will rebuild them when you next open it." = "ChatGPTデスクトップアプリの一時ファイルです。安全に削除でき、次に開くとアプリが再作成します。";
+"Temporary files stored by the ChatGPT desktop app. Safe to delete and the app will rebuild them when you next open it." = "ChatGPTデスクトップアプリの一時ファイルです。安全に削除できます。次に開くとアプリが再作成します。";
 
 /* ollama */
 "Ollama AI Models" = "Ollama AIモデル";
@@ -732,67 +732,67 @@
 
 /* sketch */
 "Sketch" = "Sketch";
-"Temporary files stored by the Sketch design app. Safe to delete and Sketch will rebuild them automatically." = "デザインアプリSketchの一時ファイルです。安全に削除でき、Sketchが自動的に再作成します。";
+"Temporary files stored by the Sketch design app. Safe to delete and Sketch will rebuild them automatically." = "デザインアプリSketchの一時ファイルです。安全に削除できます。Sketchが自動的に再作成します。";
 
 /* affinity-designer */
 "Affinity Designer" = "Affinity Designer";
-"Temporary files stored by Affinity Designer. Safe to delete and Affinity will rebuild them when you next open it." = "Affinity Designerの一時ファイルです。安全に削除でき、次に開くとAffinityが再作成します。";
+"Temporary files stored by Affinity Designer. Safe to delete and Affinity will rebuild them when you next open it." = "Affinity Designerの一時ファイルです。安全に削除できます。次に開くとAffinityが再作成します。";
 
 /* affinity-photo */
 "Affinity Photo" = "Affinity Photo";
-"Temporary files stored by Affinity Photo. Safe to delete and Affinity will rebuild them when you next open it." = "Affinity Photoの一時ファイルです。安全に削除でき、次に開くとAffinityが再作成します。";
+"Temporary files stored by Affinity Photo. Safe to delete and Affinity will rebuild them when you next open it." = "Affinity Photoの一時ファイルです。安全に削除できます。次に開くとAffinityが再作成します。";
 
 /* xcode-app */
 "Xcode" = "Xcode";
-"Temporary files stored by Xcode, Apple's developer tool. Safe to delete and Xcode will rebuild them the next time it runs." = "Appleの開発ツールXcodeの一時ファイルです。安全に削除でき、次に実行するとXcodeが再作成します。";
+"Temporary files stored by Xcode, Apple's developer tool. Safe to delete and Xcode will rebuild them the next time it runs." = "Appleの開発ツールXcodeの一時ファイルです。安全に削除できます。次に実行するとXcodeが再作成します。";
 
 /* simulator-cache */
 "iOS Simulator Cache" = "iOSシミュレータキャッシュ";
-"Temporary files created by the iOS Simulator while testing apps. Safe to delete and the Simulator will recreate them when next launched." = "iOSシミュレータがアプリのテスト中に作成した一時ファイルです。安全に削除でき、次に起動するとシミュレータが再作成します。";
+"Temporary files created by the iOS Simulator while testing apps. Safe to delete and the Simulator will recreate them when next launched." = "iOSシミュレータがアプリのテスト中に作成した一時ファイルです。安全に削除できます。次に起動するとシミュレータが再作成します。";
 
 /* android-studio */
 "Android Studio" = "Android Studio";
-"Temporary files stored by Android Studio. Safe to delete and Android Studio will rebuild them when you next open it." = "Android Studioの一時ファイルです。安全に削除でき、次に開くとAndroid Studioが再作成します。";
+"Temporary files stored by Android Studio. Safe to delete and Android Studio will rebuild them when you next open it." = "Android Studioの一時ファイルです。安全に削除できます。次に開くとAndroid Studioが再作成します。";
 
 /* proxyman */
 "Proxyman Network Tool" = "Proxymanネットワークツール";
-"Temporary files stored by Proxyman, a network debugging tool. Safe to delete and Proxyman will rebuild them automatically." = "ネットワークデバッグツールProxymanの一時ファイルです。安全に削除でき、Proxymanが自動的に再作成します。";
+"Temporary files stored by Proxyman, a network debugging tool. Safe to delete and Proxyman will rebuild them automatically." = "ネットワークデバッグツールProxymanの一時ファイルです。安全に削除できます。Proxymanが自動的に再作成します。";
 
 /* tableplus */
 "TablePlus Database Tool" = "TablePlusデータベースツール";
-"Temporary files stored by TablePlus, a database management app. Safe to delete and TablePlus will rebuild them when you next open it." = "データベース管理アプリTablePlusの一時ファイルです。安全に削除でき、次に開くとTablePlusが再作成します。";
+"Temporary files stored by TablePlus, a database management app. Safe to delete and TablePlus will rebuild them when you next open it." = "データベース管理アプリTablePlusの一時ファイルです。安全に削除できます。次に開くとTablePlusが再作成します。";
 
 /* postico */
 "Postico Database Tool" = "Posticoデータベースツール";
-"Temporary files stored by Postico, a PostgreSQL database app. Safe to delete and Postico will rebuild them automatically." = "PostgreSQLデータベースアプリPosticoの一時ファイルです。安全に削除でき、Posticoが自動的に再作成します。";
+"Temporary files stored by Postico, a PostgreSQL database app. Safe to delete and Postico will rebuild them automatically." = "PostgreSQLデータベースアプリPosticoの一時ファイルです。安全に削除できます。Posticoが自動的に再作成します。";
 
 /* insomnia */
 "Insomnia API Tool" = "Insomnia APIツール";
-"Temporary files stored by Insomnia, an API testing tool. Safe to delete and Insomnia will rebuild them when you next open it." = "APIテストツールInsomniaの一時ファイルです。安全に削除でき、次に開くとInsomniaが再作成します。";
+"Temporary files stored by Insomnia, an API testing tool. Safe to delete and Insomnia will rebuild them when you next open it." = "APIテストツールInsomniaの一時ファイルです。安全に削除できます。次に開くとInsomniaが再作成します。";
 
 /* paw-rapi */
 "RapidAPI / Paw" = "RapidAPI / Paw";
-"Temporary files stored by Paw or RapidAPI, API development tools. Safe to delete and they will be rebuilt when you next open the app." = "API開発ツールPawまたはRapidAPIの一時ファイルです。安全に削除でき、次にアプリを開くと再作成されます。";
+"Temporary files stored by Paw or RapidAPI, API development tools. Safe to delete and they will be rebuilt when you next open the app." = "API開発ツールPawまたはRapidAPIの一時ファイルです。安全に削除できます。次にアプリを開くと再作成されます。";
 
 /* fork-git */
 "Fork Git Client" = "Fork Gitクライアント";
-"Temporary files stored by Fork, a Git client for Mac. Safe to delete and Fork will rebuild them automatically." = "Mac用GitクライアントForkの一時ファイルです。安全に削除でき、Forkが自動的に再作成します。";
+"Temporary files stored by Fork, a Git client for Mac. Safe to delete and Fork will rebuild them automatically." = "Mac用GitクライアントForkの一時ファイルです。安全に削除できます。Forkが自動的に再作成します。";
 
 /* sourcetree */
 "Sourcetree Git Client" = "Sourcetree Gitクライアント";
-"Temporary files stored by Sourcetree, a Git client. Safe to delete and Sourcetree will rebuild them when you next open it." = "GitクライアントSourcetreeの一時ファイルです。安全に削除でき、次に開くとSourcetreeが再作成します。";
+"Temporary files stored by Sourcetree, a Git client. Safe to delete and Sourcetree will rebuild them when you next open it." = "GitクライアントSourcetreeの一時ファイルです。安全に削除できます。次に開くとSourcetreeが再作成します。";
 
 /* tower-git */
 "Tower Git Client" = "Tower Gitクライアント";
-"Temporary files stored by Tower, a Git client for Mac. Safe to delete and Tower will rebuild them automatically." = "Mac用GitクライアントTowerの一時ファイルです。安全に削除でき、Towerが自動的に再作成します。";
+"Temporary files stored by Tower, a Git client for Mac. Safe to delete and Tower will rebuild them automatically." = "Mac用GitクライアントTowerの一時ファイルです。安全に削除できます。Towerが自動的に再作成します。";
 
 /* screenflow */
 "ScreenFlow Screen Recorder" = "ScreenFlow画面収録";
-"Temporary files stored by ScreenFlow. Safe to delete and ScreenFlow will rebuild them when you next open it." = "ScreenFlowの一時ファイルです。安全に削除でき、次に開くとScreenFlowが再作成します。";
+"Temporary files stored by ScreenFlow. Safe to delete and ScreenFlow will rebuild them when you next open it." = "ScreenFlowの一時ファイルです。安全に削除できます。次に開くとScreenFlowが再作成します。";
 
 /* cleanmymac */
 "CleanMyMac" = "CleanMyMac";
-"Temporary files stored by CleanMyMac itself. Safe to delete and CleanMyMac will rebuild them automatically." = "CleanMyMac自体の一時ファイルです。安全に削除でき、CleanMyMacが自動的に再作成します。";
+"Temporary files stored by CleanMyMac itself. Safe to delete and CleanMyMac will rebuild them automatically." = "CleanMyMac自体の一時ファイルです。安全に削除できます。CleanMyMacが自動的に再作成します。";
 
 /* lungo */
 "Lungo Keep-Awake App" = "Lungoスリープ防止アプリ";
@@ -800,11 +800,11 @@
 
 /* bartender */
 "Bartender Menu Bar Tool" = "Bartenderメニューバーツール";
-"Temporary files stored by Bartender, a menu bar organiser. Safe to delete and Bartender will rebuild them automatically." = "メニューバー整理ツールBartenderの一時ファイルです。安全に削除でき、Bartenderが自動的に再作成します。";
+"Temporary files stored by Bartender, a menu bar organiser. Safe to delete and Bartender will rebuild them automatically." = "メニューバー整理ツールBartenderの一時ファイルです。安全に削除できます。Bartenderが自動的に再作成します。";
 
 /* cleanshot */
 "CleanShot X Screenshot Tool" = "CleanShot Xスクリーンショットツール";
-"Temporary files stored by CleanShot X. Safe to delete and CleanShot will rebuild them automatically." = "CleanShot Xの一時ファイルです。安全に削除でき、CleanShotが自動的に再作成します。";
+"Temporary files stored by CleanShot X. Safe to delete and CleanShot will rebuild them automatically." = "CleanShot Xの一時ファイルです。安全に削除できます。CleanShotが自動的に再作成します。";
 
 /* screenshot-app */
 "Screenshots" = "スクリーンショット";
@@ -812,7 +812,7 @@
 
 /* xnapper */
 "Xnapper Screenshot Tool" = "Xnapperスクリーンショットツール";
-"Temporary files stored by Xnapper, a screenshot tool. Safe to delete and Xnapper will rebuild them automatically." = "スクリーンショットツールXnapperの一時ファイルです。安全に削除でき、Xnapperが自動的に再作成します。";
+"Temporary files stored by Xnapper, a screenshot tool. Safe to delete and Xnapper will rebuild them automatically." = "スクリーンショットツールXnapperの一時ファイルです。安全に削除できます。Xnapperが自動的に再作成します。";
 
 /* apple-maps */
 "Apple Maps" = "Appleマップ";
@@ -832,7 +832,7 @@
 
 /* network-cache */
 "Network Data Cache" = "ネットワークデータキャッシュ";
-"Temporary files used by macOS to cache network responses and speed up connections. Safe to delete and will be rebuilt automatically." = "macOSがネットワークの応答を保存し、接続を速くするための一時ファイルです。安全に削除でき、自動的に再作成されます。";
+"Temporary files used by macOS to cache network responses and speed up connections. Safe to delete and will be rebuilt automatically." = "macOSがネットワークの応答を保存し、接続を速くするための一時ファイルです。安全に削除できます。自動的に再作成されます。";
 
 /* screen-time */
 "Screen Time" = "スクリーンタイム";
@@ -840,19 +840,19 @@
 
 /* npm-npx-cache */
 "npm npx Cache" = "npm npxキャッシュ";
-"Temporary packages downloaded when you run npx. Safe to delete; npx will download them again when needed." = "npxの実行時にダウンロードされた一時パッケージです。安全に削除でき、必要になるとnpxが再ダウンロードします。";
+"Temporary packages downloaded when you run npx. Safe to delete; npx will download them again when needed." = "npxの実行時にダウンロードされた一時パッケージです。安全に削除できます。必要になるとnpxが再ダウンロードします。";
 
 /* npm-logs */
 "npm Logs" = "npmログ";
-"Log files written by npm commands. Safe to delete with no effect on installed packages." = "npmコマンドが書き込んだログファイルです。安全に削除でき、インストール済みのパッケージには影響しません。";
+"Log files written by npm commands. Safe to delete with no effect on installed packages." = "npmコマンドが書き込んだログファイルです。安全に削除できます。インストール済みのパッケージには影響しません。";
 
 /* xcode-docs-cache */
 "Xcode Documentation Cache" = "Xcodeドキュメントキャッシュ";
-"Cached Apple developer documentation used by Xcode. Safe to delete; Xcode will re-download docs when you browse them again." = "Xcodeが使うApple開発者向けドキュメントのキャッシュです。安全に削除でき、次に閲覧するとXcodeが再ダウンロードします。";
+"Cached Apple developer documentation used by Xcode. Safe to delete; Xcode will re-download docs when you browse them again." = "Xcodeが使うApple開発者向けドキュメントのキャッシュです。安全に削除できます。次に閲覧するとXcodeが再ダウンロードします。";
 
 /* corepack-cache */
 "Corepack Cache" = "Corepackキャッシュ";
-"Cached Node.js package manager shims managed by Corepack. Safe to delete; Corepack will restore them on the next use." = "Corepackが管理するNode.jsパッケージマネージャのshimのキャッシュです。安全に削除でき、次に使うとCorepackが元に戻します。";
+"Cached Node.js package manager shims managed by Corepack. Safe to delete; Corepack will restore them on the next use." = "Corepackが管理するNode.jsパッケージマネージャのshimのキャッシュです。安全に削除できます。次に使うとCorepackが元に戻します。";
 
 /* cursor-agent-leftover */
 "Cursor Agent Leftovers" = "Cursorエージェントの残存ファイル";
@@ -896,103 +896,103 @@
 
 /* elixir-build */
 "Elixir Build Output" = "Elixirビルド出力";
-"Compiled output created by Mix, the build tool for Elixir and Erlang projects. Safe to delete and rebuilt from your own source code the next time you compile." = "ElixirとErlangのビルドツールMixが作成したコンパイル済みの出力です。安全に削除でき、次にコンパイルすると自分のソースコードから再作成されます。";
+"Compiled output created by Mix, the build tool for Elixir and Erlang projects. Safe to delete and rebuilt from your own source code the next time you compile." = "ElixirとErlangのビルドツールMixが作成したコンパイル済みの出力です。安全に削除できます。次にコンパイルすると自分のソースコードから再作成されます。";
 
 /* elixir-deps */
 "Elixir Dependencies" = "Elixir依存関係";
-"Dependency source code downloaded by Mix for an Elixir or Erlang project. Safe to delete; it downloads again on the next build." = "ElixirまたはErlangのプロジェクト用にMixがダウンロードした依存関係のソースコードです。安全に削除でき、次のビルドで再ダウンロードされます。";
+"Dependency source code downloaded by Mix for an Elixir or Erlang project. Safe to delete; it downloads again on the next build." = "ElixirまたはErlangのプロジェクト用にMixがダウンロードした依存関係のソースコードです。安全に削除できます。次のビルドで再ダウンロードされます。";
 
 /* hex-packages */
 "Hex Package Cache" = "Hexパッケージキャッシュ";
-"Downloaded Elixir and Erlang packages kept by Hex so repeat builds do not re-download them. Safe to delete and re-downloaded on your next build." = "Hexが再ダウンロードを省くために残しているElixirとErlangのパッケージです。安全に削除でき、次のビルドで再ダウンロードされます。";
+"Downloaded Elixir and Erlang packages kept by Hex so repeat builds do not re-download them. Safe to delete and re-downloaded on your next build." = "Hexが再ダウンロードを省くために残しているElixirとErlangのパッケージです。安全に削除できます。次のビルドで再ダウンロードされます。";
 
 /* rebar3-cache */
 "Rebar3 Cache" = "Rebar3キャッシュ";
-"Downloaded packages and build plugins kept by Rebar3, the Erlang build tool. Safe to delete and re-downloaded on your next build." = "ErlangのビルドツールRebar3が保存したパッケージとビルドプラグインです。安全に削除でき、次のビルドで再ダウンロードされます。";
+"Downloaded packages and build plugins kept by Rebar3, the Erlang build tool. Safe to delete and re-downloaded on your next build." = "ErlangのビルドツールRebar3が保存したパッケージとビルドプラグインです。安全に削除できます。次のビルドで再ダウンロードされます。";
 
 /* next-build */
 "Next.js Build Output" = "Next.jsビルド出力";
-"Compiled pages and assets produced by Next.js. Safe to delete and rebuilt the next time you run or build the site." = "Next.jsが作成したコンパイル済みのページとアセットです。安全に削除でき、次にサイトを実行またはビルドすると再作成されます。";
+"Compiled pages and assets produced by Next.js. Safe to delete and rebuilt the next time you run or build the site." = "Next.jsが作成したコンパイル済みのページとアセットです。安全に削除できます。次にサイトを実行またはビルドすると再作成されます。";
 
 /* nuxt-build */
 "Nuxt Build Cache" = "Nuxtビルドキャッシュ";
-"Temporary build files created by Nuxt. Safe to delete and rebuilt the next time you run or build the site." = "Nuxtが作成した一時的なビルドファイルです。安全に削除でき、次にサイトを実行またはビルドすると再作成されます。";
+"Temporary build files created by Nuxt. Safe to delete and rebuilt the next time you run or build the site." = "Nuxtが作成した一時的なビルドファイルです。安全に削除できます。次にサイトを実行またはビルドすると再作成されます。";
 
 /* nuxt-output */
 "Nuxt Output" = "Nuxt出力";
-"The built site Nuxt produces for deployment. Safe to delete and rebuilt on your next build." = "Nuxtがデプロイ用に作成したビルド済みのサイトです。安全に削除でき、次のビルドで再作成されます。";
+"The built site Nuxt produces for deployment. Safe to delete and rebuilt on your next build." = "Nuxtがデプロイ用に作成したビルド済みのサイトです。安全に削除できます。次のビルドで再作成されます。";
 
 /* sveltekit-build */
 "SvelteKit Build Cache" = "SvelteKitビルドキャッシュ";
-"Generated files SvelteKit keeps between builds. Safe to delete and rebuilt the next time you run the project." = "SvelteKitがビルド間で保持する生成ファイルです。安全に削除でき、次にプロジェクトを実行すると再作成されます。";
+"Generated files SvelteKit keeps between builds. Safe to delete and rebuilt the next time you run the project." = "SvelteKitがビルド間で保持する生成ファイルです。安全に削除できます。次にプロジェクトを実行すると再作成されます。";
 
 /* astro-build */
 "Astro Build Cache" = "Astroビルドキャッシュ";
-"Temporary build files created by Astro. Safe to delete and rebuilt on your next build." = "Astroが作成した一時的なビルドファイルです。安全に削除でき、次のビルドで再作成されます。";
+"Temporary build files created by Astro. Safe to delete and rebuilt on your next build." = "Astroが作成した一時的なビルドファイルです。安全に削除できます。次のビルドで再作成されます。";
 
 /* angular-cache */
 "Angular Build Cache" = "Angularビルドキャッシュ";
-"Build cache kept by the Angular CLI to make repeat builds faster. Safe to delete and rebuilt automatically." = "Angular CLIがビルドを速くするために保存するキャッシュです。安全に削除でき、自動的に再作成されます。";
+"Build cache kept by the Angular CLI to make repeat builds faster. Safe to delete and rebuilt automatically." = "Angular CLIがビルドを速くするために保存するキャッシュです。安全に削除できます。自動的に再作成されます。";
 
 /* pytest-cache */
 "pytest Cache" = "pytestキャッシュ";
-"Test results and lookup data cached by pytest. Safe to delete and recreated the next time you run your tests." = "pytestが保存したテスト結果と検索用データです。安全に削除でき、次にテストを実行すると再作成されます。";
+"Test results and lookup data cached by pytest. Safe to delete and recreated the next time you run your tests." = "pytestが保存したテスト結果と検索用データです。安全に削除できます。次にテストを実行すると再作成されます。";
 
 /* tox-environments */
 "tox Environments" = "tox環境";
-"Throwaway Python environments tox builds to run tests in. Safe to delete and rebuilt on your next tox run, which re-downloads packages." = "toxがテストの実行用に作成する使い捨てのPython環境です。安全に削除でき、次のtox実行時にパッケージを再ダウンロードして再作成されます。";
+"Throwaway Python environments tox builds to run tests in. Safe to delete and rebuilt on your next tox run, which re-downloads packages." = "toxがテストの実行用に作成する使い捨てのPython環境です。安全に削除できます。次のtox実行時にパッケージを再ダウンロードして再作成されます。";
 
 /* swiftpm-build */
 "Swift Package Build" = "Swiftパッケージのビルド";
-"Compiled output from Swift Package Manager. Safe to delete and rebuilt by your next swift build." = "Swift Package Managerのコンパイル済みの出力です。安全に削除でき、次のswift buildで再作成されます。";
+"Compiled output from Swift Package Manager. Safe to delete and rebuilt by your next swift build." = "Swift Package Managerのコンパイル済みの出力です。安全に削除できます。次のswift buildで再作成されます。";
 
 /* maven-target */
 "Maven Build Output" = "Mavenビルド出力";
-"Compiled classes and packaged output produced by Maven. Safe to delete and rebuilt by your next build." = "Mavenが作成したコンパイル済みのクラスとパッケージです。安全に削除でき、次のビルドで再作成されます。";
+"Compiled classes and packaged output produced by Maven. Safe to delete and rebuilt by your next build." = "Mavenが作成したコンパイル済みのクラスとパッケージです。安全に削除できます。次のビルドで再作成されます。";
 
 /* gradle-build */
 "Gradle Build Output" = "Gradleビルド出力";
-"Compiled output produced by a Gradle build. Safe to delete and rebuilt by your next build." = "Gradleのビルドで作成されたコンパイル済みの出力です。安全に削除でき、次のビルドで再作成されます。";
+"Compiled output produced by a Gradle build. Safe to delete and rebuilt by your next build." = "Gradleのビルドで作成されたコンパイル済みの出力です。安全に削除できます。次のビルドで再作成されます。";
 
 /* sbt-target */
 "sbt Build Output" = "sbtビルド出力";
-"Compiled output produced by sbt for a Scala project. Safe to delete and rebuilt by your next build." = "sbtがScalaプロジェクト用に作成したコンパイル済みの出力です。安全に削除でき、次のビルドで再作成されます。";
+"Compiled output produced by sbt for a Scala project. Safe to delete and rebuilt by your next build." = "sbtがScalaプロジェクト用に作成したコンパイル済みの出力です。安全に削除できます。次のビルドで再作成されます。";
 
 /* dotnet-bin */
 ".NET Build Output" = ".NETビルド出力";
-"Compiled programs and libraries produced by a .NET build. Safe to delete and rebuilt by your next dotnet build." = ".NETのビルドで作成されたコンパイル済みのプログラムとライブラリです。安全に削除でき、次のdotnet buildで再作成されます。";
+"Compiled programs and libraries produced by a .NET build. Safe to delete and rebuilt by your next dotnet build." = ".NETのビルドで作成されたコンパイル済みのプログラムとライブラリです。安全に削除できます。次のdotnet buildで再作成されます。";
 
 /* dotnet-obj */
 ".NET Intermediate Files" = ".NET中間ファイル";
-"Temporary files .NET creates while compiling. Safe to delete and recreated on your next build." = ".NETがコンパイル中に作成する一時ファイルです。安全に削除でき、次のビルドで再作成されます。";
+"Temporary files .NET creates while compiling. Safe to delete and recreated on your next build." = ".NETがコンパイル中に作成する一時ファイルです。安全に削除できます。次のビルドで再作成されます。";
 
 /* composer-vendor */
 "PHP Packages" = "PHPパッケージ";
-"Third-party PHP packages downloaded by Composer. Safe to delete and re-downloaded by composer install, which needs an internet connection." = "Composerがダウンロードした他社製のPHPパッケージです。安全に削除でき、composer installで再ダウンロードされます（ネット接続が必要）。";
+"Third-party PHP packages downloaded by Composer. Safe to delete and re-downloaded by composer install, which needs an internet connection." = "Composerがダウンロードした他社製のPHPパッケージです。安全に削除できます。composer installで再ダウンロードされます（ネット接続が必要）。";
 
 /* bundler-vendor */
 "Ruby Gems" = "Ruby Gems";
-"Ruby gems installed into the project by Bundler. Safe to delete and reinstalled by bundle install, which needs an internet connection." = "Bundlerがプロジェクトにインストールしたgemです。安全に削除でき、bundle installで再インストールされます（ネット接続が必要）。";
+"Ruby gems installed into the project by Bundler. Safe to delete and reinstalled by bundle install, which needs an internet connection." = "Bundlerがプロジェクトにインストールしたgemです。安全に削除できます。bundle installで再インストールされます（ネット接続が必要）。";
 
 /* stack-work */
 "Stack Build Output" = "Stackビルド出力";
-"Compiled output and dependencies kept by Stack for a Haskell project. Safe to delete and rebuilt by your next build, which can take a while." = "StackがHaskellプロジェクト用に保存したコンパイル済みの出力と依存関係です。安全に削除でき、次のビルドで再作成されますが、時間がかかることがあります。";
+"Compiled output and dependencies kept by Stack for a Haskell project. Safe to delete and rebuilt by your next build, which can take a while." = "StackがHaskellプロジェクト用に保存したコンパイル済みの出力と依存関係です。安全に削除できます。次のビルドで再作成されますが、時間がかかることがあります。";
 
 /* cabal-dist */
 "Cabal Build Output" = "Cabalビルド出力";
-"Compiled output produced by Cabal for a Haskell project. Safe to delete and rebuilt by your next build, which can take a while." = "CabalがHaskellプロジェクト用に作成したコンパイル済みの出力です。安全に削除でき、次のビルドで再作成されますが、時間がかかることがあります。";
+"Compiled output produced by Cabal for a Haskell project. Safe to delete and rebuilt by your next build, which can take a while." = "CabalがHaskellプロジェクト用に作成したコンパイル済みの出力です。安全に削除できます。次のビルドで再作成されますが、時間がかかることがあります。";
 
 /* zig-cache */
 "Zig Build Cache" = "Zigビルドキャッシュ";
-"Compilation cache kept by Zig. Safe to delete and rebuilt on your next build." = "Zigが保存するコンパイルキャッシュです。安全に削除でき、次のビルドで再作成されます。";
+"Compilation cache kept by Zig. Safe to delete and rebuilt on your next build." = "Zigが保存するコンパイルキャッシュです。安全に削除できます。次のビルドで再作成されます。";
 
 /* zig-out */
 "Zig Build Output" = "Zigビルド出力";
-"Finished programs and libraries produced by a Zig build. Safe to delete and rebuilt on your next build." = "Zigのビルドで作成された完成版のプログラムとライブラリです。安全に削除でき、次のビルドで再作成されます。";
+"Finished programs and libraries produced by a Zig build. Safe to delete and rebuilt on your next build." = "Zigのビルドで作成された完成版のプログラムとライブラリです。安全に削除できます。次のビルドで再作成されます。";
 
 /* dune-build */
 "Dune Build Output" = "Duneビルド出力";
-"Compiled output produced by Dune for an OCaml project. Safe to delete and rebuilt by your next build." = "DuneがOCamlプロジェクト用に作成したコンパイル済みの出力です。安全に削除でき、次のビルドで再作成されます。";
+"Compiled output produced by Dune for an OCaml project. Safe to delete and rebuilt by your next build." = "DuneがOCamlプロジェクト用に作成したコンパイル済みの出力です。安全に削除できます。次のビルドで再作成されます。";
 
 /* cmake-build */
 "CMake Build Output" = "CMakeビルド出力";
@@ -1000,11 +1000,11 @@
 
 /* terraform-plugins */
 "Terraform Plugins" = "Terraformプラグイン";
-"Provider plugins and modules Terraform downloads for a workspace. Safe to delete and re-downloaded by terraform init." = "Terraformがワークスペース用にダウンロードしたプロバイダプラグインとモジュールです。安全に削除でき、terraform initで再ダウンロードされます。";
+"Provider plugins and modules Terraform downloads for a workspace. Safe to delete and re-downloaded by terraform init." = "Terraformがワークスペース用にダウンロードしたプロバイダプラグインとモジュールです。安全に削除できます。terraform initで再ダウンロードされます。";
 
 /* godot-cache */
 "Godot Project Cache" = "Godotプロジェクトキャッシュ";
-"Imported assets and editor data Godot keeps for a project. Safe to delete and rebuilt the next time you open the project." = "Godotがプロジェクト用に保存する、読み込み済みアセットとエディタのデータです。安全に削除でき、次にプロジェクトを開くと再作成されます。";
+"Imported assets and editor data Godot keeps for a project. Safe to delete and rebuilt the next time you open the project." = "Godotがプロジェクト用に保存する、読み込み済みアセットとエディタのデータです。安全に削除できます。次にプロジェクトを開くと再作成されます。";
 
 /* unity-library */
 "Unity Library Folder" = "UnityのLibraryフォルダ";
@@ -1040,7 +1040,7 @@
 
 /* swiftpm-cache */
 "Swift Package Cache" = "Swiftパッケージキャッシュ";
-"Package checkouts Swift Package Manager shares between projects. Safe to delete and re-downloaded on your next build." = "Swift Package Managerがプロジェクト間で共有するパッケージです。安全に削除でき、次のビルドで再ダウンロードされます。";
+"Package checkouts Swift Package Manager shares between projects. Safe to delete and re-downloaded on your next build." = "Swift Package Managerがプロジェクト間で共有するパッケージです。安全に削除できます。次のビルドで再ダウンロードされます。";
 
 /* venv */
 "Python Environment" = "Python環境";
@@ -1048,35 +1048,35 @@
 
 /* node-gyp-headers */
 "node-gyp Headers" = "node-gypヘッダ";
-"Node.js header files that node-gyp downloads to build native add-ons. Safe to delete; it downloads them again on the next native build." = "node-gypがネイティブアドオンのビルド用にダウンロードしたNode.jsのヘッダです。安全に削除でき、次のネイティブビルドで再ダウンロードされます。";
+"Node.js header files that node-gyp downloads to build native add-ons. Safe to delete; it downloads them again on the next native build." = "node-gypがネイティブアドオンのビルド用にダウンロードしたNode.jsのヘッダです。安全に削除できます。次のネイティブビルドで再ダウンロードされます。";
 
 /* typescript-type-cache */
 "TypeScript Type Cache" = "TypeScript型キャッシュ";
-"Type definitions your editor downloaded so plain JavaScript files get autocomplete. Safe to delete; the editor downloads them again as needed." = "JavaScriptファイルでも補完が効くよう、エディタがダウンロードした型定義です。安全に削除でき、必要に応じて再ダウンロードされます。";
+"Type definitions your editor downloaded so plain JavaScript files get autocomplete. Safe to delete; the editor downloads them again as needed." = "JavaScriptファイルでも補完が効くよう、エディタがダウンロードした型定義です。安全に削除できます。必要に応じて再ダウンロードされます。";
 
 /* cursor-compile-cache */
 "Cursor Startup Cache" = "Cursor起動キャッシュ";
-"Compiled code that Cursor saves so it starts faster. Safe to delete; Cursor rebuilds it the next time it opens." = "Cursorが起動を速くするために保存するコンパイル済みのコードです。安全に削除でき、次に開くとCursorが再作成します。";
+"Compiled code that Cursor saves so it starts faster. Safe to delete; Cursor rebuilds it the next time it opens." = "Cursorが起動を速くするために保存するコンパイル済みのコードです。安全に削除できます。次に開くとCursorが再作成します。";
 
 /* claude-cli-cache */
 "Claude Code Logs" = "Claude Codeログ";
-"Logs that Claude Code writes for its MCP servers, one folder per project. Safe to delete; new logs are written as you use it." = "Claude CodeがMCPサーバごとに書き込むログで、プロジェクト別のフォルダに入っています。安全に削除でき、使うと新しいログが作成されます。";
+"Logs that Claude Code writes for its MCP servers, one folder per project. Safe to delete; new logs are written as you use it." = "Claude CodeがMCPサーバごとに書き込むログで、プロジェクト別のフォルダに入っています。安全に削除できます。使うと新しいログが作成されます。";
 
 /* apple-python-cache */
 "Apple Python Cache" = "Apple Pythonキャッシュ";
-"Compiled files for the Python that comes with the macOS developer tools. Safe to delete; Python recreates them when it next runs." = "macOSの開発ツールに付属するPythonのコンパイル済みファイルです。安全に削除でき、次の実行時にPythonが再作成します。";
+"Compiled files for the Python that comes with the macOS developer tools. Safe to delete; Python recreates them when it next runs." = "macOSの開発ツールに付属するPythonのコンパイル済みファイルです。安全に削除できます。次の実行時にPythonが再作成します。";
 
 /* jna-libraries */
 "Java Native Libraries" = "Javaネイティブライブラリ";
-"Native libraries that Java apps unpack here when they start. Safe to delete; they are unpacked again on the next launch." = "Javaアプリが起動時にここに展開するネイティブライブラリです。安全に削除でき、次の起動時に再び展開されます。";
+"Native libraries that Java apps unpack here when they start. Safe to delete; they are unpacked again on the next launch." = "Javaアプリが起動時にここに展開するネイティブライブラリです。安全に削除できます。次の起動時に再び展開されます。";
 
 /* dictionary-services */
 "Dictionary Cache" = "辞書キャッシュ";
-"Temporary data for the macOS Dictionary and Look Up. Safe to delete; it is rebuilt the next time you look up a word." = "macOSの「辞書」と「調べる」機能の一時データです。安全に削除でき、次に言葉を調べると再作成されます。";
+"Temporary data for the macOS Dictionary and Look Up. Safe to delete; it is rebuilt the next time you look up a word." = "macOSの「辞書」と「調べる」機能の一時データです。安全に削除できます。次に言葉を調べると再作成されます。";
 
 /* promoted-content */
 "App Store Ads Cache" = "App Store広告キャッシュ";
-"Data for the ads Apple shows in the App Store. Safe to delete; it is downloaded again when needed." = "App StoreにAppleが表示する広告のデータです。安全に削除でき、必要になると再ダウンロードされます。";
+"Data for the ads Apple shows in the App Store. Safe to delete; it is downloaded again when needed." = "App StoreにAppleが表示する広告のデータです。安全に削除できます。必要になると再ダウンロードされます。";
 
 /* device-software-updates */
 "iPhone and iPad Software Updates" = "iPhoneとiPadのソフトウェアアップデート";
@@ -1152,7 +1152,7 @@
 
 /* expo-cache */
 "Expo Cache" = "Expoキャッシュ";
-"App builds, templates and SDK data the Expo tools downloaded. Your Expo login is left alone. Safe to delete; Expo downloads what it needs again." = "Expoのツールがダウンロードしたアプリのビルド、テンプレート、SDKデータです。ログイン情報には触れません。安全に削除でき、必要なものは再取得されます。";
+"App builds, templates and SDK data the Expo tools downloaded. Your Expo login is left alone. Safe to delete; Expo downloads what it needs again." = "Expoのツールがダウンロードしたアプリのビルド、テンプレート、SDKデータです。ログイン情報には触れません。安全に削除できます。必要なものは再取得されます。";
 
 /* version-manager-downloads */
 "pyenv and rbenv Downloads" = "pyenvとrbenvのダウンロード";
@@ -1160,11 +1160,11 @@
 
 /* oh-my-zsh-cache */
 "Oh My Zsh Cache" = "Oh My Zshキャッシュ";
-"Completion and update-check files that Oh My Zsh keeps. Safe to delete; they are recreated when you open a new terminal window." = "Oh My Zshが保存する補完とアップデート確認のファイルです。安全に削除でき、新しいターミナルウインドウを開くと再作成されます。";
+"Completion and update-check files that Oh My Zsh keeps. Safe to delete; they are recreated when you open a new terminal window." = "Oh My Zshが保存する補完とアップデート確認のファイルです。安全に削除できます。新しいターミナルウインドウを開くと再作成されます。";
 
 /* opam-download-cache */
 "opam Download Cache" = "opamダウンロードキャッシュ";
-"Package downloads opam keeps for OCaml. Installed packages are left alone. Safe to delete; opam downloads them again when needed." = "opamがOCaml用に保存するパッケージのダウンロードです。インストール済みのパッケージには触れません。安全に削除でき、必要になると再取得されます。";
+"Package downloads opam keeps for OCaml. Installed packages are left alone. Safe to delete; opam downloads them again when needed." = "opamがOCaml用に保存するパッケージのダウンロードです。インストール済みのパッケージには触れません。安全に削除できます。必要になると再取得されます。";
 
 /* puppeteer-browsers */
 "Puppeteer Browsers" = "Puppeteerブラウザ";
@@ -1176,11 +1176,11 @@
 
 /* effectcraft */
 "EffectCraft Render Cache" = "EffectCraftレンダーキャッシュ";
-"Rendered frames EffectCraft keeps so effects preview without rendering again. Safe to delete; EffectCraft renders them again when you open a project." = "EffectCraftがエフェクトをすぐにプレビューできるよう保存したフレームです。安全に削除でき、プロジェクトを開くと再びレンダリングされます。";
+"Rendered frames EffectCraft keeps so effects preview without rendering again. Safe to delete; EffectCraft renders them again when you open a project." = "EffectCraftがエフェクトをすぐにプレビューできるよう保存したフレームです。安全に削除できます。プロジェクトを開くと再びレンダリングされます。";
 
 /* dart-analysis-cache */
 "Dart Analysis Cache" = "Dart解析キャッシュ";
-"Analysis results the Dart and Flutter language server keeps in ~/.dartServer so projects open faster. Safe to delete; the analyzer rebuilds them." = "DartとFlutterの言語サーバが、プロジェクトを速く開くために~/.dartServerに保存する解析結果です。安全に削除でき、アナライザが再作成します。";
+"Analysis results the Dart and Flutter language server keeps in ~/.dartServer so projects open faster. Safe to delete; the analyzer rebuilds them." = "DartとFlutterの言語サーバが、プロジェクトを速く開くために~/.dartServerに保存する解析結果です。安全に削除できます。アナライザが再作成します。";
 
 /* hermes-agent-cache */
 "Hermes Agent Cache" = "Hermes Agentキャッシュ";
@@ -1200,15 +1200,15 @@
 
 /* nvm-download-cache */
 "nvm Download Cache" = "nvmダウンロードキャッシュ";
-"Node.js downloads nvm keeps after installing a version. Installed versions are left alone. Safe to delete; nvm downloads a version again if you reinstall it." = "nvmがインストール後に残すNode.jsのダウンロードです。インストール済みのバージョンには触れません。安全に削除でき、再インストール時に再取得されます。";
+"Node.js downloads nvm keeps after installing a version. Installed versions are left alone. Safe to delete; nvm downloads a version again if you reinstall it." = "nvmがインストール後に残すNode.jsのダウンロードです。インストール済みのバージョンには触れません。安全に削除できます。再インストール時に再取得されます。";
 
 /* giget-cache */
 "giget Template Cache" = "gigetテンプレートキャッシュ";
-"Project templates giget downloaded for tools like nuxi init. Safe to delete; they download again the next time you create a project." = "nuxi initなどのツール用にgigetがダウンロードしたプロジェクトのテンプレートです。安全に削除でき、次にプロジェクトを作成すると再ダウンロードされます。";
+"Project templates giget downloaded for tools like nuxi init. Safe to delete; they download again the next time you create a project." = "nuxi initなどのツール用にgigetがダウンロードしたプロジェクトのテンプレートです。安全に削除できます。次にプロジェクトを作成すると再ダウンロードされます。";
 
 /* firebase-emulators */
 "Firebase Emulators" = "Firebaseエミュレータ";
-"Emulator files the Firebase CLI downloaded. Safe to delete; the Firebase CLI downloads them again the next time you start the emulators." = "Firebase CLIがダウンロードしたエミュレータのファイルです。安全に削除でき、次にエミュレータを起動すると再ダウンロードされます。";
+"Emulator files the Firebase CLI downloaded. Safe to delete; the Firebase CLI downloads them again the next time you start the emulators." = "Firebase CLIがダウンロードしたエミュレータのファイルです。安全に削除できます。次にエミュレータを起動すると再ダウンロードされます。";
 
 /* unity-package-cache */
 "Unity Package Cache" = "Unityパッケージキャッシュ";
@@ -1224,11 +1224,11 @@
 
 /* clang-module-cache */
 "Clang Module Cache" = "Clangモジュールキャッシュ";
-"Compiled modules clang and swiftc keep for command-line builds. Xcode's own builds use another folder. Safe to delete; the next compile rebuilds them." = "clangとswiftcがコマンドラインのビルド用に保存するモジュールです。Xcodeのビルドは別のフォルダを使います。安全に削除でき、次のコンパイルで再作成されます。";
+"Compiled modules clang and swiftc keep for command-line builds. Xcode's own builds use another folder. Safe to delete; the next compile rebuilds them." = "clangとswiftcがコマンドラインのビルド用に保存するモジュールです。Xcodeのビルドは別のフォルダを使います。安全に削除できます。次のコンパイルで再作成されます。";
 
 /* codexbar-cache */
 "CodexBar Cache" = "CodexBarキャッシュ";
-"Web downloads and update files the CodexBar menu bar app keeps. Safe to delete; CodexBar downloads them again when needed." = "メニューバーアプリCodexBarが保存するWebのダウンロードとアップデートのファイルです。安全に削除でき、必要になると再ダウンロードされます。";
+"Web downloads and update files the CodexBar menu bar app keeps. Safe to delete; CodexBar downloads them again when needed." = "メニューバーアプリCodexBarが保存するWebのダウンロードとアップデートのファイルです。安全に削除できます。必要になると再ダウンロードされます。";
 
 /* codexbar-usage-history */
 "CodexBar Usage History" = "CodexBar使用履歴";
@@ -1236,12 +1236,12 @@
 
 /* intelligenceflowd-cache */
 "Apple Intelligence Service Cache" = "Apple Intelligenceサービスキャッシュ";
-"Web downloads and compiled models an Apple Intelligence service keeps. The Apple Intelligence models stay. Safe to delete; macOS rebuilds them when needed." = "Apple Intelligenceのサービスが保存するダウンロードとコンパイル済みモデルです。本体のモデルは残ります。安全に削除でき、必要時にmacOSが再作成します。";
+"Web downloads and compiled models an Apple Intelligence service keeps. The Apple Intelligence models stay. Safe to delete; macOS rebuilds them when needed." = "Apple Intelligenceのサービスが保存するダウンロードとコンパイル済みモデルです。本体のモデルは残ります。安全に削除できます。必要時にmacOSが再作成します。";
 
 
 /* swift-frontend-cache */
 "Swift Compiler Cache" = "Swiftコンパイラキャッシュ";
-"Compiled model files the Swift compiler keeps. Safe to delete; they are built again when the compiler next needs them." = "Swiftコンパイラが保存するコンパイル済みのモデルファイルです。安全に削除でき、コンパイラが次に必要としたときに再作成されます。";
+"Compiled model files the Swift compiler keeps. Safe to delete; they are built again when the compiler next needs them." = "Swiftコンパイラが保存するコンパイル済みのモデルファイルです。安全に削除できます。コンパイラが次に必要としたときに再作成されます。";
 
 /* vite-plus-node-version */
 "Vite+ Node.js Version" = "Vite+のNode.jsバージョン";
@@ -1286,3 +1286,27 @@
 /* claude-code-sessions */
 "Claude Code Sessions" = "Claude Codeセッション";
 "Past Claude Code conversations for one project. Nothing rebuilds them, and Claude can't resume one unless you put it back. The project's memory notes stay." = "1つのプロジェクトのClaude Codeとの過去の会話です。再作成はできず、元に戻さない限り再開できません。プロジェクトのメモリのノートは残ります。";
+
+/* chat-app-cleanup */
+"WeChat Cache" = "WeChatキャッシュ";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "チャットのプレビューとプロフィール写真です。元のファイルの期限が切れると、WeChatでプレビューを再び読み込めないことがあります。";
+"WeChat Logs" = "WeChatログ";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "WeChatが自動的に再作成する診断ログです。チャットとログインには影響しません。";
+"WeCom Cache" = "WeComキャッシュ";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "WeComが再作成する一時キャッシュとログです。チャットのデータベース、メディア、設定には影響しません。";
+"WeCom Thumbnails" = "WeComサムネール";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "チャットの写真とビデオの小さなプレビューです。元のファイルの期限が切れると、WeComで再び読み込めないことがあります。";
+"QQ Cache" = "QQキャッシュ";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQが再作成する一時キャッシュとログです。nt_dbデータベース、メディア、絵文字には影響しません。";
+"QQ Thumbnails" = "QQサムネール";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "チャットの写真とビデオの小さなプレビューです。元のファイルの期限が切れると、QQで再び読み込めないことがあります。";
+"DingTalk Logs" = "DingTalkログ";
+"Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched." = "DingTalkが自動的に再作成する診断ログです。チャットとログインには影響しません。";
+"Feishu / Lark Cache" = "Feishu / Larkキャッシュ";
+"SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Feishu/Larkが再作成するSDKのキャッシュとログです。書類とログインには影響しません。";
+"Telegram Desktop Cache" = "Telegram Desktopキャッシュ";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "チャットの写真とステッカー、クラッシュダンプです。写真とステッカーは、表示するとTelegram Desktopが再ダウンロードします。";
+"Discord Logs" = "Discordログ";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discordが自動的に再作成する診断ログです。ログインと音声設定には影響しません。";
+"Slack Logs" = "Slackログ";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Slackが自動的に再作成する診断ログです。ワークスペースのログインには影響しません。";
