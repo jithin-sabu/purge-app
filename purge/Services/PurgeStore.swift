@@ -276,6 +276,10 @@ final class PurgeStore: ObservableObject {
             if VNProjectScanPolicy.isProjectPath(location.path.standardizedFileURL.path, home: DeletionSafetyPolicy.cachedHomePath) {
                 return VNProjectScanPolicy.sheetLabel(location.path)
             }
+            // A chat app row's folder key is only its key in explanations.json (#604).
+            if let chat = ChatAppScanPolicy.match(location.path.standardizedFileURL.path) {
+                return chat.label
+            }
             let components = location.path.pathComponents
             guard let index = components.indices.dropLast(2).first(where: {
                 components[$0] == "Library"

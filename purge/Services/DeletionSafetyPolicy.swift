@@ -547,6 +547,7 @@ enum DeletionSafetyPolicy {
         if shapeLinkRefusesDeletion(standardizedPath: key, reuseRecentRead: Thread.isMainThread) { return false }
         if prekToolsRefuseDeletion(url) { return false }
         if mailRunningRefusesDeletion(url) { return false }
+        if ChatAppScanPolicy.refusesDeletion(url) { return false }
         // Claude can start Cowork at any time, and then the VM has its disk open (#468).
         if CoworkVMImageScanPolicy.refusesDeletion(url) { return false }
         // A VN project must still look like one (#591). Same split as Playwright,
@@ -781,6 +782,7 @@ enum DeletionSafetyPolicy {
         "Library/Unity/",
         "\(ClaudeCodeSessionScanPolicy.projectsRelative)/"
     ]
+        + ChatAppScanPolicy.extraShapeRuleRoots
         + chromiumUserDataStores.map { "\($0.relative)/" }
         + cliVersionStores.map { "\($0.versions)/" }
         + EditorWorkspaceStoragePolicy.relativeRoots.map { "\($0.relative)/" }
@@ -869,6 +871,7 @@ enum DeletionSafetyPolicy {
     /// | `gradleLeftover` | the folder |
     /// | `VNProjectScanPolicy.isProjectPath` | the project folder |
     /// | `ClaudeCodeSessionScanPolicy.isWhitelistedPath` | the project's session folder, or the session |
+    /// | `ChatAppScanPolicy.isWhitelistedPath` | the chat app's cache or log folder |
     ///
     /// The first two rules read the disk, so they are matched here by their
     /// names. The rest are text and are asked themselves.
@@ -879,6 +882,7 @@ enum DeletionSafetyPolicy {
     /// a name that starts with a combining mark hides none of them.
     nonisolated static func shapeMatchedFolder(containing path: String, home: String = cachedHomePath) -> String? {
         guard isUnderShapeRuleRoot(path, home: home) else { return nil }
+        if let folder = ChatAppScanPolicy.matchedFolder(containing: path, home: home) { return folder }
         if let folder = applicationSupportCacheFolder(path, home: home) { return folder }
         if let folder = chromiumUserDataCacheFolder(path, home: home) { return folder }
         if isWhitelistedContainerCachePath(path, home: home) {
@@ -946,7 +950,9 @@ enum DeletionSafetyPolicy {
             // again here so the two can't drift apart.
             return rowReachesThroughLink(
                 path,
-                readsRowItself: path == folder || isTelegramMediaCacheDirectory(path, home: home),
+                readsRowItself: path == folder
+                    || isTelegramMediaCacheDirectory(path, home: home)
+                    || ChatAppScanPolicy.isChatAppTargetDirectory(path, home: home),
                 home: home,
                 reuseRecentRead: false
             )
@@ -1075,6 +1081,7 @@ enum DeletionSafetyPolicy {
         // Clear the Telegram media cache's contents but leave the `media`
         // directory itself (and everything above it) in place.
         if isTelegramMediaCacheDirectory(path, home: home) { return true }
+        if ChatAppScanPolicy.isChatAppTargetDirectory(path, home: home) { return true }
         // Claude Code keeps the project's `memory` beside its sessions, so the
         // folder is never moved whole (#597).
         if ClaudeCodeSessionScanPolicy.isProjectPath(path, home: home) { return true }
@@ -2054,6 +2061,9 @@ enum DeletionSafetyPolicy {
             return .allow
         }
         if isWhitelistedTelegramMediaCachePath(path, home: home) {
+            return .allow
+        }
+        if ChatAppScanPolicy.isWhitelistedPath(path, home: home) {
             return .allow
         }
         if isWhitelistedStaleBrowserFrameworkPath(path) {

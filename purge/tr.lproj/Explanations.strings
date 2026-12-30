@@ -966,6 +966,29 @@
 /* vn-project */
 "VN Project" = "VN Projesi";
 "A video project in VN and the clips VN copied into it, which may be your only copies. VN can't open it again unless you put it back from the Trash." = "VN'deki bir video projesi ve VN'nin içine kopyaladığı, tek kopyanız olabilecek klipler. Çöp Sepeti'nden geri koymadıkça VN onu açamaz.";
+/* chat-app-cleanup */
+"WeChat Cache" = "WeChat Önbelleği";
+"Previews and profile photos from your chats. WeChat may not be able to load a preview again once the original has expired." = "Sohbetlerinizdeki önizlemeler ve profil fotoğrafları. Özgün dosyanın süresi dolduysa WeChat önizlemeyi yeniden yükleyemeyebilir.";
+"WeChat Logs" = "WeChat Günlükleri";
+"Diagnostic logs WeChat recreates automatically. Leaves chats and logins untouched." = "WeChat'in yeniden oluşturduğu günlükler. Sohbet ve oturumlara dokunmaz.";
+"WeCom Cache" = "WeCom Önbelleği";
+"Temporary caches and logs WeCom rebuilds. Leaves chat databases, media and settings untouched." = "WeCom'un yeniden oluşturduğu önbellek ve günlükler. Veritabanı, medya ve ayarlara dokunmaz.";
+"WeCom Thumbnails" = "WeCom Küçük Resimleri";
+"Small previews of photos and videos in your chats. WeCom may not be able to load one again once the original has expired." = "Sohbetlerinizdeki fotoğraf ve videoların küçük önizlemeleri. Özgün dosyanın süresi dolduysa WeCom yeniden yükleyemeyebilir.";
+"QQ Cache" = "QQ Önbelleği";
+"Temporary caches and logs QQ rebuilds. Leaves nt_db databases, media and emoji untouched." = "QQ'nun yeniden oluşturduğu önbellek ve günlükler. nt_db, medya ve emojilere dokunmaz.";
+"QQ Thumbnails" = "QQ Küçük Resimleri";
+"Small previews of photos and videos in your chats. QQ may not be able to load one again once the original has expired." = "Sohbetlerinizdeki fotoğraf ve videoların küçük önizlemeleri. Özgün dosyanın süresi dolduysa QQ yeniden yükleyemeyebilir.";
+"DingTalk Logs" = "DingTalk Günlükleri";
+"Diagnostic logs DingTalk recreates automatically. Leaves chats and logins untouched." = "DingTalk'un yeniden oluşturduğu günlükler. Sohbet ve oturumlara dokunmaz.";
+"Feishu / Lark Cache" = "Feishu / Lark Önbelleği";
+"SDK caches and logs Feishu/Lark rebuilds. Leaves docs and logins untouched." = "Feishu/Lark'ın yeniden oluşturduğu SDK önbelleği ve günlükler. Belge ve oturumlara dokunmaz.";
+"Telegram Desktop Cache" = "Telegram Desktop Önbelleği";
+"Photos and stickers from your chats, and crash dumps. Telegram Desktop downloads the media again when you view it." = "Sohbetlerinizdeki fotoğraf ve çıkartmalar ile çökme kayıtları. Telegram Desktop medyayı görüntülediğinizde yeniden indirir.";
+"Discord Logs" = "Discord Günlükleri";
+"Diagnostic logs Discord recreates automatically. Leaves logins and voice settings untouched." = "Discord'un yeniden oluşturduğu günlükler. Oturum ve ses ayarlarına dokunmaz.";
+"Slack Logs" = "Slack Günlükleri";
+"Diagnostic logs Slack recreates automatically. Leaves workspace logins untouched." = "Slack'in yeniden oluşturduğu günlükler. Çalışma alanı oturumlarına dokunmaz.";
 
 /* claude-code-sessions */
 "Claude Code Sessions" = "Claude Code Oturumları";

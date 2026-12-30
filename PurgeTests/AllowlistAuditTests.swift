@@ -2014,6 +2014,8 @@ struct ShapeLinkTests {
     private static let container = "Library/Containers/com.example.app/Data/Library/Caches"
     private static let telegram = CacheDiscoveryPaths.telegramGroupContainerRelative
     private static let profile = DeletionSafetyPolicy.chromiumUserDataStores[0].relative
+    private static let wechatGroup = "Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat"
+    private static let wechatFiles = "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files"
     private static let workerVersions = "\(DeletionSafetyPolicy.cursorAgentWorkerCLI)/.local/share/cursor-agent/versions"
 
     /// One path per shape a rule allows, relative to home, with the folder the
@@ -2064,6 +2066,12 @@ struct ShapeLinkTests {
             ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f",
             ".claude/projects/-Users-a-app/0a1b2c3d-0a1b-4c2d-8e3f-0a1b2c3d4e5f", false
         ),
+        ("\(wechatGroup)/Caches", "\(wechatGroup)/Caches", false),
+        ("\(wechatGroup)/Caches/a/b", "\(wechatGroup)/Caches", false),
+        ("\(wechatFiles)/wxid_1/cache", "\(wechatFiles)/wxid_1/cache", false),
+        ("\(wechatFiles)/wxid_1/cache/2026-01/a", "\(wechatFiles)/wxid_1/cache", false),
+        ("\(appSupport)/Slack/logs", "\(appSupport)/Slack/logs", false),
+        ("\(appSupport)/Slack/logs/old.log", "\(appSupport)/Slack/logs", false),
     ]
 
     /// A temporary home, with a `Developer` folder beside it for links to point at.
@@ -2113,6 +2121,7 @@ struct ShapeLinkTests {
             || DeletionSafetyPolicy.gradleLeftover(at: path, home: home) != nil
             || VNProjectScanPolicy.isProjectPath(path, home: home)
             || ClaudeCodeSessionScanPolicy.isWhitelistedPath(path, home: home)
+            || ChatAppScanPolicy.isWhitelistedPath(path, home: home)
     }
 
     /// The guard finds each rule's rows by their text, and names the folder
