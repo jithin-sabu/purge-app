@@ -384,6 +384,75 @@ struct YearRecapTests {
         }
     }
 
+    /// Japanese writes no spaces and mixes kana with Chinese characters. Unicode
+    /// counts only the characters as ideographs, so a punchline or a line made
+    /// of kana has to be handled by name.
+    @Test
+    func japaneseBreaksBetweenKanaAndKeepsThePunchlineWhole() {
+        let font = NSFont.systemFont(ofSize: 54, weight: .semibold)
+        for punchline in ["一度に一掃。", "コーヒーより先に？", "ありがとう。"] {
+            let marked = "ひとつのとてもおおきなファイルを**\(punchline)**"
+            let lines = YearRecapLineBreaker.balanced(
+                YearRecapLineBreaker.pieces(marked), font: font, tracking: 0, width: 520
+            )
+            #expect(lines.count > 1, "\(marked)")
+            #expect(lines.filter { $0.contains(where: \.isPunchline) }.count == 1, "\(marked): \(lines)")
+            // Evened out, which stops working when kana counts as an unbreakable word.
+            let widths = lines.map { line in
+                (line.map(\.text).joined() as NSString).size(withAttributes: [.font: font]).width
+            }
+            #expect(widths.last! >= widths.max()! * 0.34, "\(marked): \(lines)")
+        }
+    }
+
+    /// One joined phrase once made the whole sentence count as a single word, so
+    /// every Japanese or Chinese headline of two lines was set at the small size.
+    @Test
+    func aJoinedPhraseDoesNotShrinkTheWholeHeadline() {
+        let font = NSFont.systemFont(ofSize: 54, weight: .semibold)
+        let small = NSFont.systemFont(ofSize: 40, weight: .semibold)
+        func usesSmallSize(_ marked: String, maxLines: Int = 3) -> Bool {
+            YearRecapLineBreaker.lines(
+                marked, font: font, tracking: 0, smallFont: small, smallTracking: 0, width: 520, maxLines: maxLines
+            ).usesSmallSize
+        }
+        #expect(!usesSmallSize("ひとつの大きなファイルを**一度に一掃。**"))
+        #expect(!usesSmallSize("キャッシュはいつでも戻ってきます。"))
+        #expect(!usesSmallSize("一个很大的文件夹被**一次清空。**"))
+        // Still small when the punchline itself, or a Latin word, is too wide.
+        #expect(usesSmallSize("ファイルを**ひとつの大きなファイルを一度に一掃。**"))
+        #expect(usesSmallSize("これはProcrastinatinglyLongWordです。"))
+    }
+
+    /// "午後7時" has no space to hold it together, so it could break after the 7.
+    @Test
+    func aJapaneseTimeStaysOnOneLine() throws {
+        let recap = Self.heavyRecap()
+        let fact = try #require(recap.facts.first { if case .busiestDay = $0 { true } else { false } })
+        func headline(_ locale: Locale) -> String {
+            YearRecapCopy.text(for: fact, in: recap, diskBytes: 0, calendar: Self.utc, locale: locale).headline
+        }
+        let hour = try #require(headline(Locale(identifier: "ja_JP")).components(separatedBy: ", ").dropFirst().first?
+            .components(separatedBy: ".").first)
+        #expect(hour.contains("時"))
+        // A joiner between every two characters, so no line can end inside it.
+        let plain = hour.replacingOccurrences(of: "\u{2060}", with: "")
+        #expect(hour == plain.map(String.init).joined(separator: "\u{2060}"))
+        #expect(!headline(Self.english).contains("\u{2060}"))
+    }
+
+    /// "キャッシュ" once broke into "キ" and "ャッシュ".
+    @Test
+    func noJapaneseLineStartsWithASmallKana() {
+        let font = NSFont.systemFont(ofSize: 54, weight: .semibold)
+        for width in stride(from: CGFloat(240), through: 480, by: 20) {
+            let lines = YearRecapLineBreaker.balanced(
+                YearRecapLineBreaker.pieces("Clangモジュールキャッシュとは**腐れ縁。**"), font: font, tracking: 0, width: width
+            ).map { $0.map(\.text).joined().replacingOccurrences(of: "\u{2060}", with: "") }
+            #expect(lines.allSatisfy { !"ャッュー".contains($0.first!) }, "\(width): \(lines)")
+        }
+    }
+
     @Test
     func aHeadlineTypesInWithoutMovingItsLines() {
         let lines: [[YearRecapLineBreaker.Piece]] = [

@@ -516,6 +516,8 @@
 "Reinstall %@ from its original source if you need it again." = "再次需要时，请从原始来源重新安装 %@。";
 "Remove" = "移除";
 "Remove %@" = "移除 %@";
+"Remove %@ from the list" = "从列表中移除 %@";
+"Remove %@ from exclusions" = "从排除列表移除 %@";
 "Remove %lld Time Machine snapshots?" = "移除 %lld 个时间机器快照？";
 "Remove %lld apps" = "移除 %lld 个应用";
 "Remove %lld items" = "移除 %lld 项";

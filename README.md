@@ -149,7 +149,7 @@ A result ending in `OK` means the file is exactly the one that was published.
 
 - **Menu bar**: an optional icon that shows how much space you can free and runs a safe clean.
 - **Shortcuts and Spotlight**: Scan for Junk, Clean Safe Junk and Uninstall an App.
-- **Languages**: English, Simplified Chinese, Russian, Turkish, Arabic and Brazilian Portuguese. Purge follows your system language.
+- **Languages**: English, Simplified Chinese, Russian, Turkish, Arabic, Brazilian Portuguese and Japanese. Purge follows your system language.
 
 Every feature and setting is described in [Purge in detail](docs/features.md).
 

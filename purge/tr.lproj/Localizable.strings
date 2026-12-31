@@ -516,6 +516,8 @@
 "Reinstall %@ from its original source if you need it again." = "Tekrar ihtiyacınız olursa %@ uygulamasını özgün kaynağından yeniden yükleyin.";
 "Remove" = "Kaldır";
 "Remove %@" = "%@ Kaldır";
+"Remove %@ from the list" = "%@ öğesini listeden kaldır";
+"Remove %@ from exclusions" = "%@ öğesini hariç tutulanlardan kaldır";
 "Remove %lld Time Machine snapshots?" = "%lld Time Machine anlık görüntüsü kaldırılsın mı?";
 "Remove %lld apps" = "%lld uygulamayı kaldır";
 "Remove %lld items" = "%lld öğeyi kaldır";

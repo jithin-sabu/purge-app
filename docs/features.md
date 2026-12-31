@@ -148,7 +148,7 @@ Settings is a tab in the sidebar (⌘,) with five groups:
 - **First-run onboarding**: a welcome, a first scan, and the results with a button that moves the safe items to the Trash. Last comes an optional request for Full Disk Access, shown only if Purge doesn't have it
 - **Menu bar companion**: recoverable space at a glance, quick open, and scan/clean actions. It is optional and off on a new install; turn on **Keep Purge in the menu bar** in Settings
 - **Shortcuts and Spotlight**: three actions, Scan for Junk, Clean Safe Junk, and Uninstall an App. Clean Safe Junk leaves a build cache in use alone, like a scheduled clean, because an automation can run it while you are away
-- **Languages**: the app is in English, Simplified Chinese, Russian, Turkish and Arabic, and follows your system language
+- **Languages**: the app is in English, Simplified Chinese, Russian, Turkish, Arabic, Brazilian Portuguese and Japanese, and follows your system language
 - **Disk summary**: the Overview shows used and free space; the sidebar shows what is already in the Trash, and each scan tab's size
 - **In-app updates**: the About screen checks for, downloads, and installs new versions
 - **Year recap**: from 1 December to the end of January, a file named after the year (`2026.zip`) sits at the top of the sidebar, over a band of its pattern. It opens a short recap of what you cleared that year: the total, what kept coming back, the biggest single item, the apps you removed, and when you tend to clean, then a picture you can copy, save or post. It needs at least 10 cleans and 5 GB in the year, and shows only the screens your year can support. Afterwards each year's file stays in **Cleaning history**. Nothing opens by itself

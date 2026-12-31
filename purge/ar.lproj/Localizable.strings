@@ -949,6 +949,8 @@
 "Released" = "المُزالة";
 "Remove" = "إزالة";
 "Remove %@" = "إزالة %@";
+"Remove %@ from the list" = "إزالة %@ من القائمة";
+"Remove %@ from exclusions" = "إزالة %@ من الاستثناءات";
 "Remove %@?" = "إزالة %@؟";
 "Remove %lld" = "إزالة %lld";
 "Remove %lld Time Machine snapshots?" = "إزالة لقطات Time Machine؟ العدد: %lld";

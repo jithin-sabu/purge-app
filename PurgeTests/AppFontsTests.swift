@@ -21,7 +21,7 @@ struct AppFontsTests {
 
     @Test func arabicUsesTheSystemFont() {
         #expect(!AppFonts.usesOnest(for: "ar"))
-        for localization in ["en", "zh-Hans", "ru", "tr", nil] {
+        for localization in ["en", "zh-Hans", "ru", "tr", "ja", nil] {
             #expect(AppFonts.usesOnest(for: localization))
         }
     }

@@ -938,6 +938,8 @@
 "Released" = "Liberados";
 "Remove" = "Remover";
 "Remove %@" = "Remover %@";
+"Remove %@ from the list" = "Remover %@ da lista";
+"Remove %@ from exclusions" = "Remover %@ dos ignorados";
 "Remove %@?" = "Remover %@?";
 "Remove %lld" = "Remover %lld";
 "Remove %lld Time Machine snapshots?" = "Remover %lld snapshots do Time Machine?";

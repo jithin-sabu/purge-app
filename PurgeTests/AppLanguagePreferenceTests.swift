@@ -9,7 +9,7 @@ import Testing
 @Suite("Language picker")
 struct AppLanguagePreferenceTests {
     private let suite = ThrowawayDefaults()
-    private let shipped = ["ar", "en", "pt-BR", "ru", "tr", "zh-Hans"]
+    private let shipped = ["ar", "en", "ja", "pt-BR", "ru", "tr", "zh-Hans"]
 
     private func makePreference(
         launchLanguage: String = "en",
@@ -94,6 +94,7 @@ struct AppLanguagePreferenceTests {
         #expect(AppLanguagePreference.nativeName(of: "zh-Hans") == "简体中文")
         #expect(AppLanguagePreference.nativeName(of: "ar") == "العربية")
         #expect(AppLanguagePreference.nativeName(of: "pt-BR") == "Português (Brasil)")
+        #expect(AppLanguagePreference.nativeName(of: "ja") == "日本語")
     }
 
     @Test("The shipped list is the bundle's languages without Base")
