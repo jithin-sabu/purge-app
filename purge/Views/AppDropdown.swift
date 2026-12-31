@@ -25,20 +25,16 @@ struct AppDropdown<Option: Hashable, Trigger: View>: View {
     @State private var triggerSize: CGSize = .zero
     @State private var anchorView: NSView?
 
-    private static var rowFont: NSFont { .systemFont(ofSize: 13) }
-
-    /// Widest option label, plus the checkmark column, row padding and the
-    /// popup's own padding. Never less than the button's width.
+    /// The width the widest row asks for, and never less than the button's.
     ///
-    /// Chrome around the label: 12 (popup padding) + 16 (row padding) + 14
-    /// (checkmark) + 12 (two 6pt HStack gaps) + a little slack so the longest
-    /// label never clips.
+    /// The rows are laid out to find it, because measuring the labels by hand
+    /// has to repeat the row's font, tracking and padding. It once used the
+    /// system font for text drawn in Onest, and long labels were cut off.
     private var popupWidth: CGFloat {
-        let widest = options
-            .map { (optionLabel($0) as NSString).size(withAttributes: [.font: Self.rowFont]).width }
-            .max() ?? 0
-        return max(triggerSize.width, ceil(widest) + 62)
+        max(triggerSize.width, AppDropdownRow.widestRowWidth(labels: options.map(optionLabel)) + 2 * popupPadding)
     }
+
+    private let popupPadding = AppStyle.Spacing.xxSmallPlus
 
     var body: some View {
         Button {
@@ -96,7 +92,7 @@ struct AppDropdown<Option: Hashable, Trigger: View>: View {
                 }
             }
         }
-        .padding(AppStyle.Spacing.xxSmallPlus)
+        .padding(popupPadding)
         .frame(width: popupWidth)
         .background(AppColors.surfaceRaised)
         .overlay(
@@ -107,13 +103,25 @@ struct AppDropdown<Option: Hashable, Trigger: View>: View {
     }
 }
 
-private struct AppDropdownRow: View {
+struct AppDropdownRow: View {
     let label: String
     let isSelected: Bool
     var isEnabled: Bool = true
     let onSelect: () -> Void
 
     @State private var isHovered = false
+
+    /// The width that shows every one of `labels` whole, with the checkmark.
+    /// The label and the checkmark are each rounded to the screen's pixels, so
+    /// the same row can need a little more in a window than it asks for here.
+    static func widestRowWidth(labels: [String]) -> CGFloat {
+        let rows = VStack(spacing: 0) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
+                AppDropdownRow(label: label, isSelected: true) {}
+            }
+        }
+        return ceil(NSHostingView(rootView: rows).fittingSize.width) + 2
+    }
 
     var body: some View {
         Button(action: onSelect) {
@@ -319,10 +327,14 @@ private final class AppDropdownPanelController {
     }
 }
 
-private struct AppDropdownSizeKey: PreferenceKey {
+/// The button's size. SwiftUI also hands over a zero for parts of the button
+/// that report no size, sometimes last. Keeping the last value lost the real one,
+/// and the list under a filter button came out narrower than the button.
+struct AppDropdownSizeKey: PreferenceKey {
     static var defaultValue: CGSize = .zero
 
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
-        value = nextValue()
+        let next = nextValue()
+        value = CGSize(width: max(value.width, next.width), height: max(value.height, next.height))
     }
 }
