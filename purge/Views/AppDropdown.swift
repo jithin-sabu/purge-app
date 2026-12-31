@@ -327,10 +327,14 @@ private final class AppDropdownPanelController {
     }
 }
 
-private struct AppDropdownSizeKey: PreferenceKey {
+/// The button's size. SwiftUI also hands over a zero for parts of the button
+/// that report no size, sometimes last. Keeping the last value lost the real one,
+/// and the list under a filter button came out narrower than the button.
+struct AppDropdownSizeKey: PreferenceKey {
     static var defaultValue: CGSize = .zero
 
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
-        value = nextValue()
+        let next = nextValue()
+        value = CGSize(width: max(value.width, next.width), height: max(value.height, next.height))
     }
 }

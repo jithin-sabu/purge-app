@@ -32,4 +32,20 @@ struct AppDropdownWidthTests {
             #expect(text.fittingSize.width + chrome <= measured, "\(label)")
         }
     }
+
+    /// SwiftUI gives a zero for the parts of a button that report no size. Under
+    /// a filter button it came last and replaced the real size, so the list was
+    /// 110 points wide under a 183 point button.
+    @Test(arguments: [
+        [CGSize(width: 183, height: 29), .zero],
+        [.zero, CGSize(width: 183, height: 29)],
+        [CGSize(width: 183, height: 29), .zero, .zero],
+    ])
+    func theButtonSizeSurvivesAZero(reported: [CGSize]) {
+        var size = AppDropdownSizeKey.defaultValue
+        for next in reported {
+            AppDropdownSizeKey.reduce(value: &size) { next }
+        }
+        #expect(size == CGSize(width: 183, height: 29))
+    }
 }
